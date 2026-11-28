@@ -11,4 +11,20 @@ export type BillingGateContextValue = {
   gate: BillingGate;
   /** Whether the root allows resume and undo for its default entity now. */
   allowsDefaultResume: () => boolean;
+  /**
+   * The root names an entity, so it only starts checkouts for it: billing
+   * widgets for the default entity render nothing inside it.
+   */
+  purchaseOnly: () => boolean;
+};
+
+const warned = new Set<string>();
+
+/** Says once per widget why it renders nothing inside a purchase-only root. */
+export const warnHiddenInPurchaseOnlyRoot = (name: string): void => {
+  if (warned.has(name)) return;
+  warned.add(name);
+  console.warn(
+    `[creem] <${name}> renders nothing inside a <Subscription.Root entityId>, which only starts checkouts for that entity.`,
+  );
 };

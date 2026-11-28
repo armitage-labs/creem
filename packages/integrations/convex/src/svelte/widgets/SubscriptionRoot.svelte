@@ -387,6 +387,7 @@
   setContext<BillingGateContextValue>(BILLING_GATE_CONTEXT_KEY, {
     gate: billingGate,
     allowsDefaultResume: () => canResume,
+    purchaseOnly: () => entityId !== undefined,
   });
   // The entity a dialog was opened for, which its confirmation is sent for.
   let dialogStartedFor: string | undefined = undefined;

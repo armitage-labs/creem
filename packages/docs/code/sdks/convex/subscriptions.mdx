@@ -302,7 +302,11 @@ It offers only plans with a product for the selected cycle, leaves out free,
 trial and enterprise plans, and shows every plan the entity has an active
 subscription to, at any cycle, as current without choosing it. Its interval
 selector lists only the cycles it can sell, for plans not yet subscribed
-(one-time products included), and it opens on one of them. A purchase always starts a new
+(one-time products included), and it opens on one of them. A subscribed plan
+shows as current only on a cycle it maps to, so on those cycles it is in the
+list with its badge, and on the others it isn't. When every plan is
+subscribed, the selector lists all mapped cycles instead, so each plan still
+shows as current. A purchase always starts a new
 checkout: the list offers no plan switch or cancellation. A root for the
 default entity still shows the scheduled-change banner above the list, with its
 resume or undo action. For a unit-based plan the price shown is per unit, and

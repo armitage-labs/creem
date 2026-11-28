@@ -221,19 +221,34 @@ const resolve: ApiResolver = (ctx, request) =>
 A call that names an entity is served for that entity or not at all: when the
 resolver returns another `entityId` (one written before this option, which
 ignores `request`), the call fails instead of reading or billing the default
-entity. With `entityId` set, `Subscription.Root` offers only new checkouts:
-plan changes, cancellation, resume and unit updates act on the caller's default
-entity, so they are switched off, and a dialog that is open when `entityId`
-changes closes without acting. Every billing call of the root, of its composed
-parts and of a `Product.Root` or Svelte `ScheduledChangeBanner` inside it goes
-out only while the root still bills the entity the action started for: one
-started for another entity, or for the default entity under a root that now
-names one, sends nothing and shows "The billing entity changed, so nothing was
-sent". So a checkout never moves to another entity, even when a guard such as
-`onBeforeCheckout` awaits a sign-in while `entityId` changes.
-`checkoutCreateArgs` stays without `entityId`, so a custom wrapper declared with
-it alone rejects a call that names an entity, and spreading its arguments into
-`creem.checkouts.create` never takes the entity from the browser.
+entity.
+
+A `Subscription.Root` with `entityId` is **purchase-only**: it starts new
+checkouts for the named entity, and that's all. Plan changes, cancellation,
+resume and unit updates act on the caller's default entity, so it offers none
+of them and shows no scheduled-change banner. Billing widgets nested inside it
+aren't supported: `Product.Root`, `BillingEmail`, `Credits.Root`,
+`BillingPortal`, `BillingHistory`, `PaymentRecoveryButton` and
+`ScheduledChangeBanner` render nothing there and make no call, and log one
+console warning each. Its own parts (the cards, the choice, `Subscription.Item`
+and its slots) keep working. Under a root without `entityId`, the nested
+widgets work as before.
+
+When `entityId` changes while an action is under way, nothing reaches another
+entity than the one the action started for:
+
+- an open dialog closes, so there is nothing left to confirm;
+- a plan switch or app-plan activation whose `onBeforePlanChange` or
+  `onBeforePlanActivation` resolves after the change stops without a message,
+  because the root no longer allows it;
+- any other billing call of the root, for example a checkout whose
+  `onBeforeCheckout` awaited a sign-in, is refused when it would be sent, and
+  the root shows "The billing entity changed, so nothing was sent". A Svelte
+  `ScheduledChangeBanner` inside a default root logs the same refusal to the
+  console instead, as it does with its other failures.
+  `checkoutCreateArgs` stays without `entityId`, so a custom wrapper declared with
+  it alone rejects a call that names an entity, and spreading its arguments into
+  `creem.checkouts.create` never takes the entity from the browser.
 
 A custom `uiModel` or `checkouts.create` that serves
 `<Subscription.Root entityId>` declares the entity itself: `args: uiModelArgs` for the model and

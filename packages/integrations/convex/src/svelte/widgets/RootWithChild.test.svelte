@@ -4,6 +4,9 @@
   import SubscriptionRoot from "./SubscriptionRoot.svelte";
   import ProductRoot from "./ProductRoot.svelte";
   import ProductItem from "./Product.svelte";
+  import BillingEmail from "./BillingEmail.svelte";
+  import Credits from "./Credits.svelte";
+  import BillingPortal from "./BillingPortal.svelte";
   import ScheduledChangeBanner from "../primitives/ScheduledChangeBanner.svelte";
 
   let {
@@ -13,7 +16,7 @@
     expose,
   }: {
     rootProps: Record<string, unknown>;
-    child: "banner" | "product";
+    child: "banner" | "product" | "billingEmail" | "credits" | "portal";
     onBeforeCheckout?: () => Promise<boolean>;
     expose: (setProps: (next: Record<string, unknown>) => void) => void;
   } = $props();
@@ -28,9 +31,15 @@
       cancelAtPeriodEnd
       currentPeriodEnd="2026-12-28T00:00:00.000Z"
     />
-  {:else}
+  {:else if child === "product"}
     <ProductRoot {onBeforeCheckout}>
       <ProductItem productId="prod_business_m" type="one-time" />
     </ProductRoot>
+  {:else if child === "billingEmail"}
+    <BillingEmail />
+  {:else if child === "credits"}
+    <Credits />
+  {:else}
+    <BillingPortal />
   {/if}
 </SubscriptionRoot>

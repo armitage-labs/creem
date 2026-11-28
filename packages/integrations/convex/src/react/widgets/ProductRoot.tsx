@@ -7,6 +7,7 @@ import {
   useContext,
   type PropsWithChildren,
 } from "react";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useQuery, useConvex } from "convex/react";
 
 import { CheckoutButton } from "../primitives/CheckoutButton.js";
@@ -55,7 +56,7 @@ const getPreferredTheme = (): "light" | "dark" => {
     : "light";
 };
 
-export const ProductRoot = ({
+const ProductRootContent = ({
   permissions,
   transition = [],
   className,
@@ -221,6 +222,9 @@ export const ProductRoot = ({
     // `Product.Root` bills the default entity only: an intent saved for a
     // named one is left for the `Subscription.Root` that bills it.
     if (!pending || !isCheckoutIntentFor(pending, undefined)) return;
+    // Checked before the intent is claimed, so one this root may not send
+    // stays for a root that can.
+    if (billingGate && !billingGate.allowsDefaultEntity()) return;
     pendingCheckoutHandled.current = true;
     pendingCheckout.clear();
     if (
@@ -471,3 +475,8 @@ export const ProductRoot = ({
     </ProductGroupContext.Provider>
   );
 };
+
+export const ProductRoot = hiddenInPurchaseOnlyRoot(
+  "Product.Root",
+  ProductRootContent,
+);

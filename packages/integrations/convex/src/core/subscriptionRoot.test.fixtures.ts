@@ -68,6 +68,12 @@ export const billingApi = {
     cancelScheduledUpdate: "subscriptionsCancelScheduledUpdate",
   },
   plans: { activate: "plansActivate" },
+  customers: {
+    portalUrl: "customersPortalUrl",
+    billingEmail: "customersBillingEmail",
+    updateBillingEmail: "customersUpdateBillingEmail",
+  },
+  credits: { getBalance: "creditsGetBalance" },
 } as unknown as ConnectedBillingApi;
 
 const activeSubscription = (

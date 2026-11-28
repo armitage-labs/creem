@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useConvex } from "convex/react";
 import {
   requireCreemConvexApi,
@@ -20,7 +21,7 @@ import {
 import { resolveBillingI18n } from "../../core/i18n.js";
 import { getConvexErrorMessage } from "../../core/convexError.js";
 
-export const CreditsRoot = ({
+const CreditsRootContent = ({
   unitLabel = "credits",
   className,
   class: classProp,
@@ -118,3 +119,8 @@ export const CreditsRoot = ({
     </CreditsContext.Provider>
   );
 };
+
+export const CreditsRoot = hiddenInPurchaseOnlyRoot(
+  "Credits.Root",
+  CreditsRootContent,
+);

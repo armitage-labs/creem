@@ -1,16 +1,26 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import {
+  createElement,
+  useContext,
+  useEffect,
+  useInsertionEffect,
+  useState,
+  type ComponentType,
+} from "react";
 import { createBillingGate, type BillingGate } from "../core/billingGate.js";
+import { SubscriptionContext } from "./widgets/subscriptionContext.js";
 
 /**
- * `useLayoutEffect` in the browser, so a value is current from the commit on,
- * and `useEffect` on the server, where React 18 warns on layout effects.
+ * `useInsertionEffect` in the browser, so a value is current before any
+ * descendant's layout effect of the same commit runs, and `useEffect` on the
+ * server, where React 18 warns on layout effects.
  */
-export const useIsomorphicLayoutEffect =
-  typeof window === "undefined" ? useEffect : useLayoutEffect;
+export const useIsomorphicInsertionEffect =
+  typeof window === "undefined" ? useEffect : useInsertionEffect;
 
 /**
- * A root's billing gate. It reads the entity the root bills as of the latest
- * commit, so a call sent after an awaited guard sees the current scope.
+ * A root's billing gate. It reads the entity the root bills as of the commit
+ * in progress, so a call sent after an awaited guard, or from a descendant's
+ * layout effect, sees the current scope.
  */
 export const useBillingGate = (entityId: string | undefined): BillingGate => {
   const [scope] = useState(() => {
@@ -22,8 +32,35 @@ export const useBillingGate = (entityId: string | undefined): BillingGate => {
       },
     };
   });
-  useIsomorphicLayoutEffect(() => {
+  useIsomorphicInsertionEffect(() => {
     scope.setEntityId(entityId);
   }, [scope, entityId]);
   return scope.gate;
+};
+
+const warned = new Set<string>();
+
+/**
+ * Billing widgets that read or change the default entity's billing render
+ * nothing inside a `Subscription.Root` that names an entity: that root is
+ * purchase-only, and they would act on another entity than the one it bills.
+ * The wrapped widget isn't mounted there, so it makes no call at all.
+ */
+export const hiddenInPurchaseOnlyRoot = <P extends object>(
+  name: string,
+  Component: ComponentType<P>,
+) => {
+  const Widget = (props: P) => {
+    const purchaseOnly = useContext(SubscriptionContext)?.purchaseOnly === true;
+    useEffect(() => {
+      if (!purchaseOnly || warned.has(name)) return;
+      warned.add(name);
+      console.warn(
+        `[creem] <${name}> renders nothing inside a <Subscription.Root entityId>, which only starts checkouts for that entity.`,
+      );
+    }, [purchaseOnly]);
+    return purchaseOnly ? null : createElement(Component, props);
+  };
+  Widget.displayName = name;
+  return Widget;
 };

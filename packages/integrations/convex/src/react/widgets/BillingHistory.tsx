@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useConvex } from "convex/react";
 import {
   Pagination,
@@ -50,7 +51,7 @@ const paginationItemClassName = (isCurrentPage: boolean) =>
  * Renders transaction rows only; invoice and receipt documents are not included.
  * Requires `transactions.search` in the connected API.
  */
-export const BillingHistory = ({
+const BillingHistoryContent = ({
   pageSize = 10,
   productId,
   orderId,
@@ -283,3 +284,8 @@ export const BillingHistory = ({
     </section>
   );
 };
+
+export const BillingHistory = hiddenInPurchaseOnlyRoot(
+  "BillingHistory",
+  BillingHistoryContent,
+);

@@ -13,7 +13,10 @@ import { Portal } from "@ark-ui/react/portal";
 import { PricingSection } from "../primitives/PricingSection.js";
 import { PlanChoice } from "../primitives/PlanChoice.js";
 import { choiceCycles } from "../../core/planChoice.js";
-import { useBillingGate, useIsomorphicLayoutEffect } from "../billingGate.js";
+import {
+  useBillingGate,
+  useIsomorphicInsertionEffect,
+} from "../billingGate.js";
 import { SegmentGroup } from "../primitives/SegmentGroup.js";
 import { IntervalSelector } from "../primitives/IntervalSelector.js";
 import { ScheduledChangeBanner } from "../primitives/ScheduledChangeBanner.js";
@@ -392,7 +395,7 @@ export const SubscriptionRoot = ({
   // The switch permission from each commit on, for a handler that awaited a
   // guard: what it captured when clicked may be stale.
   const canChangeRef = useRef(canChange);
-  useIsomorphicLayoutEffect(() => {
+  useIsomorphicInsertionEffect(() => {
     canChangeRef.current = canChange;
   });
   // Every billing mutation and checkout of this root, and of a `Product.Root`
@@ -1280,6 +1283,7 @@ export const SubscriptionRoot = ({
   const contextValue = useMemo(
     () => ({
       billingGate,
+      purchaseOnly: namesEntity,
       registerPlan,
       getPlan: (planId: string) =>
         plans.find((candidate) => candidate.planId === planId),
@@ -1331,6 +1335,7 @@ export const SubscriptionRoot = ({
     }),
     [
       billingGate,
+      namesEntity,
       registerPlan,
       plans,
       visiblePlans,

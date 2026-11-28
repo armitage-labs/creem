@@ -22,6 +22,11 @@ export type SubscriptionContextValue = {
    * root (`Product.Root`) sends it through this.
    */
   billingGate: BillingGate;
+  /**
+   * The root names an entity, so it only starts checkouts for it: billing
+   * widgets for the default entity render nothing inside it.
+   */
+  purchaseOnly: boolean;
   registerPlan: (plan: SubscriptionPlanRegistration) => () => void;
   getPlan: (planId: string) => UIPlanEntry | undefined;
   isPlanVisible: (planId: string) => boolean;

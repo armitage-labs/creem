@@ -545,7 +545,7 @@ describe("<Subscription.Root> billing gate (Svelte)", () => {
   );
 
   const showWithChild = (
-    child: "banner" | "product",
+    child: "banner" | "product" | "billingEmail" | "credits" | "portal",
     rootProps: Record<string, unknown>,
     onBeforeCheckout?: () => Promise<boolean>,
   ) => {
@@ -565,6 +565,67 @@ describe("<Subscription.Root> billing gate (Svelte)", () => {
     });
     flushSync();
   };
+
+  // Each widget reads or changes the default entity's billing; `shows` is
+  // text it renders, and `calls` the action it sends on mount, if any.
+  const widgets: {
+    name: string;
+    child: "banner" | "product" | "billingEmail" | "credits" | "portal";
+    shows: string;
+    calls?: string;
+  }[] = [
+    { name: "Product.Root", child: "product", shows: "Business" },
+    {
+      name: "BillingEmail.Root",
+      child: "billingEmail",
+      shows: "Billing email",
+      calls: "customersBillingEmail",
+    },
+    {
+      name: "Credits.Root",
+      child: "credits",
+      shows: "Credit Balance",
+      calls: "creditsGetBalance",
+    },
+    { name: "BillingPortal", child: "portal", shows: "Manage billing" },
+    {
+      name: "a composed ScheduledChangeBanner",
+      child: "banner",
+      shows: "Cancellation scheduled",
+    },
+  ];
+
+  it.each(widgets)(
+    "renders no $name and makes no call in a named root",
+    async ({ child, shows }) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      convex.action.mockReturnValue(new Promise(() => {}));
+      convex.state.model = billingModel({ subscribed: false });
+      showWithChild(child, { entityId: "org_2" });
+      await settle();
+      expect(target.textContent).not.toContain(shows);
+      // The root's own model query is the only query, for the named entity.
+      for (const args of convex.state.queryArgs) {
+        expect(args).toEqual({ entityId: "org_2" });
+      }
+      expect(convex.action).not.toHaveBeenCalled();
+      expect(convex.mutation).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(widgets)(
+    "renders $name as before in a default root",
+    async ({ child, shows, calls }) => {
+      convex.action.mockReturnValue(new Promise(() => {}));
+      convex.state.model = billingModel({ subscribed: false });
+      showWithChild(child, {});
+      await settle();
+      expect(target.textContent).toContain(shows);
+      if (calls) {
+        expect(convex.action).toHaveBeenCalledWith(calls, expect.anything());
+      }
+    },
+  );
 
   it("lets a banner composed in a default root resume through its gate", async () => {
     convex.state.model = billingModel();
