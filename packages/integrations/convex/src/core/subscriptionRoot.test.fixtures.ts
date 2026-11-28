@@ -25,6 +25,15 @@ export const billingCatalog = defineBillingCatalog({
       pricingModel: "unit",
       creemProductIds: { "every-month": "prod_business_m" },
     },
+    {
+      planId: "pro",
+      category: "paid",
+      billingType: "recurring",
+      creemProductIds: {
+        "every-month": "prod_pro_m",
+        "every-year": "prod_pro_y",
+      },
+    },
     { planId: "free", category: "free", billingType: "custom" },
     // App-owned, activated with `plans.activate` rather than a checkout.
     { planId: "no-card-trial", category: "trial", billingType: "custom" },
@@ -125,6 +134,8 @@ export const billingModel = ({
     product("prod_team_m", "Team", 1000),
     product("prod_business_m", "Business", 2000),
     product("prod_annual_y", "Annual", 9000),
+    product("prod_pro_m", "Pro", 3000),
+    product("prod_pro_y", "Pro yearly", 30000),
     product("prod_trial_m", "Trial", 500),
   ],
   ownedProductIds: [],

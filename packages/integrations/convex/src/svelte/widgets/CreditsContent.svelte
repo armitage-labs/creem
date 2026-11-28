@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { expectedEntityArg } from "../../core/billingGate.js";
+  import {
+    ENTITY_CHANGED_ERROR_CODE,
+    expectedEntityArg,
+  } from "../../core/billingGate.js";
   import { getContext, setContext, type Snippet } from "svelte";
   import { useConvexClient } from "convex-svelte";
   import CreditsAmount from "./CreditsAmount.svelte";
@@ -15,7 +18,10 @@
     type CreemConvexContextValue,
   } from "../creemConvexContext.js";
   import { resolveBillingI18n } from "../../core/i18n.js";
-  import { getConvexErrorMessage } from "../../core/convexError.js";
+  import {
+    getConvexErrorCode,
+    getConvexErrorMessage,
+  } from "../../core/convexError.js";
 
   interface Props {
     /** Unit label displayed next to the balance, such as `credits` or `tokens`. */
@@ -74,6 +80,12 @@
       balance = balanceResult.balance ?? "0";
       balanceEntityId = balanceResult.entityId;
     } catch (cause: unknown) {
+      // The balance shown is another entity's now: drop it, so the next
+      // refresh loads the current entity's instead of retrying the old one.
+      if (getConvexErrorCode(cause) === ENTITY_CHANGED_ERROR_CODE) {
+        balance = null;
+        balanceEntityId = undefined;
+      }
       error = getConvexErrorMessage(cause, i18n.labels.credits.loadFailed);
     } finally {
       loading = false;

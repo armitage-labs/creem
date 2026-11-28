@@ -150,17 +150,19 @@ const ProductRootContent = ({
   );
 
   const startCheckout = useCallback(
-    async (checkoutProductId: string) => {
+    async (checkoutProductId: string, savedExpectedEntityId?: string) => {
       // Inside a `Subscription.Root`, its gate sends the checkout, which bills
       // the default entity, only while that root bills the default entity.
       const startedFor = billingGate?.entityId();
-      // The entity this root shows, so the server refuses another one.
-      const expectedEntityId = displayedEntityId;
+      // The entity this root shows, so the server refuses another one; a
+      // resumed intent keeps the entity shown when it was saved.
+      const expectedEntityId = savedExpectedEntityId ?? displayedEntityId;
       if (resolvedOnBeforeCheckout) {
         let proceed: boolean;
         try {
           proceed = await resolvedOnBeforeCheckout({
             productId: checkoutProductId,
+            ...expectedEntityArg(expectedEntityId),
           });
         } catch (guardError) {
           setError(
@@ -246,7 +248,7 @@ const ProductRootContent = ({
     // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
     // cancel the resume, and the ref guard above already prevents a duplicate.
     setTimeout(() => {
-      void startCheckout(pending.productId);
+      void startCheckout(pending.productId, pending.expectedEntityId);
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model?.user]);

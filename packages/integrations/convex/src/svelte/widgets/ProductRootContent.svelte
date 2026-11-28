@@ -157,7 +157,7 @@
       ) {
         return;
       }
-      startCheckout(pending.productId);
+      startCheckout(pending.productId, pending.expectedEntityId);
     });
   });
 
@@ -204,12 +204,16 @@
       : "light";
   };
 
-  const startCheckout = async (checkoutProductId: string) => {
+  const startCheckout = async (
+    checkoutProductId: string,
+    savedExpectedEntityId?: string,
+  ) => {
     // Inside a `Subscription.Root`, its gate sends the checkout, which bills
     // the default entity, only while that root bills the default entity.
     const startedFor = rootGate?.gate.entityId();
-    // The entity this root shows, so the server refuses another one.
-    const expectedEntityId = model?.snapshot?.entityId;
+    // The entity this root shows, so the server refuses another one; a
+    // resumed intent keeps the entity shown when it was saved.
+    const expectedEntityId = savedExpectedEntityId ?? model?.snapshot?.entityId;
     const sendCheckout = (request: () => Promise<{ url: string }>) =>
       rootGate
         ? rootGate.gate.send({ startedFor, bills: undefined }, request)
@@ -219,6 +223,7 @@
       try {
         proceed = await resolvedOnBeforeCheckout({
           productId: checkoutProductId,
+          ...expectedEntityArg(expectedEntityId),
         });
       } catch (guardError) {
         error = getConvexErrorMessage(

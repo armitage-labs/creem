@@ -6,7 +6,10 @@ import {
   type ReactNode,
 } from "react";
 import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
-import { expectedEntityArg } from "../../core/billingGate.js";
+import {
+  ENTITY_CHANGED_ERROR_CODE,
+  expectedEntityArg,
+} from "../../core/billingGate.js";
 import { useConvex } from "convex/react";
 import {
   requireCreemConvexApi,
@@ -20,7 +23,10 @@ import {
   CreditsTitle,
 } from "./CreditsSlots.js";
 import { resolveBillingI18n } from "../../core/i18n.js";
-import { getConvexErrorMessage } from "../../core/convexError.js";
+import {
+  getConvexErrorCode,
+  getConvexErrorMessage,
+} from "../../core/convexError.js";
 
 const CreditsRootContent = ({
   unitLabel = "credits",
@@ -75,6 +81,12 @@ const CreditsRootContent = ({
         setBalanceEntityId(result?.entityId);
       } catch (cause) {
         if (!isCurrent()) return;
+        // The balance shown is another entity's now: drop it, so the next
+        // refresh loads the current entity's instead of retrying the old one.
+        if (getConvexErrorCode(cause) === ENTITY_CHANGED_ERROR_CODE) {
+          setBalance(null);
+          setBalanceEntityId(undefined);
+        }
         setError(getConvexErrorMessage(cause, i18n.labels.credits.loadFailed));
       } finally {
         if (isCurrent()) setLoading(false);

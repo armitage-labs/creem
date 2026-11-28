@@ -150,8 +150,12 @@ catalog-only model and `checkouts.create` throws `Not authenticated`. See
 `.cancelScheduledUpdate`, `plans.activate` and `credits.getBalance` (which
 creates the entity's default credits account when it has none) take an
 optional `expectedEntityId`: the entity the widget showed when the person
-acted. The connected widgets always send it, from the model they display,
-captured when the action starts.
+acted. The connected widgets send it whenever they show an entity, from the
+model they display, captured when the action starts. They don't when they show
+none yet: on `Credits.Root`'s first load, and on a checkout started before the
+billing model loaded (signed out). A checkout intent saved for sign-in carries
+it, so it resumes for the entity shown when it was saved; one saved before any
+entity was shown takes the first signed-in model's.
 
 What it guarantees: when the entity the call bills (the resolver's answer, or
 the named `entityId`) isn't `expectedEntityId`, the call is refused with a
@@ -169,7 +173,14 @@ The check lives in the namespace methods too (`creem.checkouts.create`,
 `subscriptionResumeArgs`, `subscriptionPauseArgs`, `appPlanActivateArgs`,
 `creditsGetBalanceArgs`) accept it. A custom wrapper built on them that spreads
 its args into the namespace method gets the same check. One that declares its
-own args has to accept `expectedEntityId`, or it rejects the widgets' calls.
+own args has to accept `expectedEntityId` (spread `expectedEntityArgs`), or it
+rejects the widgets' calls: update such wrappers in your backend together with
+this version. A custom `credits.getBalance` also has to return the resolved
+`entityId` with the balance, as the generated one does, because
+`Credits.Root` sends it back on a refresh. Without it, refreshes go unchecked.
+
+When `Credits.Root` gets `entity-changed`, it drops the balance it showed, so
+the next refresh loads the current entity's.
 
 Every generated function declares a real Convex `returns` validator, so Convex
 clients infer the concrete result type instead of `any`. The matching

@@ -14,7 +14,7 @@ import { Portal } from "@ark-ui/react/portal";
 
 import { PricingSection } from "../primitives/PricingSection.js";
 import { PlanChoice } from "../primitives/PlanChoice.js";
-import { choiceCycles } from "../../core/planChoice.js";
+import { choiceCycles, choiceSells } from "../../core/planChoice.js";
 import { expectedEntityArg } from "../../core/billingGate.js";
 import {
   useBillingGate,
@@ -645,12 +645,18 @@ const SubscriptionRootContent = ({
   );
 
   const startCheckout = useCallback(
-    async (productId: string, checkoutUnits?: number) => {
+    async (
+      productId: string,
+      checkoutUnits?: number,
+      savedExpectedEntityId?: string,
+    ) => {
       if (actionInFlightRef.current) return;
       // The entity is fixed when the person chooses, so a guard that awaits
-      // (sign-in, terms) can't move the checkout to another one.
+      // (sign-in, terms) can't move the checkout to another one. A resumed
+      // intent keeps the entity shown when it was saved.
       const checkoutEntityId = entityId;
-      const checkoutExpectedEntityId = displayedEntityId;
+      const checkoutExpectedEntityId =
+        savedExpectedEntityId ?? displayedEntityId;
       if (resolvedOnBeforeCheckout) {
         let proceed: boolean;
         try {
@@ -660,6 +666,7 @@ const SubscriptionRootContent = ({
             ...(checkoutEntityId !== undefined
               ? { entityId: checkoutEntityId }
               : {}),
+            ...expectedEntityArg(checkoutExpectedEntityId),
           });
         } catch (error) {
           setActionError(
@@ -742,13 +749,11 @@ const SubscriptionRootContent = ({
     pendingCheckout.clear();
     const active = model.activeSubscriptions ?? [];
     // With the cards, a subscriber's checkout would be a plan switch, so the
-    // intent is dropped; the choice only buys, so it resumes unless that
-    // product is already subscribed.
+    // intent is dropped; the choice only buys, so it resumes when the choice
+    // would sell that product now (no active subscription to its tier).
     if (
       showsChoice
-        ? active.some(
-            (subscription) => subscription.productId === pending.productId,
-          )
+        ? !choiceSells(visiblePlans, pending.productId, subscribedProductIds)
         : active.length > 0
     ) {
       return;
@@ -757,7 +762,11 @@ const SubscriptionRootContent = ({
     // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
     // cancel the resume, and the ref guard above already prevents a duplicate.
     setTimeout(() => {
-      void startCheckout(pending.productId, pending.units);
+      void startCheckout(
+        pending.productId,
+        pending.units,
+        pending.expectedEntityId,
+      );
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model?.user]);

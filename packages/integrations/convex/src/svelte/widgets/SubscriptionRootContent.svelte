@@ -6,7 +6,7 @@
 
   import PricingSection from "../primitives/PricingSection.svelte";
   import PlanChoice from "../primitives/PlanChoice.svelte";
-  import { choiceCycles } from "../../core/planChoice.js";
+  import { choiceCycles, choiceSells } from "../../core/planChoice.js";
   import {
     createBillingGate,
     expectedEntityArg,
@@ -432,18 +432,17 @@
       pendingCheckout.clear();
       const active = model!.activeSubscriptions ?? [];
       // With the cards, a subscriber's checkout would be a plan switch, so the
-      // intent is dropped; the choice only buys, so it resumes unless that
-      // product is already subscribed.
+      // intent is dropped; the choice only buys, so it resumes when the
+      // choice would sell that product now (no active subscription to its
+      // tier).
       if (
         layout === "choice" && !children
-          ? active.some(
-              (subscription) => subscription.productId === pending.productId,
-            )
+          ? !choiceSells(visiblePlans, pending.productId, subscribedProductIds)
           : active.length > 0
       ) {
         return;
       }
-      startCheckout(pending.productId, pending.units);
+      startCheckout(pending.productId, pending.units, pending.expectedEntityId);
     });
   });
 
@@ -708,12 +707,17 @@
     onCycleChange?.(nextCycle);
   }
 
-  const startCheckout = async (productId: string, checkoutUnits?: number) => {
+  const startCheckout = async (
+    productId: string,
+    checkoutUnits?: number,
+    savedExpectedEntityId?: string,
+  ) => {
     if (actionInFlight) return;
     // The entity is fixed when the person chooses, so a guard that awaits
     // (sign-in, terms) can't move the checkout to another one.
     const checkoutEntityId = entityId;
-    const checkoutExpectedEntityId = displayedEntityId;
+    // A resumed intent keeps the entity shown when it was saved.
+    const checkoutExpectedEntityId = savedExpectedEntityId ?? displayedEntityId;
     if (resolvedOnBeforeCheckout) {
       let proceed: boolean;
       try {
@@ -723,6 +727,7 @@
           ...(checkoutEntityId !== undefined
             ? { entityId: checkoutEntityId }
             : {}),
+          ...expectedEntityArg(checkoutExpectedEntityId),
         });
       } catch (error) {
         actionError = getConvexErrorMessage(

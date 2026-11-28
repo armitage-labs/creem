@@ -10,6 +10,7 @@ import { Credits, Product, Subscription } from "./index.js";
 import { useSubscriptionItem } from "./subscriptionItemContext.js";
 import { pendingCheckout } from "../../core/pendingCheckout.js";
 import type { ConnectedBillingModel } from "./types.js";
+import { ConvexError } from "convex/values";
 import {
   billingApi,
   billingCatalog,
@@ -345,5 +346,81 @@ describe("the known items (React)", () => {
     expect(radios[0].checked).toBe(true);
     // The controlled cycle follows, not only the cycle the choice derives.
     expect(onCycleChange).toHaveBeenCalledWith("every-year");
+  });
+});
+
+describe("saved intents and credits after the entity changed (React)", () => {
+  it("resumes a saved checkout for the entity shown when it was saved", async () => {
+    pendingCheckout.save({
+      productId: "prod_business_m",
+      expectedEntityId: "user_A",
+    });
+    await render(
+      billingModel({ subscribed: false, entityId: "user_B" }),
+      <Subscription.Root catalog={billingCatalog} plans={["business"]} />,
+    );
+    // The server refuses it, since the resolver now bills `user_B`.
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ expectedEntityId: "user_A" }),
+    );
+  });
+
+  it("resumes a saved Product.Root checkout for the entity shown when it was saved", async () => {
+    pendingCheckout.save({
+      productId: "prod_business_m",
+      expectedEntityId: "user_A",
+    });
+    await render(
+      billingModel({ subscribed: false, entityId: "user_B" }),
+      <Product.Root>
+        <Product.Item productId="prod_business_m" type="one-time" />
+      </Product.Root>,
+    );
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ expectedEntityId: "user_A" }),
+    );
+  });
+
+  it("drops a saved choice checkout of a tier subscribed at another cycle", async () => {
+    pendingCheckout.save({ productId: "prod_pro_y" });
+    await render(
+      billingModel({ subscribed: false, alsoSubscribedTo: "prod_pro_m" }),
+      <Subscription.Root
+        catalog={billingCatalog}
+        plans={["pro", "business"]}
+        layout="choice"
+      />,
+    );
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
+  it("refreshes credits for the current entity after an entity-changed refusal", async () => {
+    convex.action.mockResolvedValueOnce({ balance: "5", entityId: "user_1" });
+    await render(
+      billingModel(),
+      <Credits.Root>
+        <Credits.Amount />
+        <Credits.Refresh />
+      </Credits.Root>,
+    );
+    const refresh = () =>
+      act(async () =>
+        [...container.querySelectorAll("button")]
+          .find((candidate) => !candidate.disabled)!
+          .click(),
+      );
+    convex.action.mockRejectedValueOnce(
+      new ConvexError({
+        code: "entity-changed",
+        message: "The billing entity changed, so nothing was sent",
+      }),
+    );
+    await refresh();
+    expect(container.textContent).not.toContain("5");
+    convex.action.mockResolvedValueOnce({ balance: "9", entityId: "user_2" });
+    await refresh();
+    expect(convex.action).toHaveBeenLastCalledWith("creditsGetBalance", {});
   });
 });

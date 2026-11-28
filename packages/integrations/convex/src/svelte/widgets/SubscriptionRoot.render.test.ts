@@ -210,6 +210,7 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
       productId: "prod_business_m",
       units: undefined,
       entityId: "org_2",
+      expectedEntityId: "user_1",
     });
 
     setEntityId("org_3");
@@ -860,5 +861,66 @@ describe("the known items (Svelte)", () => {
     expect(radios[0].checked).toBe(true);
     // The controlled cycle follows, not only the cycle the choice derives.
     expect(onCycleChange).toHaveBeenCalledWith("every-year");
+  });
+});
+
+describe("saved intents and credits after the entity changed (Svelte)", () => {
+  it("resumes a saved checkout for the entity shown when it was saved", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({
+      productId: "prod_business_m",
+      expectedEntityId: "user_A",
+    });
+    show(billingModel({ subscribed: false, entityId: "user_B" }), {
+      plans: ["business"],
+    });
+    await settle();
+    // The server refuses it, since the resolver now bills `user_B`.
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ expectedEntityId: "user_A" }),
+    );
+  });
+
+  it("drops a saved choice checkout of a tier subscribed at another cycle", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_pro_y" });
+    show(billingModel({ subscribed: false, alsoSubscribedTo: "prod_pro_m" }), {
+      plans: ["pro", "business"],
+      layout: "choice",
+    });
+    await settle();
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
+  it("refreshes credits for the current entity after an entity-changed refusal", async () => {
+    convex.action.mockResolvedValueOnce({ balance: "5", entityId: "user_1" });
+    convex.state.model = billingModel();
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(KnownItems, {
+      target,
+      props: { catalog: billingCatalog, mode: "creditsAcrossNamed" },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+    await settle();
+    const refresh = async () => {
+      [...target.querySelectorAll("button")]
+        .find((candidate) => !candidate.disabled)!
+        .click();
+      await settle();
+    };
+    convex.action.mockRejectedValueOnce(
+      new ConvexError({
+        code: "entity-changed",
+        message: "The billing entity changed, so nothing was sent",
+      }),
+    );
+    await refresh();
+    convex.action.mockResolvedValueOnce({ balance: "9", entityId: "user_2" });
+    await refresh();
+    expect(convex.action).toHaveBeenLastCalledWith("creditsGetBalance", {});
   });
 });

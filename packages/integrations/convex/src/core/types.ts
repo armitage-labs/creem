@@ -319,6 +319,13 @@ export type CheckoutIntent = {
    * with the same `entityId`; one without it belongs to the default entity.
    */
   entityId?: string;
+  /**
+   * The entity the widget showed when the person chose, so a saved intent
+   * resumes for that entity and the server refuses it for any other. Absent
+   * when the widget showed none yet (signed out): the first signed-in model
+   * then sets it.
+   */
+  expectedEntityId?: string;
 };
 
 /** Prorate and charge the price difference immediately. Creem paid subscription updates only. */

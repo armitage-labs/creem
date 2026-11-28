@@ -39,6 +39,24 @@ const isSubscribed = (
   );
 
 /**
+ * Whether the plan choice would sell this product now: it belongs to a plan
+ * the choice offers, and no active subscription is to that plan at any cycle.
+ * A saved checkout resumes in the choice layout only then.
+ */
+export const choiceSells = (
+  plans: readonly UIPlanEntry[],
+  productId: string,
+  subscribedProductIds: readonly string[],
+): boolean =>
+  plans
+    .filter(hasCheckout)
+    .some(
+      (plan) =>
+        Object.values(plan.creemProductIds ?? {}).includes(productId) &&
+        !isSubscribed(plan, subscribedProductIds),
+    );
+
+/**
  * The cycles the plan choice can sell: every cycle, `"custom"` included, that
  * a plan without an active subscription maps to a Creem product. The choice
  * layout's interval selector and default cycle come from these, so it never

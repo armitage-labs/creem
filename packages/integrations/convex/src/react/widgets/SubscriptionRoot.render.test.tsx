@@ -184,6 +184,7 @@ describe("<Subscription.Root> when entityId changes (React)", () => {
       productId: "prod_business_m",
       units: undefined,
       entityId: "org_2",
+      expectedEntityId: "user_1",
     });
 
     await show(billingModel(), {

@@ -10,7 +10,12 @@ import {
 } from "../src/client/index.js";
 import { ConvexError, v } from "convex/values";
 import { components } from "./_generated/api.js";
-import { action, internalQuery, mutation } from "./_generated/server.js";
+import {
+  action,
+  internalMutation,
+  internalQuery,
+  mutation,
+} from "./_generated/server.js";
 import { makeFunctionReference } from "convex/server";
 
 // A resolver gets only `runQuery`, so it reads the identity through a query.
@@ -97,4 +102,56 @@ export const customCheckout = action({
   args: checkoutCreateArgs,
   returns: v.object({ url: v.string() }),
   handler: async () => ({ url: "https://creem.io/custom" }),
+});
+
+// `org_9` with a customer and an active subscription, so a call that got past
+// the check would reach Creem, write state or schedule work.
+export const seedOrg9 = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    await ctx.runMutation(components.creem.lib.insertCustomer, {
+      id: "cust_9",
+      entityId: "org_9",
+    });
+    await ctx.runMutation(components.creem.lib.createSubscription, {
+      subscription: {
+        id: "sub_9",
+        customerId: "cust_9",
+        productId: "prod_1",
+        checkoutId: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        modifiedAt: "2026-01-01T00:00:00.000Z",
+        amount: 1000,
+        currency: "usd",
+        recurringInterval: "every-month",
+        status: "active",
+        currentPeriodStart: "2026-01-01T00:00:00.000Z",
+        currentPeriodEnd: "2099-02-01T00:00:00.000Z",
+        cancelAtPeriodEnd: false,
+        startedAt: "2026-01-01T00:00:00.000Z",
+        endedAt: null,
+        metadata: { convexBillingEntityId: "org_9" },
+      },
+    });
+    return null;
+  },
+});
+
+// What a call that got through would have changed for `org_9`.
+export const org9State = internalQuery({
+  args: {},
+  returns: v.any(),
+  handler: async (ctx) => {
+    const snapshot = await creem.getBillingSnapshot(ctx, { entityId: "org_9" });
+    return {
+      subscriptions: snapshot.subscriptions.map((subscription) => ({
+        status: subscription.status,
+        cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+      })),
+      appPlanAssignments: snapshot.appPlanAssignments.length,
+      scheduled: (await ctx.db.system.query("_scheduled_functions").collect())
+        .length,
+    };
+  },
 });

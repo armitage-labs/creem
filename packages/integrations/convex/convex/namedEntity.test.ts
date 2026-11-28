@@ -112,6 +112,35 @@ const actionRef = (name: string) =>
 // The resolver's default moved to `org_9` after the widget showed `user_1`.
 const ENTITY_CHANGED = "The billing entity changed, so nothing was sent";
 
+const queryRef = (name: string) =>
+  makeFunctionReference<"query">(`namedEntity.fixture:${name}`);
+
+// `org_9` is seeded so that a call that got past the check would reach Creem
+// (checkout, credits), write state (activation) or schedule work (the
+// subscription commands).
+const seeded = async () => {
+  const t = caller();
+  await t.mutation(
+    makeFunctionReference<"mutation">("namedEntity.fixture:seedOrg9"),
+    {},
+  );
+  moveDefaultEntity("org_9");
+  const sdk = {
+    checkout: vi.spyOn(creem.sdk.checkouts, "create").mockResolvedValue({
+      id: "ch_1",
+      checkoutUrl: "https://creem.io/c",
+    } as never),
+    listAccounts: vi
+      .spyOn(creem.sdk.customerCredits, "listAccounts")
+      .mockResolvedValue({ items: [] } as never),
+    createAccount: vi
+      .spyOn(creem.sdk.customerCredits, "createAccount")
+      .mockResolvedValue({ id: "acc_1" } as never),
+  };
+  const before = await t.query(queryRef("org9State"), {});
+  return { t, sdk, before };
+};
+
 describe("expectedEntityId on the generated functions", () => {
   it.each([
     { name: "checkoutsCreate", kind: "action", args: { productId: "prod_1" } },
@@ -127,19 +156,41 @@ describe("expectedEntityId on the generated functions", () => {
     { name: "plansActivate", kind: "mutation", args: { planId: "free" } },
     { name: "creditsGetBalance", kind: "action", args: {} },
   ])(
-    "$name refuses a call when the resolver's entity isn't the one shown",
+    "$name refuses a call for another entity than the one shown, before any effect",
     async ({ name, kind, args }) => {
       vi.spyOn(console, "error").mockImplementation(() => {});
-      moveDefaultEntity("org_9");
-      const t = caller();
+      const { t, sdk, before } = await seeded();
       const call = { ...args, expectedEntityId: "user_1" };
       await expect(
         kind === "action"
           ? t.action(actionRef(name), call)
           : t.mutation(mutationRef(name), call),
-      ).rejects.toThrow(ENTITY_CHANGED);
+      ).rejects.toMatchObject({
+        data: { code: "entity-changed", message: ENTITY_CHANGED },
+      });
+      expect(sdk.checkout).not.toHaveBeenCalled();
+      expect(sdk.listAccounts).not.toHaveBeenCalled();
+      expect(sdk.createAccount).not.toHaveBeenCalled();
+      expect(await t.query(queryRef("org9State"), {})).toEqual(before);
     },
   );
+
+  it("lets the same calls reach their effects for the entity shown", async () => {
+    const { t, sdk, before } = await seeded();
+    await t.action(actionRef("checkoutsCreate"), {
+      productId: "prod_1",
+      expectedEntityId: "org_9",
+    });
+    expect(sdk.checkout).toHaveBeenCalled();
+    await t
+      .action(actionRef("creditsGetBalance"), { expectedEntityId: "org_9" })
+      .catch(() => {});
+    expect(sdk.listAccounts).toHaveBeenCalled();
+    await t.mutation(mutationRef("subscriptionsCancel"), {
+      expectedEntityId: "org_9",
+    });
+    expect(await t.query(queryRef("org9State"), {})).not.toEqual(before);
+  });
 
   it("passes the shown entity on to the namespace checkout", async () => {
     const create = vi.fn().mockResolvedValue({ url: "https://creem.io/x" });
