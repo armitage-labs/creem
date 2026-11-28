@@ -47,6 +47,8 @@ so your custom functions stay drop-in compatible:
 | Export                            | Used by                                          |
 | --------------------------------- | ------------------------------------------------ |
 | `checkoutCreateArgs`              | `<Subscription.Root>`, `<Product.Root>`          |
+| `uiModelArgs`                     | Every connected widget (`uiModel`)               |
+| `entityRequestArgs`               | `<Subscription.Root entityId>` (checkout)        |
 | `subscriptionUpdateArgs`          | `<Subscription.Root>` (plan switch, unit update) |
 | `subscriptionCancelArgs`          | `<Subscription.Root>` (cancel button)            |
 | `subscriptionResumeArgs`          | `<Subscription.Root>` (resume button)            |
@@ -200,6 +202,14 @@ plan changes, cancellation and unit updates act on the caller's default
 entity, so they are switched off. `checkoutCreateArgs` stays without
 `entityId`, so a custom wrapper that spreads its arguments into
 `creem.checkouts.create` never takes the entity from the browser.
+
+A custom `uiModel` or `checkouts.create` that serves
+`<Subscription.Root entityId>` declares the entity itself: `args: uiModelArgs` for the model and
+`args: { ...checkoutCreateArgs, ...entityRequestArgs }` for the checkout. Take
+`entityId` out of the arguments, authorize it, and pass the entity you
+authorized to `creem.getBillingModel` or `creem.checkouts.create`. A wrapper
+with `args: {}` or `args: checkoutCreateArgs` rejects the calls of a root that
+names an entity.
 
 ## Webhook event middleware
 
