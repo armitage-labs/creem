@@ -134,11 +134,16 @@
     resolvedCancelAtPeriodEnd || hasScheduledUpdate,
   );
   const resolvedIsLoading = $derived(isLoading || defaultActionLoading);
+  // The handlers are derived only in connected use, for `subscriptionId`. A
+  // banner without it (as `Subscription.Root` renders one) shows only the
+  // handlers it was given, so a root that switched resume off keeps it off.
   const defaultResume = $derived(
-    !onResume && resumeRef && canResume ? resumeSubscription : undefined,
+    !onResume && subscriptionId && resumeRef && canResume
+      ? resumeSubscription
+      : undefined,
   );
   const defaultUndoUpdate = $derived(
-    !onUndoUpdate && cancelScheduledUpdateRef && canResume
+    !onUndoUpdate && subscriptionId && cancelScheduledUpdateRef && canResume
       ? cancelScheduledUpdate
       : undefined,
   );

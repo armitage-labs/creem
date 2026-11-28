@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { choosablePlans, initialChoice } from "./planChoice.js";
+import {
+  checkoutPayload,
+  choosablePlans,
+  initialChoice,
+} from "./planChoice.js";
 import type { UIPlanEntry } from "./types.js";
 
 const plan = (planId: string, extra: Partial<UIPlanEntry> = {}): UIPlanEntry =>
@@ -63,5 +67,22 @@ describe("initialChoice", () => {
         choosablePlans([plan("basic")], "every-month", "basic_monthly"),
       ),
     ).toBeNull();
+  });
+});
+
+describe("checkoutPayload", () => {
+  it("adds the units for a unit-based plan only", () => {
+    const seats = plan("seats", { pricingModel: "unit" });
+    const basic = plan("basic");
+    expect(checkoutPayload(seats, "seats_monthly", 4)).toEqual({
+      plan: seats,
+      productId: "seats_monthly",
+      units: 4,
+    });
+    expect(checkoutPayload(basic, "basic_monthly", 4)).toEqual({
+      plan: basic,
+      productId: "basic_monthly",
+    });
+    expect(checkoutPayload(seats, "seats_monthly")).not.toHaveProperty("units");
   });
 });

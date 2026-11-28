@@ -11,10 +11,16 @@ Bill a named entity, and choose a plan from a single choice.
   `ApiResolveRequest`; the resolver authorizes it like its default entity. A
   call that names an entity fails when the resolver returns another one, so a
   resolver written before this option never bills the wrong entity. With
-  `entityId` set, the root offers only new checkouts. `checkoutCreateArgs` is
-  unchanged, so custom wrappers never take the entity from the browser.
+  `entityId` set, the root offers only new checkouts: no plan switch,
+  cancellation, resume or unit update. `checkoutCreateArgs` is unchanged, so
+  custom wrappers never take the entity from the browser.
 - `<Subscription.Root layout="choice">` and the new `PlanChoice` primitive show
   the plans as one radio list with each plan's price and one "Continue to
   checkout" button, in React and Svelte, with `unstyled` and class props for
-  styling. New labels: `subscription.continueToCheckout` and
+  styling. A unit-based plan checks out with the root's `units`, as on the
+  cards. New labels: `subscription.continueToCheckout` and
   `subscription.choosePlan`.
+- Svelte's `ScheduledChangeBanner` derives its resume and undo handlers only
+  when given a `subscriptionId`, as documented. Inside `Subscription.Root` it
+  no longer offers resume when the root switched it off, through
+  `permissions.canResumeSubscription` or `entityId`.

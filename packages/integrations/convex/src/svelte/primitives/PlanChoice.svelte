@@ -24,7 +24,11 @@
   import type { ConnectedProduct } from "../widgets/types.js";
   import { formatPriceWithInterval } from "../../core/display.js";
   import { renderMarkdown } from "../../core/markdown.js";
-  import { choosablePlans, initialChoice } from "../../core/planChoice.js";
+  import {
+    checkoutPayload,
+    choosablePlans,
+    initialChoice,
+  } from "../../core/planChoice.js";
 
   interface Props {
     plans?: UIPlanEntry[];
@@ -34,6 +38,8 @@
     subscriptionProductId?: string | null;
     /** The plan chosen at first. Defaults to the recommended plan, then the first. */
     defaultPlanId?: string;
+    /** Quantity a checkout of a unit-based plan buys, like the cards' `units`. */
+    units?: number;
     disableCheckout?: boolean;
     unstyled?: boolean;
     class?: string;
@@ -44,6 +50,8 @@
     onCheckout?: (payload: {
       plan: UIPlanEntry;
       productId: string;
+      /** Set for a unit-based plan when `units` is. */
+      units?: number;
     }) => Promise<void> | void;
     labels?: BillingLabels;
     formatCurrency?: (input: BillingCurrencyFormatInput) => string;
@@ -55,6 +63,7 @@
     products = [],
     subscriptionProductId = null,
     defaultPlanId = undefined,
+    units = undefined,
     disableCheckout = false,
     unstyled = false,
     class: className = "",
@@ -90,7 +99,7 @@
     if (!option?.productId || !onCheckout || isLoading) return;
     isLoading = true;
     Promise.resolve(
-      onCheckout({ plan: option.plan, productId: option.productId }),
+      onCheckout(checkoutPayload(option.plan, option.productId, units)),
     ).finally(() => {
       isLoading = false;
     });

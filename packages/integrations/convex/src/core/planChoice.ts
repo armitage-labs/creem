@@ -57,3 +57,16 @@ export const initialChoice = (
     null
   );
 };
+
+/**
+ * What the plan choice checks out: the plan and its product, plus the
+ * quantity for a unit-based plan, as a card of that plan would send it.
+ */
+export const checkoutPayload = (
+  plan: UIPlanEntry,
+  productId: string,
+  units?: number,
+): { plan: UIPlanEntry; productId: string; units?: number } =>
+  plan.pricingModel === "unit" && units !== undefined
+    ? { plan, productId, units }
+    : { plan, productId };

@@ -371,6 +371,9 @@ export const SubscriptionRoot = ({
     !model?.user && resolvedOnBeforeCheckout != null
       ? true
       : resolvedPermissions?.canUpdateUnits !== false;
+  // Updating a subscription's units is a subscription mutation, so a named
+  // entity doesn't get it; choosing units for a new checkout stays.
+  const canUpdateSubscribedUnits = !namesEntity && canUpdateUnits;
 
   const activePlanId = useMemo(
     () =>
@@ -1179,7 +1182,8 @@ export const SubscriptionRoot = ({
         (updateRef || activateAppPlanRef) && canChange
           ? requestSwitchPlan
           : undefined,
-      updateUnits: updateRef && canUpdateUnits ? handleUpdateUnits : undefined,
+      updateUnits:
+        updateRef && canUpdateSubscribedUnits ? handleUpdateUnits : undefined,
       cancelSubscription:
         cancelRef &&
         canCancel &&
@@ -1212,6 +1216,7 @@ export const SubscriptionRoot = ({
       canCheckout,
       canChange,
       canUpdateUnits,
+      canUpdateSubscribedUnits,
       unstyled,
       columns,
       resolvedI18n,
@@ -1338,6 +1343,7 @@ export const SubscriptionRoot = ({
                   products={allProducts}
                   subscriptionProductId={localSubscriptionProductId}
                   disableCheckout={!canCheckout}
+                  units={units}
                   onCheckout={canCheckout ? handlePricingCheckout : undefined}
                   unstyled={unstyled}
                   labels={resolvedI18n.labels}
@@ -1377,7 +1383,9 @@ export const SubscriptionRoot = ({
                     : undefined
                 }
                 onUpdateUnits={
-                  updateRef && canUpdateUnits ? handleUpdateUnits : undefined
+                  updateRef && canUpdateSubscribedUnits
+                    ? handleUpdateUnits
+                    : undefined
                 }
                 onCancelSubscription={
                   cancelRef &&

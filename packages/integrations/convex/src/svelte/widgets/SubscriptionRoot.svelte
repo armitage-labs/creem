@@ -326,7 +326,11 @@
     formatDate: (input) => resolvedI18n.formatDate(input),
     checkout: (payload) => handlePricingCheckout(payload),
     switchPlan: (payload) => requestSwitchPlan(payload),
-    updateUnits: (payload) => handleUpdateUnits(payload),
+    get updateUnits() {
+      return updateRef && canUpdateSubscribedUnits
+        ? (payload: { units: number }) => handleUpdateUnits(payload)
+        : undefined;
+    },
     get cancelSubscription() {
       return cancelRef &&
         canCancel &&
@@ -361,6 +365,9 @@
       ? true
       : resolvedPermissions?.canUpdateUnits !== false,
   );
+  // Updating a subscription's units is a subscription mutation, so a named
+  // entity doesn't get it; choosing units for a new checkout stays.
+  const canUpdateSubscribedUnits = $derived(!namesEntity && canUpdateUnits);
   const snapshot = $derived(model?.snapshot ?? null);
 
   $effect(() => {
@@ -1143,6 +1150,7 @@
         selectedCycle={effectiveCycle}
         products={allProducts}
         subscriptionProductId={localSubscriptionProductId}
+        {units}
         disableCheckout={!canCheckout}
         onCheckout={canCheckout ? handlePricingCheckout : undefined}
         {unstyled}
@@ -1177,7 +1185,7 @@
         onSwitchPlan={(updateRef || activateAppPlanRef) && canChange
           ? requestSwitchPlan
           : undefined}
-        onUpdateUnits={updateRef && canUpdateUnits
+        onUpdateUnits={updateRef && canUpdateSubscribedUnits
           ? handleUpdateUnits
           : undefined}
         onCancelSubscription={cancelRef &&
