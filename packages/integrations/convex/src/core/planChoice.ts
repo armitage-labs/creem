@@ -7,10 +7,35 @@ export type PlanChoiceOption = {
   /** The Creem product a checkout of this plan buys at the selected cycle. */
   productId: string;
   /**
-   * The entity is subscribed to this plan, at any of its cycles: shown, not
-   * choosable, so the choice never sells the current tier again.
+   * One of the entity's active subscriptions is to this plan, at any of its
+   * cycles: shown, not choosable, so the choice never sells it again.
    */
   current: boolean;
+};
+
+const hasCheckout = (plan: UIPlanEntry) =>
+  plan.category !== "free" &&
+  plan.category !== "trial" &&
+  plan.category !== "enterprise";
+
+/**
+ * The cycles the plan choice can sell: every cycle, `"custom"` included, that
+ * one of its plans maps to a Creem product. The choice layout's interval
+ * selector and default cycle come from these, so it never opens on a cycle
+ * with nothing to buy.
+ */
+export const choiceCycles = (
+  plans: readonly UIPlanEntry[],
+): RecurringCycle[] => {
+  const cycles = new Set<RecurringCycle>();
+  for (const plan of plans.filter(hasCheckout)) {
+    for (const [cycle, productId] of Object.entries(
+      plan.creemProductIds ?? {},
+    )) {
+      if (productId) cycles.add(cycle as RecurringCycle);
+    }
+  }
+  return Array.from(cycles);
 };
 
 /**
@@ -23,24 +48,17 @@ export type PlanChoiceOption = {
 export const choosablePlans = (
   plans: readonly UIPlanEntry[],
   selectedCycle: RecurringCycle | undefined,
-  subscriptionProductId: string | null = null,
+  subscribedProductIds: readonly string[] = [],
 ): PlanChoiceOption[] =>
-  plans
-    .filter(
-      (plan) =>
-        plan.category !== "free" &&
-        plan.category !== "trial" &&
-        plan.category !== "enterprise",
-    )
-    .flatMap((plan) => {
-      const productIds = plan.creemProductIds ?? {};
-      const productId = productIds[selectedCycle ?? "custom"];
-      if (productId === undefined) return [];
-      const current =
-        subscriptionProductId !== null &&
-        Object.values(productIds).includes(subscriptionProductId);
-      return [{ plan, productId, current }];
-    });
+  plans.filter(hasCheckout).flatMap((plan) => {
+    const productIds = plan.creemProductIds ?? {};
+    const productId = productIds[selectedCycle ?? "custom"];
+    if (productId === undefined) return [];
+    const current = Object.values(productIds).some((id) =>
+      subscribedProductIds.includes(id),
+    );
+    return [{ plan, productId, current }];
+  });
 
 /**
  * The plan chosen at first: the requested one, else the recommended one, else

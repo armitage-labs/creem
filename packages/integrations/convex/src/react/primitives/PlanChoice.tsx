@@ -16,12 +16,17 @@ import {
   planChoiceLabels,
 } from "../../core/planChoice.js";
 
+const noProducts: readonly string[] = [];
+
 export type PlanChoiceProps = {
   plans?: UIPlanEntry[];
   selectedCycle?: RecurringCycle;
   products?: ConnectedProduct[];
-  /** The subscribed product, offered as the current plan and not chosen. */
-  subscriptionProductId?: string | null;
+  /**
+   * Products of the entity's active subscriptions: their plans show as
+   * current, at every cycle, and can't be chosen.
+   */
+  subscribedProductIds?: readonly string[];
   /** The plan chosen at first. Defaults to the recommended plan, then the first. */
   defaultPlanId?: string;
   /** Quantity a checkout of a unit-based plan buys, like the cards' `units`. */
@@ -57,7 +62,7 @@ export function PlanChoice({
   plans = [],
   selectedCycle,
   products = [],
-  subscriptionProductId = null,
+  subscribedProductIds = noProducts,
   defaultPlanId,
   units,
   disableCheckout = false,
@@ -70,8 +75,8 @@ export function PlanChoice({
   formatCurrency,
 }: PlanChoiceProps) {
   const options = useMemo(
-    () => choosablePlans(plans, selectedCycle, subscriptionProductId),
-    [plans, selectedCycle, subscriptionProductId],
+    () => choosablePlans(plans, selectedCycle, subscribedProductIds),
+    [plans, selectedCycle, subscribedProductIds],
   );
   const [chosen, setChosen] = useState<string | null>(() =>
     initialChoice(options, defaultPlanId),

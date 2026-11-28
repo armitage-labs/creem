@@ -1,20 +1,18 @@
-<!-- Test fixture: a Subscription.Root whose entityId a test can change. -->
+<!-- Test fixture: a Subscription.Root whose props a test can change. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import SubscriptionRoot from "./SubscriptionRoot.svelte";
 
   let {
     rootProps,
-    entityId: initialEntityId = undefined,
     expose,
   }: {
     rootProps: Record<string, unknown>;
-    entityId?: string;
-    expose: (setEntityId: (next: string | undefined) => void) => void;
+    expose: (setProps: (next: Record<string, unknown>) => void) => void;
   } = $props();
 
-  let entityId = $state(untrack(() => initialEntityId));
-  untrack(() => expose((next) => (entityId = next)));
+  let props = $state.raw(untrack(() => rootProps));
+  untrack(() => expose((next) => (props = { ...props, ...next })));
 </script>
 
-<SubscriptionRoot {...rootProps} {entityId} />
+<SubscriptionRoot {...props} />

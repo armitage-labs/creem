@@ -3,6 +3,7 @@ import {
   useCallback,
   useMemo,
   useEffect,
+  useLayoutEffect,
   useRef,
   type PropsWithChildren,
 } from "react";
@@ -12,6 +13,7 @@ import { Portal } from "@ark-ui/react/portal";
 
 import { PricingSection } from "../primitives/PricingSection.js";
 import { PlanChoice } from "../primitives/PlanChoice.js";
+import { choiceCycles } from "../../core/planChoice.js";
 import { SegmentGroup } from "../primitives/SegmentGroup.js";
 import { IntervalSelector } from "../primitives/IntervalSelector.js";
 import { ScheduledChangeBanner } from "../primitives/ScheduledChangeBanner.js";
@@ -387,6 +389,12 @@ export const SubscriptionRoot = ({
   // Updating a subscription's units is a subscription mutation, so a named
   // entity doesn't get it; choosing units for a new checkout stays.
   const canUpdateSubscribedUnits = !namesEntity && canUpdateUnits;
+  // The latest committed scope and permission, for a handler that awaits a
+  // guard: what it captured when clicked may be stale by the time it acts.
+  const latestScopeRef = useRef({ entityId, canChange });
+  useLayoutEffect(() => {
+    latestScopeRef.current = { entityId, canChange };
+  });
 
   const activePlanId = useMemo(
     () =>
@@ -422,9 +430,24 @@ export const SubscriptionRoot = ({
 
   // Cycles come from the plans that actually render, so a plan hidden by
   // eligibility never contributes an interval to the selector.
+  // The single choice sells only mapped products, so its cycles (`custom`
+  // included) come from those, and it never opens on an empty cycle.
+  const showsChoice = layout === "choice" && !children;
   const availableCycles = useMemo(
-    () => deriveAvailableCycles(visiblePlans),
-    [visiblePlans],
+    () =>
+      showsChoice
+        ? choiceCycles(visiblePlans)
+        : deriveAvailableCycles(visiblePlans),
+    [showsChoice, visiblePlans],
+  );
+  // Every active subscription's product, so the choice never sells a second
+  // subscribed tier again.
+  const subscribedProductIds = useMemo(
+    () =>
+      (model?.activeSubscriptions ?? []).map(
+        (subscription) => subscription.productId,
+      ),
+    [model?.activeSubscriptions],
   );
   const effectiveCycle = useMemo(
     () =>
@@ -700,6 +723,9 @@ export const SubscriptionRoot = ({
 
   const activateAppPlan = useCallback(
     async (appPlanId: string) => {
+      // Activation is a subscription command on the default entity: never
+      // for a root that names one, whatever the caller captured.
+      if (!latestScopeRef.current.canChange) return;
       setActionError(null);
       try {
         if (!activateAppPlanRef) return;
@@ -726,6 +752,7 @@ export const SubscriptionRoot = ({
       units?: number;
     }) => {
       if (!canChange) return;
+      const requestedEntityId = entityId;
       // Consent gate: onBeforePlanChange
       if (resolvedOnBeforePlanChange) {
         const proceed = await resolvedOnBeforePlanChange({
@@ -745,6 +772,10 @@ export const SubscriptionRoot = ({
         });
         if (!proceed) return;
       }
+      // The guards await: act only if the root still has the same scope and
+      // permission once they resolve.
+      const latest = latestScopeRef.current;
+      if (latest.entityId !== requestedEntityId || !latest.canChange) return;
       if (appPlanId && !matchedSubscription?.id && activateAppPlanRef) {
         await activateAppPlan(appPlanId);
         return;
@@ -757,6 +788,7 @@ export const SubscriptionRoot = ({
       activateAppPlanRef,
       activePlanId,
       canChange,
+      entityId,
       matchedSubscription?.id,
       resolvedOnBeforePlanChange,
       resolvedOnBeforePlanActivation,
@@ -1400,7 +1432,7 @@ export const SubscriptionRoot = ({
                   plans={visiblePlans}
                   selectedCycle={effectiveCycle}
                   products={allProducts}
-                  subscriptionProductId={localSubscriptionProductId}
+                  subscribedProductIds={subscribedProductIds}
                   disableCheckout={!canCheckout}
                   units={units}
                   onCheckout={canCheckout ? handlePricingCheckout : undefined}

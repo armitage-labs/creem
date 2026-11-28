@@ -35,8 +35,11 @@
     plans?: UIPlanEntry[];
     selectedCycle?: RecurringCycle;
     products?: ConnectedProduct[];
-    /** The subscribed product, offered as the current plan and not chosen. */
-    subscriptionProductId?: string | null;
+    /**
+     * Products of the entity's active subscriptions: their plans show as
+     * current, at every cycle, and can't be chosen.
+     */
+    subscribedProductIds?: readonly string[];
     /** The plan chosen at first. Defaults to the recommended plan, then the first. */
     defaultPlanId?: string;
     /** Quantity a checkout of a unit-based plan buys, like the cards' `units`. */
@@ -62,7 +65,7 @@
     plans = [],
     selectedCycle = undefined,
     products = [],
-    subscriptionProductId = null,
+    subscribedProductIds = [],
     defaultPlanId = undefined,
     units = undefined,
     disableCheckout = false,
@@ -76,12 +79,12 @@
   }: Props = $props();
 
   const options = $derived(
-    choosablePlans(plans, selectedCycle, subscriptionProductId),
+    choosablePlans(plans, selectedCycle, subscribedProductIds),
   );
   let chosen = $state<string | null>(
     untrack(() =>
       initialChoice(
-        choosablePlans(plans, selectedCycle, subscriptionProductId),
+        choosablePlans(plans, selectedCycle, subscribedProductIds),
         defaultPlanId,
       ),
     ),

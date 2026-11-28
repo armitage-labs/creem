@@ -15,7 +15,10 @@ import {
 } from "../../core/display.js";
 import { ProductGroupContext } from "./productGroupContext.js";
 import { renderMarkdown } from "../../core/markdown.js";
-import { pendingCheckout } from "../../core/pendingCheckout.js";
+import {
+  isCheckoutIntentFor,
+  pendingCheckout,
+} from "../../core/pendingCheckout.js";
 import { resolveBillingI18n } from "../../core/i18n.js";
 import { getConvexErrorMessage } from "../../core/convexError.js";
 import {
@@ -142,9 +145,20 @@ export const ProductRoot = ({
   const startCheckout = useCallback(
     async (checkoutProductId: string) => {
       if (resolvedOnBeforeCheckout) {
-        const proceed = await resolvedOnBeforeCheckout({
-          productId: checkoutProductId,
-        });
+        let proceed: boolean;
+        try {
+          proceed = await resolvedOnBeforeCheckout({
+            productId: checkoutProductId,
+          });
+        } catch (guardError) {
+          setError(
+            getConvexErrorMessage(
+              guardError,
+              i18n.labels.product.checkoutFailed,
+            ),
+          );
+          return;
+        }
         if (!proceed) return;
       }
       setIsLoading(true);
@@ -192,7 +206,9 @@ export const ProductRoot = ({
   useEffect(() => {
     if (!model?.user || pendingCheckoutHandled.current) return;
     const pending = pendingCheckout.peek();
-    if (!pending) return;
+    // `Product.Root` bills the default entity only: an intent saved for a
+    // named one is left for the `Subscription.Root` that bills it.
+    if (!pending || !isCheckoutIntentFor(pending, undefined)) return;
     pendingCheckoutHandled.current = true;
     pendingCheckout.clear();
     if (

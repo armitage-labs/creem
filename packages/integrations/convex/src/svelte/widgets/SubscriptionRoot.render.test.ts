@@ -3,6 +3,8 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConvexError } from "convex/values";
 import SubscriptionRootScope from "./SubscriptionRootScope.test.svelte";
+import MixedRoots from "./MixedRoots.test.svelte";
+import ProductRootGuard from "./ProductRootGuard.test.svelte";
 import { pendingCheckout } from "../../core/pendingCheckout.js";
 import {
   CREEM_CONVEX_CONTEXT_KEY,
@@ -34,8 +36,8 @@ const convex = vi.hoisted(() => {
 });
 
 vi.mock("convex-svelte", () => ({
-  useQuery: (_ref: unknown, args: () => unknown) => {
-    convex.state.queryArgs.push(args());
+  useQuery: (_ref: unknown, args: unknown) => {
+    convex.state.queryArgs.push(typeof args === "function" ? args() : args);
     return { data: convex.state.model, error: convex.state.error };
   },
   useConvexClient: () => convex.client,
@@ -60,11 +62,12 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-let setEntityId: (next: string | undefined) => void = () => {};
+let setProps: (next: Record<string, unknown>) => void = () => {};
+const setEntityId = (entityId: string | undefined) => setProps({ entityId });
 
 const show = (
   model: ConnectedBillingModel | null,
-  { entityId, ...props }: Record<string, unknown> = {},
+  props: Record<string, unknown> = {},
 ) => {
   convex.state.model = model;
   target = document.createElement("div");
@@ -79,9 +82,8 @@ const show = (
         showUnitPicker: true,
         ...props,
       },
-      entityId: entityId as string | undefined,
-      expose: (setter: (next: string | undefined) => void) =>
-        (setEntityId = setter),
+      expose: (setter: (next: Record<string, unknown>) => void) =>
+        (setProps = setter),
     },
     context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
   });
@@ -161,9 +163,10 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
 
     setEntityId("org_2");
     await settle();
+    // Closed by the change itself, before anything is clicked.
+    expect(dialogOpen("Yes, cancel")).toBe(false);
     button("Yes, cancel")?.click();
     await settle();
-    expect(dialogOpen("Yes, cancel")).toBe(false);
     expect(convex.mutation).not.toHaveBeenCalled();
   });
 
@@ -175,9 +178,10 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
 
     setEntityId("org_2");
     await settle();
+    // Closed by the change itself, before anything is clicked.
+    expect(dialogOpen("Confirm switch")).toBe(false);
     button("Confirm switch")?.click();
     await settle();
-    expect(dialogOpen("Confirm switch")).toBe(false);
     expect(convex.mutation).not.toHaveBeenCalled();
   });
 
@@ -260,5 +264,148 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
       "The resolver did not resolve the requested billing entity",
     );
     expect(target.textContent).not.toContain("Loading billing model");
+  });
+});
+
+describe("<Subscription.Root> when a permission is revoked (Svelte)", () => {
+  it("sends no cancellation once cancelling isn't allowed", async () => {
+    show(billingModel());
+    button("Cancel subscription")!.click();
+    await settle();
+    setProps({ permissions: { canCancelSubscription: false } });
+    await settle();
+    button("Yes, cancel")?.click();
+    await settle();
+    expect(convex.mutation).not.toHaveBeenCalled();
+    expect(dialogOpen("Yes, cancel")).toBe(false);
+  });
+
+  it("sends no plan switch once switching isn't allowed", async () => {
+    show(billingModel());
+    button("Switch plan")!.click();
+    await settle();
+    setProps({ permissions: { canChangeSubscription: false } });
+    await settle();
+    button("Confirm switch")?.click();
+    await settle();
+    expect(convex.mutation).not.toHaveBeenCalled();
+    expect(dialogOpen("Confirm switch")).toBe(false);
+  });
+
+  it("sends no unit update once updating units isn't allowed", async () => {
+    show(billingModel());
+    button("Change units")!.click();
+    await settle();
+    document.body
+      .querySelector<HTMLButtonElement>('[aria-label="Increase value"]')!
+      .click();
+    await settle();
+    button("Update")!.click();
+    await settle();
+    expect(dialogOpen("Confirm update")).toBe(true);
+
+    setProps({ permissions: { canUpdateUnits: false } });
+    await settle();
+    button("Confirm update")?.click();
+    await settle();
+    expect(convex.mutation).not.toHaveBeenCalled();
+    expect(dialogOpen("Confirm update")).toBe(false);
+  });
+});
+
+describe("<Subscription.Root> app-plan activation (Svelte)", () => {
+  it("activates nothing when the root names an entity while the guard awaits", async () => {
+    let release: (proceed: boolean) => void = () => {};
+    const onBeforePlanActivation = vi.fn(
+      () => new Promise<boolean>((resolve) => (release = resolve)),
+    );
+    show(billingModel({ subscribed: false }), {
+      plans: ["no-card-trial", "business"],
+      onBeforePlanActivation,
+    });
+    button("Start trial")!.click();
+    await settle();
+    expect(onBeforePlanActivation).toHaveBeenCalledWith({
+      planId: "no-card-trial",
+    });
+
+    setEntityId("org_2");
+    await settle();
+    release(true);
+    await settle();
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+});
+
+describe('<Subscription.Root layout="choice"> (Svelte)', () => {
+  it("opens on a cycle it can sell, not on a trial's", () => {
+    show(billingModel({ subscribed: false }), {
+      plans: ["trial", "annual"],
+      layout: "choice",
+      defaultCycle: "every-month",
+    });
+    const radios = [
+      ...target.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ];
+    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
+    expect(radios[0].checked).toBe(true);
+  });
+
+  it("sells none of several subscribed plans again", () => {
+    show(billingModel({ alsoSubscribedTo: "prod_business_m" }), {
+      layout: "choice",
+    });
+    const radios = [
+      ...target.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ];
+    expect(radios.map((radio) => radio.disabled)).toEqual([true, true]);
+    expect(
+      target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!
+        .disabled,
+    ).toBe(true);
+  });
+});
+
+describe("<Product.Root> next to a named <Subscription.Root> (Svelte)", () => {
+  it("leaves a named intent for the subscription root that bills it", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    convex.state.model = billingModel({ subscribed: false });
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(MixedRoots, {
+      target,
+      props: { catalog: billingCatalog },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+    await settle();
+    expect(convex.action).toHaveBeenCalledTimes(1);
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({
+        productId: "prod_business_m",
+        entityId: "org_2",
+      }),
+    );
+  });
+
+  it("shows a throwing checkout guard in Product.Root as a failed checkout", async () => {
+    convex.state.model = billingModel({ subscribed: false });
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(ProductRootGuard, {
+      target,
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+    [...target.querySelectorAll("button")]
+      .find((candidate) => !candidate.disabled)!
+      .click();
+    await settle();
+    expect(target.textContent).toContain("Checkout failed");
+    expect(convex.action).not.toHaveBeenCalled();
   });
 });

@@ -85,7 +85,7 @@ describe("<PlanChoice> (React)", () => {
     await show({
       plans: [plan("basic"), plan("pro")],
       selectedCycle: "every-month",
-      subscriptionProductId: "basic_monthly",
+      subscribedProductIds: ["basic_monthly"],
       onCheckout: vi.fn(),
     });
     expect(

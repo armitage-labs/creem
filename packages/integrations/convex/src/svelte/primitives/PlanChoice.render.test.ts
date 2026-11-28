@@ -97,7 +97,7 @@ describe("<PlanChoice> (Svelte)", () => {
     show({
       plans: [plan("basic"), plan("pro")],
       selectedCycle: "every-month",
-      subscriptionProductId: "basic_monthly",
+      subscribedProductIds: ["basic_monthly"],
       onCheckout: vi.fn(),
     });
     const basic = target.querySelector<HTMLInputElement>(

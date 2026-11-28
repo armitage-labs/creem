@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkoutPayload,
+  choiceCycles,
   choosablePlans,
   initialChoice,
 } from "./planChoice.js";
@@ -42,7 +43,7 @@ describe("choosablePlans", () => {
     const options = choosablePlans(
       [plan("basic"), plan("pro")],
       "every-month",
-      "pro_monthly",
+      ["pro_monthly"],
     );
     expect(options.map((option) => option.current)).toEqual([false, true]);
   });
@@ -62,11 +63,9 @@ describe("choosablePlans for a cycle", () => {
   });
 
   it("marks the subscribed plan current at every cycle, so it isn't sold again", () => {
-    const options = choosablePlans(
-      [plan("basic"), plan("pro")],
-      "every-year",
+    const options = choosablePlans([plan("basic"), plan("pro")], "every-year", [
       "pro_monthly",
-    );
+    ]);
     expect(
       options.map((option) => [option.plan.planId, option.current]),
     ).toEqual([
@@ -89,11 +88,50 @@ describe("choosablePlans for a cycle", () => {
   });
 });
 
+describe("several active subscriptions", () => {
+  it("marks every subscribed plan current, at every cycle", () => {
+    const options = choosablePlans(
+      [plan("basic"), plan("pro"), plan("max")],
+      "every-year",
+      ["basic_monthly", "max_yearly"],
+    );
+    expect(
+      options.map((option) => [option.plan.planId, option.current]),
+    ).toEqual([
+      ["basic", true],
+      ["pro", false],
+      ["max", true],
+    ]);
+    expect(initialChoice(options)).toBe("pro");
+  });
+});
+
+describe("choiceCycles", () => {
+  it("takes only cycles a paid plan maps, never a trial's", () => {
+    const trial = plan("trial", {
+      category: "trial",
+      creemProductIds: { "every-month": "trial_monthly" },
+    });
+    const yearly = plan("yearly", {
+      creemProductIds: { "every-year": "yearly_yearly" },
+    });
+    expect(choiceCycles([trial, yearly])).toEqual(["every-year"]);
+  });
+
+  it("includes custom for one-time plans", () => {
+    const lifetime = plan("lifetime", {
+      billingType: "onetime",
+      creemProductIds: { custom: "lifetime_once" },
+    });
+    expect(choiceCycles([lifetime])).toEqual(["custom"]);
+  });
+});
+
 describe("initialChoice", () => {
   const options = choosablePlans(
     [plan("basic"), plan("pro", { recommended: true }), plan("max")],
     "every-month",
-    "basic_monthly",
+    ["basic_monthly"],
   );
 
   it("takes the requested plan, else the recommended one", () => {
@@ -105,7 +143,7 @@ describe("initialChoice", () => {
     expect(initialChoice(options, "basic")).toBe("pro");
     expect(
       initialChoice(
-        choosablePlans([plan("basic")], "every-month", "basic_monthly"),
+        choosablePlans([plan("basic")], "every-month", ["basic_monthly"]),
       ),
     ).toBeNull();
   });

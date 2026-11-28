@@ -23,7 +23,10 @@
   } from "./types.js";
   import { SvelteSet } from "svelte/reactivity";
   import { renderMarkdown } from "../../core/markdown.js";
-  import { pendingCheckout } from "../../core/pendingCheckout.js";
+  import {
+    isCheckoutIntentFor,
+    pendingCheckout,
+  } from "../../core/pendingCheckout.js";
   import { getConvexErrorMessage } from "../../core/convexError.js";
   import {
     getActiveOwnedProductId,
@@ -127,8 +130,11 @@
   $effect(() => {
     if (!model?.user) return;
     untrack(() => {
-      const pending = pendingCheckout.load();
-      if (!pending) return;
+      const pending = pendingCheckout.peek();
+      // `Product.Root` bills the default entity only: an intent saved for a
+      // named one is left for the `Subscription.Root` that bills it.
+      if (!pending || !isCheckoutIntentFor(pending, undefined)) return;
+      pendingCheckout.clear();
       if (
         shouldSuppressPendingCheckout(
           pending.productId,
@@ -136,7 +142,6 @@
           effectiveOwnedProductIds,
         )
       ) {
-        pendingCheckout.clear();
         return;
       }
       startCheckout(pending.productId);
@@ -188,7 +193,18 @@
 
   const startCheckout = async (checkoutProductId: string) => {
     if (resolvedOnBeforeCheckout) {
-      const proceed = await resolvedOnBeforeCheckout({ productId: checkoutProductId });
+      let proceed: boolean;
+      try {
+        proceed = await resolvedOnBeforeCheckout({
+          productId: checkoutProductId,
+        });
+      } catch (guardError) {
+        error = getConvexErrorMessage(
+          guardError,
+          i18n.labels.product.checkoutFailed,
+        );
+        return;
+      }
       if (!proceed) return;
     }
     isLoading = true;

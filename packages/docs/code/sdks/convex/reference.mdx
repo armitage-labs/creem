@@ -860,9 +860,9 @@ plans and handle the checkout in `onCheckout`.
 It offers the plans with a Creem product for exactly `selectedCycle`, and
 leaves out free, trial and enterprise plans. Unlike the cards, it never offers
 a plan with another cycle's product. Without `selectedCycle` it offers one-time
-products (the catalog's `custom` key). A plan the entity is subscribed to, at
-any of its cycles, shows the current-plan badge and can't be chosen, so the
-choice never sells the current tier again. The plan chosen first is
+products (the catalog's `custom` key). A plan any of
+`subscribedProductIds` belongs to, at any of its cycles, shows the current-plan
+badge and can't be chosen, so the choice never sells a subscribed tier again. The plan chosen first is
 `defaultPlanId`, else the recommended plan, else the first one, always among
 the plans offered and never the current one; when the chosen plan is no longer
 offered (another cycle, a new subscription), the choice falls back the same
@@ -876,22 +876,22 @@ pending. When `onCheckout` throws or rejects, the button unlocks and the error
 is logged with a `[creem]` prefix; show errors to the person from inside
 `onCheckout`, as `Subscription.Root` does.
 
-| Prop                            | Type                                                                                           | Default                      | Description                                                                                     |
-| ------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| `plans`                         | `UIPlanEntry[]`                                                                                | `[]`                         | Plans to offer                                                                                  |
-| `selectedCycle`                 | `RecurringCycle`                                                                               | one-time products            | Billing cycle whose product each option checks out                                              |
-| `products`                      | `ConnectedProduct[]`                                                                           | `[]`                         | Synced products, for the prices                                                                 |
-| `subscriptionProductId`         | `string \| null`                                                                               | `null`                       | Subscribed product, shown as the current plan and never chosen                                  |
-| `defaultPlanId`                 | `string`                                                                                       | recommended plan, then first | Plan chosen first                                                                               |
-| `units`                         | `number`                                                                                       | —                            | Quantity a checkout of a unit-based plan buys, passed to `onCheckout`                           |
-| `disableCheckout`               | `boolean`                                                                                      | `false`                      | Disable the options and the button                                                              |
-| `onCheckout`                    | `(payload: { plan: UIPlanEntry; productId: string; units?: number }) => Promise<void> \| void` | —                            | Called with the chosen plan, its product at `selectedCycle` and, for a unit-based plan, `units` |
-| `unstyled`                      | `boolean`                                                                                      | `false`                      | Remove the built-in classes; only the classes you pass apply                                    |
-| `class`/`className`             | `string`                                                                                       | `""`                         | Wrapper CSS class                                                                               |
-| `itemClass`/`itemClassName`     | `string`                                                                                       | `""`                         | Class of each option                                                                            |
-| `actionClass`/`actionClassName` | `string`                                                                                       | `""`                         | Class of the checkout button                                                                    |
-| `labels`                        | `BillingLabels`                                                                                | defaults                     | Label overrides                                                                                 |
-| `formatCurrency`                | `(input: BillingCurrencyFormatInput) => string`                                                | `Intl.NumberFormat`          | Price formatter, matching the provider's `i18n`                                                 |
+| Prop                            | Type                                                                                           | Default                      | Description                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `plans`                         | `UIPlanEntry[]`                                                                                | `[]`                         | Plans to offer                                                                                                   |
+| `selectedCycle`                 | `RecurringCycle`                                                                               | one-time products            | Billing cycle whose product each option checks out                                                               |
+| `products`                      | `ConnectedProduct[]`                                                                           | `[]`                         | Synced products, for the prices                                                                                  |
+| `subscribedProductIds`          | `readonly string[]`                                                                            | `[]`                         | Products of the entity's active subscriptions: their plans show as current, at every cycle, and are never chosen |
+| `defaultPlanId`                 | `string`                                                                                       | recommended plan, then first | Plan chosen first                                                                                                |
+| `units`                         | `number`                                                                                       | —                            | Quantity a checkout of a unit-based plan buys, passed to `onCheckout`                                            |
+| `disableCheckout`               | `boolean`                                                                                      | `false`                      | Disable the options and the button                                                                               |
+| `onCheckout`                    | `(payload: { plan: UIPlanEntry; productId: string; units?: number }) => Promise<void> \| void` | —                            | Called with the chosen plan, its product at `selectedCycle` and, for a unit-based plan, `units`                  |
+| `unstyled`                      | `boolean`                                                                                      | `false`                      | Remove the built-in classes; only the classes you pass apply                                                     |
+| `class`/`className`             | `string`                                                                                       | `""`                         | Wrapper CSS class                                                                                                |
+| `itemClass`/`itemClassName`     | `string`                                                                                       | `""`                         | Class of each option                                                                                             |
+| `actionClass`/`actionClassName` | `string`                                                                                       | `""`                         | Class of the checkout button                                                                                     |
+| `labels`                        | `BillingLabels`                                                                                | defaults                     | Label overrides                                                                                                  |
+| `formatCurrency`                | `(input: BillingCurrencyFormatInput) => string`                                                | `Intl.NumberFormat`          | Price formatter, matching the provider's `i18n`                                                                  |
 
 React also exports its props type, `PlanChoiceProps`.
 

@@ -6,6 +6,7 @@
 
   import PricingSection from "../primitives/PricingSection.svelte";
   import PlanChoice from "../primitives/PlanChoice.svelte";
+  import { choiceCycles } from "../../core/planChoice.js";
   import SegmentGroup from "../primitives/SegmentGroup.svelte";
   import IntervalSelector from "../primitives/IntervalSelector.svelte";
   import ScheduledChangeBanner from "../primitives/ScheduledChangeBanner.svelte";
@@ -499,7 +500,20 @@
     }),
   );
 
-  const availableCycles = $derived(deriveAvailableCycles(visiblePlans));
+  // The single choice sells only mapped products, so its cycles (`custom`
+  // included) come from those, and it never opens on an empty cycle.
+  const availableCycles = $derived(
+    layout === "choice" && !children
+      ? choiceCycles(visiblePlans)
+      : deriveAvailableCycles(visiblePlans),
+  );
+  // Every active subscription's product, so the choice never sells a second
+  // subscribed tier again.
+  const subscribedProductIds = $derived(
+    (model?.activeSubscriptions ?? []).map(
+      (subscription) => subscription.productId,
+    ),
+  );
 
   const effectiveCycle = $derived(
     resolveEffectiveCycle({
@@ -716,6 +730,9 @@
   };
 
   const activateAppPlan = async (appPlanId: string) => {
+    // Activation is a subscription command on the default entity: never for
+    // a root that names one, whatever the caller saw.
+    if (!canChange) return;
     actionError = null;
     try {
       if (!activateAppPlanRef) return;
@@ -737,6 +754,7 @@
     units?: number;
   }) => {
     if (!canChange) return;
+    const requestedEntityId = entityId;
     // Consent gate: onBeforePlanChange
     if (resolvedOnBeforePlanChange) {
       const proceed = await resolvedOnBeforePlanChange({
@@ -756,12 +774,13 @@
       });
       if (!proceed) return;
     }
+    // The guards await: act only if the root still has the same scope and
+    // permission once they resolve.
+    if (entityId !== requestedEntityId || !canChange) return;
     if (appPlanId && !matchedSubscription?.id && activateAppPlanRef) {
       await activateAppPlan(appPlanId);
       return;
     }
-    // The guards above await: the root may have changed meanwhile.
-    if (!canChange) return;
     pendingUpdate = { kind: "plan-switch", ...payload };
     updateDialogOpen = true;
   };
@@ -1221,7 +1240,7 @@
         plans={visiblePlans}
         selectedCycle={effectiveCycle}
         products={allProducts}
-        subscriptionProductId={localSubscriptionProductId}
+        {subscribedProductIds}
         {units}
         disableCheckout={!canCheckout}
         onCheckout={canCheckout ? handlePricingCheckout : undefined}

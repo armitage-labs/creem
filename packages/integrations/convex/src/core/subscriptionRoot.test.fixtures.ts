@@ -1,6 +1,8 @@
 /**
  * Shared data for the React and Svelte `Subscription.Root` render tests: two
- * unit-based plans, the entity subscribed to the first one with 3 units.
+ * unit-based plans, the entity subscribed to the first one with 3 units. The
+ * other plans render only where a test lists them: app-owned free and trial
+ * plans, a yearly-only plan and a monthly trial with a Creem product.
  */
 import { defineBillingCatalog } from "./catalog.js";
 import type { ConnectedBillingApi } from "./connectedApi.js";
@@ -22,6 +24,21 @@ export const billingCatalog = defineBillingCatalog({
       billingType: "recurring",
       pricingModel: "unit",
       creemProductIds: { "every-month": "prod_business_m" },
+    },
+    { planId: "free", category: "free", billingType: "custom" },
+    // App-owned, activated with `plans.activate` rather than a checkout.
+    { planId: "no-card-trial", category: "trial", billingType: "custom" },
+    {
+      planId: "annual",
+      category: "paid",
+      billingType: "recurring",
+      creemProductIds: { "every-year": "prod_annual_y" },
+    },
+    {
+      planId: "trial",
+      category: "trial",
+      billingType: "recurring",
+      creemProductIds: { "every-month": "prod_trial_m" },
     },
   ],
 } as const);
@@ -53,13 +70,31 @@ export const billingApi = {
   plans: { activate: "plansActivate" },
 } as unknown as ConnectedBillingApi;
 
+const activeSubscription = (
+  id: string,
+  productId: string,
+  cancelAtPeriodEnd: boolean,
+) => ({
+  id,
+  productId,
+  status: "active",
+  cancelAtPeriodEnd,
+  currentPeriodEnd: "2026-12-28T00:00:00.000Z",
+  currentPeriodStart: "2026-11-28T00:00:00.000Z",
+  units: 3,
+  recurringInterval: "every-month",
+});
+
 export const billingModel = ({
   cancelAtPeriodEnd = false,
   subscribed = true,
+  alsoSubscribedTo,
 }: {
   cancelAtPeriodEnd?: boolean;
   /** Without a subscription, a saved checkout intent resumes. */
   subscribed?: boolean;
+  /** A second active subscription, to this product. */
+  alsoSubscribedTo?: string;
 } = {}): ConnectedBillingModel => ({
   user: { id: "user_1", email: "a@b.com" },
   catalog: billingCatalog,
@@ -77,25 +112,21 @@ export const billingModel = ({
   allProducts: [
     product("prod_team_m", "Team", 1000),
     product("prod_business_m", "Business", 2000),
+    product("prod_annual_y", "Annual", 9000),
+    product("prod_trial_m", "Trial", 500),
   ],
   ownedProductIds: [],
   subscriptionProductId: subscribed ? "prod_team_m" : null,
   appPlanActivations: [],
   appPlanAssignments: [],
-  activeSubscriptions: !subscribed
-    ? []
-    : [
-        {
-          id: "sub_1",
-          productId: "prod_team_m",
-          status: "active",
-          cancelAtPeriodEnd,
-          currentPeriodEnd: "2026-12-28T00:00:00.000Z",
-          currentPeriodStart: "2026-11-28T00:00:00.000Z",
-          units: 3,
-          recurringInterval: "every-month",
-        },
-      ],
+  activeSubscriptions: [
+    ...(subscribed
+      ? [activeSubscription("sub_1", "prod_team_m", cancelAtPeriodEnd)]
+      : []),
+    ...(alsoSubscribedTo
+      ? [activeSubscription("sub_2", alsoSubscribedTo, false)]
+      : []),
+  ],
   scheduledSubscriptionUpdates: [],
   hasCreemCustomer: true,
 });

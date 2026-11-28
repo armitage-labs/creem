@@ -19,8 +19,9 @@ callback. Your auth layer answers _who is calling and what may they act on_.
 This component answers _what that billing entity owns and may change_. `resolve`
 is the handover between the two.
 
-On the billing side, the generated API enforces its own boundary: it derives the
-entity from `resolve`, scopes customer data to that entity, and verifies
+On the billing side, the generated API enforces its own boundary: every
+generated function except the public `products.list` and `products.get`, which
+read no entity, derives the entity from `resolve`, scopes customer data to that entity, and verifies
 explicitly selected subscriptions before reading or changing them. The only
 entity a browser can name is the optional `entityId` of `uiModel` and
 `checkouts.create`, which `<Subscription.Root entityId>` sends: your resolver
@@ -185,17 +186,34 @@ A widget can bill an entity other than the caller's default one, for example
 an organization the user administers without having switched to it:
 `<Subscription.Root entityId={organizationId} />`. The generated `uiModel` and
 `checkouts.create` take that `entityId` and pass it to your resolver as its
-second argument:
+second argument. The resolver gets a context with only `runQuery`, so it reads
+the caller and checks the entity in an internal query of yours:
 
-```ts
-const resolve: ApiResolver = async (ctx, request) => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) return null;
-  const entityId = request?.entityId ?? (await activeOrganizationOf(ctx));
-  // The requested id comes from the browser: check it like the default one.
-  await requireBillingAdmin(ctx, identity.subject, entityId);
-  return { userId: identity.subject, email: identity.email!, entityId };
-};
+```ts title="convex/billing.ts"
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import { internalQuery } from "./_generated/server";
+
+export const billingIdentity = internalQuery({
+  args: { entityId: v.optional(v.string()) },
+  returns: v.union(
+    v.object({ userId: v.string(), email: v.string(), entityId: v.string() }),
+    v.null(),
+  ),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    const entityId = args.entityId ?? (await activeOrganizationOf(ctx, identity.subject));
+    // The requested id comes from the browser: check it like the default one.
+    await requireBillingAdmin(ctx, identity.subject, entityId);
+    return { userId: identity.subject, email: identity.email!, entityId };
+  },
+});
+
+const resolve: ApiResolver = (ctx, request) =>
+  ctx.runQuery(internal.billing.billingIdentity, {
+    entityId: request?.entityId,
+  });
 ```
 
 A call that names an entity is served for that entity or not at all: when the
@@ -263,7 +281,7 @@ Dispatched events: `checkout.completed`, `subscription.active`, `subscription.pa
 </CreemConvexProvider>
 ```
 
-**Auto-resume after sign-in.** If your callback saved the intent with `pendingCheckout.save(intent)`, the widget notices when the Convex query re-fires with an authenticated user and re-triggers checkout itself. This works for modal auth such as Clerk or an Auth0 popup, and for redirect auth such as OAuth, with no manual resume code. An intent from a root that names an entity carries its `entityId` and resumes only in a root for the same entity; an intent without `entityId`, including one saved by an earlier version, belongs to the default entity.
+**Auto-resume after sign-in.** If your callback saved the intent with `pendingCheckout.save(intent)`, the widget notices when the Convex query re-fires with an authenticated user and re-triggers checkout itself. This works for modal auth such as Clerk or an Auth0 popup, and for redirect auth such as OAuth, with no manual resume code. An intent from a root that names an entity carries its `entityId` and resumes only in a `Subscription.Root` for the same entity; an intent without `entityId`, including one saved by an earlier version, belongs to the default entity, and only that one resumes in `Product.Root`.
 
 Auto-resume is skipped when the user already has an active subscription or owns the product, so a sign-in cannot produce a duplicate purchase.
 
