@@ -7,7 +7,7 @@ icon: "github"
 Sell access to a private GitHub repository as part of a product. After paying, the buyer connects their GitHub account and Creem invites it to the repository. When the order is refunded or charged back, or the subscription ends, Creem removes it again.
 
 - **One-time product:** the buyer keeps access until the order is fully refunded or charged back.
-- **Subscription:** the buyer keeps access until the subscription ends.
+- **Subscription:** the buyer keeps access until the subscription ends, its first payment is fully refunded, or one of its payments is charged back.
 
 ## Common Use Cases
 
@@ -133,7 +133,7 @@ GitHub invitations expire after 7 days. When an invitation expires or is decline
 
 ## Managing Access in the Dashboard
 
-Open a payment in **Payments**, or a customer in **Customers**. The details panel has a **GitHub access** section with one entry per repository: the buyer's GitHub account and user ID, when they were invited and accepted, and when and why access was removed.
+Open a payment in **Payments**, or a customer in **Customers**. The details panel has a **GitHub access** section with one entry per repository: the buyer role they bought, the buyer's GitHub account and user ID, when they were invited and accepted, and when and why access was removed.
 
 <Frame caption="The GitHub access section of a payment">
   <img
@@ -192,7 +192,7 @@ Removal usually takes a few minutes.
 
 ## Limits
 
-- **50 invitations per repository per 24 hours.** This is GitHub's limit. During a launch, invitations above the limit are sent about 24 hours later; those buyers see that their invitation is on its way.
+- **50 invitations per repository per 24 hours.** This is GitHub's limit. Creem retries invitations above it later. If an entry ends up **Failed**, click **Re-invite** once 24 hours have passed.
 - **One GitHub account per order.**
 - **Organization-owned private repositories only.** On a personal account's repository, GitHub gives every collaborator write access, so those repositories can't be sold.
 
@@ -200,7 +200,7 @@ Removal usually takes a few minutes.
 
 In **Settings → Integrations**, the store owner can click **Disconnect** next to an organization.
 
-- **Disconnecting in Creem** removes the organization from Creem, so its repositories can't be picked for a product anymore. To stop selling a repository, remove **GitHub repository access** from the products that sell it. The Creem app stays installed on GitHub, so buyers who already have access keep it, and Creem can still remove them after a refund, a chargeback or the end of a subscription. You can connect the organization again later.
+- **Disconnecting in Creem** removes the organization from Creem, so its repositories can't be picked for a product anymore. It doesn't stop sales: products that already sell its repositories keep giving new buyers access, even though the product form shows them as stopped working. To stop selling a repository, remove **GitHub repository access** from those products. The Creem app stays installed on GitHub, so buyers who already have access keep it, and Creem can still remove them after a refund, a chargeback or the end of a subscription. You can connect the organization again later.
 - **Uninstalling the Creem app on GitHub** means Creem can no longer invite or remove anyone. Buyers who have access keep it until you remove them in the repository's settings, and new buyers don't get access. Remove **GitHub repository access** from your products before you uninstall.
 - **Removing a repository from the Creem app on GitHub** breaks the products that sell it: new buyers get no access to it, and the product form shows that the repository stopped working. To fix it, add the repository back to the Creem app on GitHub, or choose another repository.
 
