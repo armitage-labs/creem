@@ -3,7 +3,6 @@ import {
   useCallback,
   useMemo,
   useEffect,
-  useLayoutEffect,
   useRef,
   type PropsWithChildren,
 } from "react";
@@ -14,6 +13,7 @@ import { Portal } from "@ark-ui/react/portal";
 import { PricingSection } from "../primitives/PricingSection.js";
 import { PlanChoice } from "../primitives/PlanChoice.js";
 import { choiceCycles } from "../../core/planChoice.js";
+import { useBillingGate, useIsomorphicLayoutEffect } from "../billingGate.js";
 import { SegmentGroup } from "../primitives/SegmentGroup.js";
 import { IntervalSelector } from "../primitives/IntervalSelector.js";
 import { ScheduledChangeBanner } from "../primitives/ScheduledChangeBanner.js";
@@ -389,12 +389,18 @@ export const SubscriptionRoot = ({
   // Updating a subscription's units is a subscription mutation, so a named
   // entity doesn't get it; choosing units for a new checkout stays.
   const canUpdateSubscribedUnits = !namesEntity && canUpdateUnits;
-  // The latest committed scope and permission, for a handler that awaits a
-  // guard: what it captured when clicked may be stale by the time it acts.
-  const latestScopeRef = useRef({ entityId, canChange });
-  useLayoutEffect(() => {
-    latestScopeRef.current = { entityId, canChange };
+  // The switch permission from each commit on, for a handler that awaited a
+  // guard: what it captured when clicked may be stale.
+  const canChangeRef = useRef(canChange);
+  useIsomorphicLayoutEffect(() => {
+    canChangeRef.current = canChange;
   });
+  // Every billing mutation and checkout of this root, and of a `Product.Root`
+  // inside it, goes through this gate: a call goes out only while the root
+  // still bills the entity it was started for (see `createBillingGate`).
+  const billingGate = useBillingGate(entityId);
+  // The entity a dialog was opened for, which its confirmation is sent for.
+  const dialogStartedForRef = useRef<string | undefined>(undefined);
 
   const activePlanId = useMemo(
     () =>
@@ -432,14 +438,6 @@ export const SubscriptionRoot = ({
   // eligibility never contributes an interval to the selector.
   // The single choice sells only mapped products, so its cycles (`custom`
   // included) come from those, and it never opens on an empty cycle.
-  const showsChoice = layout === "choice" && !children;
-  const availableCycles = useMemo(
-    () =>
-      showsChoice
-        ? choiceCycles(visiblePlans)
-        : deriveAvailableCycles(visiblePlans),
-    [showsChoice, visiblePlans],
-  );
   // Every active subscription's product, so the choice never sells a second
   // subscribed tier again.
   const subscribedProductIds = useMemo(
@@ -448,6 +446,14 @@ export const SubscriptionRoot = ({
         (subscription) => subscription.productId,
       ),
     [model?.activeSubscriptions],
+  );
+  const showsChoice = layout === "choice" && !children;
+  const availableCycles = useMemo(
+    () =>
+      showsChoice
+        ? choiceCycles(visiblePlans, subscribedProductIds)
+        : deriveAvailableCycles(visiblePlans),
+    [showsChoice, subscribedProductIds, visiblePlans],
   );
   const effectiveCycle = useMemo(
     () =>
@@ -644,16 +650,20 @@ export const SubscriptionRoot = ({
       setIsActionLoading(true);
       setActionError(null);
       try {
-        const { url } = await client.action(checkoutLinkRef, {
-          productId,
-          ...(checkoutEntityId !== undefined
-            ? { entityId: checkoutEntityId }
-            : {}),
-          ...(successUrl ? { successUrl } : {}),
-          fallbackSuccessUrl: getFallbackSuccessUrl(),
-          theme: getPreferredTheme(),
-          ...(checkoutUnits != null ? { units: checkoutUnits } : {}),
-        });
+        const { url } = await billingGate.send(
+          { startedFor: checkoutEntityId, bills: checkoutEntityId },
+          () =>
+            client.action(checkoutLinkRef, {
+              productId,
+              ...(checkoutEntityId !== undefined
+                ? { entityId: checkoutEntityId }
+                : {}),
+              ...(successUrl ? { successUrl } : {}),
+              fallbackSuccessUrl: getFallbackSuccessUrl(),
+              theme: getPreferredTheme(),
+              ...(checkoutUnits != null ? { units: checkoutUnits } : {}),
+            }),
+        );
         // Suppress Convex client's beforeunload dialog during checkout redirect.
         // Convex registers via addEventListener, so onbeforeunload=null has no effect.
         // A capture-phase listener fires before non-capture listeners on the same target
@@ -679,6 +689,7 @@ export const SubscriptionRoot = ({
       }
     },
     [
+      billingGate,
       client,
       checkoutLinkRef,
       entityId,
@@ -722,16 +733,16 @@ export const SubscriptionRoot = ({
   );
 
   const activateAppPlan = useCallback(
-    async (appPlanId: string) => {
-      // Activation is a subscription command on the default entity: never
-      // for a root that names one, whatever the caller captured.
-      if (!latestScopeRef.current.canChange) return;
+    async (appPlanId: string, startedFor: string | undefined) => {
+      if (!canChangeRef.current) return;
       setActionError(null);
       try {
         if (!activateAppPlanRef) return;
-        await client.mutation(activateAppPlanRef, {
-          planId: appPlanId,
-        });
+        await billingGate.send({ startedFor, bills: undefined }, () =>
+          client.mutation(activateAppPlanRef, {
+            planId: appPlanId,
+          }),
+        );
       } catch (cause) {
         setActionError(
           getConvexErrorMessage(
@@ -741,7 +752,12 @@ export const SubscriptionRoot = ({
         );
       }
     },
-    [activateAppPlanRef, client, resolvedI18n.labels.subscription.switchFailed],
+    [
+      activateAppPlanRef,
+      billingGate,
+      client,
+      resolvedI18n.labels.subscription.switchFailed,
+    ],
   );
 
   const requestSwitchPlan = useCallback(
@@ -772,14 +788,14 @@ export const SubscriptionRoot = ({
         });
         if (!proceed) return;
       }
-      // The guards await: act only if the root still has the same scope and
-      // permission once they resolve.
-      const latest = latestScopeRef.current;
-      if (latest.entityId !== requestedEntityId || !latest.canChange) return;
+      // The guards await: the permission may be gone once they resolve. The
+      // gate refuses the call itself if the scope changed meanwhile.
+      if (!canChangeRef.current) return;
       if (appPlanId && !matchedSubscription?.id && activateAppPlanRef) {
-        await activateAppPlan(appPlanId);
+        await activateAppPlan(appPlanId, requestedEntityId);
         return;
       }
+      dialogStartedForRef.current = requestedEntityId;
       setPendingUpdate({ kind: "plan-switch", ...payload });
       setUpdateDialogOpen(true);
     },
@@ -826,7 +842,7 @@ export const SubscriptionRoot = ({
         !subId &&
         activateAppPlanRef
       ) {
-        await activateAppPlan(update.appPlanId);
+        await activateAppPlan(update.appPlanId, dialogStartedForRef.current);
         return;
       }
       if (!updateRef) return;
@@ -840,24 +856,28 @@ export const SubscriptionRoot = ({
         subscriptionId: subId,
         updateBehavior: selectedUpdateBehavior,
       });
-      await client.mutation(updateRef, command, {
-        optimisticUpdate: (store) => {
-          const current = store.getQuery(billingUiModelRef, {});
-          if (!current) return;
-          const now = new Date().toISOString();
-          store.setQuery(
-            billingUiModelRef,
-            {},
-            applyOptimisticSubscriptionUpdate({
-              model: current as ConnectedBillingModel,
-              command,
-              subscriptionId: subId,
-              currentPeriodEnd: matchedSubscription?.currentPeriodEnd,
-              now,
-            }),
-          );
-        },
-      });
+      await billingGate.send(
+        { startedFor: dialogStartedForRef.current, bills: undefined },
+        () =>
+          client.mutation(updateRef, command, {
+            optimisticUpdate: (store) => {
+              const current = store.getQuery(billingUiModelRef, {});
+              if (!current) return;
+              const now = new Date().toISOString();
+              store.setQuery(
+                billingUiModelRef,
+                {},
+                applyOptimisticSubscriptionUpdate({
+                  model: current as ConnectedBillingModel,
+                  command,
+                  subscriptionId: subId,
+                  currentPeriodEnd: matchedSubscription?.currentPeriodEnd,
+                  now,
+                }),
+              );
+            },
+          }),
+      );
     } catch (error) {
       setActionError(
         getConvexErrorMessage(
@@ -874,6 +894,7 @@ export const SubscriptionRoot = ({
     updateRef,
     activateAppPlanRef,
     activateAppPlan,
+    billingGate,
     canChange,
     canUpdateSubscribedUnits,
     pendingUpdate,
@@ -888,10 +909,11 @@ export const SubscriptionRoot = ({
   const handleUpdateUnits = useCallback(
     (payload: { units: number }) => {
       if (!canUpdateSubscribedUnits) return;
+      dialogStartedForRef.current = entityId;
       setPendingUpdate({ kind: "unit-update", units: payload.units });
       setUpdateDialogOpen(true);
     },
-    [canUpdateSubscribedUnits],
+    [canUpdateSubscribedUnits, entityId],
   );
 
   const updateSummary = useMemo(() => {
@@ -1081,31 +1103,36 @@ export const SubscriptionRoot = ({
     setCancelDialogOpen(false);
     setActionError(null);
     try {
-      await client.mutation(
-        cancelRef,
-        {
-          ...(subId ? { subscriptionId: subId } : {}),
-        },
-        {
-          optimisticUpdate: (store) => {
-            const current = store.getQuery(billingUiModelRef, {});
-            if (current) {
-              const m = current as ConnectedBillingModel;
-              store.setQuery(
-                billingUiModelRef,
-                {},
-                {
-                  ...m,
-                  activeSubscriptions: (m.activeSubscriptions ?? []).map((s) =>
-                    ownProductIds.has(s.productId)
-                      ? { ...s, cancelAtPeriodEnd: true }
-                      : s,
-                  ),
-                },
-              );
-            }
-          },
-        },
+      await billingGate.send(
+        { startedFor: dialogStartedForRef.current, bills: undefined },
+        () =>
+          client.mutation(
+            cancelRef,
+            {
+              ...(subId ? { subscriptionId: subId } : {}),
+            },
+            {
+              optimisticUpdate: (store) => {
+                const current = store.getQuery(billingUiModelRef, {});
+                if (current) {
+                  const m = current as ConnectedBillingModel;
+                  store.setQuery(
+                    billingUiModelRef,
+                    {},
+                    {
+                      ...m,
+                      activeSubscriptions: (m.activeSubscriptions ?? []).map(
+                        (s) =>
+                          ownProductIds.has(s.productId)
+                            ? { ...s, cancelAtPeriodEnd: true }
+                            : s,
+                      ),
+                    },
+                  );
+                }
+              },
+            },
+          ),
       );
     } catch (error) {
       setActionError(
@@ -1118,6 +1145,7 @@ export const SubscriptionRoot = ({
       actionInFlightRef.current = false;
     }
   }, [
+    billingGate,
     cancelRef,
     canCancel,
     matchedSubscription,
@@ -1134,31 +1162,34 @@ export const SubscriptionRoot = ({
     setActionError(null);
     actionInFlightRef.current = true;
     try {
-      await client.mutation(
-        resumeRef,
-        {
-          ...(subId ? { subscriptionId: subId } : {}),
-        },
-        {
-          optimisticUpdate: (store) => {
-            const current = store.getQuery(billingUiModelRef, {});
-            if (current) {
-              const m = current as ConnectedBillingModel;
-              store.setQuery(
-                billingUiModelRef,
-                {},
-                {
-                  ...m,
-                  activeSubscriptions: (m.activeSubscriptions ?? []).map((s) =>
-                    ownProductIds.has(s.productId)
-                      ? { ...s, cancelAtPeriodEnd: false, status: "active" }
-                      : s,
-                  ),
-                },
-              );
-            }
+      await billingGate.send({ startedFor: entityId, bills: undefined }, () =>
+        client.mutation(
+          resumeRef,
+          {
+            ...(subId ? { subscriptionId: subId } : {}),
           },
-        },
+          {
+            optimisticUpdate: (store) => {
+              const current = store.getQuery(billingUiModelRef, {});
+              if (current) {
+                const m = current as ConnectedBillingModel;
+                store.setQuery(
+                  billingUiModelRef,
+                  {},
+                  {
+                    ...m,
+                    activeSubscriptions: (m.activeSubscriptions ?? []).map(
+                      (s) =>
+                        ownProductIds.has(s.productId)
+                          ? { ...s, cancelAtPeriodEnd: false, status: "active" }
+                          : s,
+                    ),
+                  },
+                );
+              }
+            },
+          },
+        ),
       );
     } catch (error) {
       setActionError(
@@ -1171,6 +1202,8 @@ export const SubscriptionRoot = ({
       actionInFlightRef.current = false;
     }
   }, [
+    billingGate,
+    entityId,
     resumeRef,
     canResume,
     matchedSubscription,
@@ -1187,32 +1220,35 @@ export const SubscriptionRoot = ({
     setActionError(null);
     actionInFlightRef.current = true;
     try {
-      await client.mutation(
-        cancelScheduledUpdateRef,
-        {
-          ...(subId ? { subscriptionId: subId } : {}),
-        },
-        {
-          optimisticUpdate: (store) => {
-            const current = store.getQuery(billingUiModelRef, {});
-            if (current) {
-              const m = current as ConnectedBillingModel;
-              store.setQuery(
-                billingUiModelRef,
-                {},
-                {
-                  ...m,
-                  scheduledSubscriptionUpdates: (
-                    m.scheduledSubscriptionUpdates ?? []
-                  ).filter((update) => update.subscriptionId !== subId),
-                  activeSubscriptions: (m.activeSubscriptions ?? []).map((s) =>
-                    s.id === subId ? { ...s, cancelAtPeriodEnd: false } : s,
-                  ),
-                },
-              );
-            }
+      await billingGate.send({ startedFor: entityId, bills: undefined }, () =>
+        client.mutation(
+          cancelScheduledUpdateRef,
+          {
+            ...(subId ? { subscriptionId: subId } : {}),
           },
-        },
+          {
+            optimisticUpdate: (store) => {
+              const current = store.getQuery(billingUiModelRef, {});
+              if (current) {
+                const m = current as ConnectedBillingModel;
+                store.setQuery(
+                  billingUiModelRef,
+                  {},
+                  {
+                    ...m,
+                    scheduledSubscriptionUpdates: (
+                      m.scheduledSubscriptionUpdates ?? []
+                    ).filter((update) => update.subscriptionId !== subId),
+                    activeSubscriptions: (m.activeSubscriptions ?? []).map(
+                      (s) =>
+                        s.id === subId ? { ...s, cancelAtPeriodEnd: false } : s,
+                    ),
+                  },
+                );
+              }
+            },
+          },
+        ),
       );
     } catch (error) {
       setActionError(
@@ -1225,20 +1261,25 @@ export const SubscriptionRoot = ({
       actionInFlightRef.current = false;
     }
   }, [
+    billingGate,
     billingUiModelRef,
     cancelScheduledUpdateRef,
     canResume,
     client,
+    entityId,
     matchedSubscription,
     resolvedI18n.labels.subscription.resumeFailed,
   ]);
 
   const openCancelDialog = useCallback(() => {
-    if (canCancel) setCancelDialogOpen(true);
-  }, [canCancel]);
+    if (!canCancel) return;
+    dialogStartedForRef.current = entityId;
+    setCancelDialogOpen(true);
+  }, [canCancel, entityId]);
 
   const contextValue = useMemo(
     () => ({
+      billingGate,
       registerPlan,
       getPlan: (planId: string) =>
         plans.find((candidate) => candidate.planId === planId),
@@ -1289,6 +1330,7 @@ export const SubscriptionRoot = ({
       setCycle: handleCycleChange,
     }),
     [
+      billingGate,
       registerPlan,
       plans,
       visiblePlans,

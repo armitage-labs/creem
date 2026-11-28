@@ -35,8 +35,9 @@ same way here, because the component only ever sees the result.
 
 ### Quick start
 
-`creem.api({ resolve })` generates ready-to-export Convex functions. Each one
-calls your `resolve` callback to authenticate and determine the `entityId`. For
+`creem.api({ resolve })` generates ready-to-export Convex functions. Each one,
+except the public `products.list` and `products.get`, calls your `resolve`
+callback to authenticate and determine the `entityId`. For
 team billing, verify membership and the required billing role before returning
 an organization ID, since that check belongs to the identity domain. This is
 what the [Quickstart](/code/sdks/convex/quickstart) uses.
@@ -190,6 +191,7 @@ second argument. The resolver gets a context with only `runQuery`, so it reads
 the caller and checks the entity in an internal query of yours:
 
 ```ts title="convex/billing.ts"
+import type { ApiResolver } from "@creem_io/convex";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalQuery } from "./_generated/server";
@@ -222,8 +224,13 @@ ignores `request`), the call fails instead of reading or billing the default
 entity. With `entityId` set, `Subscription.Root` offers only new checkouts:
 plan changes, cancellation, resume and unit updates act on the caller's default
 entity, so they are switched off, and a dialog that is open when `entityId`
-changes closes without acting. The checkout bills the entity named when the
-person chose, even when a guard such as `onBeforeCheckout` awaits a sign-in.
+changes closes without acting. Every billing call of the root, of its composed
+parts and of a `Product.Root` or Svelte `ScheduledChangeBanner` inside it goes
+out only while the root still bills the entity the action started for: one
+started for another entity, or for the default entity under a root that now
+names one, sends nothing and shows "The billing entity changed, so nothing was
+sent". So a checkout never moves to another entity, even when a guard such as
+`onBeforeCheckout` awaits a sign-in while `entityId` changes.
 `checkoutCreateArgs` stays without `entityId`, so a custom wrapper declared with
 it alone rejects a call that names an entity, and spreading its arguments into
 `creem.checkouts.create` never takes the entity from the browser.

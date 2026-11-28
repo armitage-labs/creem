@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { BillingGate } from "../../core/billingGate.js";
 import type {
   RecurringCycle,
   ScheduledSubscriptionUpdate,
@@ -16,6 +17,11 @@ import type {
 } from "./types.js";
 
 export type SubscriptionContextValue = {
+  /**
+   * The root's billing gate: a part that sends its own billing call inside the
+   * root (`Product.Root`) sends it through this.
+   */
+  billingGate: BillingGate;
   registerPlan: (plan: SubscriptionPlanRegistration) => () => void;
   getPlan: (planId: string) => UIPlanEntry | undefined;
   isPlanVisible: (planId: string) => boolean;

@@ -18,17 +18,9 @@ const hasCheckout = (plan: UIPlanEntry) =>
   plan.category !== "trial" &&
   plan.category !== "enterprise";
 
-/**
- * The cycles the plan choice can sell: every cycle, `"custom"` included, that
- * one of its plans maps to a Creem product. The choice layout's interval
- * selector and default cycle come from these, so it never opens on a cycle
- * with nothing to buy.
- */
-export const choiceCycles = (
-  plans: readonly UIPlanEntry[],
-): RecurringCycle[] => {
+const mappedCycles = (plans: readonly UIPlanEntry[]): RecurringCycle[] => {
   const cycles = new Set<RecurringCycle>();
-  for (const plan of plans.filter(hasCheckout)) {
+  for (const plan of plans) {
     for (const [cycle, productId] of Object.entries(
       plan.creemProductIds ?? {},
     )) {
@@ -36,6 +28,32 @@ export const choiceCycles = (
     }
   }
   return Array.from(cycles);
+};
+
+const isSubscribed = (
+  plan: UIPlanEntry,
+  subscribedProductIds: readonly string[],
+) =>
+  Object.values(plan.creemProductIds ?? {}).some((id) =>
+    subscribedProductIds.includes(id),
+  );
+
+/**
+ * The cycles the plan choice can sell: every cycle, `"custom"` included, that
+ * a plan without an active subscription maps to a Creem product. The choice
+ * layout's interval selector and default cycle come from these, so it never
+ * opens on a cycle with nothing to buy. When every plan is subscribed, the
+ * cycles of all plans, so their current-plan badges still show.
+ */
+export const choiceCycles = (
+  plans: readonly UIPlanEntry[],
+  subscribedProductIds: readonly string[] = [],
+): RecurringCycle[] => {
+  const withCheckout = plans.filter(hasCheckout);
+  const purchasable = mappedCycles(
+    withCheckout.filter((plan) => !isSubscribed(plan, subscribedProductIds)),
+  );
+  return purchasable.length > 0 ? purchasable : mappedCycles(withCheckout);
 };
 
 /**
@@ -54,9 +72,7 @@ export const choosablePlans = (
     const productIds = plan.creemProductIds ?? {};
     const productId = productIds[selectedCycle ?? "custom"];
     if (productId === undefined) return [];
-    const current = Object.values(productIds).some((id) =>
-      subscribedProductIds.includes(id),
-    );
+    const current = isSubscribed(plan, subscribedProductIds);
     return [{ plan, productId, current }];
   });
 

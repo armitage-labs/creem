@@ -49,15 +49,11 @@ const undo = () =>
     (button) => button.textContent?.trim() === "Undo cancellation",
   );
 
-describe("<ScheduledChangeBanner> in a provider (Svelte)", () => {
+// Inside a Subscription.Root it follows the root: SubscriptionRoot.render.test.ts.
+describe("<ScheduledChangeBanner> in a provider, outside a root (Svelte)", () => {
   it("derives the resume handler without a subscriptionId", () => {
     show({});
     undo()!.click();
     expect(convex.mutation).toHaveBeenCalledWith("subscriptionsResume", {});
-  });
-
-  it("shows only the handlers it was given when deriveHandlers is off", () => {
-    show({ deriveHandlers: false });
-    expect(undo()).toBeUndefined();
   });
 });

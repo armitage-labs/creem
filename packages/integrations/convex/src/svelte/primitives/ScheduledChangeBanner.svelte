@@ -11,6 +11,10 @@
   import { getContext } from "svelte";
   import { useConvexClient, useQuery } from "convex-svelte";
   import {
+    BILLING_GATE_CONTEXT_KEY,
+    type BillingGateContextValue,
+  } from "../billingGateContext.js";
+  import {
     type BillingDateFormatInput,
     type BillingLabels,
     type BillingCurrencyFormatInput,
@@ -51,12 +55,6 @@
     labels?: BillingLabels;
     formatDate?: (input: BillingDateFormatInput) => string;
     formatCurrency?: (input: BillingCurrencyFormatInput) => string;
-    /**
-     * @internal `Subscription.Root` passes `false`: its banner shows only the
-     * handlers the root gives it, so a root that switched resume off (by
-     * permission or `entityId`) keeps it off.
-     */
-    deriveHandlers?: boolean;
   }
 
   let {
@@ -72,12 +70,24 @@
     labels = undefined,
     formatDate = undefined,
     formatCurrency = undefined,
-    deriveHandlers = true,
   }: Props = $props();
 
   const provider = getContext<CreemConvexContextValue | undefined>(
     CREEM_CONVEX_CONTEXT_KEY,
   );
+  // Inside a `Subscription.Root`, the handlers derived here follow its scope
+  // and resume permission, and send through its gate; outside one, the
+  // banner derives them from the provider alone.
+  const rootGate = getContext<BillingGateContextValue | undefined>(
+    BILLING_GATE_CONTEXT_KEY,
+  );
+  const sendForDefaultEntity = (request: () => Promise<unknown>) =>
+    rootGate
+      ? rootGate.gate.send(
+          { startedFor: rootGate.gate.entityId(), bills: undefined },
+          request,
+        )
+      : request();
   const client = provider ? useConvexClient() : null;
   const billingModelQuery = provider?.api.uiModel
     ? useQuery(provider.api.uiModel, () =>
@@ -141,13 +151,17 @@
     resolvedCancelAtPeriodEnd || hasScheduledUpdate,
   );
   const resolvedIsLoading = $derived(isLoading || defaultActionLoading);
+  const rootAllowsResume = $derived(
+    !rootGate ||
+      (rootGate.gate.allowsDefaultEntity() && rootGate.allowsDefaultResume()),
+  );
   const defaultResume = $derived(
-    deriveHandlers && !onResume && resumeRef && canResume
+    !onResume && resumeRef && canResume && rootAllowsResume
       ? resumeSubscription
       : undefined,
   );
   const defaultUndoUpdate = $derived(
-    deriveHandlers && !onUndoUpdate && cancelScheduledUpdateRef && canResume
+    !onUndoUpdate && cancelScheduledUpdateRef && canResume && rootAllowsResume
       ? cancelScheduledUpdate
       : undefined,
   );
@@ -180,9 +194,12 @@
     if (!client || !resumeRef) return;
     defaultActionLoading = true;
     try {
-      await client.mutation(resumeRef, {
-        ...(subscriptionId ? { subscriptionId } : {}),
-      });
+      await sendForDefaultEntity(
+        () =>
+          client.mutation(resumeRef, {
+            ...(subscriptionId ? { subscriptionId } : {}),
+          }),
+      );
     } catch (error) {
       console.error("Resume subscription failed:", error);
     } finally {
@@ -194,9 +211,12 @@
     if (!client || !cancelScheduledUpdateRef) return;
     defaultActionLoading = true;
     try {
-      await client.mutation(cancelScheduledUpdateRef, {
-        ...(subscriptionId ? { subscriptionId } : {}),
-      });
+      await sendForDefaultEntity(
+        () =>
+          client.mutation(cancelScheduledUpdateRef, {
+            ...(subscriptionId ? { subscriptionId } : {}),
+          }),
+      );
     } catch (error) {
       console.error("Cancel scheduled subscription update failed:", error);
     } finally {

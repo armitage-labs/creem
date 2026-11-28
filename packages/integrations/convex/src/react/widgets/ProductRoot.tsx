@@ -4,6 +4,7 @@ import {
   useMemo,
   useEffect,
   useRef,
+  useContext,
   type PropsWithChildren,
 } from "react";
 import { useQuery, useConvex } from "convex/react";
@@ -14,6 +15,7 @@ import {
   splitPriceLabel,
 } from "../../core/display.js";
 import { ProductGroupContext } from "./productGroupContext.js";
+import { SubscriptionContext } from "./subscriptionContext.js";
 import { renderMarkdown } from "../../core/markdown.js";
 import {
   isCheckoutIntentFor,
@@ -88,6 +90,8 @@ export const ProductRoot = ({
   );
 
   const client = useConvex();
+  // Inside a `Subscription.Root`, the root's billing gate; null outside one.
+  const billingGate = useContext(SubscriptionContext)?.billingGate ?? null;
 
   const billingUiModelRef = resolvedApi.uiModel;
   const checkoutLinkRef = resolvedApi.checkouts.create;
@@ -144,6 +148,9 @@ export const ProductRoot = ({
 
   const startCheckout = useCallback(
     async (checkoutProductId: string) => {
+      // Inside a `Subscription.Root`, its gate sends the checkout, which bills
+      // the default entity, only while that root bills the default entity.
+      const startedFor = billingGate?.entityId();
       if (resolvedOnBeforeCheckout) {
         let proceed: boolean;
         try {
@@ -164,12 +171,16 @@ export const ProductRoot = ({
       setIsLoading(true);
       setError(null);
       try {
-        const { url } = await client.action(checkoutLinkRef, {
-          productId: checkoutProductId,
-          ...(successUrl ? { successUrl } : {}),
-          fallbackSuccessUrl: getFallbackSuccessUrl(),
-          theme: getPreferredTheme(),
-        });
+        const request = () =>
+          client.action(checkoutLinkRef, {
+            productId: checkoutProductId,
+            ...(successUrl ? { successUrl } : {}),
+            fallbackSuccessUrl: getFallbackSuccessUrl(),
+            theme: getPreferredTheme(),
+          });
+        const { url } = billingGate
+          ? await billingGate.send({ startedFor, bills: undefined }, request)
+          : await request();
         window.addEventListener(
           "beforeunload",
           (e) => {
@@ -190,6 +201,7 @@ export const ProductRoot = ({
       }
     },
     [
+      billingGate,
       client,
       checkoutLinkRef,
       successUrl,

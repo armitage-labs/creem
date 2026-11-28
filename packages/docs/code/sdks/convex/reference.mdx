@@ -775,8 +775,10 @@ Svelte, inside a connected provider, pass `subscriptionId` and the widget
 derives the current period, scheduled update, target label, undo/resume
 handlers, and i18n from the billing model; without `onResume` or
 `onUndoUpdate` it calls the generated `subscriptions.resume` and
-`subscriptions.cancelScheduledUpdate` itself. The React component reads no
-provider: it takes its state and handlers as props.
+`subscriptions.cancelScheduledUpdate` itself. Inside a `Subscription.Root`,
+those derived handlers follow the root: none while it names an entity or
+doesn't allow resume, and they send through its billing gate. The React
+component reads no provider: it takes its state and handlers as props.
 
 | Prop                   | Type                                | Description                                    |
 | ---------------------- | ----------------------------------- | ---------------------------------------------- |

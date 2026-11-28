@@ -118,6 +118,23 @@ describe("choiceCycles", () => {
     expect(choiceCycles([trial, yearly])).toEqual(["every-year"]);
   });
 
+  it("leaves out cycles whose plans are all subscribed", () => {
+    const annual = plan("annual", {
+      creemProductIds: { "every-year": "annual_yearly" },
+    });
+    const monthly = (planId: string) =>
+      plan(planId, { creemProductIds: { "every-month": `${planId}_monthly` } });
+    expect(
+      choiceCycles(
+        [monthly("basic"), monthly("pro"), annual],
+        ["basic_monthly", "pro_monthly"],
+      ),
+    ).toEqual(["every-year"]);
+    expect(choiceCycles([monthly("basic")], ["basic_monthly"])).toEqual([
+      "every-month",
+    ]);
+  });
+
   it("includes custom for one-time plans", () => {
     const lifetime = plan("lifetime", {
       billingType: "onetime",

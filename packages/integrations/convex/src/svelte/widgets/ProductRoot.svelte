@@ -2,6 +2,10 @@
   import { getContext, setContext, untrack } from "svelte";
   import { useConvexClient, useQuery } from "convex-svelte";
   import {
+    BILLING_GATE_CONTEXT_KEY,
+    type BillingGateContextValue,
+  } from "../billingGateContext.js";
+  import {
     formatPriceWithInterval,
     splitPriceLabel,
   } from "../../core/display.js";
@@ -191,7 +195,18 @@
       : "light";
   };
 
+  const rootGate = getContext<BillingGateContextValue | undefined>(
+    BILLING_GATE_CONTEXT_KEY,
+  );
+
   const startCheckout = async (checkoutProductId: string) => {
+    // Inside a `Subscription.Root`, its gate sends the checkout, which bills
+    // the default entity, only while that root bills the default entity.
+    const startedFor = rootGate?.gate.entityId();
+    const sendCheckout = (request: () => Promise<{ url: string }>) =>
+      rootGate
+        ? rootGate.gate.send({ startedFor, bills: undefined }, request)
+        : request();
     if (resolvedOnBeforeCheckout) {
       let proceed: boolean;
       try {
@@ -210,12 +225,15 @@
     isLoading = true;
     error = null;
     try {
-      const { url } = await client.action(checkoutLinkRef, {
-        productId: checkoutProductId,
-        ...(successUrl ? { successUrl } : {}),
-        fallbackSuccessUrl: getFallbackSuccessUrl(),
-        theme: getPreferredTheme(),
-      });
+      const { url } = await sendCheckout(
+        () =>
+          client.action(checkoutLinkRef, {
+            productId: checkoutProductId,
+            ...(successUrl ? { successUrl } : {}),
+            fallbackSuccessUrl: getFallbackSuccessUrl(),
+            theme: getPreferredTheme(),
+          }),
+      );
       // Suppress Convex client's beforeunload dialog during checkout redirect.
       // Convex registers via addEventListener, so onbeforeunload=null has no effect.
       // A capture-phase listener fires before non-capture listeners on the same target

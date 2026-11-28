@@ -89,12 +89,15 @@ export const billingModel = ({
   cancelAtPeriodEnd = false,
   subscribed = true,
   alsoSubscribedTo,
+  scheduledUpdate = false,
 }: {
   cancelAtPeriodEnd?: boolean;
   /** Without a subscription, a saved checkout intent resumes. */
   subscribed?: boolean;
   /** A second active subscription, to this product. */
   alsoSubscribedTo?: string;
+  /** A pending period-end switch of the first subscription, to `business`. */
+  scheduledUpdate?: boolean;
 } = {}): ConnectedBillingModel => ({
   user: { id: "user_1", email: "a@b.com" },
   catalog: billingCatalog,
@@ -127,6 +130,18 @@ export const billingModel = ({
       ? [activeSubscription("sub_2", alsoSubscribedTo, false)]
       : []),
   ],
-  scheduledSubscriptionUpdates: [],
+  scheduledSubscriptionUpdates: scheduledUpdate
+    ? [
+        {
+          entityId: "user_1",
+          subscriptionId: "sub_1",
+          targetProductId: "prod_business_m",
+          effectiveAt: "2026-12-28T00:00:00.000Z",
+          status: "pending",
+          createdAt: "2026-11-28T00:00:00.000Z",
+          updatedAt: "2026-11-28T00:00:00.000Z",
+        },
+      ]
+    : [],
   hasCreemCustomer: true,
 });

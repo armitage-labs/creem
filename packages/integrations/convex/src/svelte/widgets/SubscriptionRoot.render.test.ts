@@ -5,6 +5,7 @@ import { ConvexError } from "convex/values";
 import SubscriptionRootScope from "./SubscriptionRootScope.test.svelte";
 import MixedRoots from "./MixedRoots.test.svelte";
 import ProductRootGuard from "./ProductRootGuard.test.svelte";
+import RootWithChild from "./RootWithChild.test.svelte";
 import { pendingCheckout } from "../../core/pendingCheckout.js";
 import {
   CREEM_CONVEX_CONTEXT_KEY,
@@ -185,7 +186,7 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
     expect(convex.mutation).not.toHaveBeenCalled();
   });
 
-  it("checks out for the entity chosen, even when the root changes during the guard", async () => {
+  it("sends no checkout started for one entity once the root bills another", async () => {
     convex.action.mockReturnValue(new Promise(() => {}));
     let release: (proceed: boolean) => void = () => {};
     const onBeforeCheckout = vi.fn(
@@ -208,9 +209,9 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
     await settle();
     release(true);
     await settle();
-    expect(convex.action).toHaveBeenCalledWith(
-      "checkoutsCreate",
-      expect.objectContaining({ entityId: "org_2" }),
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(target.textContent).toContain(
+      "The billing entity changed, so nothing was sent",
     );
   });
 
@@ -351,6 +352,23 @@ describe('<Subscription.Root layout="choice"> (Svelte)', () => {
     expect(radios[0].checked).toBe(true);
   });
 
+  it("opens on the cycle left to buy when the others are subscribed", () => {
+    show(billingModel({ alsoSubscribedTo: "prod_business_m" }), {
+      plans: ["team", "business", "annual"],
+      layout: "choice",
+      intervalSelector: "hidden",
+    });
+    const radios = [
+      ...target.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ];
+    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
+    expect(radios[0].checked).toBe(true);
+    expect(
+      target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!
+        .disabled,
+    ).toBe(false);
+  });
+
   it("sells none of several subscribed plans again", () => {
     show(billingModel({ alsoSubscribedTo: "prod_business_m" }), {
       layout: "choice",
@@ -406,6 +424,176 @@ describe("<Product.Root> next to a named <Subscription.Root> (Svelte)", () => {
       .click();
     await settle();
     expect(target.textContent).toContain("Checkout failed");
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+});
+
+describe("<Subscription.Root> billing gate (Svelte)", () => {
+  // Each action starts for the default entity, the root then names one, and
+  // the action is finished: no billing call may go out.
+  let release: ((proceed: boolean) => void) | undefined;
+  const hold = () => new Promise<boolean>((resolve) => (release = resolve));
+  // Each start leaves its action pending: a guard waiting or a dialog open.
+  const held = () => expect(release).toBeDefined();
+  const click = async (label: string) => {
+    button(label)?.click();
+    await settle();
+  };
+
+  const actions: {
+    name: string;
+    model: ConnectedBillingModel;
+    props?: Record<string, unknown>;
+    start: () => Promise<void>;
+    /** Asserts the action is pending before the root changes. */
+    ready: () => void;
+    finish: () => Promise<void>;
+  }[] = [
+    {
+      name: "checkout",
+      ready: held,
+      model: billingModel(),
+      props: { layout: "choice", onBeforeCheckout: hold },
+      start: async () => {
+        target
+          .querySelector<HTMLButtonElement>('[data-part="checkout"]')!
+          .click();
+        await settle();
+      },
+      finish: async () => {
+        release!(true);
+        await settle();
+      },
+    },
+    {
+      name: "plan switch",
+      ready: held,
+      model: billingModel(),
+      props: { onBeforePlanChange: hold },
+      start: () => click("Switch plan"),
+      finish: async () => {
+        release!(true);
+        await settle();
+        await click("Confirm switch");
+      },
+    },
+    {
+      name: "cancel",
+      ready: () => expect(dialogOpen("Yes, cancel")).toBe(true),
+      model: billingModel(),
+      start: () => click("Cancel subscription"),
+      finish: () => click("Yes, cancel"),
+    },
+    {
+      name: "unit update",
+      ready: () => expect(dialogOpen("Confirm update")).toBe(true),
+      model: billingModel(),
+      start: async () => {
+        await click("Change units");
+        document.body
+          .querySelector<HTMLButtonElement>('[aria-label="Increase value"]')!
+          .click();
+        await settle();
+        await click("Update");
+      },
+      finish: () => click("Confirm update"),
+    },
+    {
+      name: "resume",
+      ready: () => expect(button("Undo cancellation")).toBeDefined(),
+      model: billingModel({ cancelAtPeriodEnd: true }),
+      start: async () => {},
+      finish: () => click("Undo cancellation"),
+    },
+    {
+      name: "undo a scheduled change",
+      ready: () => expect(button("Undo change")).toBeDefined(),
+      model: billingModel({ scheduledUpdate: true }),
+      start: async () => {},
+      finish: () => click("Undo change"),
+    },
+    {
+      name: "app-plan activation",
+      ready: held,
+      model: billingModel({ subscribed: false }),
+      props: {
+        plans: ["no-card-trial", "business"],
+        onBeforePlanActivation: hold,
+      },
+      start: () => click("Start trial"),
+      finish: async () => {
+        release!(true);
+        await settle();
+      },
+    },
+  ];
+
+  it.each(actions)(
+    "sends no $name started for the default entity",
+    async ({ model, props = {}, start, ready, finish }) => {
+      release = undefined;
+      convex.action.mockReturnValue(new Promise(() => {}));
+      show(model, props);
+      await start();
+      ready();
+      setEntityId("org_2");
+      await settle();
+      await finish();
+      expect(convex.mutation).not.toHaveBeenCalled();
+      expect(convex.action).not.toHaveBeenCalled();
+    },
+  );
+
+  const showWithChild = (
+    child: "banner" | "product",
+    rootProps: Record<string, unknown>,
+    onBeforeCheckout?: () => Promise<boolean>,
+  ) => {
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(RootWithChild, {
+      target,
+      props: {
+        rootProps: { catalog: billingCatalog, plans: ["team"], ...rootProps },
+        child,
+        onBeforeCheckout,
+        expose: (setter: (next: Record<string, unknown>) => void) =>
+          (setProps = setter),
+      },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+  };
+
+  it("lets a banner composed in a default root resume through its gate", async () => {
+    convex.state.model = billingModel();
+    showWithChild("banner", {});
+    await click("Undo cancellation");
+    expect(convex.mutation).toHaveBeenCalledWith("subscriptionsResume", {});
+  });
+
+  it("offers no resume from a banner composed in a named root", async () => {
+    convex.state.model = billingModel();
+    showWithChild("banner", { entityId: "org_2" });
+    expect(button("Undo cancellation")).toBeUndefined();
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("sends no default checkout from Product.Root once its root names an entity", async () => {
+    release = undefined;
+    convex.action.mockReturnValue(new Promise(() => {}));
+    convex.state.model = billingModel({ subscribed: false });
+    showWithChild("product", {}, hold);
+    [...target.querySelectorAll("button")]
+      .find((candidate) => !candidate.disabled)!
+      .click();
+    await settle();
+    held();
+    setEntityId("org_2");
+    await settle();
+    release!(true);
+    await settle();
     expect(convex.action).not.toHaveBeenCalled();
   });
 });

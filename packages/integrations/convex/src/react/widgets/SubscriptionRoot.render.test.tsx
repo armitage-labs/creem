@@ -164,7 +164,7 @@ describe("<Subscription.Root> when entityId changes (React)", () => {
     expect(convex.mutation).not.toHaveBeenCalled();
   });
 
-  it("checks out for the entity chosen, even when the root changes during the guard", async () => {
+  it("sends no checkout started for one entity once the root bills another", async () => {
     convex.action.mockReturnValue(new Promise(() => {}));
     let release: (proceed: boolean) => void = () => {};
     const onBeforeCheckout = vi.fn(
@@ -192,9 +192,9 @@ describe("<Subscription.Root> when entityId changes (React)", () => {
       onBeforeCheckout,
     });
     await act(async () => release(true));
-    expect(convex.action).toHaveBeenCalledWith(
-      "checkoutsCreate",
-      expect.objectContaining({ entityId: "org_2" }),
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(container.textContent).toContain(
+      "The billing entity changed, so nothing was sent",
     );
   });
 
@@ -319,6 +319,23 @@ describe('<Subscription.Root layout="choice"> (React)', () => {
     expect(radios[0].checked).toBe(true);
   });
 
+  it("opens on the cycle left to buy when the others are subscribed", async () => {
+    await show(billingModel({ alsoSubscribedTo: "prod_business_m" }), {
+      plans: ["team", "business", "annual"],
+      layout: "choice",
+      intervalSelector: "hidden",
+    });
+    const radios = [
+      ...container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ];
+    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
+    expect(radios[0].checked).toBe(true);
+    expect(
+      container.querySelector<HTMLButtonElement>('[data-part="checkout"]')!
+        .disabled,
+    ).toBe(false);
+  });
+
   it("sells none of several subscribed plans again", async () => {
     await show(billingModel({ alsoSubscribedTo: "prod_business_m" }), {
       layout: "choice",
@@ -384,6 +401,146 @@ describe("<Product.Root> next to a named <Subscription.Root> (React)", () => {
     )!;
     await act(async () => checkout.click());
     expect(container.textContent).toContain("Checkout failed");
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+});
+
+describe("<Subscription.Root> billing gate (React)", () => {
+  // Each action starts for the default entity, the root then names one, and
+  // the action is finished: no billing call may go out.
+  let release: ((proceed: boolean) => void) | undefined;
+  const hold = () => new Promise<boolean>((resolve) => (release = resolve));
+  // Each start leaves its action pending: a guard waiting or a dialog open.
+  const held = () => expect(release).toBeDefined();
+  const click = async (label: string) =>
+    act(async () => button(label)?.click());
+
+  const actions: {
+    name: string;
+    model: ConnectedBillingModel;
+    props?: Partial<Parameters<typeof Subscription.Root>[0]>;
+    start: () => Promise<void>;
+    /** Asserts the action is pending before the root changes. */
+    ready: () => void;
+    finish: () => Promise<void>;
+  }[] = [
+    {
+      name: "checkout",
+      ready: held,
+      model: billingModel(),
+      props: { layout: "choice", onBeforeCheckout: hold },
+      start: () =>
+        act(async () =>
+          container
+            .querySelector<HTMLButtonElement>('[data-part="checkout"]')!
+            .click(),
+        ),
+      finish: () => act(async () => release!(true)),
+    },
+    {
+      name: "plan switch",
+      ready: held,
+      model: billingModel(),
+      props: { onBeforePlanChange: hold },
+      start: () => click("Switch plan"),
+      finish: async () => {
+        await act(async () => release!(true));
+        await click("Confirm switch");
+      },
+    },
+    {
+      name: "cancel",
+      ready: () => expect(dialogOpen("Yes, cancel")).toBe(true),
+      model: billingModel(),
+      start: () => click("Cancel subscription"),
+      finish: () => click("Yes, cancel"),
+    },
+    {
+      name: "unit update",
+      ready: () => expect(dialogOpen("Confirm update")).toBe(true),
+      model: billingModel(),
+      start: async () => {
+        await click("Change units");
+        await act(async () =>
+          document.body
+            .querySelector<HTMLButtonElement>('[aria-label="Increase value"]')!
+            .click(),
+        );
+        await click("Update");
+      },
+      finish: () => click("Confirm update"),
+    },
+    {
+      name: "resume",
+      ready: () => expect(button("Undo cancellation")).toBeDefined(),
+      model: billingModel({ cancelAtPeriodEnd: true }),
+      start: async () => {},
+      finish: () => click("Undo cancellation"),
+    },
+    {
+      name: "undo a scheduled change",
+      ready: () => expect(button("Undo change")).toBeDefined(),
+      model: billingModel({ scheduledUpdate: true }),
+      start: async () => {},
+      finish: () => click("Undo change"),
+    },
+    {
+      name: "app-plan activation",
+      ready: held,
+      model: billingModel({ subscribed: false }),
+      props: {
+        plans: ["no-card-trial", "business"],
+        onBeforePlanActivation: hold,
+      },
+      start: () => click("Start trial"),
+      finish: () => act(async () => release!(true)),
+    },
+  ];
+
+  it.each(actions)(
+    "sends no $name started for the default entity",
+    async ({ model, props = {}, start, ready, finish }) => {
+      release = undefined;
+      convex.action.mockReturnValue(new Promise(() => {}));
+      await show(model, props);
+      await start();
+      ready();
+      await show(model, { ...props, entityId: "org_2" });
+      await finish();
+      expect(convex.mutation).not.toHaveBeenCalled();
+      expect(convex.action).not.toHaveBeenCalled();
+    },
+  );
+
+  it("sends a default checkout from Product.Root inside a default root only", async () => {
+    release = undefined;
+    convex.action.mockReturnValue(new Promise(() => {}));
+    const render = (entityId?: string) =>
+      act(async () => {
+        root.render(
+          <CreemConvexProvider api={billingApi}>
+            <Subscription.Root
+              catalog={billingCatalog}
+              plans={["team"]}
+              entityId={entityId}
+            >
+              <Product.Root onBeforeCheckout={hold}>
+                <Product.Item productId="prod_business_m" type="one-time" />
+              </Product.Root>
+            </Subscription.Root>
+          </CreemConvexProvider>,
+        );
+      });
+    convex.state.model = billingModel({ subscribed: false });
+    await render();
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((candidate) => !candidate.disabled)!
+        .click(),
+    );
+    held();
+    await render("org_2");
+    await act(async () => release!(true));
     expect(convex.action).not.toHaveBeenCalled();
   });
 });
