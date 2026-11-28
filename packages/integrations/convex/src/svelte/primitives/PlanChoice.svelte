@@ -28,6 +28,7 @@
     checkoutPayload,
     choosablePlans,
     initialChoice,
+    planChoiceLabels,
   } from "../../core/planChoice.js";
 
   interface Props {
@@ -94,15 +95,21 @@
   );
   let isLoading = $state(false);
 
-  const checkout = () => {
+  const ownLabels = $derived(planChoiceLabels(labels));
+
+  const checkout = async () => {
     const option = options.find((candidate) => candidate.plan.planId === value);
-    if (!option?.productId || !onCheckout || isLoading) return;
+    if (!option || !onCheckout || isLoading) return;
     isLoading = true;
-    Promise.resolve(
-      onCheckout(checkoutPayload(option.plan, option.productId, units)),
-    ).finally(() => {
+    try {
+      await onCheckout(checkoutPayload(option.plan, option.productId, units));
+    } catch (error) {
+      // `onCheckout` owns its errors (Subscription.Root shows its own); one it
+      // lets through must not lock the button or go unhandled.
+      console.error("[creem] plan choice checkout failed", error);
+    } finally {
       isLoading = false;
-    });
+    }
   };
 </script>
 
@@ -110,7 +117,7 @@
   <RadioGroup.Root
     value={value ?? undefined}
     disabled={disableCheckout || isLoading}
-    aria-label={labels.subscription.choosePlan}
+    aria-label={ownLabels.choosePlan}
     class={unstyled ? "" : "flex flex-col gap-2"}
     onValueChange={(details: RadioGroupValueChangeDetails) => {
       if (details.value) chosen = details.value;
@@ -120,7 +127,7 @@
       {@const descriptionHtml = renderMarkdown(option.plan.description)}
       <RadioGroup.Item
         value={option.plan.planId}
-        disabled={option.current || !option.productId}
+        disabled={option.current}
         class={unstyled
           ? itemClass
           : `flex cursor-pointer items-start gap-3 rounded-2xl border border-transparent bg-surface-base p-4 data-[state=checked]:border-primary-border-default data-disabled:cursor-not-allowed ${itemClass}`}
@@ -181,7 +188,7 @@
       data-part="checkout"
       onclick={checkout}
     >
-      {isLoading ? labels.checkout.loading : labels.subscription.continueToCheckout}
+      {isLoading ? labels.checkout.loading : ownLabels.continueToCheckout}
     </button>
   </div>
 </div>

@@ -21,8 +21,12 @@ is the handover between the two.
 
 On the billing side, the generated API enforces its own boundary: it derives the
 entity from `resolve`, scopes customer data to that entity, and verifies
-explicitly selected subscriptions before reading or changing them. It never
-takes an entity from client input.
+explicitly selected subscriptions before reading or changing them. The only
+entity a browser can name is the optional `entityId` of `uiModel` and
+`checkouts.create`, which `<Subscription.Root entityId>` sends: your resolver
+authorizes it, and the call fails when the resolver returns another entity.
+Every other generated function acts on the entity your resolver returns by
+default.
 
 On the identity side, sessions, roles, and org membership stay with whatever auth
 you already use. Convex Auth, Clerk, WorkOS, or your own tables all work the
@@ -199,8 +203,11 @@ resolver returns another `entityId` (one written before this option, which
 ignores `request`), the call fails instead of reading or billing the default
 entity. With `entityId` set, `Subscription.Root` offers only new checkouts:
 plan changes, cancellation, resume and unit updates act on the caller's default
-entity, so they are switched off. `checkoutCreateArgs` stays without
-`entityId`, so a custom wrapper that spreads its arguments into
+entity, so they are switched off, and a dialog that is open when `entityId`
+changes closes without acting. The checkout bills the entity named when the
+person chose, even when a guard such as `onBeforeCheckout` awaits a sign-in.
+`checkoutCreateArgs` stays without `entityId`, so a custom wrapper declared with
+it alone rejects a call that names an entity, and spreading its arguments into
 `creem.checkouts.create` never takes the entity from the browser.
 
 A custom `uiModel` or `checkouts.create` that serves
@@ -256,7 +263,7 @@ Dispatched events: `checkout.completed`, `subscription.active`, `subscription.pa
 </CreemConvexProvider>
 ```
 
-**Auto-resume after sign-in.** If your callback saved the intent with `pendingCheckout.save(intent)`, the widget notices when the Convex query re-fires with an authenticated user and re-triggers checkout itself. This works for modal auth such as Clerk or an Auth0 popup, and for redirect auth such as OAuth, with no manual resume code.
+**Auto-resume after sign-in.** If your callback saved the intent with `pendingCheckout.save(intent)`, the widget notices when the Convex query re-fires with an authenticated user and re-triggers checkout itself. This works for modal auth such as Clerk or an Auth0 popup, and for redirect auth such as OAuth, with no manual resume code. An intent from a root that names an entity carries its `entityId` and resumes only in a root for the same entity; an intent without `entityId`, including one saved by an earlier version, belongs to the default entity.
 
 Auto-resume is skipped when the user already has an active subscription or owns the product, so a sign-in cannot produce a duplicate purchase.
 

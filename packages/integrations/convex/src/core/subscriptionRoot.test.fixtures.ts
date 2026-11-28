@@ -55,7 +55,12 @@ export const billingApi = {
 
 export const billingModel = ({
   cancelAtPeriodEnd = false,
-}: { cancelAtPeriodEnd?: boolean } = {}): ConnectedBillingModel => ({
+  subscribed = true,
+}: {
+  cancelAtPeriodEnd?: boolean;
+  /** Without a subscription, a saved checkout intent resumes. */
+  subscribed?: boolean;
+} = {}): ConnectedBillingModel => ({
   user: { id: "user_1", email: "a@b.com" },
   catalog: billingCatalog,
   // The scheduled-change banner (resume) renders only with a snapshot.
@@ -74,21 +79,23 @@ export const billingModel = ({
     product("prod_business_m", "Business", 2000),
   ],
   ownedProductIds: [],
-  subscriptionProductId: "prod_team_m",
+  subscriptionProductId: subscribed ? "prod_team_m" : null,
   appPlanActivations: [],
   appPlanAssignments: [],
-  activeSubscriptions: [
-    {
-      id: "sub_1",
-      productId: "prod_team_m",
-      status: "active",
-      cancelAtPeriodEnd,
-      currentPeriodEnd: "2026-12-28T00:00:00.000Z",
-      currentPeriodStart: "2026-11-28T00:00:00.000Z",
-      units: 3,
-      recurringInterval: "every-month",
-    },
-  ],
+  activeSubscriptions: !subscribed
+    ? []
+    : [
+        {
+          id: "sub_1",
+          productId: "prod_team_m",
+          status: "active",
+          cancelAtPeriodEnd,
+          currentPeriodEnd: "2026-12-28T00:00:00.000Z",
+          currentPeriodStart: "2026-11-28T00:00:00.000Z",
+          units: 3,
+          recurringInterval: "every-month",
+        },
+      ],
   scheduledSubscriptionUpdates: [],
   hasCreemCustomer: true,
 });

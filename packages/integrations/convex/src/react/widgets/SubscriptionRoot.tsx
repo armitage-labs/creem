@@ -17,7 +17,10 @@ import { IntervalSelector } from "../primitives/IntervalSelector.js";
 import { ScheduledChangeBanner } from "../primitives/ScheduledChangeBanner.js";
 
 import { SubscriptionContext } from "./subscriptionContext.js";
-import { pendingCheckout } from "../../core/pendingCheckout.js";
+import {
+  isCheckoutIntentFor,
+  pendingCheckout,
+} from "../../core/pendingCheckout.js";
 import { getConvexErrorMessage } from "../../core/convexError.js";
 
 import type {
@@ -258,6 +261,16 @@ export const SubscriptionRoot = ({
     | null
   >(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  // A dialog opened for one entity never confirms for another: the
+  // subscription commands act on the caller's default entity, so a change of
+  // `entityId` closes them (adjusted during render, as React recommends).
+  const [dialogEntityId, setDialogEntityId] = useState(entityId);
+  if (dialogEntityId !== entityId) {
+    setDialogEntityId(entityId);
+    setCancelDialogOpen(false);
+    setUpdateDialogOpen(false);
+    setPendingUpdate(null);
+  }
   const [registeredPlans, setRegisteredPlans] = useState<
     SubscriptionPlanRegistration[]
   >([]);
@@ -579,11 +592,28 @@ export const SubscriptionRoot = ({
   const startCheckout = useCallback(
     async (productId: string, checkoutUnits?: number) => {
       if (actionInFlightRef.current) return;
+      // The entity is fixed when the person chooses, so a guard that awaits
+      // (sign-in, terms) can't move the checkout to another one.
+      const checkoutEntityId = entityId;
       if (resolvedOnBeforeCheckout) {
-        const proceed = await resolvedOnBeforeCheckout({
-          productId,
-          units: checkoutUnits,
-        });
+        let proceed: boolean;
+        try {
+          proceed = await resolvedOnBeforeCheckout({
+            productId,
+            units: checkoutUnits,
+            ...(checkoutEntityId !== undefined
+              ? { entityId: checkoutEntityId }
+              : {}),
+          });
+        } catch (error) {
+          setActionError(
+            getConvexErrorMessage(
+              error,
+              resolvedI18n.labels.subscription.checkoutFailed,
+            ),
+          );
+          return;
+        }
         if (!proceed) return;
       }
       if (actionInFlightRef.current) return;
@@ -593,7 +623,9 @@ export const SubscriptionRoot = ({
       try {
         const { url } = await client.action(checkoutLinkRef, {
           productId,
-          ...(entityId !== undefined ? { entityId } : {}),
+          ...(checkoutEntityId !== undefined
+            ? { entityId: checkoutEntityId }
+            : {}),
           ...(successUrl ? { successUrl } : {}),
           fallbackSuccessUrl: getFallbackSuccessUrl(),
           theme: getPreferredTheme(),
@@ -641,7 +673,8 @@ export const SubscriptionRoot = ({
   useEffect(() => {
     if (!model?.user || pendingCheckoutHandled.current) return;
     const pending = pendingCheckout.peek();
-    if (!pending) return;
+    // An intent saved for another entity is left for the root that bills it.
+    if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
     pendingCheckoutHandled.current = true;
     pendingCheckout.clear();
     if ((model.activeSubscriptions ?? []).length > 0) return;
@@ -692,6 +725,7 @@ export const SubscriptionRoot = ({
       appPlanId?: string;
       units?: number;
     }) => {
+      if (!canChange) return;
       // Consent gate: onBeforePlanChange
       if (resolvedOnBeforePlanChange) {
         const proceed = await resolvedOnBeforePlanChange({
@@ -722,6 +756,7 @@ export const SubscriptionRoot = ({
       activateAppPlan,
       activateAppPlanRef,
       activePlanId,
+      canChange,
       matchedSubscription?.id,
       resolvedOnBeforePlanChange,
       resolvedOnBeforePlanActivation,
@@ -730,6 +765,17 @@ export const SubscriptionRoot = ({
 
   const confirmUpdate = useCallback(async () => {
     if (!pendingUpdate) return;
+    // Rechecked here: the root may have been switched to a named entity, or
+    // lost the permission, while the dialog was open.
+    if (
+      pendingUpdate.kind === "unit-update"
+        ? !canUpdateSubscribedUnits
+        : !canChange
+    ) {
+      setUpdateDialogOpen(false);
+      setPendingUpdate(null);
+      return;
+    }
     if (actionInFlightRef.current) return;
     const update = pendingUpdate;
     const selectedUpdateBehavior = resolveUpdateBehavior(update);
@@ -796,6 +842,8 @@ export const SubscriptionRoot = ({
     updateRef,
     activateAppPlanRef,
     activateAppPlan,
+    canChange,
+    canUpdateSubscribedUnits,
     pendingUpdate,
     matchedSubscription,
     client,
@@ -805,10 +853,14 @@ export const SubscriptionRoot = ({
     resolvedI18n.labels.subscription.unitUpdateFailed,
   ]);
 
-  const handleUpdateUnits = useCallback((payload: { units: number }) => {
-    setPendingUpdate({ kind: "unit-update", units: payload.units });
-    setUpdateDialogOpen(true);
-  }, []);
+  const handleUpdateUnits = useCallback(
+    (payload: { units: number }) => {
+      if (!canUpdateSubscribedUnits) return;
+      setPendingUpdate({ kind: "unit-update", units: payload.units });
+      setUpdateDialogOpen(true);
+    },
+    [canUpdateSubscribedUnits],
+  );
 
   const updateSummary = useMemo(() => {
     if (!pendingUpdate) return null;
@@ -986,7 +1038,11 @@ export const SubscriptionRoot = ({
   ]);
 
   const confirmCancelSubscription = useCallback(async () => {
-    if (!cancelRef) return;
+    // Rechecked here: see `confirmUpdate`.
+    if (!cancelRef || !canCancel) {
+      setCancelDialogOpen(false);
+      return;
+    }
     if (actionInFlightRef.current) return;
     actionInFlightRef.current = true;
     const subId = matchedSubscription?.id;
@@ -1031,6 +1087,7 @@ export const SubscriptionRoot = ({
     }
   }, [
     cancelRef,
+    canCancel,
     matchedSubscription,
     client,
     billingUiModelRef,
@@ -1039,7 +1096,7 @@ export const SubscriptionRoot = ({
   ]);
 
   const resumeSubscription = useCallback(async () => {
-    if (!resumeRef) return;
+    if (!resumeRef || !canResume) return;
     if (actionInFlightRef.current) return;
     const subId = matchedSubscription?.id;
     setActionError(null);
@@ -1083,6 +1140,7 @@ export const SubscriptionRoot = ({
     }
   }, [
     resumeRef,
+    canResume,
     matchedSubscription,
     client,
     billingUiModelRef,
@@ -1091,7 +1149,7 @@ export const SubscriptionRoot = ({
   ]);
 
   const undoScheduledUpdate = useCallback(async () => {
-    if (!cancelScheduledUpdateRef) return;
+    if (!cancelScheduledUpdateRef || !canResume) return;
     if (actionInFlightRef.current) return;
     const subId = matchedSubscription?.id;
     setActionError(null);
@@ -1137,14 +1195,15 @@ export const SubscriptionRoot = ({
   }, [
     billingUiModelRef,
     cancelScheduledUpdateRef,
+    canResume,
     client,
     matchedSubscription,
     resolvedI18n.labels.subscription.resumeFailed,
   ]);
 
   const openCancelDialog = useCallback(() => {
-    setCancelDialogOpen(true);
-  }, []);
+    if (canCancel) setCancelDialogOpen(true);
+  }, [canCancel]);
 
   const contextValue = useMemo(
     () => ({

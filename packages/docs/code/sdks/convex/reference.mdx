@@ -127,11 +127,13 @@ type ApiResolveRequest = {
 };
 ```
 
-Every generated function calls `resolve(ctx, request)`. `request.entityId` is
-set only when a widget names an entity, today `<Subscription.Root entityId>`
-through `uiModel` and `checkouts.create`; every other generated function, and a
-widget that names no entity, passes an empty `request`. The value comes from the
-browser, so authorize it exactly like the default entity before you return it.
+Every generated function except the public `products.list` and `products.get`
+calls `resolve(ctx, request)`. Only `uiModel` and `checkouts.create` accept an
+`entityId` from the browser (sent by `<Subscription.Root entityId>`) and pass it
+as `request.entityId`; every other call, and a widget that names no entity,
+passes an empty `request`. The value comes from the browser, so authorize it
+exactly like the default entity before you return it. A custom wrapper declared
+with `checkoutCreateArgs` alone rejects a call that names an entity.
 
 Resolvers written with one argument, `async (ctx) => ...`, keep working: they
 serve every call that names no entity. A call that names an entity is served for
@@ -768,10 +770,13 @@ params directly.
 
 #### `<ScheduledChangeBanner>`
 
-Shows a scheduled cancellation or app-side period-end update notice. In a
-connected provider, pass `subscriptionId` and the widget derives the current
-period, scheduled update, target label, undo/resume handlers, and i18n from the
-billing model.
+Shows a scheduled cancellation or app-side period-end update notice. In
+Svelte, inside a connected provider, pass `subscriptionId` and the widget
+derives the current period, scheduled update, target label, undo/resume
+handlers, and i18n from the billing model; without `onResume` or
+`onUndoUpdate` it calls the generated `subscriptions.resume` and
+`subscriptions.cancelScheduledUpdate` itself. The React component reads no
+provider: it takes its state and handlers as props.
 
 | Prop                   | Type                                | Description                                    |
 | ---------------------- | ----------------------------------- | ---------------------------------------------- |
@@ -852,20 +857,29 @@ of the card grid; render it yourself for a layout of your own. Like
 `<CheckoutButton>`, it reads no provider context and calls nothing: you pass the
 plans and handle the checkout in `onCheckout`.
 
-It offers the plans that have a Creem product at `selectedCycle`, and leaves
-out free, trial and enterprise plans. The plan subscribed to
-`subscriptionProductId` is shown with the current-plan badge and can't be
-chosen. The plan chosen first is `defaultPlanId`, else the recommended plan,
-else the first one, never the current one; when the chosen plan is no longer
+It offers the plans with a Creem product for exactly `selectedCycle`, and
+leaves out free, trial and enterprise plans. Unlike the cards, it never offers
+a plan with another cycle's product. Without `selectedCycle` it offers one-time
+products (the catalog's `custom` key). A plan the entity is subscribed to, at
+any of its cycles, shows the current-plan badge and can't be chosen, so the
+choice never sells the current tier again. The plan chosen first is
+`defaultPlanId`, else the recommended plan, else the first one, always among
+the plans offered and never the current one; when the chosen plan is no longer
 offered (another cycle, a new subscription), the choice falls back the same
-way. The button is disabled while `disableCheckout` is set, while nothing can
-be chosen, without `onCheckout`, and while the promise `onCheckout` returns is
-pending.
+way.
+
+A purchase here always starts a new checkout, never a plan switch. For a
+unit-based plan the price shown is per unit, and the checkout sends `units`.
+The button is disabled while `disableCheckout` is set, while nothing can be
+chosen, without `onCheckout`, and while the promise `onCheckout` returns is
+pending. When `onCheckout` throws or rejects, the button unlocks and the error
+is logged with a `[creem]` prefix; show errors to the person from inside
+`onCheckout`, as `Subscription.Root` does.
 
 | Prop                            | Type                                                                                           | Default                      | Description                                                                                     |
 | ------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------- |
 | `plans`                         | `UIPlanEntry[]`                                                                                | `[]`                         | Plans to offer                                                                                  |
-| `selectedCycle`                 | `RecurringCycle`                                                                               | —                            | Billing cycle whose product each option checks out                                              |
+| `selectedCycle`                 | `RecurringCycle`                                                                               | one-time products            | Billing cycle whose product each option checks out                                              |
 | `products`                      | `ConnectedProduct[]`                                                                           | `[]`                         | Synced products, for the prices                                                                 |
 | `subscriptionProductId`         | `string \| null`                                                                               | `null`                       | Subscribed product, shown as the current plan and never chosen                                  |
 | `defaultPlanId`                 | `string`                                                                                       | recommended plan, then first | Plan chosen first                                                                               |
@@ -884,7 +898,9 @@ React also exports its props type, `PlanChoiceProps`.
 **Labels:** `subscription.continueToCheckout` ("Continue to checkout", the
 button), `subscription.choosePlan` ("Choose a plan", the radio group's
 accessible name), `subscription.currentPlan` (the current-plan badge) and
-`checkout.loading` (the button while `onCheckout` is pending).
+`checkout.loading` (the button while `onCheckout` is pending). The first two are
+optional in `BillingLabels`, so a complete label object written without them
+still type-checks and gets the English defaults.
 
 **Styling hooks:** the options are Ark UI's radio group, so its parts carry
 `data-scope="radio-group"` and `data-part="root"`, `"item"`, `"item-control"`
@@ -896,12 +912,13 @@ The price carries `data-part="price"` and the button `data-part="checkout"`.
 
 ## Troubleshooting
 
-| Symptom                           | Check                                                                                                                  |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Webhooks not receiving events     | Dashboard webhook URL matches `<CONVEX_SITE_URL>/creem/events`; `CREEM_WEBHOOK_SECRET` matches; Convex logs for errors |
-| Products not syncing              | Run `npx convex run billing:syncBillingProducts`; `CREEM_API_KEY` set with product read access                         |
-| Widgets rendering unstyled        | Tailwind v4 installed and `@import "@creem_io/convex/styles"` placed **after** the Tailwind import                     |
-| Checkout URL missing              | Product ID exists and is active in the dashboard; Convex logs for the full error                                       |
-| Org billing not scoping           | Resolver returns the org ID as `entityId`; webhook logs show `convexBillingEntityId` in checkout metadata              |
-| Signed-in user sees logged-out UI | Your resolver threw instead of returning `null`. Check the Convex logs for a `[creem] billing resolver failed` entry   |
-| "Customer not found" on portal    | Customer records are created on first checkout, so no checkout yet means no portal                                     |
+| Symptom                                                     | Check                                                                                                                                                                            |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Webhooks not receiving events                               | Dashboard webhook URL matches `<CONVEX_SITE_URL>/creem/events`; `CREEM_WEBHOOK_SECRET` matches; Convex logs for errors                                                           |
+| Products not syncing                                        | Run `npx convex run billing:syncBillingProducts`; `CREEM_API_KEY` set with product read access                                                                                   |
+| Widgets rendering unstyled                                  | Tailwind v4 installed and `@import "@creem_io/convex/styles"` placed **after** the Tailwind import                                                                               |
+| Checkout URL missing                                        | Product ID exists and is active in the dashboard; Convex logs for the full error                                                                                                 |
+| Org billing not scoping                                     | Resolver returns the org ID as `entityId`; webhook logs show `convexBillingEntityId` in checkout metadata                                                                        |
+| Signed-in user sees logged-out UI                           | Your resolver threw instead of returning `null`. Check the Convex logs for a `[creem] billing resolver failed` entry                                                             |
+| "The resolver did not resolve the requested billing entity" | A root names an `entityId` your resolver doesn't return: read `request.entityId` in the resolver. Svelte shows the error in place of the widget, React throws it from `useQuery` |
+| "Customer not found" on portal                              | Customer records are created on first checkout, so no checkout yet means no portal                                                                                               |

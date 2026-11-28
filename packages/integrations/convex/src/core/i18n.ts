@@ -109,10 +109,18 @@ export type BillingLabels = {
     buyNow: string;
     subscribe: string;
     getStarted: string;
-    /** The one action of the plan choice (`layout="choice"`). */
-    continueToCheckout: string;
-    /** Accessible name of the plan choice's radio group. */
-    choosePlan: string;
+    /**
+     * The one action of the plan choice (`layout="choice"`). Optional, so a
+     * complete label object without it still type-checks; English default.
+     */
+    continueToCheckout?: string;
+    /** Accessible name of the plan choice's radio group. Optional, as above. */
+    choosePlan?: string;
+    /**
+     * Shown when the billing model can't be loaded, for example when a named
+     * entity isn't the one the resolver authorized. Optional, as above.
+     */
+    billingModelFailed?: string;
     units: string;
     unitCount: (units: number) => string;
     unitPriceCalculation: (input: {
@@ -340,6 +348,7 @@ export const defaultBillingLabels: BillingLabels = {
     getStarted: "Get started",
     continueToCheckout: "Continue to checkout",
     choosePlan: "Choose a plan",
+    billingModelFailed: "Billing could not be loaded",
     units: "Units:",
     unitCount: (units) => `${units} unit${units === 1 ? "" : "s"}`,
     unitPriceCalculation: ({ unitPrice, units }) =>

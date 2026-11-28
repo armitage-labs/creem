@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import PlanChoice from "./PlanChoice.svelte";
 import type { UIPlanEntry } from "../../core/types.js";
 import type { ConnectedProduct } from "../widgets/types.js";
+import { defaultBillingLabels, type BillingLabels } from "../../core/i18n.js";
 
 // jsdom has no `CSS.escape`, which Ark's radio group uses to find its inputs.
 globalThis.CSS ??= { escape: (value: string) => value } as typeof CSS;
@@ -26,6 +27,17 @@ const product = (id: string, price: number) =>
     billingType: "recurring",
     billingPeriod: "every-month",
   }) as unknown as ConnectedProduct;
+
+// A complete label object written before the plan choice existed: its two
+// labels are optional, so this type-checks, and the defaults fill them in.
+const labelsWithoutPlanChoice = (): BillingLabels => {
+  const subscription: BillingLabels["subscription"] = {
+    ...defaultBillingLabels.subscription,
+  };
+  delete subscription.continueToCheckout;
+  delete subscription.choosePlan;
+  return { ...defaultBillingLabels, subscription };
+};
 
 let component: ReturnType<typeof mount> | undefined;
 let target: HTMLDivElement;
@@ -114,5 +126,48 @@ describe("<PlanChoice> (Svelte)", () => {
     expect(target.querySelector('[data-part="checkout"]')?.className).toBe(
       "my-action",
     );
+  });
+
+  it.each([
+    [
+      "throws",
+      () => {
+        throw new Error("broke");
+      },
+    ],
+    ["rejects", () => Promise.reject(new Error("broke"))],
+  ])("unlocks the button when onCheckout %s", async (_, onCheckout) => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    show({ plans: [plan("basic")], selectedCycle: "every-month", onCheckout });
+    const button = target.querySelector<HTMLButtonElement>(
+      '[data-part="checkout"]',
+    )!;
+    button.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+    expect(consoleError).toHaveBeenCalledWith(
+      "[creem] plan choice checkout failed",
+      expect.any(Error),
+    );
+    expect(button.disabled).toBe(false);
+    expect(button.textContent?.trim()).toBe("Continue to checkout");
+    consoleError.mockRestore();
+  });
+
+  it("falls back to the default labels missing from a full label object", () => {
+    show({
+      plans: [plan("basic")],
+      selectedCycle: "every-month",
+      onCheckout: vi.fn(),
+      labels: labelsWithoutPlanChoice(),
+    });
+    expect(
+      target.querySelector('[role="radiogroup"]')?.getAttribute("aria-label"),
+    ).toBe("Choose a plan");
+    expect(
+      target.querySelector('[data-part="checkout"]')?.textContent?.trim(),
+    ).toBe("Continue to checkout");
   });
 });

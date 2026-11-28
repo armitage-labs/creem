@@ -312,6 +312,12 @@ export type CheckoutIntent = {
   productId: string;
   /** Number of units for unit-based plans. A unit may represent a seat. */
   units?: number;
+  /**
+   * The entity the checkout bills, set when the root names one
+   * (`<Subscription.Root entityId>`). A saved intent resumes only in a root
+   * with the same `entityId`; one without it belongs to the default entity.
+   */
+  entityId?: string;
 };
 
 /** Prorate and charge the price difference immediately. Creem paid subscription updates only. */

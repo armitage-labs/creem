@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreemConvexProvider } from "../CreemConvexProvider.js";
 import { Subscription } from "./index.js";
 import type { ConnectedBillingModel } from "./types.js";
+import { pendingCheckout } from "../../core/pendingCheckout.js";
 import {
   billingApi,
   billingCatalog,
@@ -41,6 +42,7 @@ beforeEach(() => {
   convex.action.mockReset();
   convex.mutation.mockReset();
   convex.useQuery.mockClear();
+  pendingCheckout.clear();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -49,6 +51,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  // Portalled dialogs can outlive their root in jsdom.
+  document.body.replaceChildren();
 });
 
 const show = async (
@@ -121,5 +125,114 @@ describe("<Subscription.Root entityId> (React)", () => {
         units: 4,
       }),
     );
+  });
+});
+
+// Dialogs render in a portal, outside the container.
+const button = (label: string) =>
+  [...document.body.querySelectorAll("button")].find(
+    (candidate) => candidate.textContent === label,
+  );
+// A closed Ark dialog can stay mounted; its content then reads "closed".
+const dialogOpen = (label: string) =>
+  button(label)
+    ?.closest('[data-part="content"]')
+    ?.getAttribute("data-state") === "open";
+
+describe("<Subscription.Root> when entityId changes (React)", () => {
+  it("sends no cancellation from a dialog opened for the default entity", async () => {
+    await show(billingModel());
+    await act(async () => button("Cancel subscription")!.click());
+    expect(dialogOpen("Yes, cancel")).toBe(true);
+
+    await show(billingModel(), { entityId: "org_2" });
+    await act(async () => button("Yes, cancel")?.click());
+    expect(dialogOpen("Yes, cancel")).toBe(false);
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("sends no plan switch from a dialog opened for the default entity", async () => {
+    await show(billingModel());
+    await act(async () => button("Switch plan")!.click());
+    expect(dialogOpen("Confirm switch")).toBe(true);
+
+    await show(billingModel(), { entityId: "org_2" });
+    await act(async () => button("Confirm switch")?.click());
+    expect(dialogOpen("Confirm switch")).toBe(false);
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("checks out for the entity chosen, even when the root changes during the guard", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    let release: (proceed: boolean) => void = () => {};
+    const onBeforeCheckout = vi.fn(
+      () => new Promise<boolean>((resolve) => (release = resolve)),
+    );
+    await show(billingModel(), {
+      entityId: "org_2",
+      layout: "choice",
+      onBeforeCheckout,
+    });
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('[data-part="checkout"]')!
+        .click(),
+    );
+    expect(onBeforeCheckout).toHaveBeenCalledWith({
+      productId: "prod_business_m",
+      units: undefined,
+      entityId: "org_2",
+    });
+
+    await show(billingModel(), {
+      entityId: "org_3",
+      layout: "choice",
+      onBeforeCheckout,
+    });
+    await act(async () => release(true));
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ entityId: "org_2" }),
+    );
+  });
+
+  it("resumes a saved checkout only in a root for the same entity", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m" });
+    await show(billingModel({ subscribed: false }), { entityId: "org_2" });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(pendingCheckout.peek()).toEqual({ productId: "prod_business_m" });
+  });
+
+  it("resumes a saved checkout for its named entity", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    await show(billingModel({ subscribed: false }), { entityId: "org_2" });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({
+        productId: "prod_business_m",
+        entityId: "org_2",
+      }),
+    );
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
+  it("shows a throwing checkout guard as a failed checkout", async () => {
+    await show(billingModel(), {
+      layout: "choice",
+      onBeforeCheckout: () => {
+        throw new Error("guard broke");
+      },
+    });
+    const checkout = container.querySelector<HTMLButtonElement>(
+      '[data-part="checkout"]',
+    )!;
+    await act(async () => checkout.click());
+    expect(container.textContent).toContain("Checkout failed");
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(checkout.disabled).toBe(false);
   });
 });

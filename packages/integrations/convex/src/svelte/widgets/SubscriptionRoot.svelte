@@ -19,7 +19,10 @@
     CREEM_CONVEX_CONTEXT_KEY,
     type CreemConvexContextValue,
   } from "../creemConvexContext.js";
-  import { pendingCheckout } from "../../core/pendingCheckout.js";
+  import {
+    isCheckoutIntentFor,
+    pendingCheckout,
+  } from "../../core/pendingCheckout.js";
   import { getConvexErrorMessage } from "../../core/convexError.js";
 
   import type {
@@ -284,6 +287,21 @@
   let registeredPlans = $state<SubscriptionPlanRegistration[]>([]);
   let cancelDialogOpen = $state(false);
 
+  // A dialog opened for one entity never confirms for another: the
+  // subscription commands act on the caller's default entity, so a change of
+  // `entityId` closes them. The confirmations recheck their permission too.
+  let dialogEntityId = untrack(() => entityId);
+  $effect(() => {
+    const current = entityId;
+    untrack(() => {
+      if (current === dialogEntityId) return;
+      dialogEntityId = current;
+      cancelDialogOpen = false;
+      updateDialogOpen = false;
+      pendingUpdate = null;
+    });
+  });
+
   const contextValue: SubscriptionContextValue = {
     registerPlan: (plan) => {
       registeredPlans = [
@@ -373,8 +391,10 @@
   $effect(() => {
     if (!model?.user) return;
     untrack(() => {
-      const pending = pendingCheckout.load();
-      if (!pending) return;
+      const pending = pendingCheckout.peek();
+      // An intent saved for another entity is left for the root that bills it.
+      if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
+      pendingCheckout.clear();
       if ((model!.activeSubscriptions ?? []).length > 0) {
         pendingCheckout.clear();
         return;
@@ -627,11 +647,26 @@
 
   const startCheckout = async (productId: string, checkoutUnits?: number) => {
     if (actionInFlight) return;
+    // The entity is fixed when the person chooses, so a guard that awaits
+    // (sign-in, terms) can't move the checkout to another one.
+    const checkoutEntityId = entityId;
     if (resolvedOnBeforeCheckout) {
-      const proceed = await resolvedOnBeforeCheckout({
-        productId,
-        units: checkoutUnits,
-      });
+      let proceed: boolean;
+      try {
+        proceed = await resolvedOnBeforeCheckout({
+          productId,
+          units: checkoutUnits,
+          ...(checkoutEntityId !== undefined
+            ? { entityId: checkoutEntityId }
+            : {}),
+        });
+      } catch (error) {
+        actionError = getConvexErrorMessage(
+          error,
+          resolvedI18n.labels.subscription.checkoutFailed,
+        );
+        return;
+      }
       if (!proceed) return;
     }
     if (actionInFlight) return;
@@ -641,7 +676,9 @@
     try {
       const { url } = await client.action(checkoutLinkRef, {
         productId,
-        ...(entityId !== undefined ? { entityId } : {}),
+        ...(checkoutEntityId !== undefined
+          ? { entityId: checkoutEntityId }
+          : {}),
         ...(successUrl ? { successUrl } : {}),
         fallbackSuccessUrl: getFallbackSuccessUrl(),
         theme: getPreferredTheme(),
@@ -699,6 +736,7 @@
     appPlanId?: string;
     units?: number;
   }) => {
+    if (!canChange) return;
     // Consent gate: onBeforePlanChange
     if (resolvedOnBeforePlanChange) {
       const proceed = await resolvedOnBeforePlanChange({
@@ -722,12 +760,25 @@
       await activateAppPlan(appPlanId);
       return;
     }
+    // The guards above await: the root may have changed meanwhile.
+    if (!canChange) return;
     pendingUpdate = { kind: "plan-switch", ...payload };
     updateDialogOpen = true;
   };
 
   const confirmUpdate = async () => {
     if (!pendingUpdate) return;
+    // Rechecked here: the root may have been switched to a named entity, or
+    // lost the permission, while the dialog was open.
+    if (
+      pendingUpdate.kind === "unit-update"
+        ? !canUpdateSubscribedUnits
+        : !canChange
+    ) {
+      updateDialogOpen = false;
+      pendingUpdate = null;
+      return;
+    }
     if (actionInFlight) return;
     const update = pendingUpdate;
     const selectedUpdateBehavior = resolveUpdateBehavior(update);
@@ -791,6 +842,7 @@
   };
 
   const handleUpdateUnits = (payload: { units: number }) => {
+    if (!canUpdateSubscribedUnits) return;
     pendingUpdate = { kind: "unit-update", units: payload.units };
     updateDialogOpen = true;
   };
@@ -938,7 +990,11 @@
   });
 
   const confirmCancelSubscription = async () => {
-    if (!cancelRef) return;
+    // Rechecked here: see `confirmUpdate`.
+    if (!cancelRef || !canCancel) {
+      cancelDialogOpen = false;
+      return;
+    }
     if (actionInFlight) return;
     actionInFlight = true;
     const subId = matchedSubscription?.id;
@@ -982,7 +1038,7 @@
   };
 
   const resumeSubscription = async () => {
-    if (!resumeRef) return;
+    if (!resumeRef || !canResume) return;
     if (actionInFlight) return;
     const subId = matchedSubscription?.id;
     actionError = null;
@@ -1025,7 +1081,7 @@
   };
 
   const undoScheduledUpdate = async () => {
-    if (!cancelScheduledUpdateRef) return;
+    if (!cancelScheduledUpdateRef || !canResume) return;
     if (actionInFlight) return;
     const subId = matchedSubscription?.id;
     actionError = null;
@@ -1069,6 +1125,7 @@
   };
 
   const openCancelDialog = () => {
+    if (!canCancel) return;
     cancelDialogOpen = true;
   };
 </script>
@@ -1084,7 +1141,21 @@
     </div>
   {/if}
 
-  {#if !model}
+  {#if !model && billingModelQuery.error}
+    <!-- React surfaces the same failure by throwing from useQuery. -->
+    <div
+      role="alert"
+      class={unstyled
+        ? ""
+        : "creem-base:rounded-lg creem-base:border creem-base:border-red-300 creem-base:bg-red-50 creem-base:px-3 creem-base:py-2 creem-base:text-sm creem-base:text-red-700"}
+    >
+      {getConvexErrorMessage(
+        billingModelQuery.error,
+        resolvedI18n.labels.subscription.billingModelFailed ??
+          "Billing could not be loaded",
+      )}
+    </div>
+  {:else if !model}
     <p class={unstyled ? "" : "creem-base:text-sm creem-base:text-zinc-500"}>{resolvedI18n.labels.subscription.loadingBillingModel}</p>
   {:else}
     {#if ownsActiveSubscription && snapshot}
@@ -1098,6 +1169,7 @@
           ? undoScheduledUpdate
           : undefined}
         onResume={resumeRef && canResume ? resumeSubscription : undefined}
+        deriveHandlers={false}
         labels={resolvedI18n.labels}
         formatDate={resolvedI18n.formatDate}
       />

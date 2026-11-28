@@ -13,6 +13,7 @@ import {
   checkoutPayload,
   choosablePlans,
   initialChoice,
+  planChoiceLabels,
 } from "../../core/planChoice.js";
 
 export type PlanChoiceProps = {
@@ -84,13 +85,21 @@ export function PlanChoice({
     : initialChoice(options, defaultPlanId);
   const [isLoading, setIsLoading] = useState(false);
 
-  const checkout = () => {
+  const ownLabels = planChoiceLabels(labels);
+
+  const checkout = async () => {
     const option = options.find((candidate) => candidate.plan.planId === value);
-    if (!option?.productId || !onCheckout || isLoading) return;
+    if (!option || !onCheckout || isLoading) return;
     setIsLoading(true);
-    void Promise.resolve(
-      onCheckout(checkoutPayload(option.plan, option.productId, units)),
-    ).finally(() => setIsLoading(false));
+    try {
+      await onCheckout(checkoutPayload(option.plan, option.productId, units));
+    } catch (error) {
+      // `onCheckout` owns its errors (Subscription.Root shows its own); one it
+      // lets through must not lock the button or go unhandled.
+      console.error("[creem] plan choice checkout failed", error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -98,7 +107,7 @@ export function PlanChoice({
       <RadioGroup.Root
         value={value}
         disabled={disableCheckout || isLoading}
-        aria-label={labels.subscription.choosePlan}
+        aria-label={ownLabels.choosePlan}
         className={unstyled ? "" : "flex flex-col gap-2"}
         onValueChange={(details) => {
           if (details.value) setChosen(details.value);
@@ -110,7 +119,7 @@ export function PlanChoice({
             <RadioGroup.Item
               key={option.plan.planId}
               value={option.plan.planId}
-              disabled={option.current || !option.productId}
+              disabled={option.current}
               className={
                 unstyled
                   ? itemClassName
@@ -179,11 +188,9 @@ export function PlanChoice({
           disabled={disableCheckout || isLoading || !value || !onCheckout}
           aria-busy={isLoading}
           data-part="checkout"
-          onClick={checkout}
+          onClick={() => void checkout()}
         >
-          {isLoading
-            ? labels.checkout.loading
-            : labels.subscription.continueToCheckout}
+          {isLoading ? labels.checkout.loading : ownLabels.continueToCheckout}
         </button>
       </div>
     </div>

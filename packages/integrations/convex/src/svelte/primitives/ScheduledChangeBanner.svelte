@@ -51,6 +51,12 @@
     labels?: BillingLabels;
     formatDate?: (input: BillingDateFormatInput) => string;
     formatCurrency?: (input: BillingCurrencyFormatInput) => string;
+    /**
+     * @internal `Subscription.Root` passes `false`: its banner shows only the
+     * handlers the root gives it, so a root that switched resume off (by
+     * permission or `entityId`) keeps it off.
+     */
+    deriveHandlers?: boolean;
   }
 
   let {
@@ -66,6 +72,7 @@
     labels = undefined,
     formatDate = undefined,
     formatCurrency = undefined,
+    deriveHandlers = true,
   }: Props = $props();
 
   const provider = getContext<CreemConvexContextValue | undefined>(
@@ -134,16 +141,13 @@
     resolvedCancelAtPeriodEnd || hasScheduledUpdate,
   );
   const resolvedIsLoading = $derived(isLoading || defaultActionLoading);
-  // The handlers are derived only in connected use, for `subscriptionId`. A
-  // banner without it (as `Subscription.Root` renders one) shows only the
-  // handlers it was given, so a root that switched resume off keeps it off.
   const defaultResume = $derived(
-    !onResume && subscriptionId && resumeRef && canResume
+    deriveHandlers && !onResume && resumeRef && canResume
       ? resumeSubscription
       : undefined,
   );
   const defaultUndoUpdate = $derived(
-    !onUndoUpdate && subscriptionId && cancelScheduledUpdateRef && canResume
+    deriveHandlers && !onUndoUpdate && cancelScheduledUpdateRef && canResume
       ? cancelScheduledUpdate
       : undefined,
   );
