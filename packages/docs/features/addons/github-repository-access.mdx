@@ -1,15 +1,13 @@
 ---
 title: "GitHub Repository Access"
-description: "Sell access to a private GitHub repository. Buyers are invited after they pay and removed after a refund, a chargeback or the end of their subscription."
+description: "Sell access to a private GitHub repository. Creem invites the buyer after they pay and removes them after a refund, a chargeback or the end of their subscription."
 icon: "github"
 ---
 
-With GitHub repository access, a purchase gives the buyer access to one of your private GitHub repositories. Creem invites the buyer to the repository after they pay, and removes them when the order is refunded or charged back, or when their subscription ends.
-
-It works for one-time products and for subscriptions:
+Sell access to a private GitHub repository as part of a product. After paying, the buyer connects their GitHub account and Creem invites it to the repository. When the order is refunded or charged back, or the subscription ends, Creem removes it again.
 
 - **One-time product:** the buyer keeps access until the order is fully refunded or charged back.
-- **Subscription:** the buyer keeps access while the subscription is paid for.
+- **Subscription:** the buyer keeps access until the subscription ends.
 
 ## Common Use Cases
 
@@ -21,9 +19,8 @@ It works for one-time products and for subscriptions:
 ## Before You Start
 
 <Note>
-  The repository must be **private** and owned by a **GitHub organization**. Repositories of a
-  personal account and public repositories can't be sold: the product form lists them as
-  unavailable.
+  The repository must be **private** and owned by a **GitHub organization**. Public repositories and
+  repositories of a personal account are listed in the product form, but can't be selected.
 </Note>
 
 - You need to be the **owner of the Creem store** and an **owner of the GitHub organization**.
@@ -36,27 +33,45 @@ It works for one-time products and for subscriptions:
   <Step title="Connect your GitHub organization">
     In the Creem dashboard, go to **Settings → Integrations** and click **Connect GitHub organization**.
 
-    GitHub opens and asks you to install the Creem app on your organization. Choose **Only select repositories** and pick the repositories you want to sell. Creem can only see the repositories you pick here.
+    GitHub asks you to install the Creem app on your organization. Choose **Only select repositories** and pick the repositories you want to sell. Creem only sees the repositories you pick here.
 
-    After you install the app, GitHub sends you back to Creem and the organization is listed as **Active**. The connection link is valid for 10 minutes; if it expires, click **Connect GitHub organization** again.
+    GitHub then sends you back to Creem, and the organization is listed as **Active**.
+
+    <Frame caption="Settings → Integrations with one connected organization">
+      <img
+        style={{ borderRadius: "0.5rem" }}
+        src="/images/github-repository-access/settings-integrations.png"
+        alt="The GitHub card in Settings, Integrations: a Connect GitHub organization button and the organization acme listed as Active, with a Disconnect button"
+      />
+    </Frame>
+
+    The connection link is valid for 10 minutes. If it expires, click **Connect GitHub organization** again.
+
+    If you aren't an owner of the organization, GitHub sends your install request to its owners. Once one of them has installed the app, connect again while signed in to GitHub as an owner.
 
   </Step>
   <Step title="Add the repository to a product">
-    Go to **Products**, then create a product or open an existing one. Add the **GitHub repository access** feature and choose:
+    Go to **Products**, then create a product or open an existing one. Under **Delivery**, add **GitHub repository access** and choose:
 
     - **GitHub account:** the organization you connected
     - **Repository:** the private repository the buyer gets
-    - **Buyer role:** what the buyer can do in the repository (see below)
+    - **Buyer role:** what the buyer can do in the repository (see [Buyer roles](#buyer-roles))
 
-    To sell several repositories with one product, add the feature once per repository.
+    <Frame caption="The GitHub repository access item in the product form">
+      <img
+        style={{ borderRadius: "0.5rem" }}
+        src="/images/github-repository-access/product-github-repository-access.png"
+        alt="The Delivery section of the product form with a GitHub repository access item: GitHub account acme, repository acme/starter-kit, buyer role Read"
+      />
+    </Frame>
+
+    To sell several repositories with one product, add **GitHub repository access** once per repository.
 
   </Step>
   <Step title="Save the product">
-    Save the product. Every new purchase of it now includes access to the repository.
+    Every purchase made after you save includes access to the repository.
   </Step>
 </Steps>
-
-If you aren't an owner of the GitHub organization, GitHub sends your install request to the organization's owners. Once one of them has installed the app, connect again while signed in to GitHub as an owner.
 
 ### Buyer roles
 
@@ -67,30 +82,66 @@ If you aren't an owner of the GitHub organization, GitHub sends your install req
 | **Write**    | Read, and push code to the repository, including to branches without protection. |
 | **Maintain** | Write, and manage some of the repository's settings.                             |
 
-The admin role isn't offered. To change the role on a product, choose the repository again in the product form. The new role applies to purchases made after the change.
+The admin role isn't offered. To change the role, pick another **Buyer role** in the product form and save. The new role applies to purchases made after the change; buyers who already bought keep theirs.
 
 ## What the Buyer Sees
 
 Buyers don't type a GitHub username. They sign in to GitHub, so access always goes to an account they control.
 
-1. **After paying,** the confirmation page shows a **Connect GitHub to get repository access** button. The receipt email has a button too, which opens the customer portal.
-2. **The buyer signs in to GitHub.** Creem only reads which GitHub account it is. It gets no access to the buyer's repositories.
-3. **GitHub sends an invitation** to the repository. The buyer accepts it on GitHub, or through **View invitation** in the customer portal.
-4. **The buyer has access.** The order in the [customer portal](/features/customer-portal) shows **You have access** and a link to the repository.
+<Steps>
+  <Step title="Connect GitHub after paying">
+    The confirmation page shows a **Connect GitHub to get repository access** button. The receipt email has a **Connect GitHub** button too, which opens the customer portal.
 
-The button on the confirmation page works for one hour after the payment, in the browser that paid. After that, and for checkouts on a [custom domain](/features/custom-domains), the buyer connects GitHub from the customer portal: they sign in with the email they used for the order and open the order's **GitHub access** section.
+    <Frame caption="The confirmation page of an order that includes a repository">
+      <img
+        style={{ borderRadius: "0.5rem", maxWidth: "560px" }}
+        src="/images/github-repository-access/checkout-confirmation.png"
+        alt="Checkout confirmation page: Thank you for your payment, the receipt, and a Connect GitHub to get repository access button above View Order"
+      />
+    </Frame>
 
-Each order is connected to **one GitHub account**. Once an account is connected, the buyer can't swap it for another one.
+  </Step>
+  <Step title="Sign in to GitHub">
+    Creem only reads which GitHub account it is. It gets no access to the buyer's repositories.
+  </Step>
+  <Step title="Accept the invitation">
+    GitHub sends an invitation to the repository. The buyer accepts it on GitHub, or through **View invitation** on the order in the [customer portal](/features/customer-portal).
 
-If the buyer's GitHub account already has access to the repository at the role you sell or a higher one, for example because they are a member of your organization, GitHub sends no invitation and the order shows **You have access** right away. To test the invitation yourself, buy with a GitHub account that isn't in your organization.
+    <Frame caption="The order in the customer portal while the invitation is open">
+      <img
+        style={{ borderRadius: "0.5rem" }}
+        src="/images/github-repository-access/customer-portal-invited.png"
+        alt="Customer portal order card with a GitHub access section: acme/starter-kit, Invitation sent: accept it on GitHub, a View invitation link, and Connected as @octocat"
+      />
+    </Frame>
+
+  </Step>
+  <Step title="Use the repository">
+    Once the buyer accepts, the order shows **You have access.** and an **Open repository** link.
+  </Step>
+</Steps>
+
+The button on the confirmation page works for one hour after the payment, in the browser that paid. After that, and for embedded checkouts or checkouts on a [custom domain](/features/custom-domains), the buyer connects GitHub from the customer portal: they sign in with the email they used for the order and open the order's **GitHub access** section.
+
+Each order is connected to **one GitHub account**, and the buyer can't switch it themselves. If they connected the wrong account, the store owner can [reset it](#managing-access-in-the-dashboard).
+
+If the buyer's GitHub account already has access to the repository at the role you sell or a higher one, for example because they are a member of your organization, GitHub sends no invitation and the order shows **You have access.** right away. To test the invitation yourself, buy with a GitHub account that isn't in your organization.
 
 ### Invitations that expire
 
-GitHub invitations expire after 7 days. When an invitation expires or is declined, the buyer can click **Send the invitation again** in the customer portal. A buyer can ask for a new invitation 24 hours after the last one was sent. You can re-invite at any time from the dashboard.
+GitHub invitations expire after 7 days. When an invitation expires or is declined, the buyer can click **Send the invitation again** in the customer portal, at most once every 24 hours. The store owner can re-invite from the dashboard without waiting.
 
-## Tracking Access in the Dashboard
+## Managing Access in the Dashboard
 
-The order page and the customer page show a **GitHub access** panel with one entry per repository: the buyer's GitHub account and user ID, when they were invited, when they accepted, and when and why access was removed.
+Open a payment in **Payments**, or a customer in **Customers**. The details panel has a **GitHub access** section with one entry per repository: the buyer's GitHub account and user ID, when they were invited and accepted, and when and why access was removed.
+
+<Frame caption="The GitHub access section of a payment">
+  <img
+    style={{ borderRadius: "0.5rem", maxWidth: "480px" }}
+    src="/images/github-repository-access/dashboard-github-access-panel.png"
+    alt="GitHub access section in the dashboard: acme/starter-kit, status Active, buyer role Read, GitHub account octocat, GitHub user ID, invited and accepted dates, and Revoke access and Reset GitHub account buttons"
+  />
+</Frame>
 
 | Status                      | Meaning                                                                              |
 | --------------------------- | ------------------------------------------------------------------------------------ |
@@ -98,15 +149,20 @@ The order page and the customer page show a **GitHub access** panel with one ent
 | **Invite pending**          | The invitation is queued and will be sent shortly.                                   |
 | **Invited**                 | GitHub sent the invitation. The buyer hasn't accepted it yet.                        |
 | **Active**                  | The buyer accepted and has access.                                                   |
-| **Invite expired**          | The invitation expired or was declined. Re-invite the buyer.                         |
+| **Invite expired**          | The invitation expired or was declined.                                              |
 | **Failed**                  | The invitation couldn't be sent. The panel shows the reason.                         |
+| **Resetting account**       | The store owner reset the GitHub account. Creem is removing the old account.         |
 | **Removing access**         | Access is ending and Creem is removing the buyer on GitHub.                          |
 | **Access removed**          | The buyer no longer has access through this order.                                   |
 | **Removal failed**          | Creem couldn't remove the buyer on GitHub. Remove them in the repository's settings. |
 
 An accepted invitation shows as **Active** within about 15 minutes.
 
-The store owner can click **Re-invite** on an entry that is **Invite expired** or **Failed**. GitHub sends the new invitation within a few minutes.
+The store owner can also act on an order from this section:
+
+- **Re-invite** on an entry that is **Invite expired** or **Failed**. GitHub sends the new invitation within a few minutes.
+- **Revoke access** removes the buyer from every repository of the order. It doesn't refund the order, and access isn't restored automatically, not even if the subscription is reactivated.
+- **Reset GitHub account** removes the connected account from every repository of the order. The buyer then connects a new account from their order in the customer portal. Creem doesn't email the buyer about the reset, so let them know.
 
 ## When Access Ends
 
@@ -121,6 +177,7 @@ Creem removes the buyer from the repository, or cancels their pending invitation
 | Subscription canceled at the end of the billing period | Access stays until the paid period ends, then it is removed.                    |
 | Subscription canceled immediately, expired or unpaid   | Access is removed.                                                              |
 | Subscription past due or paused                        | Access stays.                                                                   |
+| The store owner clicks **Revoke access**               | Access is removed. The order isn't refunded.                                    |
 
 Removal usually takes a few minutes.
 
@@ -129,15 +186,13 @@ Removal usually takes a few minutes.
   one-time sale of repository access like a file download when you decide your refund policy.
 </Warning>
 
-A few things to know:
-
-- **Access isn't restored automatically.** If a buyer's access was removed and you want to give it back, for example after you win a dispute or a subscriber pays again, add them to the repository on GitHub yourself.
-- **Removal applies to the GitHub account, not to the order.** If the same GitHub account bought access to the same repository twice, removing access for one order removes the account from the repository.
-- **Existing collaborators are removed too.** If the buyer was already added to the repository as a collaborator before they bought it, they lose that access when the order's access ends. Members of your organization keep the access they have through the organization or a team.
+- **Access isn't restored automatically.** To give it back, for example after you win a dispute or a subscriber pays again, add the buyer to the repository on GitHub yourself.
+- **Removal applies to the GitHub account, not to the order.** If the same GitHub account bought access to the same repository twice, ending one order's access removes the account from the repository, while the other order's entry still shows **Active**.
+- **Existing collaborators are removed too.** If the buyer was already a collaborator on the repository before they bought it, they lose that access when the order's access ends. Members of your organization keep the access they have through the organization or a team.
 
 ## Limits
 
-- **50 invitations per repository per 24 hours.** This is GitHub's limit. During a launch, invitations above the limit wait and are sent as soon as GitHub allows it; those buyers see that their invitation is on its way.
+- **50 invitations per repository per 24 hours.** This is GitHub's limit. During a launch, invitations above the limit are sent about 24 hours later; those buyers see that their invitation is on its way.
 - **One GitHub account per order.**
 - **Organization-owned private repositories only.** On a personal account's repository, GitHub gives every collaborator write access, so those repositories can't be sold.
 
@@ -145,9 +200,9 @@ A few things to know:
 
 In **Settings → Integrations**, the store owner can click **Disconnect** next to an organization.
 
-- **Disconnecting in Creem** stops Creem from using the organization for new sales. The Creem app stays installed on GitHub, so buyers who already have access keep it, and Creem can still remove them after a refund, a chargeback or the end of a subscription. You can connect the organization again later.
-- **Uninstalling the Creem app on GitHub** means Creem can no longer invite or remove anyone. Buyers who have access keep it until you remove them in the repository's settings.
-- **Removing a repository from the Creem app on GitHub** breaks the products that sell it. The product form shows that the repository stopped working; choose the repository again to fix it.
+- **Disconnecting in Creem** removes the organization from Creem, so its repositories can't be picked for a product anymore. To stop selling a repository, remove **GitHub repository access** from the products that sell it. The Creem app stays installed on GitHub, so buyers who already have access keep it, and Creem can still remove them after a refund, a chargeback or the end of a subscription. You can connect the organization again later.
+- **Uninstalling the Creem app on GitHub** means Creem can no longer invite or remove anyone. Buyers who have access keep it until you remove them in the repository's settings, and new buyers don't get access. Remove **GitHub repository access** from your products before you uninstall.
+- **Removing a repository from the Creem app on GitHub** breaks the products that sell it: new buyers get no access to it, and the product form shows that the repository stopped working. To fix it, add the repository back to the Creem app on GitHub, or choose another repository.
 
 ## Troubleshooting
 
@@ -159,19 +214,24 @@ In **Settings → Integrations**, the store owner can click **Disconnect** next 
   </Accordion>
   <Accordion title="The organization wasn't connected">
     Connect again while signed in to GitHub as an owner of the organization. If your organization
-    uses single sign-on, sign in to it on GitHub first. If the organization is connected to another
-    Creem store, disconnect it there first.
+    uses single sign-on, sign in to it on GitHub first. If the organization was connected to another
+    Creem store, disconnect it there, uninstall the Creem app in the organization's settings on
+    GitHub, then connect again from this store.
   </Accordion>
   <Accordion title="The buyer didn't get an invitation">
-    Check the **GitHub access** panel on the order. **Awaiting GitHub account** means the buyer
-    hasn't connected GitHub yet: send them to the customer portal. **Invite pending** means the
-    invitation is queued, usually because of GitHub's limit of 50 invitations per repository per
-    day. **Invited** means GitHub sent it: the buyer finds it in their GitHub notifications, in the
-    email from GitHub, or through **View invitation** in the customer portal.
+    Check the **GitHub access** section of the payment. **Awaiting GitHub account** means the buyer
+    hasn't connected GitHub yet: send them to the customer portal. **Invite pending** for more than
+    a few minutes means GitHub's daily invitation limit was reached or GitHub returned an error, and
+    Creem is retrying. **Invited** means GitHub sent it: the buyer finds it in their GitHub
+    notifications, in the email from GitHub, or through **View invitation** in the customer portal.
+  </Accordion>
+  <Accordion title="The buyer connected the wrong GitHub account">
+    Click **Reset GitHub account** in the **GitHub access** section of the payment, then tell the
+    buyer to connect the right account from their order in the customer portal.
   </Accordion>
   <Accordion title="An entry says Failed">
-    The panel shows why. Most often the Creem app can no longer reach the repository: check that the
-    app is still installed and that the repository is still selected, then click **Re-invite**.
+    The panel shows why. If the Creem app can no longer reach the repository, check that the app is
+    still installed and that the repository is still selected, then click **Re-invite**.
   </Accordion>
   <Accordion title="An entry says Removal failed">
     Creem couldn't remove the buyer, usually because the Creem app was uninstalled or can no longer
