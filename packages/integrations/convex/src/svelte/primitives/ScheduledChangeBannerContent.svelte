@@ -14,6 +14,7 @@
     BILLING_GATE_CONTEXT_KEY,
     type BillingGateContextValue,
   } from "../billingGateContext.js";
+  import { expectedEntityArg } from "../../core/billingGate.js";
   import {
     type BillingDateFormatInput,
     type BillingLabels,
@@ -81,6 +82,9 @@
   const rootGate = getContext<BillingGateContextValue | undefined>(
     BILLING_GATE_CONTEXT_KEY,
   );
+  // The entity on screen: the enclosing root's, else this banner's own model.
+  const shownEntityId = () =>
+    rootGate ? rootGate.displayedEntityId() : model?.snapshot?.entityId;
   const sendForDefaultEntity = (request: () => Promise<unknown>) =>
     rootGate
       ? rootGate.gate.send(
@@ -197,6 +201,7 @@
       await sendForDefaultEntity(
         () =>
           client.mutation(resumeRef, {
+            ...expectedEntityArg(shownEntityId()),
             ...(subscriptionId ? { subscriptionId } : {}),
           }),
       );
@@ -214,6 +219,7 @@
       await sendForDefaultEntity(
         () =>
           client.mutation(cancelScheduledUpdateRef, {
+            ...expectedEntityArg(shownEntityId()),
             ...(subscriptionId ? { subscriptionId } : {}),
           }),
       );

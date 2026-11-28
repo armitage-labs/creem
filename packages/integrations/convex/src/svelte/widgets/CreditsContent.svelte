@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { expectedEntityArg } from "../../core/billingGate.js";
   import { getContext, setContext, type Snippet } from "svelte";
   import { useConvexClient } from "convex-svelte";
   import CreditsAmount from "./CreditsAmount.svelte";
@@ -51,7 +52,11 @@
 
   type CreditsBalanceResult = {
     balance?: string | null;
+    entityId?: string;
   };
+  // The entity of the balance shown: a refresh expects that one, so the
+  // server refuses one that would read (and provision) another's credits.
+  let balanceEntityId: string | undefined = undefined;
 
   async function refreshBalance() {
     if (!getBalanceRef) {
@@ -61,9 +66,13 @@
     loading = true;
     error = null;
     try {
-      const result = (await client.action(getBalanceRef, {})) as unknown;
+      const result = (await client.action(
+        getBalanceRef,
+        expectedEntityArg(balanceEntityId),
+      )) as unknown;
       const balanceResult = result as CreditsBalanceResult;
       balance = balanceResult.balance ?? "0";
+      balanceEntityId = balanceResult.entityId;
     } catch (cause: unknown) {
       error = getConvexErrorMessage(cause, i18n.labels.credits.loadFailed);
     } finally {

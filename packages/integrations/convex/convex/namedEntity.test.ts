@@ -7,7 +7,7 @@ import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
 import component from "@creem_io/convex/test";
 import schema from "./schema.js";
-import { creem } from "./namedEntity.fixture.js";
+import { creem, moveDefaultEntity } from "./namedEntity.fixture.js";
 
 const modules = import.meta.glob("./**/*.*s");
 
@@ -34,6 +34,7 @@ const caller = () => {
 };
 
 afterEach(() => {
+  moveDefaultEntity(undefined);
   vi.restoreAllMocks();
 });
 
@@ -100,5 +101,83 @@ describe("generated functions for a named entity", () => {
         entityId: "org_2",
       }),
     ).rejects.toThrow("entityId");
+  });
+});
+
+const mutationRef = (name: string) =>
+  makeFunctionReference<"mutation">(`namedEntity.fixture:${name}`);
+const actionRef = (name: string) =>
+  makeFunctionReference<"action">(`namedEntity.fixture:${name}`);
+
+// The resolver's default moved to `org_9` after the widget showed `user_1`.
+const ENTITY_CHANGED = "The billing entity changed, so nothing was sent";
+
+describe("expectedEntityId on the generated functions", () => {
+  it.each([
+    { name: "checkoutsCreate", kind: "action", args: { productId: "prod_1" } },
+    {
+      name: "subscriptionsUpdate",
+      kind: "mutation",
+      args: { kind: "units", units: 2 },
+    },
+    { name: "subscriptionsCancel", kind: "mutation", args: {} },
+    { name: "subscriptionsResume", kind: "mutation", args: {} },
+    { name: "subscriptionsPause", kind: "mutation", args: {} },
+    { name: "subscriptionsCancelScheduledUpdate", kind: "mutation", args: {} },
+    { name: "plansActivate", kind: "mutation", args: { planId: "free" } },
+    { name: "creditsGetBalance", kind: "action", args: {} },
+  ])(
+    "$name refuses a call when the resolver's entity isn't the one shown",
+    async ({ name, kind, args }) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      moveDefaultEntity("org_9");
+      const t = caller();
+      const call = { ...args, expectedEntityId: "user_1" };
+      await expect(
+        kind === "action"
+          ? t.action(actionRef(name), call)
+          : t.mutation(mutationRef(name), call),
+      ).rejects.toThrow(ENTITY_CHANGED);
+    },
+  );
+
+  it("passes the shown entity on to the namespace checkout", async () => {
+    const create = vi.fn().mockResolvedValue({ url: "https://creem.io/x" });
+    vi.spyOn(creem, "checkouts", "get").mockReturnValue({ create } as never);
+    await caller().action(ref.checkoutsCreate, {
+      productId: "prod_1",
+      expectedEntityId: "user_1",
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        entityId: "user_1",
+        expectedEntityId: "user_1",
+      }),
+    );
+  });
+
+  it("checks nothing without expectedEntityId, as before", async () => {
+    moveDefaultEntity("org_9");
+    await expect(
+      caller().mutation(mutationRef("subscriptionsCancel"), {}),
+    ).rejects.toThrow("Subscription not found");
+  });
+
+  it("serves a one-argument resolver whose entity is the one shown", async () => {
+    await expect(
+      caller().mutation(mutationRef("defaultOnlySubscriptionsCancel"), {
+        expectedEntityId: "user_1",
+      }),
+    ).rejects.toThrow("Subscription not found");
+  });
+
+  it("refuses in a custom wrapper that spreads the shared validator's args", async () => {
+    moveDefaultEntity("org_9");
+    await expect(
+      caller().mutation(mutationRef("customCancel"), {
+        expectedEntityId: "user_1",
+      }),
+    ).rejects.toThrow(ENTITY_CHANGED);
   });
 });

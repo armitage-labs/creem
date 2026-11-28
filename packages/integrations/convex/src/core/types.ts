@@ -38,6 +38,7 @@ export type {
   SubscriptionCancelScheduledUpdateArgs,
   SubscriptionPauseArgs,
   AppPlanActivateArgs,
+  CreditsGetBalanceArgs,
   TransactionsSearchArgs,
   CreditsListEntriesArgs,
   CustomersBillingEmailArgs,

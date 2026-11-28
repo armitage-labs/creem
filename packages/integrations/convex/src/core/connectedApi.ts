@@ -5,6 +5,7 @@ import type {
   BillingEmailActionResult,
   CheckoutCreateArgs,
   CreditBalance,
+  CreditsGetBalanceArgs,
   ConnectedTransactionList,
   CustomersBillingEmailArgs,
   CustomersUpdateBillingEmailArgs,
@@ -104,7 +105,7 @@ export type TransactionsSearchFunction = FunctionReference<
 export type CreditsGetBalanceFunction = FunctionReference<
   "action",
   "public",
-  Record<string, never>,
+  CreditsGetBalanceArgs,
   CreditBalance
 >;
 

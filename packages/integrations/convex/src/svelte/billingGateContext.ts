@@ -11,6 +11,8 @@ export type BillingGateContextValue = {
   gate: BillingGate;
   /** Whether the root allows resume and undo for its default entity now. */
   allowsDefaultResume: () => boolean;
+  /** The entity the root shows, which a part sends as `expectedEntityId`. */
+  displayedEntityId: () => string | undefined;
   /**
    * The root names an entity, so it only starts checkouts for it: billing
    * widgets for the default entity render nothing inside it.

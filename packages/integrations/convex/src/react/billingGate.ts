@@ -25,16 +25,29 @@ export const useIsomorphicInsertionEffect =
 export const useBillingGate = (entityId: string | undefined): BillingGate => {
   const [scope] = useState(() => {
     let current = entityId;
+    let open = true;
     return {
-      gate: createBillingGate(() => current),
+      gate: createBillingGate(
+        () => current,
+        () => open,
+      ),
       setEntityId: (next: string | undefined) => {
         current = next;
+      },
+      setOpen: (next: boolean) => {
+        open = next;
       },
     };
   });
   useIsomorphicInsertionEffect(() => {
     scope.setEntityId(entityId);
   }, [scope, entityId]);
+  // A checkout still awaiting its guard when the root unmounts sends nothing.
+  // Reopened on mount, so React's StrictMode remount keeps the gate usable.
+  useEffect(() => {
+    scope.setOpen(true);
+    return () => scope.setOpen(false);
+  }, [scope]);
   return scope.gate;
 };
 

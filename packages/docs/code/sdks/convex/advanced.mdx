@@ -60,6 +60,8 @@ so your custom functions stay drop-in compatible:
 | `subscriptionResumeArgs`          | `<Subscription.Root>` (resume button)            |
 | `subscriptionPauseArgs`           | `<Subscription.Root>` (pause button)             |
 | `appPlanActivateArgs`             | `<Subscription.Root>` (app-owned plan cards)     |
+| `creditsGetBalanceArgs`           | `<Credits.Root>`                                 |
+| `expectedEntityArgs`              | Part of each one above: `expectedEntityId`       |
 | `transactionsSearchArgs`          | `<BillingHistory>`                               |
 | `customersBillingEmailArgs`       | `<BillingEmail>` (load)                          |
 | `customersUpdateBillingEmailArgs` | `<BillingEmail>` (save button)                   |
@@ -228,8 +230,9 @@ checkouts for the named entity, and that's all. Plan changes, cancellation,
 resume and unit updates act on the caller's default entity, so it offers none
 of them and shows no scheduled-change banner. Billing widgets nested inside it
 aren't supported: `Product.Root`, `BillingEmail`, `Credits.Root`,
-`BillingPortal`, `BillingHistory`, `PaymentRecoveryButton` and
-`ScheduledChangeBanner` render nothing there and make no call, and log one
+`BillingPortal`, `BillingHistory`, `PaymentRecoveryButton`,
+`ScheduledChangeBanner` and a `Subscription.Root` without `entityId` render
+nothing there and make no call, and log one
 console warning each. Its own parts (the cards, the choice, `Subscription.Item`
 and its slots) keep working. Under a root without `entityId`, the nested
 widgets work as before.
@@ -246,9 +249,17 @@ entity than the one the action started for:
   the root shows "The billing entity changed, so nothing was sent". A Svelte
   `ScheduledChangeBanner` inside a default root logs the same refusal to the
   console instead, as it does with its other failures.
-  `checkoutCreateArgs` stays without `entityId`, so a custom wrapper declared with
-  it alone rejects a call that names an entity, and spreading its arguments into
-  `creem.checkouts.create` never takes the entity from the browser.
+
+Behind those client checks, the server has the last word: every billing call
+carries `expectedEntityId`, the entity the widget showed, and the generated
+function refuses it with the same message when it would bill another one. That
+also covers what the client can't see, such as the resolver's default moving
+while a guard waits. See
+[Reference → `expectedEntityId`](/code/sdks/convex/reference#expectedentityid).
+
+`checkoutCreateArgs` stays without `entityId`, so a custom wrapper declared with
+it alone rejects a call that names an entity, and spreading its arguments into
+`creem.checkouts.create` never takes the entity from the browser.
 
 A custom `uiModel` or `checkouts.create` that serves
 `<Subscription.Root entityId>` declares the entity itself: `args: uiModelArgs` for the model and

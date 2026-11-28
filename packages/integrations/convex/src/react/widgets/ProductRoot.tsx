@@ -17,6 +17,7 @@ import {
 } from "../../core/display.js";
 import { ProductGroupContext } from "./productGroupContext.js";
 import { SubscriptionContext } from "./subscriptionContext.js";
+import { expectedEntityArg } from "../../core/billingGate.js";
 import { renderMarkdown } from "../../core/markdown.js";
 import {
   isCheckoutIntentFor,
@@ -99,6 +100,7 @@ const ProductRootContent = ({
 
   const modelRaw = useQuery(billingUiModelRef, {});
   const model = (modelRaw ?? null) as ConnectedBillingModel | null;
+  const displayedEntityId = model?.snapshot?.entityId;
 
   const [registeredItems, setRegisteredItems] = useState<
     ProductItemRegistration[]
@@ -152,6 +154,8 @@ const ProductRootContent = ({
       // Inside a `Subscription.Root`, its gate sends the checkout, which bills
       // the default entity, only while that root bills the default entity.
       const startedFor = billingGate?.entityId();
+      // The entity this root shows, so the server refuses another one.
+      const expectedEntityId = displayedEntityId;
       if (resolvedOnBeforeCheckout) {
         let proceed: boolean;
         try {
@@ -175,6 +179,7 @@ const ProductRootContent = ({
         const request = () =>
           client.action(checkoutLinkRef, {
             productId: checkoutProductId,
+            ...expectedEntityArg(expectedEntityId),
             ...(successUrl ? { successUrl } : {}),
             fallbackSuccessUrl: getFallbackSuccessUrl(),
             theme: getPreferredTheme(),
@@ -205,6 +210,7 @@ const ProductRootContent = ({
       billingGate,
       client,
       checkoutLinkRef,
+      displayedEntityId,
       successUrl,
       resolvedOnBeforeCheckout,
       i18n.labels.product.checkoutFailed,

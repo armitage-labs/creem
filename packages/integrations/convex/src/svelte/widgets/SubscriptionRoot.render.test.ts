@@ -6,6 +6,7 @@ import SubscriptionRootScope from "./SubscriptionRootScope.test.svelte";
 import MixedRoots from "./MixedRoots.test.svelte";
 import ProductRootGuard from "./ProductRootGuard.test.svelte";
 import RootWithChild from "./RootWithChild.test.svelte";
+import KnownItems from "./KnownItems.test.svelte";
 import { pendingCheckout } from "../../core/pendingCheckout.js";
 import {
   CREEM_CONVEX_CONTEXT_KEY,
@@ -21,6 +22,12 @@ import {
 // jsdom has no `CSS.escape`, which Ark's radio group uses to find its inputs,
 // and no `matchMedia`, which the checkout reads for Creem's theme.
 globalThis.CSS ??= { escape: (value: string) => value } as typeof CSS;
+// Nor `ResizeObserver`, which the group selector's indicator uses.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
 window.matchMedia ??= (() => ({
   matches: false,
 })) as unknown as typeof matchMedia;
@@ -631,7 +638,9 @@ describe("<Subscription.Root> billing gate (Svelte)", () => {
     convex.state.model = billingModel();
     showWithChild("banner", {});
     await click("Undo cancellation");
-    expect(convex.mutation).toHaveBeenCalledWith("subscriptionsResume", {});
+    expect(convex.mutation).toHaveBeenCalledWith("subscriptionsResume", {
+      expectedEntityId: "user_1",
+    });
   });
 
   it("offers no resume from a banner composed in a named root", async () => {
@@ -656,5 +665,200 @@ describe("<Subscription.Root> billing gate (Svelte)", () => {
     release!(true);
     await settle();
     expect(convex.action).not.toHaveBeenCalled();
+  });
+});
+
+describe("expectedEntityId from a default root (Svelte)", () => {
+  // The client half of `expectedEntityId`: every billing call carries the
+  // entity the widget showed (`convex/namedEntity.test.ts` has the server half).
+  const choiceCheckout = async () => {
+    target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!.click();
+    await settle();
+  };
+  const click = async (label: string) => {
+    button(label)?.click();
+    await settle();
+  };
+
+  it("sends the shown entity with a checkout", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    show(billingModel(), { layout: "choice" });
+    await choiceCheckout();
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ expectedEntityId: "user_1" }),
+    );
+  });
+
+  it("keeps the entity shown at the click while a guard waits", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    let release: (proceed: boolean) => void = () => {};
+    const onBeforeCheckout = () =>
+      new Promise<boolean>((resolve) => (release = resolve));
+    show(billingModel(), { layout: "choice", onBeforeCheckout });
+    await choiceCheckout();
+    // The resolver's default moved to another entity meanwhile.
+    convex.state.model = billingModel({ entityId: "user_9" });
+    setProps({ plans: ["team", "business"] });
+    await settle();
+    release(true);
+    await settle();
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ expectedEntityId: "user_1" }),
+    );
+  });
+
+  it.each([
+    {
+      name: "cancel",
+      model: billingModel(),
+      steps: async () => {
+        await click("Cancel subscription");
+        await click("Yes, cancel");
+      },
+      ref: "subscriptionsCancel",
+    },
+    {
+      name: "plan switch",
+      model: billingModel(),
+      steps: async () => {
+        await click("Switch plan");
+        await click("Confirm switch");
+      },
+      ref: "subscriptionsUpdate",
+    },
+    {
+      name: "resume",
+      model: billingModel({ cancelAtPeriodEnd: true }),
+      steps: () => click("Undo cancellation"),
+      ref: "subscriptionsResume",
+    },
+    {
+      name: "undo a scheduled change",
+      model: billingModel({ scheduledUpdate: true }),
+      steps: () => click("Undo change"),
+      ref: "subscriptionsCancelScheduledUpdate",
+    },
+  ])("sends the shown entity with $name", async ({ model, steps, ref }) => {
+    convex.mutation.mockResolvedValue(null);
+    show(model);
+    await steps();
+    expect(convex.mutation).toHaveBeenCalledWith(
+      ref,
+      expect.objectContaining({ expectedEntityId: "user_1" }),
+      expect.anything(),
+    );
+  });
+
+  it("sends the shown entity with an app-plan activation", async () => {
+    convex.mutation.mockResolvedValue(null);
+    show(billingModel({ subscribed: false }), {
+      plans: ["no-card-trial", "business"],
+    });
+    await click("Start trial");
+    expect(convex.mutation).toHaveBeenCalledWith("plansActivate", {
+      planId: "no-card-trial",
+      expectedEntityId: "user_1",
+    });
+  });
+});
+
+describe("the known items (Svelte)", () => {
+  const showKnown = (mode: "nestedDefaultRoot" | "creditsAcrossNamed") => {
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(KnownItems, {
+      target,
+      props: { catalog: billingCatalog, mode },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+  };
+
+  it("renders no default root nested in a named one, and loads nothing for it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    convex.state.model = billingModel();
+    showKnown("nestedDefaultRoot");
+    await settle();
+    for (const args of convex.state.queryArgs) {
+      expect(args).toEqual({ entityId: "org_2" });
+    }
+  });
+
+  it("refreshes credits for the entity whose balance it shows, also from inside a named root", async () => {
+    convex.action.mockResolvedValue({ balance: "5", entityId: "user_1" });
+    convex.state.model = billingModel();
+    showKnown("creditsAcrossNamed");
+    await settle();
+    expect(convex.action).toHaveBeenLastCalledWith("creditsGetBalance", {});
+    [...target.querySelectorAll("button")]
+      .find((candidate) => !candidate.disabled)!
+      .click();
+    await settle();
+    expect(convex.action).toHaveBeenLastCalledWith("creditsGetBalance", {
+      expectedEntityId: "user_1",
+    });
+  });
+
+  it("sends nothing from a checkout whose root unmounted while its guard waited", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    let release: (proceed: boolean) => void = () => {};
+    const onBeforeCheckout = () =>
+      new Promise<boolean>((resolve) => (release = resolve));
+    show(billingModel(), { layout: "choice", onBeforeCheckout });
+    target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!.click();
+    await settle();
+    await unmount(component!);
+    component = undefined;
+    release(true);
+    await settle();
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
+  it("resumes a saved choice checkout next to an active subscription", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m" });
+    show(billingModel(), { layout: "choice" });
+    await settle();
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+  });
+
+  it("clamps a group change to the cycles the choice can sell", async () => {
+    const onCycleChange = vi.fn();
+    show(
+      billingModel({ subscribed: false, alsoSubscribedTo: "prod_business_m" }),
+      {
+        plans: undefined,
+        groups: [
+          { value: "monthly", label: "Team plans", plans: ["team"] },
+          {
+            value: "annual",
+            label: "Annual plans",
+            plans: ["business", "annual"],
+          },
+        ],
+        defaultCycle: "every-month",
+        onCycleChange,
+        layout: "choice",
+      },
+    );
+    [...target.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Annual plans"))!
+      .click();
+    await settle();
+    const radios = [
+      ...target.querySelectorAll<HTMLInputElement>(
+        '[data-scope="radio-group"] input[type="radio"]',
+      ),
+    ];
+    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
+    expect(radios[0].checked).toBe(true);
+    // The controlled cycle follows, not only the cycle the choice derives.
+    expect(onCycleChange).toHaveBeenCalledWith("every-year");
   });
 });

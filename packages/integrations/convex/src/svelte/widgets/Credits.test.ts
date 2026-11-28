@@ -12,7 +12,7 @@ const convexActionErrorSources = [
   readSource("./CreditsContent.svelte"),
   readSource("./BillingHistoryContent.svelte"),
   readSource("./ProductRootContent.svelte"),
-  readSource("./SubscriptionRoot.svelte"),
+  readSource("./SubscriptionRootContent.svelte"),
   readSource("../primitives/PaymentRecoveryButtonContent.svelte"),
   readSource("../../core/billingEmail.ts"),
   readSource("../../react/widgets/CreditsRoot.tsx"),

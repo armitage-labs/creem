@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
+import { expectedEntityArg } from "../../core/billingGate.js";
 import { useConvex } from "convex/react";
 import {
   requireCreemConvexApi,
@@ -42,6 +43,11 @@ const CreditsRootContent = ({
   const getBalanceRef = resolvedApi.credits?.getBalance;
 
   const [balance, setBalance] = useState<string | null>(null);
+  // The entity of the balance shown: a refresh expects that one, so the server
+  // refuses one that would read (and provision) another entity's credits.
+  const [balanceEntityId, setBalanceEntityId] = useState<string | undefined>(
+    undefined,
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +58,7 @@ const CreditsRootContent = ({
   // `isCurrent()` call — including the ones in `catch` and `finally` — would
   // throw a TypeError, surfacing as an unhandled rejection with no error UI.
   const loadBalance = useCallback(
-    async (isCurrent: () => boolean) => {
+    async (isCurrent: () => boolean, expectedEntityId?: string) => {
       if (!getBalanceRef) {
         setError(i18n.labels.credits.apiNotConfigured);
         return;
@@ -60,9 +66,13 @@ const CreditsRootContent = ({
       setLoading(true);
       setError(null);
       try {
-        const result = await client.action(getBalanceRef, {});
+        const result = await client.action(
+          getBalanceRef,
+          expectedEntityArg(expectedEntityId),
+        );
         if (!isCurrent()) return;
         setBalance(result?.balance ?? "0");
+        setBalanceEntityId(result?.entityId);
       } catch (cause) {
         if (!isCurrent()) return;
         setError(getConvexErrorMessage(cause, i18n.labels.credits.loadFailed));
@@ -73,7 +83,11 @@ const CreditsRootContent = ({
     [client, getBalanceRef, i18n.labels.credits],
   );
 
-  const refresh = useCallback(() => loadBalance(() => true), [loadBalance]);
+  // The first load expects nothing; a refresh expects the entity shown.
+  const refresh = useCallback(
+    () => loadBalance(() => true, balanceEntityId),
+    [balanceEntityId, loadBalance],
+  );
 
   useEffect(() => {
     let active = true;

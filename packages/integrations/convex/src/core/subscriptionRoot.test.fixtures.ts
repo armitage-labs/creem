@@ -96,6 +96,7 @@ export const billingModel = ({
   subscribed = true,
   alsoSubscribedTo,
   scheduledUpdate = false,
+  entityId = "user_1",
 }: {
   cancelAtPeriodEnd?: boolean;
   /** Without a subscription, a saved checkout intent resumes. */
@@ -104,12 +105,14 @@ export const billingModel = ({
   alsoSubscribedTo?: string;
   /** A pending period-end switch of the first subscription, to `business`. */
   scheduledUpdate?: boolean;
+  /** The entity the model is for: the caller's default one unless named. */
+  entityId?: string;
 } = {}): ConnectedBillingModel => ({
   user: { id: "user_1", email: "a@b.com" },
   catalog: billingCatalog,
   // The scheduled-change banner (resume) renders only with a snapshot.
   snapshot: {
-    entityId: "org_2",
+    entityId,
     subscriptions: [],
     orders: [],
     appPlanAssignments: [],

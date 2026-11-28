@@ -71,6 +71,7 @@ import type {
   SubscriptionUpdateArgs,
 } from "../core/types.js";
 import type { ConnectedBillingModel } from "../core/model.js";
+import { assertExpectedEntity } from "../core/billingGate.js";
 
 export * from "../core/index.js";
 export type { RunSchedulerMutationCtx } from "../component/util.js";
@@ -140,6 +141,7 @@ import {
   billingEmailActionResultValidator,
   billingSnapshotValidator,
   checkoutCreateArgs,
+  creditsGetBalanceArgs,
   entityRequestArgs,
   uiModelArgs,
   connectedBillingModelValidator,
@@ -902,6 +904,7 @@ export class Creem {
           oncePerEntity,
           activePlanId,
           activeFreePlanId,
+          expectedEntityId,
         }: {
           entityId: string;
           planId: string;
@@ -909,8 +912,11 @@ export class Creem {
           oncePerEntity?: boolean;
           activePlanId?: string | null;
           activeFreePlanId?: string | null;
+          /** See `expectedEntityArgs`. */
+          expectedEntityId?: string;
         },
       ): Promise<AppPlanAssignment> => {
+        assertExpectedEntity(entityId, expectedEntityId);
         const plan = findPlanById(this.billingCatalog, planId);
         if (this.billingCatalog && !plan) {
           throw new ConvexError(`Unknown app-owned plan: ${planId}`);
@@ -1462,6 +1468,7 @@ export class Creem {
         ctx: RunSchedulerMutationCtx,
         args: { entityId: string } & SubscriptionUpdateArgs,
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const productId = args.kind === "plan" ? args.productId : undefined;
         const appPlanId = args.kind === "app-plan" ? args.appPlanId : undefined;
         // Only a `"units"` update changes the quantity: the Creem executors
@@ -1627,8 +1634,10 @@ export class Creem {
           entityId: string;
           subscriptionId?: string;
           revokeImmediately?: boolean;
+          expectedEntityId?: string;
         },
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
         if (
           subscription.status !== "active" &&
@@ -1676,8 +1685,13 @@ export class Creem {
       },
       pause: async (
         ctx: RunSchedulerMutationCtx,
-        args: { entityId: string; subscriptionId?: string },
+        args: {
+          entityId: string;
+          subscriptionId?: string;
+          expectedEntityId?: string;
+        },
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
         if (
           subscription.status !== "active" &&
@@ -1708,8 +1722,13 @@ export class Creem {
       },
       resume: async (
         ctx: RunSchedulerMutationCtx,
-        args: { entityId: string; subscriptionId?: string },
+        args: {
+          entityId: string;
+          subscriptionId?: string;
+          expectedEntityId?: string;
+        },
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
         if (
           subscription.status !== "scheduled_cancel" &&
@@ -1742,8 +1761,13 @@ export class Creem {
       },
       cancelScheduledUpdate: async (
         ctx: RunSchedulerMutationCtx,
-        args: { entityId: string; subscriptionId?: string },
+        args: {
+          entityId: string;
+          subscriptionId?: string;
+          expectedEntityId?: string;
+        },
       ): Promise<{ canceled: boolean }> => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
 
         const canceledUpdate = await ctx.runMutation(
@@ -1866,8 +1890,10 @@ export class Creem {
           metadata?: Record<string, string>;
           discountCode?: string;
           theme?: "light" | "dark";
+          expectedEntityId?: string;
         },
       ): Promise<{ url: string }> => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         // 3-tier successUrl resolution
         let resolvedSuccessUrl = args.successUrl;
         if (!resolvedSuccessUrl) {
@@ -2070,8 +2096,13 @@ export class Creem {
     return {
       getBalanceForEntity: async (
         ctx: RunActionCtx,
-        { entityId }: { entityId: string },
+        {
+          entityId,
+          expectedEntityId,
+        }: { entityId: string; expectedEntityId?: string },
       ): Promise<CreditBalance> => {
+        // It creates the default credits account when there is none.
+        assertExpectedEntity(entityId, expectedEntityId);
         const accountId = await this.resolveDefaultCreditAccountId(
           ctx,
           entityId,
@@ -2577,6 +2608,7 @@ export class Creem {
               activatedByUserId: userId,
               activePlanId,
               activeFreePlanId,
+              expectedEntityId: args.expectedEntityId,
             });
             return { success: true };
           },
@@ -2594,11 +2626,16 @@ export class Creem {
       },
       credits: {
         getBalance: actionGeneric({
-          args: {},
+          args: creditsGetBalanceArgs,
           returns: creditBalanceValidator,
-          handler: async (ctx): Promise<CreditBalance> => {
+          handler: async (ctx, args): Promise<CreditBalance> => {
             const { entityId } = await requireIdentity(resolve, ctx);
-            return await this.credits.getBalanceForEntity(ctx, { entityId });
+            const balance = await this.credits.getBalanceForEntity(ctx, {
+              entityId,
+              expectedEntityId: args.expectedEntityId,
+            });
+            // Shown by `Credits.Root`, which sends it back on a refresh.
+            return { ...balance, entityId };
           },
         }),
         listEntries: actionGeneric({

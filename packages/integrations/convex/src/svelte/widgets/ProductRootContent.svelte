@@ -32,6 +32,7 @@
     pendingCheckout,
   } from "../../core/pendingCheckout.js";
   import { getConvexErrorMessage } from "../../core/convexError.js";
+  import { expectedEntityArg } from "../../core/billingGate.js";
   import {
     getActiveOwnedProductId,
     getEffectiveOwnedProductIds,
@@ -207,6 +208,8 @@
     // Inside a `Subscription.Root`, its gate sends the checkout, which bills
     // the default entity, only while that root bills the default entity.
     const startedFor = rootGate?.gate.entityId();
+    // The entity this root shows, so the server refuses another one.
+    const expectedEntityId = model?.snapshot?.entityId;
     const sendCheckout = (request: () => Promise<{ url: string }>) =>
       rootGate
         ? rootGate.gate.send({ startedFor, bills: undefined }, request)
@@ -232,6 +235,7 @@
       const { url } = await sendCheckout(
         () =>
           client.action(checkoutLinkRef, {
+            ...expectedEntityArg(expectedEntityId),
             productId: checkoutProductId,
             ...(successUrl ? { successUrl } : {}),
             fallbackSuccessUrl: getFallbackSuccessUrl(),
