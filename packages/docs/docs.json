@@ -242,6 +242,7 @@
                   "features/addons/licenses",
                   "features/addons/private-notes",
                   "features/addons/file-downloads",
+                  "features/addons/github-repository-access",
                   "features/addons/abandoned-cart-recovery"
                 ]
               }
