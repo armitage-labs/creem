@@ -271,17 +271,26 @@ export type ResolvedBillingIdentity = {
  * as returning `null`, so resolvers written against earlier versions keep
  * working.
  *
+ * The resolver gets a context with only `runQuery`, so it reads the caller
+ * through an internal query of yours.
+ *
  * @example
  * ```ts
- * const resolve: ApiResolver = async (ctx) => {
- *   const identity = await ctx.auth.getUserIdentity();
- *   if (!identity) return null;
- *   return {
- *     userId: identity.subject,
- *     email: identity.email!,
- *     entityId: identity.subject,
- *   };
- * };
+ * export const billingIdentity = internalQuery({
+ *   args: {},
+ *   handler: async (ctx) => {
+ *     const identity = await ctx.auth.getUserIdentity();
+ *     if (!identity) return null;
+ *     return {
+ *       userId: identity.subject,
+ *       email: identity.email!,
+ *       entityId: identity.subject,
+ *     };
+ *   },
+ * });
+ *
+ * const resolve: ApiResolver = (ctx) =>
+ *   ctx.runQuery(internal.billing.billingIdentity);
  * ```
  */
 export type ApiResolver = (

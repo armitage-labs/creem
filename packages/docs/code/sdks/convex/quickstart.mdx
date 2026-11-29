@@ -56,26 +56,36 @@ Both keys live in the [Developers section](https://creem.io/dashboard/developers
   </Step>
   <Step title="Export the billing API" id="export-billing-api">
 
-The `resolve` callback maps your authenticated session to a billing entity. Replace it with your real auth logic:
+The `resolve` callback maps your authenticated session to a billing entity. It gets a context with only `runQuery`, so it reads the caller through an internal query of yours. Replace that query's body with your real auth logic:
 
 ```ts title="convex/billing.ts"
 import { Creem, type ApiResolver } from "@creem_io/convex";
-import { components } from "./_generated/api";
-import { internalAction } from "./_generated/server";
+import { v } from "convex/values";
+import { components, internal } from "./_generated/api";
+import { internalAction, internalQuery } from "./_generated/server";
 
 export const creem = new Creem(components.creem);
 
 // Return `null` for an unauthenticated caller. That is what keeps public
 // pricing pages working. Anything thrown here counts as a real failure.
-const resolve: ApiResolver = async (ctx) => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) return null;
-  return {
-    userId: identity.subject,
-    email: identity.email!,
-    entityId: identity.subject, // for org billing, return the org ID
-  };
-};
+export const billingIdentity = internalQuery({
+  args: {},
+  returns: v.union(
+    v.object({ userId: v.string(), email: v.string(), entityId: v.string() }),
+    v.null(),
+  ),
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    return {
+      userId: identity.subject,
+      email: identity.email!,
+      entityId: identity.subject, // for org billing, return the org ID
+    };
+  },
+});
+
+const resolve: ApiResolver = (ctx) => ctx.runQuery(internal.billing.billingIdentity);
 
 const { uiModel, checkouts, subscriptions, customers } = creem.api({ resolve });
 
