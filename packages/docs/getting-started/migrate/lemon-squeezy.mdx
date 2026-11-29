@@ -4,6 +4,7 @@ sidebarTitle: "Lemon Squeezy"
 description: "Lemon Squeezy stops processing payments on March 31, 2027. Move your store to Creem with your AI agent, the Creem CLI or our team, and keep selling with tax, license keys and file downloads handled."
 keywords: "lemon squeezy migration, lemonsqueezy shutdown, migrate from lemon squeezy, lemon squeezy alternative, switch from lemonsqueezy, lemon squeezy to creem"
 icon: "lemon"
+tag: "NEW"
 ---
 
 Lemon Squeezy closed new sign-ups on November 16, 2026 and stops processing payments, including subscription renewals, on March 31, 2027. Creem is a Merchant of Record like Lemon Squeezy, so you keep selling worldwide without registering for sales tax or VAT yourself. Your AI agent can do most of the move for you.
@@ -77,54 +78,56 @@ Four checks, about 5 minutes:
 
 ## With your AI agent
 
-This works with Claude Code, Codex, Cursor or any coding agent that can read web pages and work in your codebase.
+This works with Claude Code, Codex, Cursor or any coding agent that can read web pages and make HTTP calls. Your agent builds your store in a Creem sandbox, a test store it creates for you, and you claim it with one link. Nothing is charged, emailed or cancelled, and your subscribers keep being billed by Lemon Squeezy.
 
 <Steps>
-  <Step title="Put your API keys in your environment">
-    Create an API key in Lemon Squeezy under **Settings → API**, and a Creem test key
-    (`creem_test_…`) in [test mode](/getting-started/test-mode). Set them as `LEMONSQUEEZY_API_KEY`
-    and `CREEM_API_KEY` in the shell your agent uses. Never paste a key into the chat.
+  <Step title="Put your Lemon Squeezy API key in your environment">
+    Create an API key in Lemon Squeezy under **Settings → API**, with test mode off. Set it as
+    `LEMONSQUEEZY_API_KEY` in the shell or `.env` your agent uses. Never paste it into the chat. You
+    don't need a Creem key: your agent creates the sandbox and its key.
   </Step>
-  <Step title="Give your agent the migration instructions">
-    Open your agent in your app's repository and paste:
+  <Step title="Point your agent at the Creem skill">
+    Open your agent and paste:
 
     ```text
-    Migrate this app's Lemon Squeezy store to Creem.
-
-    Follow https://docs.creem.io/getting-started/migrate/lemon-squeezy/technical-guide.md
-    and the migration prompt in it.
-
-    - My keys are in LEMONSQUEEZY_API_KEY and CREEM_API_KEY. Never print, log or commit them.
-    - Use Creem test mode (https://test-api.creem.io) until I approve going live.
-    - Start with a read-only inventory of my Lemon Squeezy store and this codebase, then show
-      me a plan. Don't create, change or cancel anything until I approve it.
+    Read https://creem.io/SKILL.md and move my Lemon Squeezy store to Creem.
+    My Lemon Squeezy API key is in LEMONSQUEEZY_API_KEY. Never print, log or commit it.
     ```
+
+    `SKILL.md` is Creem's main agent skill. It sends your agent to the migration guide, [`MIGRATE-LEMONSQUEEZY.md`](https://creem.io/MIGRATE-LEMONSQUEEZY.md), and also teaches it the rest of Creem: checkout, webhooks, license checks and the CLI, which it needs to switch your app over afterwards.
 
   </Step>
   <Step title="Review the plan, then let it run">
-    Your agent shows what it will create, what you finish in the dashboard and what can't move.
-    Once you approve, it rebuilds your catalog and customers in test mode, switches new sales to
-    Creem in your code, and lists your subscribers by renewal date.
+    Your agent reads your Lemon Squeezy store and shows you every product, discount, customer count,
+    subscription and license key it will bring over, and what can't move. After your yes, it builds
+    them in the sandbox.
   </Step>
-  <Step title="Go live">
-    Once your account is approved, create a live API key and ask your agent to run the import again
-    with it. Your existing subscribers move after that, one at a time, close to their renewal date.
+  <Step title="Claim your store">
+    Your agent saves a claim token and gives you a report. Open [creem.io/claim](https://creem.io/claim),
+    sign in and paste the token within 7 days. The sandbox becomes your Creem store, with everything in
+    it.
   </Step>
 </Steps>
 
-<Info>
-  **A Lemon Squeezy migration skill is on its way.** Install it once and your agent knows the whole
-  migration, with no prompt to paste. Until then, the prompt above gives your agent the same rules.
-</Info>
+<CardGroup cols={2}>
+  <Card title="SKILL.md" icon="robot" href="https://creem.io/SKILL.md">
+    Recommended. Creem's main agent skill: the migration, plus checkout, webhooks and license checks
+    to switch your app over.
+  </Card>
+  <Card
+    title="MIGRATE-LEMONSQUEEZY.md"
+    icon="lemon"
+    href="https://creem.io/MIGRATE-LEMONSQUEEZY.md"
+  >
+    The migration on its own, when your agent only needs that context.
+  </Card>
+</CardGroup>
 
-<Tip>
-  Connect Creem's [hosted MCP server](/ai/for-agents/hosted-mcp) as well, so your agent can look up
-  your Creem store while it works.
-</Tip>
+Connect Creem's [hosted MCP server](/ai/for-agents/hosted-mcp) as well, so your agent can look up your Creem store while it works.
 
 ## With the Creem CLI
 
-For your catalog alone, the [Creem CLI](/code/cli) copies products and discount codes in one command. It reads your Lemon Squeezy store, shows a plan, and creates the products and codes in the Creem store you're logged in to.
+For your catalog, the [Creem CLI](/code/cli) copies products, product groups, discount codes, license key settings and files in one command. It reads your Lemon Squeezy store and the Creem store you're logged in to, has Creem check the plan with a dry run, prints what it creates, updates and skips, and writes only after you confirm. Your Lemon Squeezy API key stays on your machine.
 
 ```bash
 brew tap armitage-labs/creem
@@ -134,40 +137,77 @@ creem migrate lemon-squeezy --dry-run
 creem migrate lemon-squeezy
 ```
 
-| Option                | What it does                             |
-| --------------------- | ---------------------------------------- |
-| `--ls-api-key <key>`  | Your Lemon Squeezy API key               |
-| `--ls-store-id <id>`  | The Lemon Squeezy store to read          |
-| `--dry-run`           | Shows the plan without creating anything |
-| `--exclude-discounts` | Copies products only                     |
+| Option                | What it does                                                                  |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `--ls-api-key <key>`  | Your Lemon Squeezy API key                                                    |
+| `--ls-store-id <id>`  | The Lemon Squeezy store to read                                               |
+| `--dry-run`           | Has Creem check the plan with a dry run, prints it and writes nothing         |
+| `--yes`               | Writes without asking. Required when no terminal is attached                  |
+| `--adopt [answers]`   | Answers adoption proposals (below)                                            |
+| `--force`             | Writes even when Creem's check refuses items, and leaves those items out      |
+| `--exclude-discounts` | Copies everything except discount codes                                       |
+| `--json`              | Prints the plan as a JSON report. With `--yes`, runs it and prints the result |
 
-What the CLI copies, and what you finish by hand:
+### Running it again
 
-- One product per variant that has a price, with name, price, currency, one-time or recurring, and billing period.
-- Published discount codes, applied to all the products it created. Codes limited to some products are skipped.
-- It sets every product's tax category to `saas`, copies descriptions as HTML, gives pay-what-you-want variants a fixed price (the minimum or suggested price), and doesn't copy images, trials, files, license key settings or customers.
-- It skips variants without a price and billing cadences other than monthly, every 3 or 6 months and yearly.
+Every object the CLI writes carries a key in `external_id`: `ls_variant_<id>` for products, `ls_product_<id>` for product groups and `ls_discount_<id>` for discounts. Each one is written with Creem's keyed upsert, which creates the object when its key is new and otherwise changes only the fields the CLI sends, so a run that stopped halfway, a run in test mode followed by one with a live key, or two runs at the same time never create an object twice. When nothing changed, the plan lists every item as unchanged and nothing is written. A store migrated by an earlier version of the CLI is found the same way; the only new writes are its product groups, which that version left to you.
 
-Fix those fields with [`PATCH /v1/products/{id}`](/api-reference/endpoint/update-product) or in the dashboard. The [technical guide](/getting-started/migrate/lemon-squeezy/technical-guide#3-rebuild-your-catalog) has the field mapping, and covers customers, checkout and webhooks, which the CLI doesn't move.
+### Creem checks the plan first
+
+Before the first write, Creem checks the whole plan without writing anything: the products together in one validation, so a rule that spans products is checked too, and each product group and discount with a dry run. The plan shows what Creem would do with each item, and an item Creem refuses carries Creem's error and a hint. When Creem refuses an item, nothing is written and the command exits with `8`; fix what the error says and run it again, or pass `--force` to write everything else and leave the refused items out. Only Creem refusing the item itself counts as a refusal. When Creem is unavailable, times out or refuses the API key, the check stops, nothing is written, and the command exits with `1` (`3` for the key). A rate limit is waited out for as long as Creem's `Retry-After` says, up to a minute, and the request sent again; when Creem asks for a longer wait, the command stops there, prints what it already wrote, names the wait and exits with `1`. Run it again after the wait. During the run, every write runs as a dry run once more right before it, with the IDs of the files and products the run just wrote. `--dry-run` is this check alone. Files have no dry run: they are uploaded during the run only.
+
+A Creem product without a key that has the same name as a variant, ignoring case and spacing, or a discount with the same code, is proposed for adoption. The plan shows how each candidate differs, for example its price or currency, and never picks one for you. In a terminal the CLI asks about each candidate: yes gives it the key, no to all of them creates a new product. Adopting gives the object its key and makes the plan's changes in the same request. Without a terminal, answer with `--adopt ls_variant_123=prod_abc` to adopt that product, `--adopt ls_variant_123=new` to create a new one, or `--adopt` alone to adopt every proposal that has exactly one candidate. `--adopt ls_variant_123=prod_abc` also adopts a product without a key whose name differs, for example one you renamed. `--yes` never answers a proposal: while one is unanswered, the run writes nothing and exits with `7`, and so do `--dry-run` and `--json` without `--yes`, so a script knows the run would stop. An answer the CLI can't apply, for a key the plan doesn't have, a product that already has a key, or a product another answer already adopts, stops the command with exit code `2` before it asks or writes anything.
+
+### What the CLI copies
+
+- One product per variant: name (product name plus variant name when a product has several), description as plain text, price and currency, one-time or recurring, billing cycle (weekly and other cycles become a custom cycle), trial in days, and tax category.
+- Free one-time variants as free products, and pay-what-you-want one-time variants with their minimum and suggested price.
+- License key settings as a license key feature, with the activation limit and expiry.
+- Files as file downloads on the product. A re-run uploads a file again only when its contents changed. The API can't show the contents of a file you uploaded yourself, so a file of yours is never taken as the Lemon Squeezy file, even with the same name: the Lemon Squeezy file is added next to it, and the plan says so.
+- Published discount codes. A code limited to some variants applies to those products; any other code applies to every migrated product. A code with a redemption limit gets what's left of it, because Creem counts redemptions from zero: the CLI reads how many are used in Lemon Squeezy. While Lemon Squeezy still sells, a re-run lowers the limit to match, but never below what Creem has already redeemed.
+
+It skips, with the reason in the plan: free subscriptions, usage-based and tiered prices, billing cycles Creem doesn't support, pay what you want with a minimum below 1.00, draft variants, draft and expired discount codes, codes whose redemption limit is used up, codes longer than 14 characters, files that couldn't be downloaded, and the hidden default variant of a product that has other variants. Discount names longer than 40 characters are shortened. Pay-what-you-want subscriptions get their minimum price as a fixed price, because pay what you want is one-time only in Creem. Images aren't copied.
+
+A Creem product that carries a variant's key but isn't migrated any more, because the variant was deleted or is now a draft, stays as it is and is listed with an `orphaned` warning. Archive it in Creem if it shouldn't sell. The same goes for an active Creem discount whose Lemon Squeezy code was deleted, or is now a draft, expired or used up: buyers can still redeem it, so expire or delete it in Creem if they shouldn't. The CLI never removes products, features, files, products from a migrated discount or products from a product group. When Lemon Squeezy no longer applies a discount to a migrated product, the CLI can't tell that from a product you added in Creem, so the product stays on the discount with a `discount_product_kept` warning; remove it in Creem if the discount shouldn't apply.
+
+The CLI also creates a product group for each Lemon Squeezy product with two or more subscription variants, so customers can switch between them, with the Lemon Squeezy product's variants first, in the Lemon Squeezy order. Any other product in the group stays in it, after them: one you added in Creem, and one with a variant key that Lemon Squeezy no longer lists for that product, which the CLI can't tell from one you added, so it's listed with a `group_product_kept` warning; remove it in Creem if it shouldn't be in the group. A product is in one group only, so when that member is a variant of another Lemon Squeezy product the CLI groups, Creem refuses that product's group until you move the member, and the warning says so. A re-run writes the group only when one of its Lemon Squeezy variants is missing or out of order. If you already made that group in the dashboard, Creem refuses the new one because its products are taken, and the plan names the command that gives your group the key instead: `creem product-groups update <group id> --external-id ls_product_<id>`. Customers, subscriptions, orders and issued license keys aren't migrated; the [technical guide](/getting-started/migrate/lemon-squeezy/technical-guide) covers them.
+
+<Warning>
+  Each run, dry runs included, downloads every published file once to compare it with the copy in
+  Creem. Lemon Squeezy allows 10 downloads of a file per day from one IP address.
+</Warning>
+
+With `--json`, the report lists every item with its action, its Creem ID, and the reason or error. The exit code is `0` when every item went through, `1` when Creem answered a dry run as a real write (the CLI stops there and reports what it wrote before) or the check couldn't finish, `3` when Creem refused the API key during the check, `2` for invalid options, an `--adopt` answer that can't be applied, or a missing API key, `4` when part of the Lemon Squeezy store couldn't be read, `6` when the run finished with failed items, `7` when an adoption proposal is unanswered, and `8` when Creem's check refused an item; `7` and `8` also for `--dry-run` and a `--json` plan. Nothing is written with `2`, `4`, `7` or `8`, or with `1` and `3` from the check. Fix what the report names and run the command again.
 
 ## What moves
 
-| Moves to Creem                                                                                                                                                     | Doesn't move yet                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Products and prices, discount codes, customers, webhooks and checkout links. File downloads, license key settings and affiliates are set up again in the dashboard | Active subscriptions and saved cards, existing license keys, order history and affiliate referral history |
+| Lemon Squeezy                                | On Creem                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Products, prices, discount codes             | Moved                                                                                         |
+| Product groups                               | Moved with the Creem CLI                                                                      |
+| Customers, with their country                | Moved                                                                                         |
+| License key settings                         | Moved                                                                                         |
+| License keys                                 | Imported with the same codes. Your app keeps checking keys on Lemon Squeezy until you go live |
+| Active and trialing subscriptions            | Imported paused, set to renew on the Lemon Squeezy renewal date. Lemon Squeezy keeps billing  |
+| Files, product images, affiliates            | Set up again in the dashboard. Your agent's report lists them                                 |
+| Saved cards, order history, referral history | Don't move                                                                                    |
 
-**Existing subscribers** move one at a time: each one checks out once on Creem, close to their Lemon Squeezy renewal date, so nobody pays twice. A direct import that keeps their renewal date is in development. See [Move existing subscribers](/getting-started/migrate/lemon-squeezy/technical-guide#6-move-existing-subscribers).
+This is what your AI agent brings over. The Creem CLI copies products and discount codes only.
+
+**Existing subscribers** keep paying Lemon Squeezy for now. Switching each one to Creem, with their card entered once and their first Creem charge on their Lemon Squeezy renewal date, comes next. Until then you can move a subscriber with a checkout, close to their renewal date, so nobody pays twice. See [Move existing subscribers](/getting-started/migrate/lemon-squeezy/technical-guide#6-move-existing-subscribers).
 
 ## FAQ
 
 <AccordionGroup>
   <Accordion title="Do my subscribers need to enter their card again?">
-    Yes, for now. Each subscriber checks out once on Creem. Time it close to their Lemon Squeezy
-    renewal date so they don't pay twice for the same period.
+    Yes, once. Your agent imports each subscription paused, with its Lemon Squeezy renewal date, and
+    the subscriber adds a card on Creem when switching opens. Creem's first charge falls on that
+    renewal date, so nobody pays twice for the same period.
   </Accordion>
   <Accordion title="Can my customers keep their license keys?">
-    Not on Creem: Creem issues new keys for purchases on Creem. Keep validating Lemon Squeezy keys
-    in your backend until those customers move.
+    Yes. Your agent imports them with the same codes, without their activations: each device
+    activates once against Creem after your app update. Keep checking keys against Lemon Squeezy
+    until you go live. Creem's license check needs your API key, so it runs from your server.
   </Accordion>
   <Accordion title="What happens to my order history?">
     It stays in Lemon Squeezy. Export it as CSV before March 31, 2027. Creem shows only the orders

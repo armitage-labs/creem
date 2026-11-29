@@ -134,8 +134,10 @@
               "getting-started/dashboard-overview",
               {
                 "group": "Migrate to Creem",
-                "root": "getting-started/migrate/lemon-squeezy",
-                "pages": ["getting-started/migrate/lemon-squeezy/technical-guide"]
+                "pages": [
+                  "getting-started/migrate/lemon-squeezy",
+                  "getting-started/migrate/lemon-squeezy/technical-guide"
+                ]
               }
             ]
           },
@@ -155,6 +157,7 @@
               {
                 "group": "For Agents",
                 "pages": [
+                  "ai/for-agents/sandbox",
                   "ai/for-agents/hosted-mcp",
                   "ai/for-agents/skill-files",
                   "ai/for-agents/cli",
@@ -193,6 +196,7 @@
               "features/affiliate-program",
               "features/referral-program",
               "features/storefronts",
+              "features/agentic-marketplace",
               "features/custom-domains",
               "features/short-links",
               "features/discounts",
@@ -238,6 +242,7 @@
                   "features/addons/licenses",
                   "features/addons/private-notes",
                   "features/addons/file-downloads",
+                  "features/addons/github-repository-access",
                   "features/addons/abandoned-cart-recovery"
                 ]
               }
@@ -282,6 +287,7 @@
                 ]
               },
               "code/cli",
+              "code/cli-promote",
               "code/webhooks"
             ]
           },
@@ -390,8 +396,21 @@
             "group": "Product Groups",
             "icon": "layer-group",
             "pages": [
+              "api-reference/endpoint/create-product-group",
               "api-reference/endpoint/list-product-groups",
-              "api-reference/endpoint/get-product-group"
+              "api-reference/endpoint/get-product-group",
+              "api-reference/endpoint/update-product-group",
+              "api-reference/endpoint/delete-product-group",
+              "api-reference/endpoint/add-product-to-product-group",
+              "api-reference/endpoint/remove-product-from-product-group"
+            ]
+          },
+          {
+            "group": "Catalog",
+            "icon": "list-check",
+            "pages": [
+              "api-reference/endpoint/validate-catalog",
+              "api-reference/endpoint/promote-catalog"
             ]
           },
           {
