@@ -469,7 +469,7 @@ that every `Subscription.Item*` slot reads. Slots placed outside an item throw.
 | `groupId`           | `string`                                             | —                          | Optional pricing audience/group such as `"individual"` or `"teams"`                           |
 | `groupTitle`        | `string`                                             | formatted `groupId`        | Optional label for the root group selector                                                    |
 | `title`             | `string`                                             | from Creem product data    | Plan display title                                                                            |
-| `description`       | `string`                                             | from Creem product data    | Plan subtitle (rendered as Markdown)                                                          |
+| `description`       | `string`                                             | from Creem product data    | Plan subtitle (Markdown; raw HTML shows as text)                                              |
 | `contactUrl`        | `string`                                             | —                          | "Contact sales" link. **Required when `type="enterprise"`**.                                  |
 | `recommended`       | `boolean`                                            | `false`                    | Highlight as recommended plan                                                                 |
 | `productIds`        | `Partial<Record<RecurringCycle, string>>`            | —                          | Creem product IDs keyed by billing cycle. Migration escape hatch when no catalog is provided. |
@@ -641,7 +641,7 @@ Registers a product inside `<Product.Root>`.
 | `productId`   | `string`                    | —                       | **Required.** Creem product ID                            |
 | `type`        | `"one-time" \| "recurring"` | —                       | **Required.** One-time shows "Owned" badge after purchase |
 | `title`       | `string`                    | from Creem product data | Card display title                                        |
-| `description` | `string`                    | from Creem product data | Card subtitle (rendered as Markdown)                      |
+| `description` | `string`                    | from Creem product data | Card subtitle (Markdown; raw HTML shows as text)          |
 
 ### `<BillingPortal>`
 
@@ -813,9 +813,12 @@ Svelte, inside a connected provider, pass `subscriptionId` and the widget
 derives the current period, scheduled update, target label, undo/resume
 handlers, and i18n from the billing model; without `onResume` or
 `onUndoUpdate` it calls the generated `subscriptions.resume` and
-`subscriptions.cancelScheduledUpdate` itself. Inside a `Subscription.Root`,
-those derived handlers follow the root: none while it doesn't allow resume,
-and they send through its billing gate. Inside a root that names an entity,
+`subscriptions.cancelScheduledUpdate` itself. Outside a `Subscription.Root`,
+it derives them only with a `subscriptionId`: a banner shown from explicit
+props alone doesn't know which entity's billing it shows, so it offers undo
+and resume only through `onResume` and `onUndoUpdate`. Inside a
+`Subscription.Root`, those derived handlers follow the root: none while it
+doesn't allow resume, and they send through its billing gate. Inside a root that names an entity,
 the banner renders nothing, in both frameworks. The React
 component reads no provider: it takes its state and handlers as props.
 
@@ -892,7 +895,7 @@ flow, including the guards and permission flags.
 ### `<PlanChoice>`
 
 The plans as one single choice: a radio list, each option with its title,
-description (rendered as Markdown) and price, and one checkout button for the
+description (rendered as Markdown, with raw HTML shown as text) and price, and one checkout button for the
 plan chosen. It is what `<Subscription.Root layout="choice">` renders in place
 of the card grid; render it yourself for a layout of your own. Like
 `<CheckoutButton>`, it reads no provider context and calls nothing: you pass the
