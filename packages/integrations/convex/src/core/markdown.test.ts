@@ -60,3 +60,79 @@ describe("renderMarkdownInline", () => {
     expect(renderMarkdownInline(undefined)).toBe("");
   });
 });
+
+describe("raw HTML and unsafe URLs", () => {
+  it("escapes inline HTML so it shows as text", () => {
+    const result = renderMarkdown("a <b>b</b> c");
+    expect(result).toBe("<p>a &lt;b&gt;b&lt;/b&gt; c</p>\n");
+  });
+
+  it("escapes an event-handler attribute instead of rendering the element", () => {
+    const result = renderMarkdown("<img src=x onerror=alert(1)>");
+    expect(result).not.toContain("<img");
+    expect(result).toContain("&lt;img src=x onerror=alert(1)&gt;");
+  });
+
+  it("escapes a script block", () => {
+    const result = renderMarkdown("<script>alert(1)</script>");
+    expect(result).not.toContain("<script");
+    expect(result).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  });
+
+  it("escapes block HTML", () => {
+    const result = renderMarkdown(
+      "intro\n\n<div onclick=alert(1)>\nblock\n</div>",
+    );
+    expect(result).not.toContain("<div");
+    expect(result).toContain("&lt;div onclick=alert(1)&gt;");
+  });
+
+  it("escapes raw HTML in inline rendering", () => {
+    const result = renderMarkdownInline(
+      "**x** <span onmouseover=alert(1)>y</span>",
+    );
+    expect(result).toContain("<strong>x</strong>");
+    expect(result).not.toContain("<span");
+  });
+
+  it("keeps code spans escaped as before", () => {
+    expect(renderMarkdown("`<b>`")).toBe("<p><code>&lt;b&gt;</code></p>\n");
+  });
+
+  it.each([
+    "[x](javascript:alert(1))",
+    "[x](JaVaScRiPt:alert(1))",
+    "[x]( javascript:alert(1))",
+    "[x](javascript&#58;alert(1))",
+    "[x](&#x6A;avascript:alert(1))",
+    "[x](data:text/html,hi)",
+    "[x](vbscript:msgbox(1))",
+  ])("renders %s as its text without a link", (md) => {
+    expect(renderMarkdown(md)).toBe("<p>x</p>\n");
+  });
+
+  it("renders an image with an unsafe URL as its escaped alt text", () => {
+    const result = renderMarkdown("![a <b>](javascript:alert(1))");
+    expect(result).not.toContain("<img");
+    expect(result).not.toContain("<b>");
+  });
+
+  it.each([
+    ["[docs](https://creem.io/docs)", 'href="https://creem.io/docs"'],
+    ["[plain](http://example.com)", 'href="http://example.com"'],
+    ["[mail](mailto:support@example.com)", 'href="mailto:support@example.com"'],
+    ["[call](tel:+123)", 'href="tel:+123"'],
+    ["[terms](/terms)", 'href="/terms"'],
+    ["[faq](#faq)", 'href="#faq"'],
+    ["[next](./next?a=b:c)", 'href="./next?a=b:c"'],
+    ["www.example.com", 'href="http://www.example.com"'],
+  ])("keeps the safe link %s", (md, href) => {
+    expect(renderMarkdown(md)).toContain(href);
+  });
+
+  it("keeps an image with a safe URL", () => {
+    expect(renderMarkdown("![logo](https://example.com/logo.png)")).toContain(
+      '<img src="https://example.com/logo.png" alt="logo">',
+    );
+  });
+});
