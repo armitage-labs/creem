@@ -44,16 +44,45 @@ const show = (props: Record<string, unknown>) => {
   flushSync();
 };
 
-const undo = () =>
+const button = (label: string) =>
   [...target.querySelectorAll("button")].find(
-    (button) => button.textContent?.trim() === "Undo cancellation",
+    (candidate) => candidate.textContent?.trim() === label,
   );
+const undo = () => button("Undo cancellation");
 
 // Inside a Subscription.Root it follows the root: SubscriptionRoot.render.test.ts.
 describe("<ScheduledChangeBanner> in a provider, outside a root (Svelte)", () => {
-  it("derives the resume handler without a subscriptionId", () => {
+  // Shown from explicit props alone, it knows no entity, so a derived resume
+  // would act on whichever entity the resolver picks when it's sent.
+  it("derives no resume from explicit props without a subscriptionId", () => {
     show({});
+    expect(undo()).toBeUndefined();
+    expect(target.textContent).toContain("Cancellation scheduled");
+  });
+
+  it("derives no undo from an explicit scheduled update without a subscriptionId", () => {
+    show({
+      cancelAtPeriodEnd: false,
+      scheduledUpdate: { effectiveAt: "2026-12-28T00:00:00.000Z" },
+      scheduledUpdateLabel: "Pro",
+    });
+    expect(button("Undo change")).toBeUndefined();
+    expect(target.textContent).toContain("Plan change scheduled");
+  });
+
+  it("derives the resume handler for a subscriptionId", () => {
+    show({ subscriptionId: "sub_1" });
     undo()!.click();
-    expect(convex.mutation).toHaveBeenCalledWith("subscriptionsResume", {});
+    expect(convex.mutation).toHaveBeenCalledWith("subscriptionsResume", {
+      subscriptionId: "sub_1",
+    });
+  });
+
+  it("keeps an app-supplied resume without a subscriptionId", () => {
+    const onResume = vi.fn();
+    show({ onResume });
+    undo()!.click();
+    expect(onResume).toHaveBeenCalledOnce();
+    expect(convex.mutation).not.toHaveBeenCalled();
   });
 });
