@@ -12,22 +12,36 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 }
 
+/**
+ * Escape plain text for HTML, keeping the character references it already
+ * has (`&amp;`, `&#65;`), so they show as the characters they spell.
+ */
+function escapeText(text: string): string {
+  return text.replace(/&(?!#?\w+;)|[<>"']/g, (char) => HTML_ESCAPES[char]);
+}
+
 const SAFE_SCHEMES = ["http:", "https:", "mailto:", "tel:"];
 
 // An ASCII scheme at the start of the URL, as the browser parses it.
 const SCHEME = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
 
 // The named character references that spell a character of a scheme, or one
-// the browser drops from a URL. In an attribute the browser decodes them only
-// with the `;`. Any other named reference spells none of these, so it stays
-// as written.
+// the browser drops from a URL, and `&amp;`. In an attribute the browser
+// decodes them only with the `;`. Any other named reference stays as
+// written, and makes the URL unsafe where it could spell part of a scheme
+// (see `isSafeUrl`), so a reference missing here fails closed.
 const NAMED_REFERENCES: Record<string, string> = {
+  amp: "&",
   colon: ":",
   plus: "+",
   period: ".",
+  fjlig: "fj",
   Tab: "\t",
   NewLine: "\n",
 };
+
+// A named character reference, as the browser reads one in an attribute.
+const NAMED_REFERENCE = /&[a-zA-Z][a-zA-Z0-9]*;/;
 
 /**
  * The URL Marked writes into the attribute: `encodeURI`, with `%25` turned
@@ -81,7 +95,11 @@ function decodeScheme(attribute: string): string {
 function isSafeUrl(href: string): boolean {
   const attribute = emittedUrl(href);
   if (attribute === null) return true;
-  const scheme = SCHEME.exec(decodeScheme(attribute))?.[1];
+  const url = decodeScheme(attribute);
+  // A named reference this doesn't decode, before the first `/`, `?` or
+  // `#`, could spell a scheme: unsafe.
+  if (NAMED_REFERENCE.test(url.split(/[/?#]/, 1)[0])) return false;
+  const scheme = SCHEME.exec(url)?.[1];
   return (
     scheme === undefined || SAFE_SCHEMES.includes(`${scheme.toLowerCase()}:`)
   );
@@ -113,7 +131,10 @@ marked.use({
     },
     image(token: Tokens.Image) {
       if (isSafeUrl(token.href)) return false;
-      return escapeHtml(token.text);
+      // The alt text as plain text, as the image would have shown it.
+      return escapeText(
+        this.parser.parseInline(token.tokens, this.parser.textRenderer),
+      );
     },
   },
 });

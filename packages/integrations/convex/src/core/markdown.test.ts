@@ -125,6 +125,9 @@ describe("raw HTML and unsafe URLs", () => {
     "[x](java&NewLine;script:alert(1))",
     "[x](javascript&#x3A;alert(1))",
     "[x](JAVASCRIPT:alert(1))",
+    "[x](&fjlig;avascript:alert(1))",
+    // A named reference before the path that the filter can't decode.
+    "[x](a&foo;b/c.html)",
   ])("renders %s as its text without a link", (md) => {
     expect(renderMarkdown(md)).toBe("<p>x</p>\n");
   });
@@ -155,7 +158,7 @@ describe("raw HTML and unsafe URLs", () => {
     ["[guide](guide%3Ainstall.html)", 'href="guide%3Ainstall.html"'],
     ["[x](javascript%3Aalert(1))", 'href="javascript%3Aalert(1)"'],
     // A named reference that spells no scheme character stays as written.
-    ["[x](a&foo;b/c.html)", 'href="a&foo;b/c.html"'],
+    ["[x](docs/a&foo;b.html)", 'href="docs/a&foo;b.html"'],
     // No scheme at the start, so the browser resolves these as relative.
     ["[read](%72ead:guide)", 'href="%72ead:guide"'],
     ["[x](%6A%61vascript:alert(1))", 'href="%6A%61vascript:alert(1)"'],
