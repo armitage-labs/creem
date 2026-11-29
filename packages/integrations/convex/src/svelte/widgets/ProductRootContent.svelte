@@ -37,6 +37,10 @@
     expectedEntityArg,
   } from "../../core/billingGate.js";
   import {
+    claimPendingCheckout,
+    type PendingCheckoutClaim,
+  } from "../../core/pendingCheckoutClaim.js";
+  import {
     getActiveOwnedProductId,
     getEffectiveOwnedProductIds,
     isOwnedProduct,
@@ -89,8 +93,12 @@
   // sends nothing, inside a root or standalone. It always bills the default
   // entity.
   let destroyed = false;
+  // The saved intent this widget is resuming, released when it's destroyed so
+  // the next root can resume it.
+  let resumeClaim: PendingCheckoutClaim | null = null;
   onDestroy(() => {
     destroyed = true;
+    resumeClaim?.release();
   });
   const lifetime = createBillingGate(
     () => undefined,
@@ -162,7 +170,9 @@
       // Checked before the intent is claimed, so one this root may not send
       // stays for a root that can.
       if (rootGate && !rootGate.gate.allowsDefaultEntity()) return;
-      pendingCheckout.clear();
+      // Another root on the page is resuming it already.
+      const claim = claimPendingCheckout(pending);
+      if (!claim) return;
       if (
         shouldSuppressPendingCheckout(
           pending.productId,
@@ -170,9 +180,11 @@
           effectiveOwnedProductIds,
         )
       ) {
+        claim.settle();
         return;
       }
-      startCheckout(pending.productId, pending.expectedEntityId);
+      resumeClaim = claim;
+      startCheckout(pending.productId, pending.expectedEntityId, claim);
     });
   });
 
@@ -222,6 +234,9 @@
   const startCheckout = async (
     checkoutProductId: string,
     savedExpectedEntityId?: string,
+    // A resumed saved intent: used once the checkout is sent or the guard
+    // declines it, and left for the next root otherwise.
+    resumed?: PendingCheckoutClaim,
   ) => {
     // Inside a `Subscription.Root`, its gate sends the checkout, which bills
     // the default entity, only while that root bills the default entity.
@@ -243,27 +258,31 @@
           ...expectedEntityArg(expectedEntityId),
         });
       } catch (guardError) {
+        resumed?.release();
         error = getConvexErrorMessage(
           guardError,
           i18n.labels.product.checkoutFailed,
         );
         return;
       }
-      if (!proceed) return;
+      if (!proceed) {
+        resumed?.settle();
+        return;
+      }
     }
     isLoading = true;
     error = null;
     try {
-      const { url } = await sendCheckout(
-        () =>
-          client.action(checkoutLinkRef, {
-            ...expectedEntityArg(expectedEntityId),
-            productId: checkoutProductId,
-            ...(successUrl ? { successUrl } : {}),
-            fallbackSuccessUrl: getFallbackSuccessUrl(),
-            theme: getPreferredTheme(),
-          }),
-      );
+      const { url } = await sendCheckout(() => {
+        resumed?.settle();
+        return client.action(checkoutLinkRef, {
+          ...expectedEntityArg(expectedEntityId),
+          productId: checkoutProductId,
+          ...(successUrl ? { successUrl } : {}),
+          fallbackSuccessUrl: getFallbackSuccessUrl(),
+          theme: getPreferredTheme(),
+        });
+      });
       // Suppress Convex client's beforeunload dialog during checkout redirect.
       // Convex registers via addEventListener, so onbeforeunload=null has no effect.
       // A capture-phase listener fires before non-capture listeners on the same target
@@ -277,6 +296,9 @@
       );
       window.location.href = url;
     } catch (checkoutError) {
+      // Refused before it was sent (this widget or its root is gone): the
+      // intent stays saved for the next root. No-op once it was sent.
+      resumed?.release();
       error = getConvexErrorMessage(
         checkoutError,
         i18n.labels.product.checkoutFailed,

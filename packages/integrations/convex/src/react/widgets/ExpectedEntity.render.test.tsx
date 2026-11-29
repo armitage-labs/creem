@@ -2,7 +2,7 @@
 // The client half of `expectedEntityId`: every billing call carries the entity
 // the widget showed when the person acted, so the server can refuse a call
 // that would bill another one (`convex/namedEntity.test.ts` has that half).
-import { act, type ReactNode } from "react";
+import { act, useLayoutEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreemConvexProvider } from "../CreemConvexProvider.js";
@@ -265,6 +265,41 @@ describe("the known items (React)", () => {
     expect(convex.action).not.toHaveBeenCalled();
   });
 
+  it("sends nothing from a Product.Root checkout whose guard resolves while its replacement commits", async () => {
+    let release: (proceed: boolean) => void = () => {};
+    const onBeforeCheckout = () =>
+      new Promise<boolean>((resolve) => (release = resolve));
+    await render(
+      billingModel({ subscribed: false }),
+      <Product.Root onBeforeCheckout={onBeforeCheckout}>
+        <Product.Item productId="prod_business_m" type="one-time" />
+      </Product.Root>,
+    );
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((candidate) => !candidate.disabled)!
+        .click(),
+    );
+    // The guard resolves in the replacement's layout effect: after the old
+    // widget left the DOM, before React runs the commit's passive cleanup.
+    // Rendered outside `act`, which would flush that cleanup first: as in a
+    // browser, the passive effects then run in a later task.
+    const Replacement = () => {
+      useLayoutEffect(() => release(true), []);
+      return null;
+    };
+    const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    environment.IS_REACT_ACT_ENVIRONMENT = false;
+    root.render(
+      <CreemConvexProvider api={billingApi}>
+        <Replacement />
+      </CreemConvexProvider>,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    environment.IS_REACT_ACT_ENVIRONMENT = true;
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
   it("refreshes credits for the entity whose balance it shows, also from inside a named root", async () => {
     convex.action.mockResolvedValue({ balance: "5", entityId: "user_1" });
     await render(
@@ -401,6 +436,77 @@ describe("saved intents and credits after the entity changed (React)", () => {
       "checkoutsCreate",
       expect.objectContaining({ expectedEntityId: "user_A" }),
     );
+  });
+
+  const productRoot = (key: string, onBeforeCheckout: () => unknown) => (
+    <Product.Root
+      key={key}
+      onBeforeCheckout={onBeforeCheckout as () => Promise<boolean>}
+    >
+      <Product.Item productId="prod_business_m" type="one-time" />
+    </Product.Root>
+  );
+
+  it("leaves a saved checkout for the replacement when a Product.Root unmounts while its guard waits", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    let release: (proceed: boolean) => void = () => {};
+    const held = () => new Promise<boolean>((resolve) => (release = resolve));
+    await render(
+      billingModel({ subscribed: false }),
+      productRoot("first", held),
+    );
+    await render(
+      billingModel({ subscribed: false }),
+      productRoot("second", () => true),
+    );
+    await act(async () => release(true));
+    expect(convex.action).toHaveBeenCalledTimes(1);
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
+  it("uses a saved checkout whose guard declines it", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    await render(
+      billingModel({ subscribed: false }),
+      productRoot("only", () => false),
+    );
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
+  it("resumes a saved checkout once with two Product.Roots on the page", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    await render(
+      billingModel({ subscribed: false }),
+      <>
+        {productRoot("a", () => true)}
+        {productRoot("b", () => true)}
+      </>,
+    );
+    expect(convex.action).toHaveBeenCalledTimes(1);
+  });
+
+  it("resumes a saved checkout once next to a Subscription.Root", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    let release: (proceed: boolean) => void = () => {};
+    const held = () => new Promise<boolean>((resolve) => (release = resolve));
+    await render(
+      billingModel({ subscribed: false }),
+      <>
+        {productRoot("product", held)}
+        <Subscription.Root
+          catalog={billingCatalog}
+          plans={["team", "business"]}
+          layout="choice"
+        />
+      </>,
+    );
+    await act(async () => release(true));
+    expect(convex.action).toHaveBeenCalledTimes(1);
   });
 
   it("drops a saved choice checkout of a tier subscribed at another cycle", async () => {

@@ -54,6 +54,7 @@ describe("resolver examples in the docs", () => {
   });
 
   it.each(examples)("%s reads the identity through ctx.runQuery", (_, code) => {
+    expect(code).toMatch(/\bctx\.runQuery\(/);
     expect(code).not.toMatch(/ctx\.auth\b/);
   });
 

@@ -29,6 +29,7 @@ import {
   isCheckoutIntentFor,
   pendingCheckout,
 } from "../../core/pendingCheckout.js";
+import { isPendingCheckoutClaimed } from "../../core/pendingCheckoutClaim.js";
 import { getConvexErrorMessage } from "../../core/convexError.js";
 
 import type {
@@ -745,6 +746,8 @@ const SubscriptionRootContent = ({
     const pending = pendingCheckout.peek();
     // An intent saved for another entity is left for the root that bills it.
     if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
+    // A `Product.Root` on the page is resuming it already.
+    if (isPendingCheckoutClaimed(pending)) return;
     pendingCheckoutHandled.current = true;
     pendingCheckout.clear();
     const active = model.activeSubscriptions ?? [];

@@ -43,8 +43,11 @@ export const useBillingGate = (entityId: string | undefined): BillingGate => {
     scope.setEntityId(entityId);
   }, [scope, entityId]);
   // A checkout still awaiting its guard when the root unmounts sends nothing.
-  // Reopened on mount, so React's StrictMode remount keeps the gate usable.
-  useEffect(() => {
+  // Closed while React removes the root, not in the passive cleanup after
+  // the commit: a guard that resolves in between, for example in the
+  // replacement's layout effect, already finds it closed. Reopened on mount,
+  // so React's StrictMode remount keeps the gate usable.
+  useIsomorphicInsertionEffect(() => {
     scope.setOpen(true);
     return () => scope.setOpen(false);
   }, [scope]);

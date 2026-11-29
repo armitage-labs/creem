@@ -32,6 +32,7 @@
     isCheckoutIntentFor,
     pendingCheckout,
   } from "../../core/pendingCheckout.js";
+  import { isPendingCheckoutClaimed } from "../../core/pendingCheckoutClaim.js";
   import { getConvexErrorMessage } from "../../core/convexError.js";
 
   import type {
@@ -429,6 +430,8 @@
       const pending = pendingCheckout.peek();
       // An intent saved for another entity is left for the root that bills it.
       if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
+      // A `Product.Root` on the page is resuming it already.
+      if (isPendingCheckoutClaimed(pending)) return;
       pendingCheckout.clear();
       const active = model!.activeSubscriptions ?? [];
       // With the cards, a subscriber's checkout would be a plan switch, so the

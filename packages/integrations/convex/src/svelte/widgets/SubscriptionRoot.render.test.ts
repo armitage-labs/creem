@@ -463,6 +463,51 @@ describe("<Product.Root> next to a named <Subscription.Root> (Svelte)", () => {
   });
 });
 
+describe("a saved Product.Root checkout (Svelte)", () => {
+  const showProductRoot = (onBeforeCheckout: () => unknown) => {
+    convex.state.model = billingModel({ subscribed: false });
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(ProductRootGuard, {
+      target,
+      props: { onBeforeCheckout },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+  };
+
+  it("is left for the replacement when a Product.Root unmounts while its guard waits", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m" });
+    let release: (proceed: boolean) => void = () => {};
+    showProductRoot(
+      () => new Promise<boolean>((resolve) => (release = resolve)),
+    );
+    await settle();
+    await unmount(component!);
+    target.remove();
+    showProductRoot(() => true);
+    await settle();
+    release(true);
+    await settle();
+    expect(convex.action).toHaveBeenCalledTimes(1);
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
+  it("is used when the guard declines it", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    showProductRoot(() => false);
+    await settle();
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+});
+
 describe("<Subscription.Root> billing gate (Svelte)", () => {
   // Each action starts for the default entity, the root then names one, and
   // the action is finished: no billing call may go out.

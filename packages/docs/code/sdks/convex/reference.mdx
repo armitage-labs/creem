@@ -818,7 +818,9 @@ it derives them only with a `subscriptionId`: a banner shown from explicit
 props alone doesn't know which entity's billing it shows, so it offers undo
 and resume only through `onResume` and `onUndoUpdate`. Inside a
 `Subscription.Root`, those derived handlers follow the root: none while it
-doesn't allow resume, and they send through its billing gate. Inside a root that names an entity,
+doesn't allow resume, and they send through its billing gate. A banner there
+without a `subscriptionId` derives them only once the root shows its entity
+(its billing model has loaded). Inside a root that names an entity,
 the banner renders nothing, in both frameworks. The React
 component reads no provider: it takes its state and handlers as props.
 

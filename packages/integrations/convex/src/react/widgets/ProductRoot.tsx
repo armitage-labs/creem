@@ -18,6 +18,10 @@ import {
 import { ProductGroupContext } from "./productGroupContext.js";
 import { SubscriptionContext } from "./subscriptionContext.js";
 import { expectedEntityArg } from "../../core/billingGate.js";
+import {
+  claimPendingCheckout,
+  type PendingCheckoutClaim,
+} from "../../core/pendingCheckoutClaim.js";
 import { renderMarkdown } from "../../core/markdown.js";
 import {
   isCheckoutIntentFor,
@@ -152,7 +156,13 @@ const ProductRootContent = ({
   );
 
   const startCheckout = useCallback(
-    async (checkoutProductId: string, savedExpectedEntityId?: string) => {
+    async (
+      checkoutProductId: string,
+      savedExpectedEntityId?: string,
+      // A resumed saved intent: used once the checkout is sent or the guard
+      // declines it, and left for the next root otherwise.
+      resumed?: PendingCheckoutClaim,
+    ) => {
       // Inside a `Subscription.Root`, its gate sends the checkout, which bills
       // the default entity, only while that root bills the default entity.
       const startedFor = billingGate?.entityId();
@@ -167,6 +177,7 @@ const ProductRootContent = ({
             ...expectedEntityArg(expectedEntityId),
           });
         } catch (guardError) {
+          resumed?.release();
           setError(
             getConvexErrorMessage(
               guardError,
@@ -175,19 +186,24 @@ const ProductRootContent = ({
           );
           return;
         }
-        if (!proceed) return;
+        if (!proceed) {
+          resumed?.settle();
+          return;
+        }
       }
       setIsLoading(true);
       setError(null);
       try {
-        const request = () =>
-          client.action(checkoutLinkRef, {
+        const request = () => {
+          resumed?.settle();
+          return client.action(checkoutLinkRef, {
             productId: checkoutProductId,
             ...expectedEntityArg(expectedEntityId),
             ...(successUrl ? { successUrl } : {}),
             fallbackSuccessUrl: getFallbackSuccessUrl(),
             theme: getPreferredTheme(),
           });
+        };
         const send = () =>
           billingGate
             ? billingGate.send({ startedFor, bills: undefined }, request)
@@ -207,6 +223,9 @@ const ProductRootContent = ({
         );
         window.location.href = url;
       } catch (checkoutError) {
+        // Refused before it was sent (this widget or its root is gone): the
+        // intent stays saved for the next root. No-op once it was sent.
+        resumed?.release();
         setError(
           getConvexErrorMessage(
             checkoutError,
@@ -234,6 +253,15 @@ const ProductRootContent = ({
   // started: under StrictMode the effect runs twice, and a consuming read on the
   // first run would throw the intent away before anything could resume it.
   const pendingCheckoutHandled = useRef(false);
+  // The saved intent this widget is resuming, released when it unmounts so
+  // the next root can resume it.
+  const resumeClaim = useRef<PendingCheckoutClaim | null>(null);
+  useEffect(
+    () => () => {
+      resumeClaim.current?.release();
+    },
+    [],
+  );
   useEffect(() => {
     if (!model?.user || pendingCheckoutHandled.current) return;
     const pending = pendingCheckout.peek();
@@ -243,8 +271,10 @@ const ProductRootContent = ({
     // Checked before the intent is claimed, so one this root may not send
     // stays for a root that can.
     if (billingGate && !billingGate.allowsDefaultEntity()) return;
+    // Another root on the page is resuming it already.
+    const claim = claimPendingCheckout(pending);
+    if (!claim) return;
     pendingCheckoutHandled.current = true;
-    pendingCheckout.clear();
     if (
       shouldSuppressPendingCheckout(
         pending.productId,
@@ -252,13 +282,17 @@ const ProductRootContent = ({
         effectiveOwnedProductIds,
       )
     ) {
+      claim.settle();
       return;
     }
+    resumeClaim.current = claim;
     // Deferred so the effect body does not update state synchronously, and
-    // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
-    // cancel the resume, and the ref guard above already prevents a duplicate.
+    // deliberately NOT cancelled on cleanup: StrictMode's simulated unmount
+    // would cancel the resume, and the ref guard above already prevents a
+    // duplicate. A widget that's gone by then leaves it to the next root.
     setTimeout(() => {
-      void startCheckout(pending.productId, pending.expectedEntityId);
+      if (!lifetime.allowsDefaultEntity()) return;
+      void startCheckout(pending.productId, pending.expectedEntityId, claim);
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model?.user]);

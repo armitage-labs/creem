@@ -95,6 +95,18 @@ describe("raw HTML and unsafe URLs", () => {
     expect(result).not.toContain("<span");
   });
 
+  it.each([
+    "a <code><img src=x onerror=alert(1)// </code> b",
+    "a <pre>x <img src=x onerror=alert(1) </pre>",
+    "a <kbd><svg onload=alert(1) </kbd>",
+    'a <script>"x" <svg onload=alert(1) </script>',
+  ])("escapes the text inside raw-block tags in %s", (md) => {
+    for (const result of [renderMarkdown(md), renderMarkdownInline(md)]) {
+      expect(result).not.toMatch(/<(?!\/?p>)/);
+      expect(result).toContain("&lt;");
+    }
+  });
+
   it("keeps code spans escaped as before", () => {
     expect(renderMarkdown("`<b>`")).toBe("<p><code>&lt;b&gt;</code></p>\n");
   });
@@ -107,6 +119,12 @@ describe("raw HTML and unsafe URLs", () => {
     "[x](&#x6A;avascript:alert(1))",
     "[x](data:text/html,hi)",
     "[x](vbscript:msgbox(1))",
+    "[x](javascript&#58alert(1))",
+    "[x](javascript&colon;alert(1))",
+    "[x](java&Tab;script:alert(1))",
+    "[x](%6A%61vascript:alert(1))",
+    "[x](javascript%3Aalert(1))",
+    "[x](%6A%61%76%61%73%63%72%69%70%74%3Aalert(1))",
   ])("renders %s as its text without a link", (md) => {
     expect(renderMarkdown(md)).toBe("<p>x</p>\n");
   });
@@ -126,6 +144,12 @@ describe("raw HTML and unsafe URLs", () => {
     ["[faq](#faq)", 'href="#faq"'],
     ["[next](./next?a=b:c)", 'href="./next?a=b:c"'],
     ["www.example.com", 'href="http://www.example.com"'],
+    [
+      "[r&d](research&development/index.html)",
+      'href="research&development/index.html"',
+    ],
+    ["[q](?a=1&b=2)", 'href="?a=1&b=2"'],
+    ["[enc](https&#58;//example.com)", 'href="https&#58;//example.com"'],
   ])("keeps the safe link %s", (md, href) => {
     expect(renderMarkdown(md)).toContain(href);
   });
@@ -133,6 +157,14 @@ describe("raw HTML and unsafe URLs", () => {
   it("keeps an image with a safe URL", () => {
     expect(renderMarkdown("![logo](https://example.com/logo.png)")).toContain(
       '<img src="https://example.com/logo.png" alt="logo">',
+    );
+  });
+});
+
+describe("URL whitespace", () => {
+  it("reads the scheme after leading control characters", () => {
+    expect(renderMarkdown("[x](<\u0001javascript:alert(1)>)")).not.toContain(
+      "href",
     );
   });
 });
