@@ -509,6 +509,47 @@ describe("saved intents and credits after the entity changed (React)", () => {
     expect(convex.action).toHaveBeenCalledTimes(1);
   });
 
+  const subscriptionRoot = (key: string, onBeforeCheckout: () => unknown) => (
+    <Subscription.Root
+      key={key}
+      catalog={billingCatalog}
+      plans={["team", "business"]}
+      layout="choice"
+      onBeforeCheckout={onBeforeCheckout as () => Promise<boolean>}
+    />
+  );
+
+  it("leaves a saved checkout for the replacement when a Subscription.Root unmounts while its guard waits", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    let release: (proceed: boolean) => void = () => {};
+    const held = () => new Promise<boolean>((resolve) => (release = resolve));
+    await render(
+      billingModel({ subscribed: false }),
+      subscriptionRoot("first", held),
+    );
+    await render(
+      billingModel({ subscribed: false }),
+      subscriptionRoot("second", () => true),
+    );
+    await act(async () => release(true));
+    expect(convex.action).toHaveBeenCalledTimes(1);
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
+  it("uses a saved Subscription.Root checkout whose guard declines it", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    await render(
+      billingModel({ subscribed: false }),
+      subscriptionRoot("only", () => false),
+    );
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
   it("drops a saved choice checkout of a tier subscribed at another cycle", async () => {
     pendingCheckout.save({ productId: "prod_pro_y" });
     await render(

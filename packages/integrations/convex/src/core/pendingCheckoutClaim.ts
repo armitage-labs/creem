@@ -19,10 +19,6 @@ export type PendingCheckoutClaim = {
 const keyOf = (intent: CheckoutIntent) => JSON.stringify(intent);
 const claims = new Map<string, object>();
 
-/** Whether another root is resuming this intent now. */
-export const isPendingCheckoutClaimed = (intent: CheckoutIntent): boolean =>
-  claims.has(keyOf(intent));
-
 /** Claim a saved intent, or `null` when another root is resuming it. */
 export const claimPendingCheckout = (
   intent: CheckoutIntent,

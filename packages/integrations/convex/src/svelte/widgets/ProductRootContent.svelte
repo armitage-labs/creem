@@ -96,6 +96,9 @@
   // The saved intent this widget is resuming, released when it's destroyed so
   // the next root can resume it.
   let resumeClaim: PendingCheckoutClaim | null = null;
+  // A root resumes a saved intent once: the effect below re-runs on every
+  // billing model update.
+  let resumeHandled = false;
   onDestroy(() => {
     destroyed = true;
     resumeClaim?.release();
@@ -171,8 +174,10 @@
       // stays for a root that can.
       if (rootGate && !rootGate.gate.allowsDefaultEntity()) return;
       // Another root on the page is resuming it already.
+      if (resumeHandled) return;
       const claim = claimPendingCheckout(pending);
       if (!claim) return;
+      resumeHandled = true;
       if (
         shouldSuppressPendingCheckout(
           pending.productId,

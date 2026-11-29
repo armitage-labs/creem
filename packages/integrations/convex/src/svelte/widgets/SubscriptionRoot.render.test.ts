@@ -508,6 +508,46 @@ describe("a saved Product.Root checkout (Svelte)", () => {
   });
 });
 
+describe("a saved Subscription.Root checkout (Svelte)", () => {
+  it("is left for the replacement when the root unmounts while its guard waits", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m" });
+    let release: (proceed: boolean) => void = () => {};
+    show(billingModel({ subscribed: false }), {
+      layout: "choice",
+      onBeforeCheckout: () =>
+        new Promise<boolean>((resolve) => (release = resolve)),
+    });
+    await settle();
+    await unmount(component!);
+    target.remove();
+    show(billingModel({ subscribed: false }), {
+      layout: "choice",
+      onBeforeCheckout: () => true,
+    });
+    await settle();
+    release(true);
+    await settle();
+    expect(convex.action).toHaveBeenCalledTimes(1);
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
+  it("is used when the guard declines it", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    show(billingModel({ subscribed: false }), {
+      layout: "choice",
+      onBeforeCheckout: () => false,
+    });
+    await settle();
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+});
+
 describe("<Subscription.Root> billing gate (Svelte)", () => {
   // Each action starts for the default entity, the root then names one, and
   // the action is finished: no billing call may go out.
