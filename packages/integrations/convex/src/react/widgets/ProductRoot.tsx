@@ -7,7 +7,7 @@ import {
   useContext,
   type PropsWithChildren,
 } from "react";
-import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
+import { hiddenInPurchaseOnlyRoot, useBillingGate } from "../billingGate.js";
 import { useQuery, useConvex } from "convex/react";
 
 import { CheckoutButton } from "../primitives/CheckoutButton.js";
@@ -94,6 +94,8 @@ const ProductRootContent = ({
   const client = useConvex();
   // Inside a `Subscription.Root`, the root's billing gate; null outside one.
   const billingGate = useContext(SubscriptionContext)?.billingGate ?? null;
+  // Closed once this widget unmounts. It always bills the default entity.
+  const lifetime = useBillingGate(undefined);
 
   const billingUiModelRef = resolvedApi.uiModel;
   const checkoutLinkRef = resolvedApi.checkouts.create;
@@ -186,9 +188,16 @@ const ProductRootContent = ({
             fallbackSuccessUrl: getFallbackSuccessUrl(),
             theme: getPreferredTheme(),
           });
-        const { url } = billingGate
-          ? await billingGate.send({ startedFor, bills: undefined }, request)
-          : await request();
+        const send = () =>
+          billingGate
+            ? billingGate.send({ startedFor, bills: undefined }, request)
+            : request();
+        // Its own lifetime too, so a checkout whose guard resolves after this
+        // widget unmounted sends nothing, inside a root or standalone.
+        const { url } = await lifetime.send(
+          { startedFor: undefined, bills: undefined },
+          send,
+        );
         window.addEventListener(
           "beforeunload",
           (e) => {
@@ -210,6 +219,7 @@ const ProductRootContent = ({
     },
     [
       billingGate,
+      lifetime,
       client,
       checkoutLinkRef,
       displayedEntityId,

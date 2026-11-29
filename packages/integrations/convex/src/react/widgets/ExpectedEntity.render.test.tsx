@@ -245,6 +245,26 @@ describe("the known items (React)", () => {
     expect(convex.action).not.toHaveBeenCalled();
   });
 
+  it("sends nothing from a standalone Product.Root checkout that unmounted while its guard waited", async () => {
+    let release: (proceed: boolean) => void = () => {};
+    const onBeforeCheckout = () =>
+      new Promise<boolean>((resolve) => (release = resolve));
+    await render(
+      billingModel({ subscribed: false }),
+      <Product.Root onBeforeCheckout={onBeforeCheckout}>
+        <Product.Item productId="prod_business_m" type="one-time" />
+      </Product.Root>,
+    );
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((candidate) => !candidate.disabled)!
+        .click(),
+    );
+    await render(billingModel({ subscribed: false }), null);
+    await act(async () => release(true));
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
   it("refreshes credits for the entity whose balance it shows, also from inside a named root", async () => {
     convex.action.mockResolvedValue({ balance: "5", entityId: "user_1" });
     await render(
