@@ -217,6 +217,11 @@ export const creditBalanceValidator = v.object({
   balance: v.string(),
   updatedAt: v.optional(v.string()),
   asOf: v.optional(v.string()),
+  /**
+   * The entity whose balance this is, from the generated `credits.getBalance`;
+   * `Credits.Root` sends it back as `expectedEntityId` on a refresh.
+   */
+  entityId: v.optional(v.string()),
 });
 
 export const creditEntryValidator = v.object({
@@ -275,7 +280,21 @@ export const billingEmailActionResultValidator = v.union(
  * Matches the args sent by `<Subscription.Root>` and `<Product.Root>` widgets.
  * Use in your own `action()` definitions for custom RBAC wrappers.
  */
+/**
+ * The entity the widget showed when the person acted. The generated functions
+ * and the namespace methods (`creem.checkouts.create`,
+ * `creem.subscriptions.*`, `creem.appPlans.activate`) compare it with the
+ * entity they bill, and refuse the call when they differ, so a call never acts
+ * on another entity than the one on screen: not after the resolver's default
+ * changed, and not from a part or callback that outlived its widget. Optional,
+ * so a call without it bills the resolved entity as before.
+ */
+export const expectedEntityArgs = {
+  expectedEntityId: v.optional(v.string()),
+};
+
 export const checkoutCreateArgs = {
+  ...expectedEntityArgs,
   productId: v.string(),
   successUrl: v.optional(v.string()),
   fallbackSuccessUrl: v.optional(v.string()),
@@ -284,6 +303,20 @@ export const checkoutCreateArgs = {
   discountCode: v.optional(v.string()),
   theme: v.optional(v.union(v.literal("light"), v.literal("dark"))),
 };
+
+/**
+ * The billing entity a widget names, for the generated `uiModel` and
+ * `checkouts.create`. Passed to the resolver as its request (`ApiResolveRequest`)
+ * and kept out of {@link checkoutCreateArgs}, so a custom wrapper that spreads
+ * its args into `creem.checkouts.create` never takes the entity from the
+ * browser.
+ */
+export const entityRequestArgs = {
+  entityId: v.optional(v.string()),
+};
+
+/** Convex arg validator for the generated `uiModel` query. */
+export const uiModelArgs = entityRequestArgs;
 
 /** Creem proration behaviors for paid-to-paid switches and unit changes. */
 export const paidSubscriptionUpdateBehaviorValidator = v.union(
@@ -323,6 +356,7 @@ export const subscriptionUpdateArgs = {
    * - `"app-plan"` — move to an app-owned plan (`appPlanId` required)
    */
   kind: subscriptionUpdateKindValidator,
+  ...expectedEntityArgs,
   subscriptionId: v.optional(v.string()),
   productId: v.optional(v.string()),
   appPlanId: v.optional(v.string()),
@@ -342,7 +376,7 @@ export const subscriptionUpdateArgs = {
  * paid-to-paid switch cannot cancel immediately, and each variant carries
  * exactly one target.
  */
-export type SubscriptionUpdateArgs =
+export type SubscriptionUpdateArgs = (
   | {
       kind: "plan";
       subscriptionId?: string;
@@ -367,7 +401,11 @@ export type SubscriptionUpdateArgs =
       /** Target app-owned catalog plan (free, trial, or custom). */
       appPlanId: string;
       updateBehavior?: Infer<typeof appPlanUpdateBehaviorValidator>;
-    };
+    }
+) & {
+  /** See {@link expectedEntityArgs}. */
+  expectedEntityId?: string;
+};
 
 /** Permissive wire shape accepted by the generated `subscriptions.update` mutation. */
 export type SubscriptionUpdateWireArgs = ObjectType<
@@ -382,6 +420,15 @@ export type SubscriptionUpdateWireArgs = ObjectType<
  * express.
  */
 export const parseSubscriptionUpdateArgs = (
+  args: SubscriptionUpdateWireArgs,
+): SubscriptionUpdateArgs => {
+  const target = parseSubscriptionUpdateTarget(args);
+  return args.expectedEntityId === undefined
+    ? target
+    : { ...target, expectedEntityId: args.expectedEntityId };
+};
+
+const parseSubscriptionUpdateTarget = (
   args: SubscriptionUpdateWireArgs,
 ): SubscriptionUpdateArgs => {
   const paidBehaviors = new Set([
@@ -485,6 +532,7 @@ export const parseSubscriptionUpdateArgs = (
  * Matches the args sent by `<Subscription.Root>` cancel button.
  */
 export const subscriptionCancelArgs = {
+  ...expectedEntityArgs,
   subscriptionId: v.optional(v.string()),
   revokeImmediately: v.optional(v.boolean()),
 };
@@ -495,10 +543,12 @@ export const subscriptionCancelArgs = {
  * Matches the args sent by `<Subscription.Root>` resume button.
  */
 export const subscriptionResumeArgs = {
+  ...expectedEntityArgs,
   subscriptionId: v.optional(v.string()),
 };
 
 export const subscriptionCancelScheduledUpdateArgs = {
+  ...expectedEntityArgs,
   subscriptionId: v.optional(v.string()),
 };
 
@@ -508,6 +558,7 @@ export const subscriptionCancelScheduledUpdateArgs = {
  * Matches the args sent by `<Subscription.Root>` pause button.
  */
 export const subscriptionPauseArgs = {
+  ...expectedEntityArgs,
   subscriptionId: v.optional(v.string()),
 };
 
@@ -518,7 +569,16 @@ export const subscriptionPauseArgs = {
  * `category: "trial"`, and other custom app-owned plans.
  */
 export const appPlanActivateArgs = {
+  ...expectedEntityArgs,
   planId: v.string(),
+};
+
+/**
+ * Convex arg validator for the generated `credits.getBalance`, which creates
+ * the entity's default credits account when it has none.
+ */
+export const creditsGetBalanceArgs = {
+  ...expectedEntityArgs,
 };
 
 /**
@@ -577,6 +637,7 @@ export type SubscriptionCancelScheduledUpdateArgs = ObjectType<
 >;
 export type SubscriptionPauseArgs = ObjectType<typeof subscriptionPauseArgs>;
 export type AppPlanActivateArgs = ObjectType<typeof appPlanActivateArgs>;
+export type CreditsGetBalanceArgs = ObjectType<typeof creditsGetBalanceArgs>;
 export type TransactionsSearchArgs = ObjectType<typeof transactionsSearchArgs>;
 export type CreditsListEntriesArgs = ObjectType<typeof creditsListEntriesArgs>;
 export type CustomersBillingEmailArgs = ObjectType<

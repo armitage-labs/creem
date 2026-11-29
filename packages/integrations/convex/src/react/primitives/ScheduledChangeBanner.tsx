@@ -3,6 +3,7 @@ import {
   type BillingDateFormatInput,
   type BillingLabels,
 } from "../../core/i18n.js";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 
 /**
  * Notice for a scheduled cancellation or an app-side period-end update.
@@ -11,7 +12,7 @@ import {
  * period, the pending update, its label, and the undo/resume handlers from the
  * billing model. The remaining props are overrides for unconnected use.
  */
-export const ScheduledChangeBanner = ({
+const ScheduledChangeBannerContent = ({
   cancelAtPeriodEnd = false,
   currentPeriodEnd = null,
   scheduledUpdate = null,
@@ -96,3 +97,8 @@ export const ScheduledChangeBanner = ({
     </div>
   );
 };
+
+export const ScheduledChangeBanner = hiddenInPurchaseOnlyRoot(
+  "ScheduledChangeBanner",
+  ScheduledChangeBannerContent,
+);
