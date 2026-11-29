@@ -236,28 +236,34 @@ const ProductRootContent = ({
   const pendingCheckoutHandled = useRef(false);
   useEffect(() => {
     if (!model?.user || pendingCheckoutHandled.current) return;
-    const pending = pendingCheckout.peek();
-    // `Product.Root` bills the default entity only: an intent saved for a
-    // named one is left for the `Subscription.Root` that bills it.
-    if (!pending || !isCheckoutIntentFor(pending, undefined)) return;
-    // Checked before the intent is claimed, so one this root may not send
-    // stays for a root that can.
-    if (billingGate && !billingGate.allowsDefaultEntity()) return;
-    pendingCheckoutHandled.current = true;
-    pendingCheckout.clear();
-    if (
-      shouldSuppressPendingCheckout(
-        pending.productId,
-        registeredItems,
-        effectiveOwnedProductIds,
-      )
-    ) {
-      return;
-    }
     // Deferred so the effect body does not update state synchronously, and
-    // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
-    // cancel the resume, and the ref guard above already prevents a duplicate.
+    // deliberately NOT cancelled on cleanup: StrictMode's simulated unmount
+    // would cancel the resume, and the ref guard prevents a duplicate. The
+    // intent is read and used up only here, while this widget is live and
+    // about to start the checkout, so a widget replaced before the timer runs
+    // leaves it for its replacement.
     setTimeout(() => {
+      if (pendingCheckoutHandled.current || !lifetime.allowsDefaultEntity()) {
+        return;
+      }
+      const pending = pendingCheckout.peek();
+      // `Product.Root` bills the default entity only: an intent saved for a
+      // named one is left for the `Subscription.Root` that bills it.
+      if (!pending || !isCheckoutIntentFor(pending, undefined)) return;
+      // Checked before the intent is used up, so one this root may not send
+      // stays for a root that can.
+      if (billingGate && !billingGate.allowsDefaultEntity()) return;
+      pendingCheckoutHandled.current = true;
+      pendingCheckout.clear();
+      if (
+        shouldSuppressPendingCheckout(
+          pending.productId,
+          registeredItems,
+          effectiveOwnedProductIds,
+        )
+      ) {
+        return;
+      }
       void startCheckout(pending.productId, pending.expectedEntityId);
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps

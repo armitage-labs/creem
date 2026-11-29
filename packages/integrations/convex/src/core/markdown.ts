@@ -14,17 +14,19 @@ function escapeHtml(text: string): string {
 
 const SAFE_SCHEMES = ["http:", "https:", "mailto:", "tel:"];
 
-// The named character references that spell a character the browser reads
-// in a URL's scheme or splits its path on. In an attribute the browser
-// decodes them only with the `;`. Any other named reference spells none of
-// these, so it stays as written.
+// An ASCII scheme at the start of the URL, as the browser parses it.
+const SCHEME = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
+
+// The named character references that spell a character of a scheme, or one
+// the browser drops from a URL. In an attribute the browser decodes them only
+// with the `;`. Any other named reference spells none of these, so it stays
+// as written.
 const NAMED_REFERENCES: Record<string, string> = {
   colon: ":",
+  plus: "+",
+  period: ".",
   Tab: "\t",
   NewLine: "\n",
-  sol: "/",
-  quest: "?",
-  num: "#",
 };
 
 /**
@@ -56,16 +58,16 @@ function decodeScheme(href: string): string {
 }
 
 /**
- * Whether a link or image URL can go into the page as it is. A URL without a
- * scheme (relative, `/path`, `#anchor`, `?query`) is safe; one with a scheme
- * only for http, https, mailto and tel.
+ * Whether a link or image URL can go into the page as it is. A URL that
+ * doesn't start with a scheme once the browser decoded it is relative
+ * (`/path`, `#anchor`, `?query`, `%72ead:guide`) and safe; one that does is
+ * safe only for http, https, mailto and tel.
  */
 function isSafeUrl(href: string): boolean {
-  const url = decodeScheme(href);
-  const beforePath = url.split(/[/?#]/, 1)[0];
-  if (!beforePath.includes(":")) return true;
-  const lower = url.toLowerCase();
-  return SAFE_SCHEMES.some((scheme) => lower.startsWith(scheme));
+  const scheme = SCHEME.exec(decodeScheme(href))?.[1];
+  return (
+    scheme === undefined || SAFE_SCHEMES.includes(`${scheme.toLowerCase()}:`)
+  );
 }
 
 const marked = new Marked({

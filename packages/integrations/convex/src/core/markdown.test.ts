@@ -122,7 +122,9 @@ describe("raw HTML and unsafe URLs", () => {
     "[x](javascript&#58alert(1))",
     "[x](javascript&colon;alert(1))",
     "[x](java&Tab;script:alert(1))",
-    "[x](%6A%61vascript:alert(1))",
+    "[x](java&NewLine;script:alert(1))",
+    "[x](javascript&#x3A;alert(1))",
+    "[x](JAVASCRIPT:alert(1))",
   ])("renders %s as its text without a link", (md) => {
     expect(renderMarkdown(md)).toBe("<p>x</p>\n");
   });
@@ -154,6 +156,9 @@ describe("raw HTML and unsafe URLs", () => {
     ["[x](javascript%3Aalert(1))", 'href="javascript%3Aalert(1)"'],
     // A named reference that spells no scheme character stays as written.
     ["[x](a&foo;b/c.html)", 'href="a&foo;b/c.html"'],
+    // No scheme at the start, so the browser resolves these as relative.
+    ["[read](%72ead:guide)", 'href="%72ead:guide"'],
+    ["[x](%6A%61vascript:alert(1))", 'href="%6A%61vascript:alert(1)"'],
   ])("keeps the safe link %s", (md, href) => {
     expect(renderMarkdown(md)).toContain(href);
   });

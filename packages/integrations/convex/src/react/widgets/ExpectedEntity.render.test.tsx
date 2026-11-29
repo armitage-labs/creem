@@ -2,7 +2,13 @@
 // The client half of `expectedEntityId`: every billing call carries the entity
 // the widget showed when the person acted, so the server can refuse a call
 // that would bill another one (`convex/namedEntity.test.ts` has that half).
-import { act, StrictMode, useLayoutEffect, type ReactNode } from "react";
+import {
+  act,
+  StrictMode,
+  useEffect,
+  useLayoutEffect,
+  type ReactNode,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreemConvexProvider } from "../CreemConvexProvider.js";
@@ -266,9 +272,12 @@ describe("the known items (React)", () => {
   });
 
   it("sends nothing from a Product.Root checkout whose guard resolves while its replacement commits", async () => {
+    let guardStarted = false;
     let release: (proceed: boolean) => void = () => {};
-    const onBeforeCheckout = () =>
-      new Promise<boolean>((resolve) => (release = resolve));
+    const onBeforeCheckout = () => {
+      guardStarted = true;
+      return new Promise<boolean>((resolve) => (release = resolve));
+    };
     await render(
       billingModel({ subscribed: false }),
       <Product.Root onBeforeCheckout={onBeforeCheckout}>
@@ -280,23 +289,37 @@ describe("the known items (React)", () => {
         .find((candidate) => !candidate.disabled)!
         .click(),
     );
+    expect(guardStarted).toBe(true);
     // The guard resolves in the replacement's layout effect: after the old
     // widget left the DOM, before React runs the commit's passive cleanup.
     // Rendered outside `act`, which would flush that cleanup first: as in a
-    // browser, the passive effects then run in a later task.
+    // browser, the passive effects then run in a later task, after the
+    // checkout's continuation. The count is read once the replacement's own
+    // passive effect ran, so the commit is complete.
+    let layoutRan = false;
+    let committed: () => void = () => {};
+    const passiveRan = new Promise<void>((resolve) => (committed = resolve));
     const Replacement = () => {
-      useLayoutEffect(() => release(true), []);
+      useLayoutEffect(() => {
+        layoutRan = true;
+        release(true);
+      }, []);
+      useEffect(() => committed(), []);
       return null;
     };
     const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
     environment.IS_REACT_ACT_ENVIRONMENT = false;
-    root.render(
-      <CreemConvexProvider api={billingApi}>
-        <Replacement />
-      </CreemConvexProvider>,
-    );
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    environment.IS_REACT_ACT_ENVIRONMENT = true;
+    try {
+      root.render(
+        <CreemConvexProvider api={billingApi}>
+          <Replacement />
+        </CreemConvexProvider>,
+      );
+      await passiveRan;
+    } finally {
+      environment.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+    expect(layoutRan).toBe(true);
     expect(convex.action).not.toHaveBeenCalled();
   });
 
@@ -436,6 +459,35 @@ describe("saved intents and credits after the entity changed (React)", () => {
       "checkoutsCreate",
       expect.objectContaining({ expectedEntityId: "user_A" }),
     );
+  });
+
+  it("resumes a saved Product.Root checkout in a replacement that mounts before the first root's resume ran", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    convex.state.model = billingModel({ subscribed: false });
+    const productRoot = (key: string) => (
+      <CreemConvexProvider api={billingApi}>
+        <Product.Root key={key}>
+          <Product.Item productId="prod_business_m" type="one-time" />
+        </Product.Root>
+      </CreemConvexProvider>
+    );
+    // The resume is deferred to a timer: hold it until both roots rendered.
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      await act(async () => root.render(productRoot("first")));
+      await act(async () => root.render(productRoot("second")));
+      await act(async () => {
+        vi.runAllTimers();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(convex.action).toHaveBeenCalledTimes(1);
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+    expect(pendingCheckout.peek()).toBeNull();
   });
 
   it("sends a saved checkout once under StrictMode, with two roots on the page", async () => {
