@@ -322,7 +322,7 @@ Auto-resume drops an intent the sign-in has made unnecessary, so a sign-in canno
 - `Subscription.Root layout="choice"` resumes it while the choice would still sell that plan: it drops it when the plan isn't offered, or the entity already subscribes to that tier at any cycle. A subscription to another tier doesn't block it.
 - `Product.Root` drops it when the entity already owns that one-time product, also through a `transition` rule that grants it via another product.
 
-A root uses the saved intent up when it starts resuming it. If the root unmounts while your callback is still pending, nothing is sent, and the person starts the checkout again.
+A root uses the saved intent up when it starts resuming it. If the root is replaced or unmounts before its resumed checkout starts, or while your callback is still pending, nothing is sent, and the person starts the checkout again.
 
 Sibling guards for the other flows: `onBeforePlanChange` (paid switches and unit updates) and `onBeforePlanActivation` (app-owned plans like trials).
 

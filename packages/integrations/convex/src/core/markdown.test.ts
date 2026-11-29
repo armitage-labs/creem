@@ -171,9 +171,24 @@ describe("raw HTML and unsafe URLs", () => {
 });
 
 describe("URL whitespace", () => {
-  it("reads the scheme after leading control characters", () => {
-    expect(renderMarkdown("[x](<\u0001javascript:alert(1)>)")).not.toContain(
-      "href",
-    );
+  // Marked percent-encodes literal whitespace and control characters, so the
+  // browser doesn't drop them: these are relative paths.
+  it.each([
+    ["[x](< notes:chapter>)", 'href="%20notes:chapter"'],
+    ["[x](<\u0001javascript:alert(1)>)", 'href="%01javascript:alert(1)"'],
+  ])("keeps %s, with literal whitespace, as a relative link", (md, href) => {
+    expect(renderMarkdown(md)).toContain(href);
+  });
+
+  // Whitespace spelled as a character reference is decoded in the attribute,
+  // and the browser then drops or trims it before it reads the scheme.
+  it.each([
+    "[x](&#32;javascript:alert(1))",
+    "[x](&#1;javascript:alert(1))",
+    "[x](java&#9;script:alert(1))",
+    "[x](java&#x0A;script:alert(1))",
+    "[x](java&#13;script:alert(1))",
+  ])("refuses %s, with whitespace from a reference", (md) => {
+    expect(renderMarkdown(md)).toBe("<p>x</p>\n");
   });
 });

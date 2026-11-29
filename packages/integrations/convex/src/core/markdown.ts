@@ -30,14 +30,28 @@ const NAMED_REFERENCES: Record<string, string> = {
 };
 
 /**
- * The URL as the browser reads its scheme. Marked keeps character references
- * in the URL, and the browser decodes them in the attribute
- * (`javascript&#58;…`, numeric ones also without the `;`). It doesn't
- * percent-decode before reading the scheme, so neither does this:
- * `guide%3Ainstall.html` is a relative path.
+ * The URL Marked writes into the attribute: `encodeURI`, with `%25` turned
+ * back into `%` (Marked's `cleanUrl`). `null` when it can't be encoded, and
+ * Marked then renders the text alone.
  */
-function decodeScheme(href: string): string {
-  const decoded = href.replace(
+function emittedUrl(href: string): string | null {
+  try {
+    return encodeURI(href).replace(/%25/g, "%");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The emitted URL as the browser reads its scheme. The browser decodes
+ * character references in the attribute (`javascript&#58;…`, numeric ones
+ * also without the `;`), then drops tabs and newlines and trims spaces and
+ * control characters. It doesn't percent-decode before reading the scheme,
+ * so neither does this: `guide%3Ainstall.html` is a relative path, and so is
+ * `%20notes:chapter`, a literal space Marked encoded.
+ */
+function decodeScheme(attribute: string): string {
+  const decoded = attribute.replace(
     /&(?:#[xX]([0-9a-fA-F]+);?|#(\d+);?|([a-zA-Z][a-zA-Z0-9]*);)/g,
     (reference, hex?: string, decimal?: string, name?: string) => {
       if (name !== undefined) return NAMED_REFERENCES[name] ?? reference;
@@ -48,7 +62,8 @@ function decodeScheme(href: string): string {
     },
   );
   // The browser drops tabs and newlines anywhere in a URL, and control
-  // characters and spaces (U+0000 to U+0020) around it.
+  // characters and spaces (U+0000 to U+0020) around it. Literal ones are
+  // percent-encoded by now, so only those spelled as references remain.
   const url = decoded.replace(/[\t\n\r]/g, "");
   let start = 0;
   let end = url.length;
@@ -64,7 +79,9 @@ function decodeScheme(href: string): string {
  * safe only for http, https, mailto and tel.
  */
 function isSafeUrl(href: string): boolean {
-  const scheme = SCHEME.exec(decodeScheme(href))?.[1];
+  const attribute = emittedUrl(href);
+  if (attribute === null) return true;
+  const scheme = SCHEME.exec(decodeScheme(attribute))?.[1];
   return (
     scheme === undefined || SAFE_SCHEMES.includes(`${scheme.toLowerCase()}:`)
   );
