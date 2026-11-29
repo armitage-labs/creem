@@ -71,6 +71,7 @@ import type {
   SubscriptionUpdateArgs,
 } from "../core/types.js";
 import type { ConnectedBillingModel } from "../core/model.js";
+import { assertExpectedEntity } from "../core/billingGate.js";
 
 export * from "../core/index.js";
 export type { RunSchedulerMutationCtx } from "../component/util.js";
@@ -140,6 +141,9 @@ import {
   billingEmailActionResultValidator,
   billingSnapshotValidator,
   checkoutCreateArgs,
+  creditsGetBalanceArgs,
+  entityRequestArgs,
+  uiModelArgs,
   connectedBillingModelValidator,
   connectedTransactionListValidator,
   creditBalanceValidator,
@@ -282,7 +286,25 @@ export type ResolvedBillingIdentity = {
  */
 export type ApiResolver = (
   ctx: RunQueryCtx,
+  request?: ApiResolveRequest,
 ) => Promise<ResolvedBillingIdentity | null>;
+
+/**
+ * What a widget asked the resolver for. `entityId` is set when a widget bills a
+ * named entity instead of the caller's default one (`<Subscription.Root
+ * entityId>`), for example an organization the user administers but has not
+ * switched to.
+ *
+ * The value comes from the browser: a resolver that honours it must check the
+ * caller's membership and billing role in that entity, exactly as it does for
+ * its default one. A resolver that ignores it keeps working for every widget
+ * that names no entity; a call that names one fails rather than reading or
+ * billing another entity, because the generated functions require the resolved
+ * `entityId` to equal the requested one.
+ */
+export type ApiResolveRequest = {
+  entityId?: string;
+};
 
 /**
  * Throw from an {@link ApiResolver} to signal "no authenticated caller".
@@ -338,9 +360,12 @@ const isNotAuthenticatedError = (error: unknown): boolean =>
 const resolveOptionalIdentity = async (
   resolve: ApiResolver,
   ctx: RunQueryCtx,
+  requestedEntityId?: string,
 ): Promise<ResolvedBillingIdentity | null> => {
   try {
-    return await resolve(ctx);
+    const resolved = await resolve(ctx, requestRecord(requestedEntityId));
+    if (resolved) assertRequestedEntity(resolved, requestedEntityId);
+    return resolved;
   } catch (error) {
     if (isNotAuthenticatedError(error)) {
       return null;
@@ -360,12 +385,37 @@ const resolveOptionalIdentity = async (
 const requireIdentity = async (
   resolve: ApiResolver,
   ctx: RunQueryCtx,
+  requestedEntityId?: string,
 ): Promise<ResolvedBillingIdentity> => {
-  const resolved = await resolve(ctx);
+  const resolved = await resolve(ctx, requestRecord(requestedEntityId));
   if (!resolved) {
     throw new ConvexError("Not authenticated");
   }
+  assertRequestedEntity(resolved, requestedEntityId);
   return resolved;
+};
+
+/** The resolver's second argument: empty unless a widget named an entity. */
+const requestRecord = (requestedEntityId?: string): ApiResolveRequest =>
+  requestedEntityId === undefined ? {} : { entityId: requestedEntityId };
+
+/**
+ * A call that names an entity is served for that entity or not at all: a
+ * resolver that ignores {@link ApiResolveRequest} would otherwise answer with
+ * the caller's default entity, and a checkout would bill it.
+ */
+const assertRequestedEntity = (
+  resolved: ResolvedBillingIdentity,
+  requestedEntityId?: string,
+): void => {
+  if (
+    requestedEntityId !== undefined &&
+    resolved.entityId !== requestedEntityId
+  ) {
+    throw new ConvexError(
+      "The resolver did not resolve the requested billing entity",
+    );
+  }
 };
 
 /**
@@ -854,6 +904,7 @@ export class Creem {
           oncePerEntity,
           activePlanId,
           activeFreePlanId,
+          expectedEntityId,
         }: {
           entityId: string;
           planId: string;
@@ -861,8 +912,11 @@ export class Creem {
           oncePerEntity?: boolean;
           activePlanId?: string | null;
           activeFreePlanId?: string | null;
+          /** See `expectedEntityArgs`. */
+          expectedEntityId?: string;
         },
       ): Promise<AppPlanAssignment> => {
+        assertExpectedEntity(entityId, expectedEntityId);
         const plan = findPlanById(this.billingCatalog, planId);
         if (this.billingCatalog && !plan) {
           throw new ConvexError(`Unknown app-owned plan: ${planId}`);
@@ -1414,6 +1468,7 @@ export class Creem {
         ctx: RunSchedulerMutationCtx,
         args: { entityId: string } & SubscriptionUpdateArgs,
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const productId = args.kind === "plan" ? args.productId : undefined;
         const appPlanId = args.kind === "app-plan" ? args.appPlanId : undefined;
         // Only a `"units"` update changes the quantity: the Creem executors
@@ -1579,8 +1634,10 @@ export class Creem {
           entityId: string;
           subscriptionId?: string;
           revokeImmediately?: boolean;
+          expectedEntityId?: string;
         },
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
         if (
           subscription.status !== "active" &&
@@ -1628,8 +1685,13 @@ export class Creem {
       },
       pause: async (
         ctx: RunSchedulerMutationCtx,
-        args: { entityId: string; subscriptionId?: string },
+        args: {
+          entityId: string;
+          subscriptionId?: string;
+          expectedEntityId?: string;
+        },
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
         if (
           subscription.status !== "active" &&
@@ -1660,8 +1722,13 @@ export class Creem {
       },
       resume: async (
         ctx: RunSchedulerMutationCtx,
-        args: { entityId: string; subscriptionId?: string },
+        args: {
+          entityId: string;
+          subscriptionId?: string;
+          expectedEntityId?: string;
+        },
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
         if (
           subscription.status !== "scheduled_cancel" &&
@@ -1694,8 +1761,13 @@ export class Creem {
       },
       cancelScheduledUpdate: async (
         ctx: RunSchedulerMutationCtx,
-        args: { entityId: string; subscriptionId?: string },
+        args: {
+          entityId: string;
+          subscriptionId?: string;
+          expectedEntityId?: string;
+        },
       ): Promise<{ canceled: boolean }> => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
 
         const canceledUpdate = await ctx.runMutation(
@@ -1818,8 +1890,10 @@ export class Creem {
           metadata?: Record<string, string>;
           discountCode?: string;
           theme?: "light" | "dark";
+          expectedEntityId?: string;
         },
       ): Promise<{ url: string }> => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         // 3-tier successUrl resolution
         let resolvedSuccessUrl = args.successUrl;
         if (!resolvedSuccessUrl) {
@@ -2022,8 +2096,13 @@ export class Creem {
     return {
       getBalanceForEntity: async (
         ctx: RunActionCtx,
-        { entityId }: { entityId: string },
+        {
+          entityId,
+          expectedEntityId,
+        }: { entityId: string; expectedEntityId?: string },
       ): Promise<CreditBalance> => {
+        // It creates the default credits account when there is none.
+        assertExpectedEntity(entityId, expectedEntityId);
         const accountId = await this.resolveDefaultCreditAccountId(
           ctx,
           entityId,
@@ -2309,10 +2388,14 @@ export class Creem {
   api({ resolve }: { resolve: ApiResolver }) {
     return {
       uiModel: queryGeneric({
-        args: {},
+        args: uiModelArgs,
         returns: connectedBillingModelValidator,
-        handler: async (ctx): Promise<ConnectedBillingModel> => {
-          const resolved = await resolveOptionalIdentity(resolve, ctx);
+        handler: async (ctx, args): Promise<ConnectedBillingModel> => {
+          const resolved = await resolveOptionalIdentity(
+            resolve,
+            ctx,
+            args.entityId,
+          );
           return await this.getBillingModel(ctx, {
             entityId: resolved?.entityId ?? null,
             user: resolved
@@ -2336,18 +2419,20 @@ export class Creem {
       }),
       checkouts: {
         create: actionGeneric({
-          args: checkoutCreateArgs,
+          args: { ...checkoutCreateArgs, ...entityRequestArgs },
           returns: v.object({ url: v.string() }),
           handler: async (ctx, args): Promise<{ url: string }> => {
+            const { entityId: requestedEntityId, ...checkout } = args;
             const { entityId, userId, email } = await requireIdentity(
               resolve,
               ctx,
+              requestedEntityId,
             );
             return await this.checkouts.create(ctx, {
+              ...checkout,
               entityId,
               userId,
               email,
-              ...args,
             });
           },
         }),
@@ -2523,6 +2608,7 @@ export class Creem {
               activatedByUserId: userId,
               activePlanId,
               activeFreePlanId,
+              expectedEntityId: args.expectedEntityId,
             });
             return { success: true };
           },
@@ -2540,11 +2626,16 @@ export class Creem {
       },
       credits: {
         getBalance: actionGeneric({
-          args: {},
+          args: creditsGetBalanceArgs,
           returns: creditBalanceValidator,
-          handler: async (ctx): Promise<CreditBalance> => {
+          handler: async (ctx, args): Promise<CreditBalance> => {
             const { entityId } = await requireIdentity(resolve, ctx);
-            return await this.credits.getBalanceForEntity(ctx, { entityId });
+            const balance = await this.credits.getBalanceForEntity(ctx, {
+              entityId,
+              expectedEntityId: args.expectedEntityId,
+            });
+            // Shown by `Credits.Root`, which sends it back on a refresh.
+            return { ...balance, entityId };
           },
         }),
         listEntries: actionGeneric({
