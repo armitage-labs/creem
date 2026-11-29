@@ -32,10 +32,6 @@
     isCheckoutIntentFor,
     pendingCheckout,
   } from "../../core/pendingCheckout.js";
-  import {
-    claimPendingCheckout,
-    type PendingCheckoutClaim,
-  } from "../../core/pendingCheckoutClaim.js";
   import { getConvexErrorMessage } from "../../core/convexError.js";
 
   import type {
@@ -393,15 +389,8 @@
   // Closed once the root is gone: a checkout still awaiting its guard then
   // sends nothing.
   let destroyed = false;
-  // The saved intent this root is resuming, released when it's destroyed so
-  // the next root can resume it.
-  let resumeClaim: PendingCheckoutClaim | null = null;
-  // A root resumes a saved intent once: the effect below re-runs on every
-  // billing model update.
-  let resumeHandled = false;
   onDestroy(() => {
     destroyed = true;
-    resumeClaim?.release();
   });
   const billingGate = createBillingGate(
     () => entityId,
@@ -439,12 +428,8 @@
     untrack(() => {
       const pending = pendingCheckout.peek();
       // An intent saved for another entity is left for the root that bills it.
-      if (resumeHandled) return;
       if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
-      // Another root on the page is resuming it already.
-      const claim = claimPendingCheckout(pending);
-      if (!claim) return;
-      resumeHandled = true;
+      pendingCheckout.clear();
       const active = model!.activeSubscriptions ?? [];
       // With the cards, a subscriber's checkout would be a plan switch, so the
       // intent is dropped; the choice only buys, so it resumes when the
@@ -455,16 +440,9 @@
           ? !choiceSells(visiblePlans, pending.productId, subscribedProductIds)
           : active.length > 0
       ) {
-        claim.settle();
         return;
       }
-      resumeClaim = claim;
-      startCheckout(
-        pending.productId,
-        pending.units,
-        pending.expectedEntityId,
-        claim,
-      );
+      startCheckout(pending.productId, pending.units, pending.expectedEntityId);
     });
   });
 
@@ -733,14 +711,8 @@
     productId: string,
     checkoutUnits?: number,
     savedExpectedEntityId?: string,
-    // A resumed saved intent: used once the checkout is sent or the guard
-    // declines it, and left for the next root otherwise.
-    resumed?: PendingCheckoutClaim,
   ) => {
-    if (actionInFlight) {
-      resumed?.release();
-      return;
-    }
+    if (actionInFlight) return;
     // The entity is fixed when the person chooses, so a guard that awaits
     // (sign-in, terms) can't move the checkout to another one.
     const checkoutEntityId = entityId;
@@ -758,31 +730,23 @@
           ...expectedEntityArg(checkoutExpectedEntityId),
         });
       } catch (error) {
-        resumed?.release();
         actionError = getConvexErrorMessage(
           error,
           resolvedI18n.labels.subscription.checkoutFailed,
         );
         return;
       }
-      if (!proceed) {
-        resumed?.settle();
-        return;
-      }
+      if (!proceed) return;
     }
-    if (actionInFlight) {
-      resumed?.release();
-      return;
-    }
+    if (actionInFlight) return;
     actionInFlight = true;
     isActionLoading = true;
     actionError = null;
     try {
       const { url } = await billingGate.send(
         { startedFor: checkoutEntityId, bills: checkoutEntityId },
-        () => {
-          resumed?.settle();
-          return client.action(checkoutLinkRef, {
+        () =>
+          client.action(checkoutLinkRef, {
             productId,
             ...(checkoutEntityId !== undefined
               ? { entityId: checkoutEntityId }
@@ -792,8 +756,7 @@
             fallbackSuccessUrl: getFallbackSuccessUrl(),
             theme: getPreferredTheme(),
             ...(checkoutUnits != null ? { units: checkoutUnits } : {}),
-          });
-        },
+          }),
       );
       // Suppress Convex client's beforeunload dialog during checkout redirect.
       // Convex registers via addEventListener, so onbeforeunload=null has no effect.
@@ -808,9 +771,6 @@
       );
       window.location.href = url;
     } catch (error) {
-      // Refused before it was sent (the root is gone, or bills another entity
-      // now): the intent stays saved. No-op once it was sent.
-      resumed?.release();
       actionError = getConvexErrorMessage(
         error,
         resolvedI18n.labels.subscription.checkoutFailed,

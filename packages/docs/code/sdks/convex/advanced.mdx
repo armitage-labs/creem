@@ -314,7 +314,7 @@ Dispatched events: `checkout.completed`, `subscription.active`, `subscription.pa
 </CreemConvexProvider>
 ```
 
-**Auto-resume after sign-in.** If your callback saved the intent with `pendingCheckout.save(intent)`, the widget notices when the Convex query re-fires with an authenticated user and re-triggers checkout itself. This works for modal auth such as Clerk or an Auth0 popup, and for redirect auth such as OAuth, with no manual resume code. An intent from a root that names an entity carries its `entityId` and resumes only in a `Subscription.Root` for the same entity; an intent without `entityId`, including one saved by an earlier version, belongs to the default entity, and only that one resumes in `Product.Root`. A root keeps the saved intent until it sends the checkout or your callback returns `false`: if it unmounts while your callback waits, the next root for that entity resumes it, and two roots on one page resume it once.
+**Auto-resume after sign-in.** If your callback saved the intent with `pendingCheckout.save(intent)`, the widget notices when the Convex query re-fires with an authenticated user and re-triggers checkout itself. This works for modal auth such as Clerk or an Auth0 popup, and for redirect auth such as OAuth, with no manual resume code. An intent from a root that names an entity carries its `entityId` and resumes only in a `Subscription.Root` for the same entity; an intent without `entityId`, including one saved by an earlier version, belongs to the default entity, and only that one resumes in `Product.Root`.
 
 Auto-resume is skipped when the user already has an active subscription or owns the product, so a sign-in cannot produce a duplicate purchase.
 

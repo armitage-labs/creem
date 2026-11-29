@@ -29,10 +29,6 @@ import {
   isCheckoutIntentFor,
   pendingCheckout,
 } from "../../core/pendingCheckout.js";
-import {
-  claimPendingCheckout,
-  type PendingCheckoutClaim,
-} from "../../core/pendingCheckoutClaim.js";
 import { getConvexErrorMessage } from "../../core/convexError.js";
 
 import type {
@@ -653,14 +649,8 @@ const SubscriptionRootContent = ({
       productId: string,
       checkoutUnits?: number,
       savedExpectedEntityId?: string,
-      // A resumed saved intent: used once the checkout is sent or the guard
-      // declines it, and left for the next root otherwise.
-      resumed?: PendingCheckoutClaim,
     ) => {
-      if (actionInFlightRef.current) {
-        resumed?.release();
-        return;
-      }
+      if (actionInFlightRef.current) return;
       // The entity is fixed when the person chooses, so a guard that awaits
       // (sign-in, terms) can't move the checkout to another one. A resumed
       // intent keeps the entity shown when it was saved.
@@ -679,7 +669,6 @@ const SubscriptionRootContent = ({
             ...expectedEntityArg(checkoutExpectedEntityId),
           });
         } catch (error) {
-          resumed?.release();
           setActionError(
             getConvexErrorMessage(
               error,
@@ -688,24 +677,17 @@ const SubscriptionRootContent = ({
           );
           return;
         }
-        if (!proceed) {
-          resumed?.settle();
-          return;
-        }
+        if (!proceed) return;
       }
-      if (actionInFlightRef.current) {
-        resumed?.release();
-        return;
-      }
+      if (actionInFlightRef.current) return;
       actionInFlightRef.current = true;
       setIsActionLoading(true);
       setActionError(null);
       try {
         const { url } = await billingGate.send(
           { startedFor: checkoutEntityId, bills: checkoutEntityId },
-          () => {
-            resumed?.settle();
-            return client.action(checkoutLinkRef, {
+          () =>
+            client.action(checkoutLinkRef, {
               productId,
               ...(checkoutEntityId !== undefined
                 ? { entityId: checkoutEntityId }
@@ -715,8 +697,7 @@ const SubscriptionRootContent = ({
               fallbackSuccessUrl: getFallbackSuccessUrl(),
               theme: getPreferredTheme(),
               ...(checkoutUnits != null ? { units: checkoutUnits } : {}),
-            });
-          },
+            }),
         );
         // Suppress Convex client's beforeunload dialog during checkout redirect.
         // Convex registers via addEventListener, so onbeforeunload=null has no effect.
@@ -731,9 +712,6 @@ const SubscriptionRootContent = ({
         );
         window.location.href = url;
       } catch (error) {
-        // Refused before it was sent (the root is gone, or bills another
-        // entity now): the intent stays saved. No-op once it was sent.
-        resumed?.release();
         setActionError(
           getConvexErrorMessage(
             error,
@@ -762,24 +740,13 @@ const SubscriptionRootContent = ({
   // started: under StrictMode the effect runs twice, and a consuming read on the
   // first run would throw the intent away before anything could resume it.
   const pendingCheckoutHandled = useRef(false);
-  // The saved intent this root is resuming, released when it unmounts so the
-  // next root can resume it.
-  const resumeClaim = useRef<PendingCheckoutClaim | null>(null);
-  useEffect(
-    () => () => {
-      resumeClaim.current?.release();
-    },
-    [],
-  );
   useEffect(() => {
     if (!model?.user || pendingCheckoutHandled.current) return;
     const pending = pendingCheckout.peek();
     // An intent saved for another entity is left for the root that bills it.
     if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
-    // Another root on the page is resuming it already.
-    const claim = claimPendingCheckout(pending);
-    if (!claim) return;
     pendingCheckoutHandled.current = true;
+    pendingCheckout.clear();
     const active = model.activeSubscriptions ?? [];
     // With the cards, a subscriber's checkout would be a plan switch, so the
     // intent is dropped; the choice only buys, so it resumes when the choice
@@ -789,20 +756,16 @@ const SubscriptionRootContent = ({
         ? !choiceSells(visiblePlans, pending.productId, subscribedProductIds)
         : active.length > 0
     ) {
-      claim.settle();
       return;
     }
-    resumeClaim.current = claim;
     // Deferred so the effect body does not update state synchronously, and
-    // deliberately NOT cancelled on cleanup: StrictMode's simulated unmount
-    // would cancel the resume, and the ref guard above already prevents a
-    // duplicate.
+    // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
+    // cancel the resume, and the ref guard above already prevents a duplicate.
     setTimeout(() => {
       void startCheckout(
         pending.productId,
         pending.units,
         pending.expectedEntityId,
-        claim,
       );
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps

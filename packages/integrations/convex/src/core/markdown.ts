@@ -14,42 +14,37 @@ function escapeHtml(text: string): string {
 
 const SAFE_SCHEMES = ["http:", "https:", "mailto:", "tel:"];
 
-// Named character references that can spell part of a URL's scheme. The
-// browser decodes them in an attribute; any other named reference before the
-// path counts as a possible `:`.
+// The named character references that spell a character the browser reads
+// in a URL's scheme or splits its path on. In an attribute the browser
+// decodes them only with the `;`. Any other named reference spells none of
+// these, so it stays as written.
 const NAMED_REFERENCES: Record<string, string> = {
-  amp: "&",
   colon: ":",
   Tab: "\t",
   NewLine: "\n",
   sol: "/",
   quest: "?",
   num: "#",
-  period: ".",
 };
 
 /**
  * The URL as the browser reads its scheme. Marked keeps character references
  * in the URL, and the browser decodes them in the attribute
- * (`javascript&#58;…`, numeric ones also without the `;`). Percent-encoding
- * is decoded too, so an encoded scheme spelling (`%6Aavascript:`) counts as
- * that scheme. A literal `&` that starts no reference stays as it is.
+ * (`javascript&#58;…`, numeric ones also without the `;`). It doesn't
+ * percent-decode before reading the scheme, so neither does this:
+ * `guide%3Ainstall.html` is a relative path.
  */
 function decodeScheme(href: string): string {
-  const references = href.replace(
-    /&(?:#x([0-9a-f]+);?|#(\d+);?|([a-z][a-z0-9]*);)/gi,
-    (_, hex?: string, decimal?: string, name?: string) => {
-      if (name !== undefined) return NAMED_REFERENCES[name] ?? ":";
+  const decoded = href.replace(
+    /&(?:#[xX]([0-9a-fA-F]+);?|#(\d+);?|([a-zA-Z][a-zA-Z0-9]*);)/g,
+    (reference, hex?: string, decimal?: string, name?: string) => {
+      if (name !== undefined) return NAMED_REFERENCES[name] ?? reference;
       const code = hex !== undefined ? parseInt(hex, 16) : Number(decimal);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+      return code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : "\uFFFD";
     },
   );
-  let decoded = references;
-  try {
-    decoded = decodeURIComponent(references);
-  } catch {
-    // Not valid percent-encoding: the browser keeps it as written.
-  }
   // The browser drops tabs and newlines anywhere in a URL, and control
   // characters and spaces (U+0000 to U+0020) around it.
   const url = decoded.replace(/[\t\n\r]/g, "");
