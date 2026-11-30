@@ -1271,6 +1271,25 @@ describe("ENG-2405 review: a repeating discount waits for the products its count
       error: { code: "dependency_failed", message: expect.stringContaining(ID.productYearly) },
     });
   });
+
+  it("doesn't write a stored discount's new count when none of the products it names was written", async () => {
+    const creem = fakeCreem();
+    failWrites(creem, [ID.productLicense]);
+    // Run 1: 12 months on the yearly product only, 1 cycle; the one-time license product fails.
+    await migrate(creem, { docs: repeating(12, [ID.productYearly]), force: true });
+    const y = productId(creem, ID.productYearly);
+    expect(storedFiveOff(creem)).toMatchObject({ duration_in_months: 1, applies_to_products: [y] });
+    // Run 2: Polar applies it to the one-time product only, which fails again.
+    const { report } = await migrate(creem, {
+      docs: repeating(12, [ID.productLicense]),
+      force: true,
+    });
+    expect(storedFiveOff(creem)).toMatchObject({ duration_in_months: 1, applies_to_products: [y] });
+    expect(item({ report: report! }, ID.discountFixed)).toMatchObject({
+      status: "failed",
+      error: { code: "dependency_failed" },
+    });
+  });
 });
 
 describe("ENG-2405 review: a repeating discount checks every stored product against its count", () => {
@@ -1375,6 +1394,21 @@ describe("ENG-2405 review: a repeating discount checks every stored product agai
     expect(narrowed).toContain("it lasts 12 billing cycles");
     expect(narrowed).toContain(`${Y1} (12 months are 1 billing cycle of 12 months)`);
     expect(narrowed).toContain(Y2);
+  });
+
+  it("keeps a redeemed discount's count when only a one-time product fits it", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, { docs: repeating(3, [A]) });
+    storedFiveOff(creem).redeem_count = 1;
+    // Polar now applies it to a yearly product (1 cycle) and the one-time license product.
+    const { checked, report } = await migrate(creem, {
+      docs: repeating(3, [Y1, ID.productLicense]),
+    });
+    expect(item(checked, ID.discountFixed).status).toBe("pending");
+    expect(item({ report: report! }, ID.discountFixed).status).toBe("done");
+    expect(storedFiveOff(creem).duration_in_months).toBe(3);
+    expect(keysOn(creem)).toContain(ID.productLicense);
+    expect(keysOn(creem)).not.toContain(Y1);
   });
 
   it("writes nothing when Creem refuses the update of a redeemed discount no product fits, and shows the hint", async () => {
