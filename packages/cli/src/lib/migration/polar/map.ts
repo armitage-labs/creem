@@ -12,6 +12,7 @@ import type {
   UpdateDiscountRequest,
 } from "creem/models/operations";
 import { billing, trialDays } from "../billing";
+import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
 import type { CreemCatalog } from "../catalog";
 import {
   UPLOAD_PREFIX,
@@ -883,8 +884,6 @@ export function fromPolar(
 
   /** The planned body of each migrated offer, for the product groups. */
   const planned = new Map<string, ProductBody>();
-  /** Each product's write, by key: a period change may have to wait for a discount. */
-  const productWrites = new Map<string, MigrationRequest & { dependsOn?: string[] }>();
   /** Stored products whose billing period this run changes. */
   const periodChanges = new Set<string>();
   for (const { offer, item } of offers) {
@@ -1043,10 +1042,9 @@ export function fromPolar(
         key: offer.key,
         request: { createProductRequestEntity: body },
       });
-      productWrites.set(offer.key, requests[requests.length - 1]);
       continue;
     }
-    if (storedPeriod(existing) !== offerPeriod(offer)) periodChanges.add(offer.key);
+    if (billingPeriodKey(existing) !== billingPeriodKey(body)) periodChanges.add(offer.key);
     item.creem_id = existing.id;
     item.action = "update";
     const { externalId: _key, ...update } = body;
@@ -1071,7 +1069,6 @@ export function fromPolar(
         key: offer.key,
         request: { createProductRequestEntity: body },
       });
-    productWrites.set(offer.key, requests[requests.length - 1]);
   }
 
   // ---- product groups: the migrated recurring prices of a legacy product
@@ -1146,9 +1143,15 @@ export function fromPolar(
   const unsettled = (keys: string[]) => keys.filter((k) => created.has(k) || periodChanges.has(k));
   /** Removal-only updates, sent before any product write. */
   const removals: MigrationRequest[] = [];
-  const keyOfProductId = new Map(
-    creemCatalog.products.filter((p) => p.externalId).map((p) => [p.id, p.externalId as string]),
-  );
+  /** The key of each stored product: its own, or the one an adoption in this run gives it. */
+  const keyOfProductId = new Map([
+    ...creemCatalog.products
+      .filter((p) => p.externalId)
+      .map((p) => [p.id, p.externalId as string] as const),
+    ...productItems
+      .filter((i) => i.adopted_from && i.action !== "skip")
+      .map((i) => [i.adopted_from as string, i.key] as const),
+  ]);
   const productById = new Map(creemCatalog.products.map((p) => [p.id, p] as const));
   const plannedKeys = new Set(productItems.filter((i) => i.action !== "skip").map((i) => i.key));
   for (const discount of objects.discounts) {
@@ -1252,37 +1255,24 @@ export function fromPolar(
     const dependsOn = repeating
       ? unsettled([...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing])])
       : undefined;
-    // A stored product whose period gets longer would carry the stored count
-    // until the discount's update: it leaves the discount first, with the
-    // products taken off, and its period change waits for that removal.
-    const storedCount =
-      existing.duration === "repeating" ? (existing.durationInMonths ?? undefined) : undefined;
-    const waits = stored.flatMap((id) => {
-      const key = keyOfProductId.get(id);
-      if (!repeating || !storedCount || !key || !periodChanges.has(key)) return [];
-      const period = periodOf(key);
-      return period && cyclesOf(repeating.months, period) < storedCount ? [key] : [];
-    });
-    const first = kept.filter((id) => !waits.includes(keyOfProductId.get(id) ?? ""));
-    const detached = stored.filter((id) => !first.includes(id));
-    // Creem refuses a discount without products; a removal that leaves none is
-    // sent only for a period change, which then waits on Creem's refusal.
-    const detaching = detached.length > 0 && (first.length > 0 || waits.length > 0);
-    if (detaching) {
+    // The products the count leaves out leave first, in a request of their own.
+    // Products whose period changes leave every stored repeating discount
+    // first too (`guardPeriodChanges`, below); naming the set here puts back
+    // the ones the new count fits.
+    const detached = stored.filter((id) => !kept.includes(id));
+    if (detached.length && kept.length)
       removals.push({
         type: "detach_discount_products",
         key: discount.id,
-        request: { id: existing.id, updateDiscountRequestEntity: { appliesToProducts: first } },
+        request: { id: existing.id, updateDiscountRequestEntity: { appliesToProducts: kept } },
         removed: detached.map((id) => keyOfProductId.get(id) ?? id),
       });
-      for (const key of waits) {
-        const write = productWrites.get(key);
-        if (write) write.dependsOn = [...(write.dependsOn ?? []), discount.id];
-      }
-    }
+    const periodChanged =
+      existing.duration === "repeating" &&
+      stored.some((id) => periodChanges.has(keyOfProductId.get(id) ?? ""));
     const { externalId: _key, appliesToProductExternalIds: _keys, ...update } = body;
     const changes: UpdateDiscountRequest["updateDiscountRequestEntity"] = { ...update };
-    if (missing.length || kept.length < stored.length || detaching) {
+    if (missing.length || kept.length < stored.length || periodChanged) {
       changes.appliesToProducts = kept;
       if (missing.length) changes.appliesToProductExternalIds = missing;
     }
@@ -1376,19 +1366,23 @@ export function fromPolar(
     fetch_failures: [],
   };
   const meters = requests.filter((r) => r.type === "upsert_meter");
-  return {
-    requests: [
-      ...meters,
-      ...removals,
-      ...uploads,
-      ...requests.filter((r) => r.type !== "upsert_meter"),
-    ],
-    report,
-    answerErrors: adoption.answerErrors,
-    productGroupOf: Object.fromEntries(
-      creemCatalog.productGroups.flatMap((g) =>
-        g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
+  // A product whose billing period changes leaves every stored repeating discount first.
+  return guardPeriodChanges(
+    {
+      requests: [
+        ...meters,
+        ...removals,
+        ...uploads,
+        ...requests.filter((r) => r.type !== "upsert_meter"),
+      ],
+      report,
+      answerErrors: adoption.answerErrors,
+      productGroupOf: Object.fromEntries(
+        creemCatalog.productGroups.flatMap((g) =>
+          g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
+        ),
       ),
-    ),
-  };
+    },
+    creemCatalog,
+  );
 }
