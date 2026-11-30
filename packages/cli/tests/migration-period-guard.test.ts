@@ -559,6 +559,18 @@ describe("guardPeriodChanges", () => {
       catalog([{ ...forever(["prod_y"]), durationInMonths: FULL_DISCOUNT_CYCLES - 1 }]),
     );
     expect(counted.report.items[0].error?.code).toBe("discount_last_product");
+    // 1200 daily cycles are about 3 years; billed monthly they'd be 100: a count.
+    const daily = {
+      billingType: "recurring",
+      billingPeriod: "custom",
+      recurringInterval: "day",
+      recurringIntervalCount: 1,
+    };
+    const stretched = guardPeriodChanges(
+      { requests: [upsert("y", monthly)], report: report([productItem("y")]) },
+      catalog([forever(["prod_y"])], [product("prod_y", "y", daily)]),
+    );
+    expect(stretched.report.items[0].error?.code).toBe("discount_last_product");
     // Only 100% off stands for forever: a 10% discount of 1200 cycles is a count.
     const partial = guardPeriodChanges(
       { requests: [upsert("y")], report: report([productItem("y")]) },
