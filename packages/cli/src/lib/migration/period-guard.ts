@@ -41,6 +41,10 @@ type ProductWrite = Extract<
   { type: "upsert_product" | "update_product" | "adopt_product" }
 >;
 type Removal = Extract<MigrationRequest, { type: "detach_discount_products" }>;
+type DiscountWrite = Extract<
+  MigrationRequest,
+  { type: "upsert_discount" | "update_discount" | "adopt_discount" }
+>;
 
 const isProductWrite = (r: MigrationRequest): r is ProductWrite =>
   r.type === "upsert_product" || r.type === "update_product" || r.type === "adopt_product";
@@ -60,6 +64,35 @@ const effective = (stored: Billing, written: Billing): Billing => ({
   recurringInterval: written.recurringInterval ?? stored.recurringInterval,
   recurringIntervalCount: written.recurringIntervalCount ?? stored.recurringIntervalCount,
 });
+
+/** The plan's write of a stored discount: a PATCH by its id, or an upsert by its key. */
+const writeOf = (requests: MigrationRequest[], discount: DiscountEntity) =>
+  requests.find(
+    (r): r is DiscountWrite =>
+      (r.type === "upsert_discount" &&
+        discount.externalId != null &&
+        r.request.createDiscountRequestEntity.externalId === discount.externalId) ||
+      ((r.type === "update_discount" || r.type === "adopt_discount") &&
+        r.request.id === discount.id),
+  );
+
+/**
+ * Whether a discount write gives the discount other products and leaves out
+ * the product with Creem id `id` (key `key`): written, the discount no longer
+ * lists it. A write that doesn't name the products leaves them as they are.
+ */
+function movesOff(write: DiscountWrite | undefined, id: string, key: string): boolean {
+  if (!write) return false;
+  const body =
+    write.type === "upsert_discount"
+      ? write.request.createDiscountRequestEntity
+      : write.request.updateDiscountRequestEntity;
+  if (body.appliesToProducts === undefined && body.appliesToProductExternalIds === undefined)
+    return false;
+  const ids = body.appliesToProducts ?? [];
+  const keys = body.appliesToProductExternalIds ?? [];
+  return ids.length + keys.length > 0 && !ids.includes(id) && !keys.includes(key);
+}
 
 const listed = (keys: string[]) => keys.join(", ");
 const discountName = (d: DiscountEntity) => `${d.code} (${d.id})`;
@@ -84,7 +117,10 @@ const discountName = (d: DiscountEntity) => `${d.code} (${d.id})`;
  *   would lose are all it keeps after the plan's own removal, the guard takes
  *   none of them off, and their writes fail in the plan
  *   (`discount_last_product`, also with `--force`), with a hint naming the
- *   discount. A product the plan's own removal takes off is never held.
+ *   discount. A product the plan's own removal takes off is never held. When
+ *   the plan's own update of the discount moves it to other products, that
+ *   update no longer waits for the held product, and the hint says to run once
+ *   with `--force` (the discount moves) and then again (the period is written).
  * - A stored repeating discount of Creem's maximum length
  *   (`FULL_DISCOUNT_CYCLES`, which stands for 100% off forever) is left alone:
  *   no period change makes it last longer than at the source.
@@ -155,10 +191,19 @@ export function guardPeriodChanges<
   for (const [id, discounts] of held) {
     const write = changing.get(id)!;
     next.requests.splice(next.requests.indexOf(write), 1);
+    // The plan's own update of a discount may move it to other products: its
+    // count no longer depends on the held product, and once it is written the
+    // product isn't the discount's last one any more.
+    const moving = discounts.filter((d) => {
+      const own = writeOf(next.requests, d);
+      if (!movesOff(own, id, write.key)) return false;
+      if (own!.dependsOn) own!.dependsOn = own!.dependsOn.filter((key) => key !== write.key);
+      return true;
+    });
     const item = productItem(write.key);
     if (!item) continue;
     item.status = "failed";
-    item.error = lastProduct(discounts);
+    item.error = lastProduct(discounts, moving);
   }
 
   const taken = new Set([
@@ -269,14 +314,31 @@ function unusedKey(base: string, taken: Set<string>): string {
   return key;
 }
 
-/** The error of a product write held because it is the last product on a repeating discount. */
-function lastProduct(discounts: DiscountEntity[]): MigrationError {
-  const names = discounts.map(discountName).join(", ");
-  const one = discounts.length === 1;
+/**
+ * The error of a product write held because it is the last product on a
+ * repeating discount. `moving` are the discounts this run's own update moves
+ * to other products: a run with `--force` writes that update, and the run
+ * after it can write the product's new period.
+ */
+function lastProduct(discounts: DiscountEntity[], moving: DiscountEntity[]): MigrationError {
+  const names = (list: DiscountEntity[]) =>
+    `${list.length === 1 ? "discount" : "discounts"} ${list.map(discountName).join(", ")}`;
+  const them = (list: DiscountEntity[]) => (list.length === 1 ? "it" : "them");
+  const stuck = discounts.filter((d) => !moving.includes(d));
+  const add = stuck.length
+    ? `Add another product to ${names(stuck)} in Creem, or change or delete ${them(stuck)} there`
+    : "";
+  const force = moving.length
+    ? `run the migration once with \`--force\`: it moves ${names(moving)} to ${moving.length === 1 ? "its" : "their"} new products, which leave this product out. Then run it again to write the product's new billing period.`
+    : "";
   return {
     code: "discount_last_product",
-    message: `Its billing period changes, and it is the last product on the repeating ${one ? "discount" : "discounts"} ${names} in Creem: Creem counts ${one ? "it" : "them"} in billing cycles, so the stored count would no longer fit, and Creem refuses a discount without products. The product is not written.`,
+    message: `Its billing period changes, and it is the last product on the repeating ${names(discounts)} in Creem: Creem counts ${them(discounts)} in billing cycles, so the stored count would no longer fit, and Creem refuses a discount without products. The product is not written.`,
     status: null,
-    hint: `Add another product to ${one ? "discount" : "discounts"} ${names} in Creem, or change or delete ${one ? "it" : "them"} there, then run the migration again.`,
+    hint: !force
+      ? `${add}, then run the migration again.`
+      : add
+        ? `${add}, and ${force}`
+        : `${force.charAt(0).toUpperCase()}${force.slice(1)}`,
   };
 }

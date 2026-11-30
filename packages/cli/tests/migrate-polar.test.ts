@@ -1769,3 +1769,42 @@ describe("ENG-2405 review: a period change waits for every stored repeating disc
     expect(creem.writes()).toHaveLength(writes);
   });
 });
+
+describe("ENG-2405 review: the discount's own update moves it off its held last product", () => {
+  it("holds the period change, says to run once with --force, and the run after it writes the period (R2)", async () => {
+    const creem = fakeCreem();
+    // Run 1: FIVEOFF lasts 3 months on Y only, billed monthly; A isn't in Polar yet.
+    await migrate(creem, {
+      docs: repeating(3, [Y], (d) => {
+        d.products.items = d.products.items.filter((p) => p.id !== A);
+      }),
+    });
+    expect(keysOn(creem)).toEqual([Y]);
+    expect(storedFiveOff(creem).duration_in_months).toBe(3);
+    // Run 2: Y is billed yearly, and the monthly A is new on the discount: the
+    // tie keeps the monthly A, so the discount's update leaves Y out.
+    const docs = repeating(3, [Y, A], (d) => billedEvery(d, Y, "year"));
+    const held = await migrate(creem, { docs });
+    expect(held.report).toBeUndefined();
+    expect(item(held.checked, Y, "product")).toMatchObject({
+      status: "failed",
+      error: {
+        code: "discount_last_product",
+        hint: expect.stringMatching(/once with `--force`.*then run it again/i),
+      },
+    });
+    expect(item(held.checked, ID.discountFixed).status).toBe("pending");
+    // Once with --force: the discount moves to A, and Y keeps its period.
+    const forced = await migrate(creem, { docs, force: true });
+    expect(item({ report: forced.report! }, ID.discountFixed).status).toBe("done");
+    expect(keysOn(creem)).toEqual([A]);
+    expect(storedFiveOff(creem).duration_in_months).toBe(3);
+    expect(stored(creem, Y).billing_period).toBe("every-month");
+    // The run after it writes Y's new period without --force.
+    const last = await migrate(creem, { docs });
+    expect(last.checked.report.items.filter((i) => i.status === "failed")).toEqual([]);
+    expect(item({ report: last.report! }, Y, "product").status).toBe("done");
+    expect(stored(creem, Y).billing_period).toBe("every-year");
+    expect(keysOn(creem)).toEqual([A]);
+  });
+});

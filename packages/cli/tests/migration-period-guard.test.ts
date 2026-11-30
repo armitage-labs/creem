@@ -537,6 +537,80 @@ describe("guardPeriodChanges", () => {
     );
     expect(counted.report.items[0].error?.code).toBe("discount_last_product");
   });
+
+  it("says how to get out when the plan's own update moves the discount off its last product", () => {
+    const products = [product("prod_a", "a"), product("prod_y", "y")];
+    const moves: MigrationRequest[] = [
+      {
+        type: "update_discount",
+        key: "d1",
+        request: {
+          id: "disc_1",
+          updateDiscountRequestEntity: {
+            appliesToProducts: [],
+            appliesToProductExternalIds: ["a"],
+          },
+        },
+        dependsOn: ["y", "a"],
+      },
+      {
+        type: "upsert_discount",
+        key: "d1",
+        request: {
+          createDiscountRequestEntity: {
+            externalId: "d1",
+            appliesToProducts: ["prod_a"],
+          } as never,
+        },
+        dependsOn: ["y"],
+      },
+    ];
+    for (const move of moves) {
+      const plan = {
+        requests: [upsert("y"), move],
+        report: report([productItem("y"), discountItem("d1")]),
+      };
+      const guarded = guardPeriodChanges(
+        plan,
+        catalog([discount("disc_1", "d1", ["prod_y"])], products),
+      );
+      expect(guarded.requests.find((r) => r.key === "y")).toBeUndefined();
+      const error = guarded.report.items.find((i) => i.key === "y")!.error!;
+      expect(error.code).toBe("discount_last_product");
+      expect(error.hint).toMatch(/once with `--force`.*DISC_1 \(disc_1\).*then run it again/i);
+      // The held product no longer blocks the discount that leaves it.
+      expect(guarded.requests.find((r) => r.key === "d1")!).toMatchObject({
+        dependsOn: move.dependsOn!.filter((k) => k !== "y"),
+      });
+    }
+  });
+
+  it("keeps the plain hint when the plan's own update keeps the held product, or names none", () => {
+    const products = [product("prod_a", "a"), product("prod_y", "y")];
+    const update = (body: object): MigrationRequest => ({
+      type: "update_discount",
+      key: "d1",
+      request: { id: "disc_1", updateDiscountRequestEntity: body as never },
+      dependsOn: ["y"],
+    });
+    for (const body of [
+      { appliesToProducts: ["prod_y"], appliesToProductExternalIds: ["a"] },
+      { appliesToProductExternalIds: ["a", "y"] },
+      { appliesToProducts: [] },
+      { name: "D1" },
+    ]) {
+      const guarded = guardPeriodChanges(
+        {
+          requests: [upsert("y"), update(body)],
+          report: report([productItem("y"), discountItem("d1")]),
+        },
+        catalog([discount("disc_1", "d1", ["prod_y"])], products),
+      );
+      const error = guarded.report.items.find((i) => i.key === "y")!.error!;
+      expect(error.hint).not.toContain("--force");
+      expect(guarded.requests.find((r) => r.key === "d1")).toMatchObject({ dependsOn: ["y"] });
+    }
+  });
 });
 
 describe("a run stopped by the plan's own holds", () => {
