@@ -1,14 +1,14 @@
 ---
 title: "Migrate from Stripe"
 sidebarTitle: "Stripe"
-description: "Copy your Stripe Billing Meters and prices into a Creem test store with the Creem CLI, check them, then promote them to live."
-keywords: "stripe migration, migrate from stripe, stripe to creem, stripe billing meters, stripe prices to creem, creem migrate stripe"
+description: "Copy your Stripe Billing Meters, prices and coupons into a Creem test store with the Creem CLI, check them, then promote them to live."
+keywords: "stripe migration, migrate from stripe, stripe to creem, stripe billing meters, stripe prices to creem, stripe coupons to creem, stripe promotion codes, creem migrate stripe"
 icon: "stripe"
 ---
 
-`creem migrate stripe` reads the catalog of your Stripe account and writes it to the Creem store you're logged in to: your Billing Meters as Creem meters, and each Stripe price as a Creem product. It shows you the plan first, has Creem check it with a dry run, and writes only after you confirm. Your Stripe key stays on your machine.
+`creem migrate stripe` reads the catalog of your Stripe account and writes it to the Creem store you're logged in to: your Billing Meters as Creem meters, each Stripe price as a Creem product, the prices of one Stripe product as a product group, and your coupons and promotion codes as Creem discounts. It shows you the plan first, has Creem check it with a dry run, and writes only after you confirm. Your Stripe key stays on your machine.
 
-This first version copies meters and products. Coupons, promotion codes, customers and subscriptions stay in Stripe for now; [What isn't copied](#what-isnt-copied) lists everything it leaves out, and why.
+Customers and subscriptions stay in Stripe; [What isn't copied](#what-isnt-copied) lists everything the command leaves out, and why.
 
 ## Create a restricted key
 
@@ -19,7 +19,11 @@ In the Stripe dashboard, go to **Developers → API keys → Create restricted k
 | Products          | Read       | Product names, descriptions, unit labels and metadata    |
 | Prices            | Read       | One Creem product per price                              |
 | Billing Meters    | Read       | Your meters                                              |
+| Coupons           | Read       | Discount amounts, durations, limits and products         |
+| Promotion Codes   | Read       | One Creem discount per promotion code                    |
 | Webhook Endpoints | Read       | Optional: the plan counts the endpoints you need to move |
+
+When the key can't read one of the required lists, the plan names it under `fetch_failures`, nothing is written, and the command exits with `4`. A key made for the first version of the command lacks Coupons and Promotion Codes: add them to it.
 
 The CLI only reads. Pass the key with `--stripe-key` or set `STRIPE_API_KEY`; in a terminal without either, the CLI asks for it. The key is sent to `api.stripe.com` only, never to Creem, and never printed or written to the report.
 
@@ -39,7 +43,7 @@ Run the migration against a test store first, check the result in the dashboard,
     creem migrate stripe --dry-run
     ```
 
-    The plan lists every meter and price with what Creem would do with it (create, update, unchanged or skip) and the reason for each skip. Nothing is written.
+    The plan lists every meter, price, product group and discount with what Creem would do with it (create, update, unchanged or skip) and the reason for each skip. Nothing is written.
 
   </Step>
   <Step title="Run it">
@@ -47,11 +51,11 @@ Run the migration against a test store first, check the result in the dashboard,
     creem migrate stripe
     ```
 
-    The CLI prints the plan again and asks before it writes. Each write runs as a dry run first, right before it's sent. Meters are written before products.
+    The CLI prints the plan again and asks before it writes. Each write runs as a dry run first, right before it's sent. Meters are written first, then products, product groups and discounts.
 
   </Step>
   <Step title="Check the test store, then promote">
-    Open your products and meters in the Creem dashboard in test mode and try a checkout. When
+    Open your products, product groups, discounts and meters in the Creem dashboard in test mode and try a checkout. When
     they're right, copy them to live:
 
     ```bash
@@ -74,7 +78,7 @@ Use a Stripe test-mode key while you try it out, and your live Stripe key for th
 | `--dry-run`              | Has Creem check the plan with a dry run, prints it and writes nothing                    |
 | `--yes`                  | Writes without asking. Required when no terminal is attached                             |
 | `--include-archived`     | Also copies inactive prices, and prices of inactive products, as archived Creem products |
-| `--adopt [answers]`      | Answers adoption proposals ([below](#existing-creem-products-and-meters))                |
+| `--adopt [answers]`      | Answers adoption proposals ([below](#existing-creem-objects))                            |
 | `--create-new-unmatched` | Creates a new Creem object for every adoption proposal `--adopt` doesn't answer          |
 | `--force`                | Writes even when Creem's check refuses items, and leaves those items out                 |
 | `--json`                 | Prints the plan as a JSON report. With `--yes`, runs it and prints the result            |
@@ -98,9 +102,35 @@ A meter's unit label is the unit label of the Stripe product whose metered price
 
 Stripe's maximum for a customer-chosen amount is dropped with a warning, because Creem's pay what you want has no maximum.
 
+### Product groups
+
+A Stripe product with two or more copied recurring prices becomes a Creem product group with upgrades enabled, so a subscriber can switch between its prices. The group's key is the Stripe product ID (`prod_...`) and its name is the product's name. Its products are ordered by billing period, shortest first, then by price: `Pro - Monthly`, then `Pro - Yearly`. One-time prices, skipped prices and, with `--include-archived`, archived prices aren't in the group, so a product with one copied recurring price gets no group.
+
+A product that the group would contain but that's already in another Creem group fails the group with `product_already_grouped`, and the error names that group. Products you added to the group in Creem stay in it, after the copied ones.
+
+### Discounts
+
+Every active promotion code becomes a Creem discount with the same code, keyed by the promotion code's ID (`promo_...`). A coupon without promotion codes becomes one discount keyed by the coupon ID, and Creem generates its code; the report of the run names the code.
+
+| Stripe coupon or promotion code                       | Creem discount                                                                                                                |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `percent_off`                                         | A percentage discount                                                                                                         |
+| `amount_off` in USD or EUR                            | A fixed discount in that currency, on the products in the same currency only. The plan names the products it leaves out       |
+| `duration` `once`, `forever`, `repeating` with months | The same duration. Creem counts a repeating discount in months, as Stripe does                                                |
+| 100% off `forever`                                    | Repeating for 1200 months, because Creem has no 100% discount forever. The plan warns about it                                |
+| `max_redemptions`                                     | The redemptions left: the limit minus what was redeemed in Stripe. With limits on both the code and the coupon, the lower one |
+| `redeem_by` and the promotion code's `expires_at`     | The expiry date, the earlier of the two                                                                                       |
+| `applies_to.products`                                 | The Creem products copied from those Stripe products' prices. Skipped prices are left out, and the plan names them            |
+| No `applies_to`                                       | Every copied product that isn't archived, because a Creem discount names its products. Add it to products you create later    |
+| Coupon name                                           | The discount's name, cut to 40 characters with a warning. A coupon without a name uses the code                               |
+
+A coupon-wide limit can't be split between codes. When two or more active promotion codes share the coupon's limit, each of their discounts gets the whole limit that's left, and the plan warns with `shared_redemption_limit`: together they can be redeemed more often than in Stripe.
+
+A discount the CLI wrote before keeps the products you added to it in Creem; the CLI only adds the copied products it lacks.
+
 ### Keys and re-runs
 
-Every object the CLI writes carries a key in `external_id`. A product's key is the price's lookup key, or the price ID (`price_...`) when the price has no lookup key or Creem doesn't take it as a key. Creem keys are 1 to 255 letters, digits, `_`, `-`, `.` and `:`, so a lookup key like `Pro Monthly 2024` becomes the price ID, keeps its value in `metadata.stripe_lookup_key`, and the plan lists the replacement. A meter's key is its Stripe ID (`mtr_...`).
+Every object the CLI writes carries a key in `external_id`. A product group's key is the Stripe product ID, a discount's the promotion code ID or, for a coupon without promotion codes, the coupon ID. A product's key is the price's lookup key, or the price ID (`price_...`) when the price has no lookup key or Creem doesn't take it as a key. Creem keys are 1 to 255 letters, digits, `_`, `-`, `.` and `:`, so a lookup key like `Pro Monthly 2024` becomes the price ID, keeps its value in `metadata.stripe_lookup_key`, and the plan lists the replacement. A meter's key is its Stripe ID (`mtr_...`).
 
 Two prices can't share a key. When a price's lookup key is another price's ID, the plan fails both with `key_collision` and writes neither; give the price another lookup key in Stripe and run the command again.
 
@@ -108,13 +138,13 @@ Each object is written with Creem's keyed upsert, which creates it when the key 
 
 Creem replaces a product's whole `metadata` when the CLI sends it, so the CLI sends the stored metadata back, merged with Stripe's product and price metadata and its own `stripe_*` keys. A key you added in Creem stays; a key that Stripe also has takes Stripe's value.
 
-### Existing Creem products and meters
+### Existing Creem objects
 
-A Creem product or meter that already has the key is updated. One without a key that has the same name, ignoring case and spacing, is proposed for adoption: the plan shows how each candidate differs, for example its price or event name, and never picks one for you.
+A Creem object that already has the key is updated. One without a key that looks like the Stripe object is proposed for adoption: a product, meter or product group with the same name, ignoring case and spacing, or a discount with the same code, ignoring case. The plan shows how each candidate differs, for example its price or event name, and never picks one for you.
 
 In a terminal, the CLI asks about each candidate: yes gives it the key, and no to all of them creates a new object. Without a terminal, answer with `--adopt price_123=prod_abc` to adopt that product, `--adopt price_123=new` to create a new one, `--adopt` alone to adopt every proposal that has exactly one candidate, or `--create-new-unmatched` to create new objects for every proposal the other answers leave open. With `--adopt` alone and `--create-new-unmatched` together, proposals with one candidate are adopted and only the rest get new objects. `--yes` never answers a proposal: while one is unanswered, the run writes nothing and exits with `7`.
 
-Adopting gives the object its key with a `PATCH`, before anything else is written. An adopted meter keeps its event name and unit label, because Creem doesn't change them after a meter is created.
+Adopting gives the object its key with a `PATCH`. Meters and products are adopted before anything else is written; a product group or discount is adopted in its own turn, after the products it names. An adopted meter keeps its event name and unit label, because Creem doesn't change them after a meter is created.
 
 When a price you already migrated gets a new lookup key in Stripe, or loses it, its Creem product still has the old key. The CLI finds that product by `metadata.stripe_price_id` and proposes it under the new key, answered like any other proposal. Adopting moves the key to it with a `PATCH`, so no second product is created; creating a new one leaves the old product as it is. When the lookup key moved to a new price that the CLI migrates (Stripe's `transfer_lookup_key`), nothing is proposed: the Creem product with the key is updated to the new price, and the old price, when it's still active or you pass `--include-archived`, becomes a product of its own. When the new price is one the CLI skips (for example a tiered price or another currency), the old price's product is proposed under the old price's key instead, so it isn't duplicated.
 
@@ -137,18 +167,34 @@ These Stripe prices are skipped, with the reason in the plan:
 
 Billing Meters with the `last` aggregation are skipped (`aggregation_unsupported`). Inactive meters and, without `--include-archived`, inactive prices aren't read.
 
+These coupons and promotion codes are skipped, with the reason in the plan:
+
+| Stripe coupon or promotion code                                                     | Reason in the plan                                    | Why                                                                                                   |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Promotion code for first-time customers, with a minimum amount, or for one customer | `restrictions_unsupported`                            | Creem discounts have no such restriction, and the CLI doesn't copy a code looser than it is in Stripe |
+| Inactive promotion code                                                             | `inactive`                                            | A Creem discount can't be inactive                                                                    |
+| Coupon that's no longer valid, or whose redemptions are used up                     | `coupon_invalid`, `discount_used_up`                  | It can't be redeemed in Stripe either                                                                 |
+| Promotion code or coupon past its expiry                                            | `discount_expired`                                    | Creem refuses an expiry date in the past                                                              |
+| `amount_off` in a currency other than USD or EUR                                    | `currency_unsupported`                                | The CLI converts no currency                                                                          |
+| Code longer than 14 characters                                                      | `discount_code_too_long`                              | Creem codes have at most 14 characters                                                                |
+| Coupon without promotion codes whose custom ID isn't a valid Creem key              | `key_unusable`                                        | The discount would have no key. Add a promotion code to the coupon in Stripe                          |
+| Coupon whose products aren't copied                                                 | `no_migrated_products`                                | A Creem discount needs at least one product                                                           |
+| Percentage below 1%, or repeating for more than 1200 months                         | `discount_amount_unsupported`, `duration_unsupported` | Creem percentages are 1 to 100, and repeating discounts last 1 to 1200 months                         |
+
 The plan also lists, once each:
 
-- **Coupons and promotion codes.** A later version of the command copies them as Creem discounts. Until then, create the codes in Creem.
+- **Redemption history.** Creem counts redemptions from zero, so only the redemptions left under a limit carry over.
 - **Customers and subscriptions.** The CLI reads no customers. Existing subscribers keep paying in Stripe until you move them.
 - **Usage already recorded on your meters.** Send new usage events to Creem once your app reports to it.
 - **Webhook endpoints.** They aren't catalog data. Add your endpoint in Creem and handle [Creem's events](/code/webhooks).
 
-Product images aren't copied; the plan warns about each product that has some. The CLI never archives or deletes a Creem object because its Stripe price is gone. With `--include-archived`, it archives the Creem products of prices and products that are archived in Stripe.
+Product images aren't copied; the plan warns about each product that has some. The CLI never archives or deletes a Creem object because its Stripe price is gone. A product group whose Stripe product no longer has two copied recurring prices, and a discount whose promotion code is gone from Stripe, stay as they are in Creem; the plan lists them with an `orphaned` warning, so you can delete them yourself. With `--include-archived`, it archives the Creem products of prices and products that are archived in Stripe.
 
 ## Checks and exit codes
 
-Before the first write, Creem checks the whole plan without writing anything, with the meters and products together in one validation. When Creem refuses an item, nothing is written and the command exits with `8`; fix what the error says and run it again, or pass `--force` to write the rest. A rate limit is waited out for as long as Creem's `Retry-After` says, up to a minute. When a dry run comes back without Creem's dry-run marker, the CLI stops: it can't be sure the write didn't happen.
+Before the first write, Creem checks the whole plan without writing anything: the meters and products together in one validation, then each product group and discount with a dry run. When Creem refuses an item, nothing is written and the command exits with `8`; fix what the error says and run it again, or pass `--force` to write the rest. A discount whose code another Creem discount already holds fails with `discount_code_taken`. A discount that was redeemed in Creem keeps its amount, type, currency and duration (`discount_redeemed`), and an adopted discount that still has a Stripe coupon keeps its expiry, limit and products (`discount_managed_by_stripe`). For new terms, create a new code in Creem.
+
+A rate limit is waited out for as long as Creem's `Retry-After` says, up to a minute. When a dry run comes back without Creem's dry-run marker, the CLI stops: it can't be sure the write didn't happen.
 
 | Exit code | Meaning                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------- |
