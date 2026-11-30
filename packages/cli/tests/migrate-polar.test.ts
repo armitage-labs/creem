@@ -991,3 +991,116 @@ describe("ENG-2405 review: shared files", () => {
     expect(item(p, ID.fileGuide, "file").reason?.code).toBe("file_archived");
   });
 });
+
+describe("ENG-2405 review: a repeating discount counts billing cycles in Creem", () => {
+  /** The fixtures with FIVEOFF repeating for `months` months on the given Polar products. */
+  const repeating = (months: number, productIds: string[]) =>
+    docsWith((d) => {
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.duration_in_months = months;
+      fiveOff.products = productIds.map((id) => polarProduct(d, id));
+    });
+  const planWith = async (docs: ReturnType<typeof polarDocs>) =>
+    fromPolar((await polarObjects(docs)).objects, emptyCatalog, { now: NOW });
+  const discountBody = (p: MigrationPlan) => {
+    const r = request(p, ID.discountFixed);
+    return r?.type === "upsert_discount" ? r.request.createDiscountRequestEntity : undefined;
+  };
+  const narrowed = (p: MigrationPlan) =>
+    item(p, ID.discountFixed).warnings.find((w) => w.code === "discount_products_narrowed");
+
+  it("sends 3 months on a monthly product as 3 cycles", async () => {
+    const p = await planWith(repeating(3, [ID.productCredits]));
+    expect(discountBody(p)).toMatchObject({
+      duration: "repeating",
+      durationInMonths: 3,
+      appliesToProductExternalIds: [ID.productCredits],
+    });
+    expect(narrowed(p)).toBeUndefined();
+  });
+
+  it("sends 24 months on a yearly product as 2 cycles", async () => {
+    const p = await planWith(repeating(24, [ID.productYearly]));
+    expect(discountBody(p)).toMatchObject({
+      durationInMonths: 2,
+      appliesToProductExternalIds: [ID.productYearly],
+    });
+  });
+
+  it("skips 3 months on a yearly product: no whole number of billing cycles", async () => {
+    const p = await planWith(repeating(3, [ID.productYearly]));
+    expect(request(p, ID.discountFixed)).toBeUndefined();
+    expect(item(p, ID.discountFixed)).toMatchObject({
+      action: "skip",
+      reason: {
+        code: "duration_unsupported",
+        message: expect.stringContaining("billing cycles"),
+      },
+    });
+  });
+
+  it("narrows 12 months on monthly and yearly products to the larger group, and names the rest", async () => {
+    const p = await planWith(
+      repeating(12, [ID.productCredits, ID.productPwywRecurring, ID.productYearly]),
+    );
+    expect(discountBody(p)).toMatchObject({
+      durationInMonths: 12,
+      appliesToProductExternalIds: [ID.productCredits, ID.productPwywRecurring],
+    });
+    expect(narrowed(p)?.message).toContain(ID.productYearly);
+    expect(narrowed(p)?.message).not.toContain(ID.productCredits);
+  });
+
+  it("keeps the yearly products when they are the larger group", async () => {
+    const p = await planWith(repeating(12, [ID.productYearly, ID.productLegacy]));
+    expect(discountBody(p)).toMatchObject({
+      durationInMonths: 1,
+      appliesToProductExternalIds: [ID.productYearly, ID.priceLegacyYearly],
+    });
+    expect(narrowed(p)?.message).toContain(ID.priceLegacyMonthly);
+  });
+
+  it("keeps the monthly products on a tie", async () => {
+    const p = await planWith(repeating(12, [ID.productYearly, ID.productCredits]));
+    expect(discountBody(p)).toMatchObject({
+      durationInMonths: 12,
+      appliesToProductExternalIds: [ID.productCredits],
+    });
+    expect(narrowed(p)?.message).toContain(ID.productYearly);
+  });
+
+  it("keeps a one-time product, which the discount applies to once", async () => {
+    const p = await planWith(repeating(3, [ID.productLicense, ID.productYearly]));
+    expect(discountBody(p)).toMatchObject({
+      durationInMonths: 3,
+      appliesToProductExternalIds: [ID.productLicense],
+    });
+    expect(narrowed(p)?.message).toContain(ID.productYearly);
+  });
+
+  it("finds a narrowed discount unchanged on a second run", async () => {
+    const docs = repeating(12, [ID.productCredits, ID.productPwywRecurring, ID.productYearly]);
+    const creem = fakeCreem();
+    await migrate(creem, { docs });
+    const writes = creem.writes().length;
+    const { checked } = await migrate(creem, { docs });
+    expect(item(checked, ID.discountFixed).action).toBe("unchanged");
+    expect(creem.writes()).toHaveLength(writes);
+  });
+
+  it("takes a product the rule narrows away off a stored discount", async () => {
+    const docs = repeating(12, [ID.productCredits, ID.productPwywRecurring, ID.productYearly]);
+    const creem = fakeCreem();
+    await migrate(creem, { docs });
+    const yearly = creem.state.products.find((pr) => pr.external_id === ID.productYearly)!;
+    const stored = creem.state.discounts.find((d) => d.external_id === ID.discountFixed)!;
+    stored.applies_to_products.push(yearly.id);
+    const { checked } = await migrate(creem, { docs });
+    expect(item(checked, ID.discountFixed).action).toBe("update");
+    const keys = stored.applies_to_products.map(
+      (id: string) => creem.state.products.find((pr) => pr.id === id)!.external_id,
+    );
+    expect(keys).toEqual([ID.productCredits, ID.productPwywRecurring]);
+    expect(stored.duration_in_months).toBe(12);
+  });
+});
