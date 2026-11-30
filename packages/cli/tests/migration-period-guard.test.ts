@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DiscountEntity, ProductEntity } from "creem/models/components";
 import type { MigrationRequest } from "../src/lib/migration/plan";
+import { FULL_DISCOUNT_CYCLES } from "../src/lib/migration/billing";
 import { billingPeriodKey, guardPeriodChanges } from "../src/lib/migration/period-guard";
 import { executeMigration } from "../src/lib/migration/writer";
 import {
@@ -519,6 +520,96 @@ describe("guardPeriodChanges", () => {
         expect.objectContaining({ code: "discount_products_removed" }),
       ],
     });
+  });
+  it("leaves a stored repeating discount of Creem's maximum length alone: it stands for forever", () => {
+    const forever = (products: string[]) => ({
+      ...discount("disc_1", "d1", products),
+      durationInMonths: FULL_DISCOUNT_CYCLES,
+    });
+    const only = { requests: [upsert("y")], report: report([productItem("y")]) };
+    expect(guardPeriodChanges(only, catalog([forever(["prod_y"])]))).toEqual(only);
+    const shared = { requests: [upsert("y")], report: report([productItem("y")]) };
+    expect(guardPeriodChanges(shared, catalog([forever(["prod_a", "prod_y"])]))).toEqual(shared);
+    // One cycle less is a count, which a period change would stretch.
+    const counted = guardPeriodChanges(
+      { requests: [upsert("y")], report: report([productItem("y")]) },
+      catalog([{ ...forever(["prod_y"]), durationInMonths: FULL_DISCOUNT_CYCLES - 1 }]),
+    );
+    expect(counted.report.items[0].error?.code).toBe("discount_last_product");
+  });
+
+  it("says how to get out when the plan's own update moves the discount off its last product", () => {
+    const products = [product("prod_a", "a"), product("prod_y", "y")];
+    const moves: MigrationRequest[] = [
+      {
+        type: "update_discount",
+        key: "d1",
+        request: {
+          id: "disc_1",
+          updateDiscountRequestEntity: {
+            appliesToProducts: [],
+            appliesToProductExternalIds: ["a"],
+          },
+        },
+        dependsOn: ["y", "a"],
+      },
+      {
+        type: "upsert_discount",
+        key: "d1",
+        request: {
+          createDiscountRequestEntity: {
+            externalId: "d1",
+            appliesToProducts: ["prod_a"],
+          } as never,
+        },
+        dependsOn: ["y"],
+      },
+    ];
+    for (const move of moves) {
+      const plan = {
+        requests: [upsert("y"), move],
+        report: report([productItem("y"), discountItem("d1")]),
+      };
+      const guarded = guardPeriodChanges(
+        plan,
+        catalog([discount("disc_1", "d1", ["prod_y"])], products),
+      );
+      expect(guarded.requests.find((r) => r.key === "y")).toBeUndefined();
+      const error = guarded.report.items.find((i) => i.key === "y")!.error!;
+      expect(error.code).toBe("discount_last_product");
+      expect(error.hint).toMatch(/once with `--force`.*DISC_1 \(disc_1\).*then run it again/i);
+      // The held product no longer blocks the discount that leaves it.
+      expect(guarded.requests.find((r) => r.key === "d1")!).toMatchObject({
+        dependsOn: move.dependsOn!.filter((k) => k !== "y"),
+      });
+    }
+  });
+
+  it("keeps the plain hint when the plan's own update keeps the held product, or names none", () => {
+    const products = [product("prod_a", "a"), product("prod_y", "y")];
+    const update = (body: object): MigrationRequest => ({
+      type: "update_discount",
+      key: "d1",
+      request: { id: "disc_1", updateDiscountRequestEntity: body as never },
+      dependsOn: ["y"],
+    });
+    for (const body of [
+      { appliesToProducts: ["prod_y"], appliesToProductExternalIds: ["a"] },
+      { appliesToProductExternalIds: ["a", "y"] },
+      { appliesToProducts: [] },
+      { name: "D1" },
+    ]) {
+      const guarded = guardPeriodChanges(
+        {
+          requests: [upsert("y"), update(body)],
+          report: report([productItem("y"), discountItem("d1")]),
+        },
+        catalog([discount("disc_1", "d1", ["prod_y"])], products),
+      );
+      const error = guarded.report.items.find((i) => i.key === "y")!.error!;
+      expect(error.hint).not.toContain("--force");
+      expect(guarded.requests.find((r) => r.key === "d1")).toMatchObject({ dependsOn: ["y"] });
+    }
   });
 });
 
