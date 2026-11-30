@@ -294,22 +294,26 @@ Export `subscriptions.cancelScheduledUpdate` in your connected API to give users
 
 ## Custom card composition
 
-The default card is `<Subscription.Item>` rendering its parts. Give the item
-children and it renders those instead, in the same card frame and with the
+The default card is `<Subscription.Item>` rendering its parts. Compose a card
+and it renders the parts you list instead, in the same card frame and with the
 same state: list the parts you want, in your order, and put your own markup
 between them. The root still owns checkout, switching, cancel, units, and
 active state.
 
-These are the default card's parts, in its order. A card composed of exactly
-these renders the same markup as the default card:
+To recompose every card and keep the default section around them (its
+interval selector, the paid plans' grid and the trial plans' grid below it,
+their columns and alignment), give the root an item snippet. These are the
+default card's parts, in its order; a section composed of exactly these renders
+the same markup as the default one:
 
 <Tabs>
   <Tab title="React">
 
 ```tsx title="src/PricingPage.tsx"
-<Subscription.Root plans={plansOf(billingCatalog, ["basic", "premium"])}>
-  <Subscription.Grid>
-    <Subscription.Item planId="basic">
+<Subscription.Root
+  plans={plansOf(billingCatalog, ["basic", "premium"])}
+  renderItem={() => (
+    <>
       <Subscription.ItemHeader>
         <Subscription.ItemTitle />
         <Subscription.ItemBadge />
@@ -323,9 +327,9 @@ these renders the same markup as the default card:
         <Subscription.ItemTrialCaption />
       </Subscription.ItemActions>
       <Subscription.ItemDescription />
-    </Subscription.Item>
-  </Subscription.Grid>
-</Subscription.Root>
+    </>
+  )}
+/>
 ```
 
   </Tab>
@@ -333,28 +337,54 @@ these renders the same markup as the default card:
 
 ```svelte title="src/routes/+page.svelte"
 <Subscription.Root plans={plansOf(billingCatalog, ["basic", "premium"])}>
-  <Subscription.Grid>
-    <Subscription.Item planId="basic">
-      <Subscription.ItemHeader>
-        <Subscription.ItemTitle />
-        <Subscription.ItemBadge />
-      </Subscription.ItemHeader>
-      <Subscription.ItemPrice />
-      <Subscription.ItemPriceCaption />
-      <Subscription.ItemActions>
-        <Subscription.ItemUnitPicker />
-        <Subscription.ItemCTA />
-        <Subscription.ItemCancel />
-        <Subscription.ItemTrialCaption />
-      </Subscription.ItemActions>
-      <Subscription.ItemDescription />
-    </Subscription.Item>
-  </Subscription.Grid>
+  {#snippet item(plan)}
+    <Subscription.ItemHeader>
+      <Subscription.ItemTitle />
+      <Subscription.ItemBadge />
+    </Subscription.ItemHeader>
+    <Subscription.ItemPrice />
+    <Subscription.ItemPriceCaption />
+    <Subscription.ItemActions>
+      <Subscription.ItemUnitPicker />
+      <Subscription.ItemCTA />
+      <Subscription.ItemCancel />
+      <Subscription.ItemTrialCaption />
+    </Subscription.ItemActions>
+    <Subscription.ItemDescription />
+  {/snippet}
 </Subscription.Root>
 ```
 
   </Tab>
 </Tabs>
+
+The snippet receives the plan, so a card can differ by plan, for example by
+`plan.planId` or `plan.category`. In it the unit picker follows the root's
+`showUnitPicker`, as in the default section.
+
+To lay out the section yourself, give the root children instead: `<Subscription.Grid>`
+lays out its items like the default section's paid grid, and
+`<Subscription.Grid trials>` like its trial grid below. Each grid keeps its own
+trial caption row. A `<Subscription.Item>` with children renders the parts you
+list, and shows its unit picker wherever you place one:
+
+```svelte title="Laying out the section yourself"
+<Subscription.Root>
+  <Subscription.Grid>
+    <Subscription.Item planId="basic" />
+    <Subscription.Item planId="premium">
+      <Subscription.ItemTitle />
+      <Subscription.ItemPrice />
+      <Subscription.ItemActions>
+        <Subscription.ItemCTA />
+      </Subscription.ItemActions>
+    </Subscription.Item>
+  </Subscription.Grid>
+  <Subscription.Grid trials>
+    <Subscription.Item planId="trial" />
+  </Subscription.Grid>
+</Subscription.Root>
+```
 
 Each part renders only where the card would show it: the badge on the current,
 scheduled or recommended plan, the price caption under an inherited unit
@@ -403,7 +433,7 @@ resolved badge, split price, call to action and unit and trial rows.
   Wrap each card in a `<Subscription.Item planId="…">`.
 </Warning>
 
-`<Subscription.Grid>` reads the root's `columns` prop, so a composed layout and the default cards resolve their column count the same way.
+`<Subscription.Grid>` reads the root's `columns` prop and, with `"auto"`, narrows and widens with the root's plans as the default section does.
 
 ## Typed bindings
 

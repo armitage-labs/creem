@@ -1,3 +1,4 @@
+import type { PricingSectionLayout } from "../../core/gridColumns.js";
 import type {
   RecurringCycle,
   ScheduledSubscriptionUpdate,
@@ -30,10 +31,13 @@ export type SubscriptionContextValue = {
   getUnits: () => number | undefined;
   getShowUnitPicker: () => boolean;
   /**
-   * True when any visible plan offers a Creem-managed trial, so every card
-   * reserves the caption row under its CTA and the grid rows stay aligned.
+   * True when a visible plan of the same grid (trial plans, or the others)
+   * offers a Creem-managed trial, so the card reserves the caption row under
+   * its CTA and the grid's rows stay aligned.
    */
-  getReserveTrialCaption: () => boolean;
+  getReserveTrialCaption: (plan: UIPlanEntry) => boolean;
+  /** What the default section's `"auto"` columns depend on. */
+  getSectionLayout: () => PricingSectionLayout;
   getIsGroupSubscribed: () => boolean;
   getDisableCheckout: () => boolean;
   getDisableSwitch: () => boolean;

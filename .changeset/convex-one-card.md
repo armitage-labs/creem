@@ -26,12 +26,13 @@ One pricing card, built from its parts. The single-choice layout from 0.7.0 is r
 </Subscription.Item>
 ```
 
-Reorder the parts, leave some out, or put your own markup between them. Every built-in class of the card, its parts, the grid and the selectors sits in the `creem-base:` variant, so your `class`/`className` always wins, and `<Subscription.Root unstyled>` leaves only your classes on all of them.
+Reorder the parts, leave some out, or put your own markup between them. To recompose every card and keep the default section around them (interval selector, paid and trial grids, columns, alignment), give the root an item snippet: `{#snippet item(plan)}` in Svelte, `renderItem={(plan) => …}` in React. A section whose item snippet lists the default parts renders the same markup as the default section. Every built-in class of the card, its parts, the grid and the selectors sits in the `creem-base:` variant, so your `class`/`className` always wins, and `<Subscription.Root unstyled>` leaves only your classes on all of them.
 
 - New parts: `ItemHeader` (title and badge row), `ItemActions` (the column under the price, which keeps the action and trial rows as tall on every card of a grid) and `ItemTrialCaption` ("14 days free", or an empty row while a sibling card offers a trial).
 - Renamed: `Subscription.UnitPicker` is `Subscription.ItemUnitPicker` and `Subscription.Cancel` is `Subscription.ItemCancel`. The old names still work and are deprecated.
 - New types: `SubscriptionItemContextValue` and `PlanCardState`, `PlanCardBadge`, `PlanCardPrice` and `PlanCardAction` from the React and Svelte entry points, and React's `PricingCardProps`. The item context's new `card` field holds the resolved state the parts render, and `runAction` runs the card's call to action, for a part of your own.
-- `PricingCard` takes `children` (its parts) and `unstyled`; `PricingSection` and `NumberInput` take `unstyled`.
+- `PricingCard` takes `children` (its parts) and `unstyled`; `PricingSection` takes `item`/`renderItem` and `unstyled`; `NumberInput` takes `unstyled`.
+- `Subscription.Grid` lays out composed items like the default section: its gap is now the section's (`gap-1`, it was `gap-4`), `"auto"` columns narrow and widen with the root's plans as the section's do, and the new `trials` prop makes it the section's trial-plan grid (one column, below). Each grid keeps its own trial caption row: a trial plan no longer makes every paid card reserve one. With children and `intervalSelector="auto"`, the root keeps the same space under the interval selector as the default section.
 
 **Behaviour changes for composed cards.** The parts now show exactly what the default card shows:
 
@@ -43,3 +44,5 @@ Reorder the parts, leave some out, or put your own markup between them. Every bu
 - `ItemCancel` renders only on the card of the subscribed product, and steps aside while the change-units flow is open.
 - `ItemUnitPicker` renders where the default card shows unit controls. On the subscribed card without unit updates it shows the quantity only with `detailed`.
 - The parts' default look is the card's, instead of the earlier zinc and blue utilities.
+
+**CSS aimed at the card's classes.** The card's built-in classes are now `creem-base:` variants, for example `creem-base:text-foreground-placeholder` where the price's interval had `text-foreground-placeholder`. A stylesheet that selected the old class names no longer matches. Pass your classes to the part instead, where they win over the defaults: the card frame through `Subscription.Item`'s `class`/`className`; the title, badge, unit breakdown, call to action, cancel button, trial caption and description through their part's `class`/`className`; the price's amount, interval and trailing text through `ItemPrice`'s `mainClass`, `suffixClass` and `tailClass` (`mainClassName`, `suffixClassName`, `tailClassName` in React); the unit picker's elements through `ItemUnitPicker`'s `rowClass`, `labelClass`, `actionsClass`, `secondaryClass`, `primaryClass` and `numberInputClass`; the grid through `Subscription.Grid`'s `class`/`className`.

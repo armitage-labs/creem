@@ -7,6 +7,7 @@ import MixedRoots from "./MixedRoots.test.svelte";
 import ProductRootGuard from "./ProductRootGuard.test.svelte";
 import RootWithChild from "./RootWithChild.test.svelte";
 import KnownItems from "./KnownItems.test.svelte";
+import SubscriptionSection from "./SubscriptionSection.test.svelte";
 import { pendingCheckout } from "../../core/pendingCheckout.js";
 import {
   CREEM_CONVEX_CONTEXT_KEY,
@@ -17,6 +18,9 @@ import {
   billingApi,
   billingCatalog,
   billingModel,
+  sectionCatalog,
+  sectionPlans,
+  withoutIds,
 } from "../../core/subscriptionRoot.test.fixtures.js";
 
 // jsdom has no `CSS.escape`, which Ark's radio group uses to find its inputs,
@@ -168,6 +172,66 @@ const dialogOpen = (label: string) =>
   button(label)
     ?.closest('[data-part="content"]')
     ?.getAttribute("data-state") === "open";
+
+describe("a composed default section (Svelte)", () => {
+  const showSection = (
+    mode: "default" | "item" | "grid",
+    showUnitPicker = true,
+  ) => {
+    convex.state.model = billingModel({ subscribed: false });
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(SubscriptionSection, {
+      target,
+      props: {
+        mode,
+        rootProps: {
+          catalog: sectionCatalog,
+          showUnitPicker,
+          ...(mode === "grid" ? {} : { plans: sectionPlans }),
+        },
+      },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+    return target;
+  };
+  const html = (root: Element | null) =>
+    withoutIds(root!.innerHTML.replace(/<!---->/g, ""));
+  const remount = async () => {
+    await unmount(component!);
+    component = undefined;
+    target.remove();
+  };
+
+  it.each([true, false])(
+    "renders the default section's DOM when the item snippet composes the default parts (showUnitPicker: %s)",
+    async (showUnitPicker) => {
+      const fallback = html(showSection("default", showUnitPicker));
+      await remount();
+      expect(html(showSection("item", showUnitPicker))).toBe(fallback);
+      // The enterprise card and the trial plan's own grid below are there.
+      expect(target.textContent).toContain("Contact sales");
+      expect(target.querySelectorAll("section section section")).toHaveLength(
+        4,
+      );
+    },
+  );
+
+  it("lays out a section composed with Subscription.Grid like the default one", async () => {
+    const section = html(
+      showSection("default").querySelector("section > section"),
+    );
+    await remount();
+    expect(html(showSection("grid").querySelector("section"))).toBe(section);
+    // Only the paid grid, where a plan offers a trial, keeps the caption row.
+    const reserved = [...target.querySelectorAll("section section")].map(
+      (card) => card.querySelector('[data-part="trial-caption"]') != null,
+    );
+    expect(reserved).toEqual([true, true, true, false]);
+  });
+});
 
 describe("<Subscription.Root unstyled> (Svelte)", () => {
   it("renders no built-in class in the grid, the selectors or the cards", () => {

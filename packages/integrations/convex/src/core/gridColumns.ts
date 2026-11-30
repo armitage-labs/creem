@@ -1,10 +1,8 @@
+import type { UIPlanEntry } from "./types.js";
+
 /** Preferred pricing column count, as accepted by `<Subscription.Root columns>`. */
 export type PricingColumns = "auto" | 1 | 2 | 3 | 4;
 
-// Breakpoints mirror `PricingSection` so a composed grid and the default cards
-// break to the same number of columns at the same width. They previously
-// diverged (lg vs md), so the same `columns` value produced two different
-// layouts depending on whether the app composed its own grid.
 const COLUMN_CLASSES: Record<Exclude<PricingColumns, "auto">, string> = {
   1: "creem-base:grid-cols-1",
   2: "creem-base:grid-cols-1 sm:creem-base:grid-cols-2",
@@ -12,32 +10,56 @@ const COLUMN_CLASSES: Record<Exclude<PricingColumns, "auto">, string> = {
   4: "creem-base:grid-cols-1 sm:creem-base:grid-cols-2 md:creem-base:grid-cols-3 xl:creem-base:grid-cols-4",
 };
 
-/**
- * Grid classes for `<Subscription.Grid>`.
- *
- * Shares the root's `columns` prop so a composed layout and the default pricing
- * cards resolve their column count the same way.
- *
- * `"auto"` keeps the responsive 1 → 2 → 3 default. It cannot match
- * `PricingSection` exactly, which also narrows to two columns when a unit picker
- * is shown or there are two or fewer plans — a composed grid does not know
- * either. Pass an explicit `columns` when you need the layouts to agree
- * regardless of plan count.
- */
-export const subscriptionGridClasses = (columns: PricingColumns): string =>
-  `creem-base:grid creem-base:gap-4 ${
-    columns === "auto" ? COLUMN_CLASSES[3] : COLUMN_CLASSES[columns]
-  }`;
+/** What the default section's `"auto"` columns depend on. */
+export type PricingSectionLayout = {
+  /** Paid plans (every plan but trial ones) shown in the main grid. */
+  count: number;
+  showUnitPicker: boolean;
+  hasEnterprise: boolean;
+};
 
 /**
- * Grid classes for the default pricing cards.
+ * The default section shows trial plans in their own grid below the others.
+ * Each grid lines up its own cards.
+ */
+export const isTrialPlan = (plan: Pick<UIPlanEntry, "category">): boolean =>
+  plan.category === "trial";
+
+export const pricingSectionLayout = (
+  plans: readonly UIPlanEntry[],
+  showUnitPicker: boolean,
+): PricingSectionLayout => {
+  const primary = plans.filter((plan) => !isTrialPlan(plan));
+  return {
+    count: primary.length,
+    showUnitPicker,
+    hasEnterprise: primary.some((plan) => plan.category === "enterprise"),
+  };
+};
+
+/**
+ * Whether a card keeps an empty trial caption row: some card in its grid (the
+ * trial plans' grid, or the main one) offers a trial.
+ */
+export const reservesTrialCaption = (
+  plans: readonly UIPlanEntry[],
+  plan: Pick<UIPlanEntry, "category">,
+): boolean =>
+  plans.some(
+    (candidate) =>
+      isTrialPlan(candidate) === isTrialPlan(plan) &&
+      (candidate.trialDays ?? 0) > 0,
+  );
+
+/**
+ * Grid classes for the default section's main grid and `<Subscription.Grid>`.
  *
  * `"auto"` narrows to two columns when a unit picker is shown or there are two
  * or fewer plans, and widens to four next to an enterprise plan.
  */
 export const pricingSectionGridClasses = (
   columns: PricingColumns,
-  plans: { count: number; showUnitPicker: boolean; hasEnterprise: boolean },
+  plans: PricingSectionLayout,
 ): string => {
   const resolved: Exclude<PricingColumns, "auto"> =
     columns !== "auto"

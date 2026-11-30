@@ -6,6 +6,10 @@
 
   import PricingSection from "../primitives/PricingSection.svelte";
   import {
+    pricingSectionLayout,
+    reservesTrialCaption,
+  } from "../../core/gridColumns.js";
+  import {
     createBillingGate,
     expectedEntityArg,
   } from "../../core/billingGate.js";
@@ -157,6 +161,11 @@
     labels?: BillingLabelOverrides;
     /** Local locale, labels, or formatter overrides. */
     i18n?: BillingI18n;
+    /**
+     * The parts of each default card (`Subscription.Item*`), given the plan.
+     * The default section keeps its selector, grids and alignment around them.
+     */
+    item?: import("svelte").Snippet<[UIPlanEntry]>;
     /** Optional compound subscription markup. When omitted, default pricing cards render. */
     children?: import("svelte").Snippet;
   }
@@ -189,6 +198,7 @@
     onBeforePlanActivation = undefined,
     labels: labelOverrides = undefined,
     i18n = undefined,
+    item = undefined,
     children,
   }: Props = $props();
 
@@ -332,8 +342,8 @@
     getSubscribedUnits: () => localSubscribedUnits,
     getUnits: () => units,
     getShowUnitPicker: () => showUnitPicker,
-    getReserveTrialCaption: () =>
-      visiblePlans.some((candidate) => (candidate.trialDays ?? 0) > 0),
+    getReserveTrialCaption: (plan) => reservesTrialCaption(visiblePlans, plan),
+    getSectionLayout: () => pricingSectionLayout(visiblePlans, showUnitPicker),
     getIsGroupSubscribed: () => ownsActiveSubscription,
     getDisableCheckout: () => !canCheckout,
     getDisableSwitch: () => !canChange,
@@ -1298,6 +1308,7 @@
         onValueChange={(cycle) => contextValue.setCycle(cycle)}
         {unstyled}
         labels={resolvedI18n.labels}
+        class={unstyled ? "" : "creem-base:mb-6"}
       />
     {/if}
 
@@ -1343,6 +1354,7 @@
         labels={resolvedI18n.labels}
         formatCurrency={resolvedI18n.formatCurrency}
         {unstyled}
+        {item}
       />
     {/if}
 

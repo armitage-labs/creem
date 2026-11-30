@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { IntervalSelector } from "./IntervalSelector.js";
 import { PricingCard } from "./PricingCard.js";
 import type {
@@ -14,8 +14,11 @@ import {
 } from "../../core/i18n.js";
 import type { ConnectedProduct } from "../widgets/types.js";
 import {
+  isTrialPlan,
   pricingSectionGridClasses,
+  pricingSectionLayout,
   pricingSectionTrialGridClasses,
+  reservesTrialCaption,
 } from "../../core/gridColumns.js";
 
 /**
@@ -55,6 +58,7 @@ export const PricingSection = ({
   onCancelSubscription,
   labels = defaultBillingLabels,
   formatCurrency,
+  renderItem,
 }: {
   plans?: UIPlanEntry[];
   activePlanId?: string | null;
@@ -95,15 +99,17 @@ export const PricingSection = ({
   onCancelSubscription?: () => void;
   labels?: BillingLabels;
   formatCurrency?: (input: BillingCurrencyFormatInput) => string;
+  /**
+   * The parts of each card (`Subscription.Item*`), in place of the default
+   * ones. The section keeps its selector, grids and alignment around them.
+   */
+  renderItem?: (plan: UIPlanEntry) => ReactNode;
 }) => {
   const primaryPlans = useMemo(
-    () => plans.filter((plan) => plan.category !== "trial"),
+    () => plans.filter((plan) => !isTrialPlan(plan)),
     [plans],
   );
-  const trialPlans = useMemo(
-    () => plans.filter((plan) => plan.category === "trial"),
-    [plans],
-  );
+  const trialPlans = useMemo(() => plans.filter(isTrialPlan), [plans]);
 
   const availableCycles = useMemo(() => {
     const set = new Set<RecurringCycle>();
@@ -115,26 +121,48 @@ export const PricingSection = ({
     return Array.from(set);
   }, [primaryPlans]);
 
-  const hasEnterprisePlan = primaryPlans.some(
-    (p) => p.category === "enterprise",
-  );
   const effectiveCycle = selectedCycle ?? availableCycles[0];
   const showToggle = showCycleToggle && availableCycles.length > 1;
   const gridClass = unstyled
     ? ""
-    : pricingSectionGridClasses(columns, {
-        count: primaryPlans.length,
-        showUnitPicker,
-        hasEnterprise: hasEnterprisePlan,
-      });
+    : pricingSectionGridClasses(
+        columns,
+        pricingSectionLayout(plans, showUnitPicker),
+      );
 
-  // Only the section knows whether a sibling plan offers a trial, so it decides
-  // whether every card reserves the caption row under its CTA. Each grid is its
-  // own alignment context, so the two grids are measured separately.
-  const reservesTrialCaption = (group: UIPlanEntry[]) =>
-    group.some((candidate) => (candidate.trialDays ?? 0) > 0);
-  const reserveTrialCaption = reservesTrialCaption(primaryPlans);
-  const reserveTrialCaptionForTrials = reservesTrialCaption(trialPlans);
+  // Each grid lines up its own cards, so each measures its own trial row.
+  const card = (plan: UIPlanEntry) => (
+    <PricingCard
+      key={plan.planId}
+      plan={plan}
+      selectedCycle={effectiveCycle}
+      activePlanId={activePlanId}
+      subscriptionProductId={subscriptionProductId}
+      subscriptionStatus={subscriptionStatus}
+      subscriptionTrialEnd={subscriptionTrialEnd}
+      scheduledUpdate={scheduledUpdate}
+      scheduledEffectiveDate={scheduledEffectiveDate}
+      products={products}
+      units={units}
+      showUnitPicker={showUnitPicker}
+      reserveTrialCaption={reservesTrialCaption(plans, plan)}
+      subscribedUnits={subscribedUnits}
+      isGroupSubscribed={isGroupSubscribed}
+      disableCheckout={disableCheckout}
+      disableSwitch={disableSwitch}
+      disableUnits={disableUnits}
+      onCheckout={onCheckout}
+      onSwitchPlan={onSwitchPlan}
+      onUpdateUnits={onUpdateUnits}
+      onContactSales={onContactSales}
+      onCancelSubscription={onCancelSubscription}
+      labels={labels}
+      formatCurrency={formatCurrency}
+      unstyled={unstyled}
+    >
+      {renderItem?.(plan)}
+    </PricingCard>
+  );
 
   return (
     <section className={className}>
@@ -150,71 +178,11 @@ export const PricingSection = ({
         />
       )}
 
-      <div className={gridClass}>
-        {primaryPlans.map((plan) => (
-          <PricingCard
-            key={plan.planId}
-            plan={plan}
-            selectedCycle={effectiveCycle}
-            activePlanId={activePlanId}
-            subscriptionProductId={subscriptionProductId}
-            subscriptionStatus={subscriptionStatus}
-            subscriptionTrialEnd={subscriptionTrialEnd}
-            scheduledUpdate={scheduledUpdate}
-            scheduledEffectiveDate={scheduledEffectiveDate}
-            products={products}
-            units={units}
-            showUnitPicker={showUnitPicker}
-            reserveTrialCaption={reserveTrialCaption}
-            subscribedUnits={subscribedUnits}
-            isGroupSubscribed={isGroupSubscribed}
-            disableCheckout={disableCheckout}
-            disableSwitch={disableSwitch}
-            disableUnits={disableUnits}
-            onCheckout={onCheckout}
-            onSwitchPlan={onSwitchPlan}
-            onUpdateUnits={onUpdateUnits}
-            onContactSales={onContactSales}
-            onCancelSubscription={onCancelSubscription}
-            labels={labels}
-            formatCurrency={formatCurrency}
-            unstyled={unstyled}
-          />
-        ))}
-      </div>
+      <div className={gridClass}>{primaryPlans.map(card)}</div>
 
       {trialPlans.length > 0 && (
         <div className={unstyled ? "" : pricingSectionTrialGridClasses}>
-          {trialPlans.map((plan) => (
-            <PricingCard
-              key={plan.planId}
-              plan={plan}
-              selectedCycle={effectiveCycle}
-              activePlanId={activePlanId}
-              subscriptionProductId={subscriptionProductId}
-              subscriptionStatus={subscriptionStatus}
-              subscriptionTrialEnd={subscriptionTrialEnd}
-              scheduledUpdate={scheduledUpdate}
-              scheduledEffectiveDate={scheduledEffectiveDate}
-              products={products}
-              units={units}
-              showUnitPicker={showUnitPicker}
-              reserveTrialCaption={reserveTrialCaptionForTrials}
-              subscribedUnits={subscribedUnits}
-              isGroupSubscribed={isGroupSubscribed}
-              disableCheckout={disableCheckout}
-              disableSwitch={disableSwitch}
-              disableUnits={disableUnits}
-              onCheckout={onCheckout}
-              onSwitchPlan={onSwitchPlan}
-              onUpdateUnits={onUpdateUnits}
-              onContactSales={onContactSales}
-              onCancelSubscription={onCancelSubscription}
-              labels={labels}
-              formatCurrency={formatCurrency}
-              unstyled={unstyled}
-            />
-          ))}
+          {trialPlans.map(card)}
         </div>
       )}
     </section>

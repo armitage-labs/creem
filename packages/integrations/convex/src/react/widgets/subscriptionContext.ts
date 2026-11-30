@@ -1,3 +1,4 @@
+import type { PricingSectionLayout } from "../../core/gridColumns.js";
 import { createContext } from "react";
 import type { BillingGate } from "../../core/billingGate.js";
 import type {
@@ -42,10 +43,13 @@ export type SubscriptionContextValue = {
   units?: number;
   showUnitPicker: boolean;
   /**
-   * True when any visible plan offers a Creem-managed trial, so every card
-   * reserves the caption row under its CTA and the grid rows stay aligned.
+   * True when a visible plan of the same grid (trial plans, or the others)
+   * offers a Creem-managed trial, so the card reserves the caption row under
+   * its CTA and the grid's rows stay aligned.
    */
-  reserveTrialCaption: boolean;
+  reserveTrialCaption: (plan: UIPlanEntry) => boolean;
+  /** What the default section's `"auto"` columns depend on. */
+  sectionLayout: PricingSectionLayout;
   isGroupSubscribed: boolean;
   disableCheckout: boolean;
   disableSwitch: boolean;

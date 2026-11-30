@@ -6,8 +6,11 @@ import {
 } from "./planCardClasses.js";
 import {
   pricingSectionGridClasses,
+  pricingSectionLayout,
   pricingSectionTrialGridClasses,
+  reservesTrialCaption,
 } from "./gridColumns.js";
+import type { UIPlanEntry } from "./types.js";
 
 const leaves = (value: unknown): string[] =>
   typeof value === "string"
@@ -75,5 +78,25 @@ describe("plan card classes", () => {
     expect(grid(3)).toContain("md:creem-base:grid-cols-3");
     expect(grid(3, true)).not.toContain("md:creem-base:grid-cols-3");
     expect(grid(4, false, true)).toContain("xl:creem-base:grid-cols-4");
+  });
+});
+
+describe("default section layout", () => {
+  const plan = (category: string, trialDays?: number) =>
+    ({ planId: category, category, trialDays }) as UIPlanEntry;
+
+  it("counts the paid grid's plans and finds an enterprise plan there", () => {
+    expect(
+      pricingSectionLayout(
+        [plan("paid"), plan("enterprise"), plan("trial")],
+        true,
+      ),
+    ).toEqual({ count: 2, showUnitPicker: true, hasEnterprise: true });
+  });
+
+  it("reserves the trial caption row per grid", () => {
+    const plans = [plan("paid", 14), plan("paid"), plan("trial")];
+    expect(reservesTrialCaption(plans, plan("paid"))).toBe(true);
+    expect(reservesTrialCaption(plans, plan("trial"))).toBe(false);
   });
 });

@@ -10,6 +10,9 @@ import {
   billingApi,
   billingCatalog,
   billingModel,
+  sectionCatalog,
+  sectionPlans,
+  withoutIds,
 } from "../../core/subscriptionRoot.test.fixtures.js";
 
 // jsdom has no `CSS.escape`, which Ark's radio group uses to find its inputs,
@@ -140,6 +143,88 @@ const dialogOpen = (label: string) =>
   button(label)
     ?.closest('[data-part="content"]')
     ?.getAttribute("data-state") === "open";
+
+describe("a composed default section (React)", () => {
+  // jsdom has no `ResizeObserver`, which the interval selector's indicator uses.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+
+  const defaultParts = (
+    <>
+      <Subscription.ItemHeader>
+        <Subscription.ItemTitle />
+        <Subscription.ItemBadge />
+      </Subscription.ItemHeader>
+      <Subscription.ItemPrice />
+      <Subscription.ItemPriceCaption />
+      <Subscription.ItemActions>
+        <Subscription.ItemUnitPicker />
+        <Subscription.ItemCTA />
+        <Subscription.ItemCancel />
+        <Subscription.ItemTrialCaption />
+      </Subscription.ItemActions>
+      <Subscription.ItemDescription />
+    </>
+  );
+  const html = (element: Element | null) => withoutIds(element!.innerHTML);
+  const section = { catalog: sectionCatalog, plans: sectionPlans };
+
+  it.each([true, false])(
+    "renders the default section's DOM when renderItem composes the default parts (showUnitPicker: %s)",
+    async (showUnitPicker) => {
+      await show(billingModel({ subscribed: false }), {
+        ...section,
+        showUnitPicker,
+      });
+      const fallback = html(container);
+      await act(async () => root.unmount());
+      root = createRoot(container);
+      await show(billingModel({ subscribed: false }), {
+        ...section,
+        showUnitPicker,
+        renderItem: () => defaultParts,
+      });
+      expect(html(container)).toBe(fallback);
+      // The enterprise card and the trial plan's own grid below are there.
+      expect(container.textContent).toContain("Contact sales");
+      expect(
+        container.querySelectorAll("section section section"),
+      ).toHaveLength(4);
+    },
+  );
+
+  it("lays out a section composed with Subscription.Grid like the default one", async () => {
+    await show(billingModel({ subscribed: false }), section);
+    const fallback = html(container.querySelector("section > section"));
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await show(billingModel({ subscribed: false }), {
+      catalog: sectionCatalog,
+      plans: undefined,
+      children: (
+        <>
+          <Subscription.Grid>
+            <Subscription.Item planId="pro" />
+            <Subscription.Item planId="business" />
+            <Subscription.Item planId="enterprise" />
+          </Subscription.Grid>
+          <Subscription.Grid trials>
+            <Subscription.Item planId="trial" />
+          </Subscription.Grid>
+        </>
+      ),
+    });
+    expect(html(container.querySelector("section"))).toBe(fallback);
+    // Only the paid grid, where a plan offers a trial, keeps the caption row.
+    const reserved = [...container.querySelectorAll("section section")].map(
+      (card) => card.querySelector('[data-part="trial-caption"]') != null,
+    );
+    expect(reserved).toEqual([true, true, true, false]);
+  });
+});
 
 describe("<Subscription.Root unstyled> (React)", () => {
   it("renders no built-in class in the grid, the selectors or the cards", async () => {

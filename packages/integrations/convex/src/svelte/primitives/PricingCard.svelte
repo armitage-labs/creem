@@ -44,8 +44,9 @@
     products?: ConnectedProduct[];
     units?: number;
     /**
-     * Show quantity controls on a unit-based plan. A composed card shows them
-     * wherever it places `Subscription.ItemUnitPicker`.
+     * Show quantity controls on a unit-based plan. `Subscription.Item` sets it
+     * for a composed item, which shows them wherever it places
+     * `Subscription.ItemUnitPicker`.
      */
     showUnitPicker?: boolean;
     /**
@@ -113,8 +114,6 @@
     children,
   }: Props = $props();
 
-  // A composed card shows the unit picker wherever it places one.
-  const unitPickerShown = $derived(showUnitPicker || children != null);
   let checkoutUnits = $derived(units ?? 1);
   let editingUnits = $state(false);
   $effect(() => {
@@ -134,7 +133,7 @@
       scheduledUpdate,
       scheduledEffectiveDate,
       products,
-      showUnitPicker: unitPickerShown,
+      showUnitPicker,
       reserveTrialCaption,
       subscribedUnits,
       isGroupSubscribed,
@@ -145,7 +144,7 @@
     }),
   );
   const effectiveUnits = $derived(
-    card.isUnitPlan ? (unitPickerShown ? checkoutUnits : units) : undefined,
+    card.isUnitPlan ? (showUnitPicker ? checkoutUnits : units) : undefined,
   );
 
   const checkout = (productId: string) =>

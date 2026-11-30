@@ -165,3 +165,60 @@ export const billingModel = ({
     : [],
   hasCreemCustomer: true,
 });
+
+/**
+ * A full default section: a paid plan with a Creem trial, a unit-based plan,
+ * an enterprise plan, and a trial-category plan the section shows in its own
+ * grid below the others.
+ */
+export const sectionCatalog = defineBillingCatalog({
+  version: "section",
+  plans: [
+    {
+      planId: "pro",
+      category: "paid",
+      billingType: "recurring",
+      trialDays: 14,
+      recommended: true,
+      creemProductIds: {
+        "every-month": "prod_pro_m",
+        "every-year": "prod_pro_y",
+      },
+    },
+    {
+      planId: "business",
+      category: "paid",
+      billingType: "recurring",
+      pricingModel: "unit",
+      creemProductIds: { "every-month": "prod_business_m" },
+    },
+    {
+      planId: "enterprise",
+      category: "enterprise",
+      billingType: "custom",
+      title: "Enterprise",
+      contactUrl: "https://example.com/sales",
+    },
+    {
+      planId: "trial",
+      category: "trial",
+      billingType: "recurring",
+      creemProductIds: { "every-month": "prod_trial_m" },
+    },
+  ],
+} as const);
+
+export const sectionPlans = ["pro", "business", "enterprise", "trial"];
+
+/**
+ * Markup without what differs between two renders of the same layout: the
+ * generated ids, and whitespace between tags, which a grid or flex box ignores.
+ */
+export const withoutIds = (html: string) =>
+  html
+    .replace(
+      /\s(id|for|name|data-ownedby|aria-labelledby|aria-controls)="[^"]*"/g,
+      "",
+    )
+    .replace(/>\s+</g, "><")
+    .trim();

@@ -21,10 +21,14 @@
     type BillingLabels,
   } from "../../core/i18n.js";
   import type { ConnectedProduct } from "../widgets/types.js";
+  import type { Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import {
+    isTrialPlan,
     pricingSectionGridClasses,
+    pricingSectionLayout,
     pricingSectionTrialGridClasses,
+    reservesTrialCaption,
   } from "../../core/gridColumns.js";
 
   interface Props {
@@ -67,6 +71,11 @@
     onCancelSubscription?: () => void;
     labels?: BillingLabels;
     formatCurrency?: (input: BillingCurrencyFormatInput) => string;
+    /**
+     * The parts of each card (`Subscription.Item*`), in place of the default
+     * ones. The section keeps its selector, grids and alignment around them.
+     */
+    item?: Snippet<[UIPlanEntry]>;
   }
 
   let {
@@ -99,6 +108,7 @@
     onCancelSubscription,
     labels = defaultBillingLabels,
     formatCurrency = undefined,
+    item = undefined,
   }: Props = $props();
 
   const toUniqueCycles = (entries: UIPlanEntry[]) => {
@@ -111,28 +121,15 @@
     return Array.from(set);
   };
 
-  const primaryPlans = $derived(plans.filter((plan) => plan.category !== "trial"));
-  const trialPlans = $derived(plans.filter((plan) => plan.category === "trial"));
+  const primaryPlans = $derived(plans.filter((plan) => !isTrialPlan(plan)));
+  const trialPlans = $derived(plans.filter(isTrialPlan));
   const availableCycles = $derived(toUniqueCycles(primaryPlans));
-  const hasEnterprisePlan = $derived(primaryPlans.some((plan) => plan.category === "enterprise"));
   const effectiveCycle = $derived(selectedCycle ?? availableCycles[0]);
   const showToggle = $derived(showCycleToggle && availableCycles.length > 1);
-  // Only the section knows whether a sibling plan offers a trial, so it decides
-  // whether every card reserves the caption row under its CTA. Each grid is its
-  // own alignment context, so the two grids are measured separately.
-  const reservesTrialCaption = (group: UIPlanEntry[]) =>
-    group.some((candidate) => (candidate.trialDays ?? 0) > 0);
-  const reserveTrialCaption = $derived(reservesTrialCaption(primaryPlans));
-  const reserveTrialCaptionForTrials = $derived(reservesTrialCaption(trialPlans));
-
   const gridClass = $derived(
     unstyled
       ? ""
-      : pricingSectionGridClasses(columns, {
-          count: primaryPlans.length,
-          showUnitPicker,
-          hasEnterprise: hasEnterprisePlan,
-        }),
+      : pricingSectionGridClasses(columns, pricingSectionLayout(plans, showUnitPicker)),
   );
 </script>
 
@@ -149,68 +146,51 @@
       />
   {/if}
 
+  <!-- Each grid lines up its own cards, so each measures its own trial row. -->
+  {#snippet card(plan: UIPlanEntry)}
+    {#snippet parts()}
+      {@render item?.(plan)}
+    {/snippet}
+    <PricingCard
+      {plan}
+      selectedCycle={effectiveCycle}
+      {activePlanId}
+      {subscriptionProductId}
+      {subscriptionStatus}
+      {subscriptionTrialEnd}
+      {scheduledUpdate}
+      {scheduledEffectiveDate}
+      {products}
+      {units}
+      {showUnitPicker}
+      reserveTrialCaption={reservesTrialCaption(plans, plan)}
+      {subscribedUnits}
+      {isGroupSubscribed}
+      {disableCheckout}
+      {disableSwitch}
+      {disableUnits}
+      {onCheckout}
+      {onSwitchPlan}
+      {onUpdateUnits}
+      {onContactSales}
+      {onCancelSubscription}
+      {labels}
+      {formatCurrency}
+      {unstyled}
+      children={item ? parts : undefined}
+    />
+  {/snippet}
+
   <div class={gridClass}>
     {#each primaryPlans as plan (plan.planId)}
-      <PricingCard
-        {plan}
-        selectedCycle={effectiveCycle}
-        {activePlanId}
-        {subscriptionProductId}
-        {subscriptionStatus}
-        {subscriptionTrialEnd}
-        {scheduledUpdate}
-        {scheduledEffectiveDate}
-        {products}
-        {units}
-        {showUnitPicker}
-        {reserveTrialCaption}
-        {subscribedUnits}
-        {isGroupSubscribed}
-        {disableCheckout}
-        {disableSwitch}
-        {disableUnits}
-        {onCheckout}
-        {onSwitchPlan}
-        {onUpdateUnits}
-        {onContactSales}
-        {onCancelSubscription}
-        {labels}
-        {formatCurrency}
-        {unstyled}
-      />
+      {@render card(plan)}
     {/each}
   </div>
 
   {#if trialPlans.length > 0}
     <div class={unstyled ? "" : pricingSectionTrialGridClasses}>
       {#each trialPlans as plan (plan.planId)}
-        <PricingCard
-          {plan}
-          selectedCycle={effectiveCycle}
-          {activePlanId}
-          {subscriptionProductId}
-          {subscriptionStatus}
-          {subscriptionTrialEnd}
-          {scheduledUpdate}
-          {scheduledEffectiveDate}
-          {products}
-          {units}
-          {showUnitPicker}
-          reserveTrialCaption={reserveTrialCaptionForTrials}
-          {subscribedUnits}
-          {isGroupSubscribed}
-          {disableCheckout}
-          {disableSwitch}
-          {disableUnits}
-          {onCheckout}
-          {onSwitchPlan}
-          {onUpdateUnits}
-          {onContactSales}
-          {onCancelSubscription}
-          {labels}
-          {formatCurrency}
-          {unstyled}
-        />
+        {@render card(plan)}
       {/each}
     </div>
   {/if}

@@ -28,8 +28,9 @@ export type PricingCardProps = {
   products?: ConnectedProduct[];
   units?: number;
   /**
-   * Show quantity controls on a unit-based plan. A composed card shows them
-   * wherever it places `Subscription.ItemUnitPicker`.
+   * Show quantity controls on a unit-based plan. `Subscription.Item` sets it
+   * for a composed item, which shows them wherever it places
+   * `Subscription.ItemUnitPicker`.
    */
   showUnitPicker?: boolean;
   /**
@@ -108,8 +109,6 @@ export const PricingCard = ({
   formatCurrency,
   children,
 }: PricingCardProps) => {
-  // A composed card shows the unit picker wherever it places one.
-  const unitPickerShown = showUnitPicker || children != null;
   const [checkoutUnits, setCheckoutUnitCount] = useState(units ?? 1);
   const [editingUnits, setEditingUnits] = useState(false);
   const [prevUnits, setPrevUnits] = useState(units);
@@ -134,7 +133,7 @@ export const PricingCard = ({
     scheduledUpdate,
     scheduledEffectiveDate,
     products,
-    showUnitPicker: unitPickerShown,
+    showUnitPicker,
     reserveTrialCaption,
     subscribedUnits,
     isGroupSubscribed,
@@ -144,7 +143,7 @@ export const PricingCard = ({
     formatCurrency,
   });
   const effectiveUnits = card.isUnitPlan
-    ? unitPickerShown
+    ? showUnitPicker
       ? checkoutUnits
       : units
     : undefined;

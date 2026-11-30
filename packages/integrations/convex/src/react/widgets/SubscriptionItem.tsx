@@ -133,8 +133,9 @@ export const SubscriptionItem = ({
       scheduledEffectiveDate={rootContext.scheduledEffectiveDate}
       products={rootContext.products}
       units={rootContext.units}
-      showUnitPicker={rootContext.showUnitPicker}
-      reserveTrialCaption={rootContext.reserveTrialCaption}
+      // A composed item shows its unit picker wherever it places one.
+      showUnitPicker={rootContext.showUnitPicker || children != null}
+      reserveTrialCaption={rootContext.reserveTrialCaption(plan)}
       subscribedUnits={rootContext.subscribedUnits}
       isGroupSubscribed={rootContext.isGroupSubscribed}
       disableCheckout={rootContext.disableCheckout}

@@ -7,12 +7,17 @@ import {
   useContext,
   type ComponentProps,
   type PropsWithChildren,
+  type ReactNode,
 } from "react";
 import { useQuery, useConvex } from "convex/react";
 import { Dialog } from "@ark-ui/react/dialog";
 import { Portal } from "@ark-ui/react/portal";
 
 import { PricingSection } from "../primitives/PricingSection.js";
+import {
+  pricingSectionLayout,
+  reservesTrialCaption,
+} from "../../core/gridColumns.js";
 import { expectedEntityArg } from "../../core/billingGate.js";
 import {
   useBillingGate,
@@ -131,6 +136,7 @@ const SubscriptionRootContent = ({
   onBeforePlanActivation,
   labels: labelOverrides,
   i18n,
+  renderItem,
   children,
 }: PropsWithChildren<{
   catalog?: PlanCatalog;
@@ -170,6 +176,11 @@ const SubscriptionRootContent = ({
    * interval selectors) with only the classes you pass.
    */
   unstyled?: boolean;
+  /**
+   * The parts of each default card (`Subscription.Item*`), given the plan.
+   * The default section keeps its selector, grids and alignment around them.
+   */
+  renderItem?: (plan: UIPlanEntry) => ReactNode;
   onBeforeCheckout?: (intent: CheckoutIntent) => Promise<boolean> | boolean;
   onBeforePlanChange?: (intent: PlanChangeIntent) => Promise<boolean> | boolean;
   onBeforePlanActivation?: (intent: {
@@ -1340,9 +1351,9 @@ const SubscriptionRootContent = ({
       subscribedUnits: localSubscribedUnits,
       units,
       showUnitPicker,
-      reserveTrialCaption: visiblePlans.some(
-        (candidate) => (candidate.trialDays ?? 0) > 0,
-      ),
+      reserveTrialCaption: (plan: UIPlanEntry) =>
+        reservesTrialCaption(visiblePlans, plan),
+      sectionLayout: pricingSectionLayout(visiblePlans, showUnitPicker),
       isGroupSubscribed: ownsActiveSubscription,
       disableCheckout: !canCheckout,
       disableSwitch: !canChange,
@@ -1499,6 +1510,8 @@ const SubscriptionRootContent = ({
                 onValueChange={handleCycleChange}
                 unstyled={unstyled}
                 labels={resolvedI18n.labels}
+                // The default section's selector keeps this space too.
+                className={unstyled ? "" : "creem-base:mb-6"}
               />
             )}
 
@@ -1552,6 +1565,7 @@ const SubscriptionRootContent = ({
                 labels={resolvedI18n.labels}
                 formatCurrency={resolvedI18n.formatCurrency}
                 unstyled={unstyled}
+                renderItem={renderItem}
               />
             )}
 
