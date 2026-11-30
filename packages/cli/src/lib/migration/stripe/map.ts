@@ -1158,6 +1158,24 @@ export function fromStripe(
     discountItems.push(item);
     stillRedeemable(item);
   }
+  // A coupon's own discount, from a run before the coupon got promotion codes. A deleted
+  // coupon's discount can't be told from the merchant's: coupon ids have no prefix.
+  for (const coupon of objects.coupons) {
+    if (!codesOf.has(coupon.id) || discountItems.some((i) => i.key === coupon.id)) continue;
+    const item = newItem({
+      kind: "discount",
+      key: coupon.id,
+      name: coupon.name ?? coupon.id,
+      source: { type: "coupon", id: coupon.id },
+      action: "skip",
+      reason: issue(
+        "coupon_has_promotion_codes",
+        "The coupon has promotion codes now, and each of them is a discount of its own.",
+      ),
+    });
+    stillRedeemable(item);
+    if (item.creem_id) discountItems.push(item);
+  }
 
   adoption.finish();
   keyMoves.finish();
