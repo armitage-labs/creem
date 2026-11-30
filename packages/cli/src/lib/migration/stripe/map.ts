@@ -907,6 +907,7 @@ export function fromStripe(
 
   // ---- product groups: two or more migrated recurring prices of one Stripe product
   const groupsByKey = byKey<ProductGroupEntity>(creemCatalog.productGroups);
+  const creemById = new Map(creemCatalog.products.map((p) => [p.id, p] as const));
   const keysOf = (productId: string) =>
     productItems
       .filter((i) => i.source.product_id === productId && planned.has(i.key))
@@ -972,14 +973,28 @@ export function fromStripe(
       const id = adoptedId(k);
       return id && stored.has(id) ? { id } : { externalId: k };
     });
-    // A stored member keyed by another price of this product that this run read is one
-    // Stripe no longer groups (archived, skipped, one-time): it leaves. Others are the merchant's.
+    // A stored member made from another price of this product is one Stripe no longer
+    // groups (archived, skipped, one-time): it leaves. It is keyed by a price this run
+    // read, or its metadata names this product (an archived price isn't read without
+    // --include-archived). Others are the merchant's.
     const own = new Set((pricesOf.get(product.id) ?? []).map(priceKey));
+    const memberPrices = new Set(
+      productItems.filter((i) => members.includes(i.key)).map((i) => i.source.id),
+    );
+    const madeHere = (id: string) => {
+      const meta = creemById.get(id)?.metadata;
+      return (
+        meta?.stripe_product_id === product.id &&
+        typeof meta.stripe_price_id === "string" &&
+        !memberPrices.has(meta.stripe_price_id)
+      );
+    };
     const removed: string[] = [];
     for (const p of existing?.products ?? []) {
       if (p.externalId && members.includes(p.externalId)) continue;
       if (list.some((m) => "id" in m && m.id === p.id)) continue;
-      if (p.externalId && own.has(p.externalId)) removed.push(p.externalId);
+      if ((p.externalId && own.has(p.externalId)) || madeHere(p.id))
+        removed.push(p.externalId ?? p.id);
       else list.push({ id: p.id });
     }
     if (removed.length)
@@ -1033,7 +1048,6 @@ export function fromStripe(
 
   // ---- discounts: one per promotion code, or one per coupon without any
   const discountsByKey = byKey<DiscountEntity>(creemCatalog.discounts);
-  const creemById = new Map(creemCatalog.products.map((p) => [p.id, p] as const));
   const keyOfProductId = new Map(
     creemCatalog.products.filter((p) => p.externalId).map((p) => [p.id, p.externalId as string]),
   );
