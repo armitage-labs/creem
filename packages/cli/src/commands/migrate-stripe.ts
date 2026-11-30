@@ -14,7 +14,8 @@ import {
 } from "../lib/migration/stripe/source";
 import type { MigrationSource } from "./migrate";
 
-export const STRIPE_SCOPE = "Billing Meters and products (one per price)";
+export const STRIPE_SCOPE =
+  "Billing Meters, products (one per price), product groups and discounts";
 
 /** `creem migrate stripe`: its flags and how it reads Stripe; the rest is shared. */
 export const stripeSource: MigrationSource = {
@@ -27,7 +28,7 @@ export const stripeSource: MigrationSource = {
     command
       .option(
         "--stripe-key <key>",
-        "Stripe restricted key with read access to Products, Prices and Billing Meters (or STRIPE_API_KEY; stays on this machine)",
+        "Stripe restricted key with read access to Products, Prices, Billing Meters, Coupons and Promotion Codes (or STRIPE_API_KEY; stays on this machine)",
       )
       .option(
         "--include-archived",

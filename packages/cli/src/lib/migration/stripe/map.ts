@@ -1,13 +1,21 @@
 import type Stripe from "stripe";
 import type {
   CreateMeterApiRequestDto,
+  DiscountEntity,
   MeterApiResponseDto,
   ProductEntity,
+  ProductGroupEntity,
 } from "creem/models/components";
-import type { CreateProductRequest, UpdateMeterRequest } from "creem/models/operations";
+import type {
+  CreateDiscountRequest,
+  CreateProductGroupRequest,
+  CreateProductRequest,
+  UpdateDiscountRequest,
+  UpdateMeterRequest,
+} from "creem/models/operations";
 import { billing, trialDays } from "../billing";
 import type { CreemCatalog } from "../catalog";
-import { adoptionMatcher, issue, sameName, type MigrationPlan } from "../plan";
+import { adoptionMatcher, clearsField, issue, sameName, type MigrationPlan } from "../plan";
 import type { MigrationRequest } from "../plan";
 import {
   MIGRATION_REPORT_SCHEMA,
@@ -22,12 +30,20 @@ import type { StripeObjects } from "./source";
 
 type ProductBody = CreateProductRequest["createProductRequestEntity"];
 type MeterUpdate = UpdateMeterRequest["updateMeterApiRequestDto"];
+type GroupBody = CreateProductGroupRequest["createProductGroupRequestEntity"];
+type DiscountBody = CreateDiscountRequest["createDiscountRequestEntity"] &
+  Required<
+    Pick<CreateDiscountRequest["createDiscountRequestEntity"], "name" | "type" | "duration">
+  >;
+type DiscountUpdate = UpdateDiscountRequest["updateDiscountRequestEntity"];
 
 export interface FromStripeOptions {
   /** Answers to adoption proposals by id (`adopt:<key>`): a Creem id, or `new`. */
   adoption?: Record<string, string>;
   /** Write inactive Stripe prices and products as archived Creem products. */
   includeArchived?: boolean;
+  /** Expired promotion codes and coupons are skipped relative to this time (default: now). */
+  now?: Date;
 }
 
 /** What Creem takes as an `external_id`. */
@@ -53,9 +69,9 @@ const NOT_MIGRATED: [string, string, string][] = [
     "Usage already recorded on Stripe meters is not migrated; send new usage events to Creem.",
   ],
   [
-    "coupons",
-    "not_yet_supported",
-    "Coupons and promotion codes are not migrated yet: discounts come with v2 of the Stripe migrator.",
+    "redemptions",
+    "out_of_scope",
+    "Redemption history is not migrated: Creem counts redemptions from zero, so a limit carries over only the redemptions left in Stripe.",
   ],
 ];
 
@@ -74,6 +90,10 @@ function intervalName(price: Stripe.Price): string {
 
 const productIdOf = (price: Stripe.Price) =>
   typeof price.product === "string" ? price.product : price.product.id;
+const couponIdOf = (code: Stripe.PromotionCode) => {
+  const coupon = code.promotion.coupon;
+  return typeof coupon === "string" ? coupon : (coupon?.id ?? "");
+};
 
 /** Why a price is not migrated, before its amount and period are looked at. */
 function unsupported(price: Stripe.Price): MigrationIssue | undefined {
@@ -265,12 +285,227 @@ function productDifferences(p: ProductEntity, body: ProductBody): string[] {
   return list;
 }
 
+const PERIOD_DAYS: Record<string, number> = {
+  "every-day": 1,
+  "every-month": 30,
+  "every-three-months": 90,
+  "every-six-months": 180,
+  "every-year": 365,
+};
+const UNIT_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
+/** How long a billing period is, in days, to order a group's members. */
+const periodDays = (b: ProductBody) =>
+  b.billingPeriod === "custom"
+    ? (UNIT_DAYS[b.recurringInterval ?? ""] ?? 0) * (b.recurringIntervalCount ?? 1)
+    : (PERIOD_DAYS[b.billingPeriod ?? ""] ?? 0);
+
+const DISCOUNT_CODE_MAX = 14;
+const DISCOUNT_NAME_MAX = 40;
+/** Creem's longest repeating discount, which it asks for in place of 100% off forever. */
+const FULL_DISCOUNT_MONTHS = 1200;
+
+/** The products a discount can name: the planned ones by key, and what each Stripe product left out. */
+interface Planned {
+  bodies: Map<string, ProductBody>;
+  keysOf: (productId: string) => string[];
+  /** Keys of a Stripe product's prices that are not migrated; the product id when it wasn't read. */
+  skippedOf: (productId: string) => string[];
+}
+
+/**
+ * The Creem discount for a promotion code, or for a coupon without any, or
+ * `undefined` with the skip reason on the item. Stripe counts redemptions
+ * over the code's life and Creem from zero, so only what is left carries over.
+ */
+function planDiscount(
+  coupon: Stripe.Coupon,
+  code: Stripe.PromotionCode | null,
+  siblings: Stripe.PromotionCode[],
+  planned: Planned,
+  now: Date,
+  item: MigrationItem,
+): DiscountBody | undefined {
+  const skip = (reason: string, message: string) => {
+    item.reason = issue(reason, message);
+    return undefined;
+  };
+  if (!code && !CREEM_KEY.test(coupon.id))
+    return skip(
+      "key_unusable",
+      `The coupon id "${coupon.id}" isn't a valid Creem key (letters, digits, _ - . : and at most 255 characters), and the coupon has no promotion code to key it by. Add a promotion code to it in Stripe, or create the discount in Creem.`,
+    );
+  if (code && !code.active)
+    return skip(
+      "inactive",
+      "The promotion code is inactive in Stripe. A Creem discount can't be inactive, so it isn't written.",
+    );
+  if (!coupon.valid)
+    return skip(
+      "coupon_invalid",
+      "The coupon can no longer be redeemed in Stripe: its redeem-by date passed or its redemptions are used up.",
+    );
+  if (code) {
+    const r = code.restrictions;
+    const restrictions = [
+      r.first_time_transaction ? "first-time customers" : "",
+      r.minimum_amount != null
+        ? `orders of at least ${r.minimum_amount} ${(r.minimum_amount_currency ?? "").toUpperCase()}`
+        : "",
+      code.customer || code.customer_account ? "one customer" : "",
+    ].filter(Boolean);
+    if (restrictions.length)
+      return skip(
+        "restrictions_unsupported",
+        `The promotion code is restricted to ${restrictions.join(" and ")}; Creem discounts have no such restriction, so it isn't migrated rather than migrated looser.`,
+      );
+    if (code.code.length > DISCOUNT_CODE_MAX)
+      return skip(
+        "discount_code_too_long",
+        `Creem codes have at most ${DISCOUNT_CODE_MAX} characters; ${code.code} has ${code.code.length}. Create it in Creem with a shorter code.`,
+      );
+  }
+  const ends = [coupon.redeem_by, code?.expires_at].filter((t): t is number => t != null);
+  const expiry = ends.length ? new Date(Math.min(...ends) * 1000) : undefined;
+  if (expiry && expiry.getTime() <= now.getTime())
+    return skip("discount_expired", `The code expired at ${expiry.toISOString()}.`);
+  const left = (max: number | null, used: number) => (max == null ? undefined : max - used);
+  const codeLeft = code ? left(code.max_redemptions, code.times_redeemed) : undefined;
+  const couponLeft = left(coupon.max_redemptions, coupon.times_redeemed);
+  const limits = [codeLeft, couponLeft].filter((n): n is number => n !== undefined);
+  const maxRedemptions = limits.length ? Math.min(...limits) : undefined;
+  if (maxRedemptions !== undefined && maxRedemptions <= 0)
+    return skip("discount_used_up", "Every redemption the limit allows is used in Stripe.");
+  let value: Pick<DiscountBody, "type" | "percentage" | "amount" | "currency">;
+  if (coupon.percent_off != null) {
+    if (!(coupon.percent_off >= 1 && coupon.percent_off <= 100))
+      return skip(
+        "discount_amount_unsupported",
+        `Creem percentage discounts are 1 to 100%; this one is ${coupon.percent_off}%.`,
+      );
+    value = { type: "percentage", percentage: coupon.percent_off };
+  } else {
+    const currency = (coupon.currency ?? "").toUpperCase();
+    if (currency !== "USD" && currency !== "EUR") {
+      const options = Object.entries(coupon.currency_options ?? {})
+        .filter(([c]) => c === "usd" || c === "eur")
+        .map(([c, o]) => `${c.toUpperCase()} ${o.amount_off}`);
+      return skip(
+        "currency_unsupported",
+        `The coupon is in ${currency}; Creem discounts are in USD or EUR, and the migrator converts no currency.` +
+          (options.length ? ` Its currency options name ${options.join(" and ")}.` : ""),
+      );
+    }
+    value = { type: "fixed", amount: coupon.amount_off ?? 0, currency };
+  }
+  let duration = coupon.duration as DiscountBody["duration"];
+  let months = coupon.duration_in_months ?? undefined;
+  if (
+    !["once", "forever", "repeating"].includes(duration) ||
+    (duration === "repeating" && !(months && months <= FULL_DISCOUNT_MONTHS))
+  )
+    return skip(
+      "duration_unsupported",
+      `Creem discounts last once, forever, or 1 to ${FULL_DISCOUNT_MONTHS} months; this one is ${duration}${months ? ` for ${months} months` : ""}.`,
+    );
+  // Warnings of a discount that is written; a skipped one carries only its reason.
+  const notes: MigrationIssue[] = [];
+  const restricted = coupon.applies_to?.products ?? [];
+  let applies: string[];
+  if (restricted.length) {
+    applies = restricted.flatMap(planned.keysOf);
+    const missing = restricted.flatMap(planned.skippedOf);
+    if (applies.length && missing.length)
+      notes.push(
+        issue(
+          "discount_products_partially_migrated",
+          `The discount applies only to the migrated prices. Not migrated: ${missing.join(", ")}.`,
+        ),
+      );
+  } else {
+    // Every migrated product that sells, so not the archived ones.
+    applies = [...planned.bodies].filter(([, b]) => b.status !== "archived").map(([k]) => k);
+  }
+  if (!applies.length)
+    return skip("no_migrated_products", "None of the products the coupon applies to is migrated.");
+  // Creem converts no amounts, so a fixed discount stays on products in its own currency.
+  if (value.type === "fixed") {
+    const other = applies.filter((k) => planned.bodies.get(k)!.currency !== value.currency);
+    applies = applies.filter((k) => planned.bodies.get(k)!.currency === value.currency);
+    const message = `The discount is in ${value.currency}, and Creem doesn't convert it, so it doesn't apply to the products in another currency: ${other.join(", ")}.`;
+    if (!applies.length) return skip("discount_currency_mismatch", message);
+    if (other.length) notes.push(issue("discount_currency_mismatch", message));
+  }
+  if (!restricted.length)
+    notes.unshift(
+      issue(
+        "discount_applies_to_all",
+        `Stripe applies the coupon to every product; in Creem it applies to the ${applies.length} migrated products it can. Add it to products you create later.`,
+      ),
+    );
+  // Creem refuses 100% off forever and asks for repeating with its maximum instead.
+  if (duration === "forever" && value.percentage === 100) {
+    duration = "repeating";
+    months = FULL_DISCOUNT_MONTHS;
+    notes.push(
+      issue(
+        "discount_forever_repeating",
+        `Creem has no 100% discount forever; it becomes repeating for ${FULL_DISCOUNT_MONTHS} months, as Creem advises.`,
+      ),
+    );
+  }
+  item.warnings.push(...notes);
+  if (
+    code &&
+    couponLeft !== undefined &&
+    maxRedemptions === couponLeft &&
+    siblings.filter((s) => s.active).length > 1
+  )
+    item.warnings.push(
+      issue(
+        "shared_redemption_limit",
+        `The coupon's ${coupon.max_redemptions} redemptions are shared by all its promotion codes; Creem can't share a limit, so each of their discounts gets the ${couponLeft} left, and together they can be redeemed more often.`,
+      ),
+    );
+  let name = coupon.name?.trim() || code?.code || coupon.id;
+  if (name.length > DISCOUNT_NAME_MAX) {
+    name = name.slice(0, DISCOUNT_NAME_MAX).trimEnd();
+    item.warnings.push(
+      issue(
+        "discount_name_truncated",
+        `Creem discount names have at most ${DISCOUNT_NAME_MAX} characters; the name becomes "${name}".`,
+      ),
+    );
+  }
+  if (!code)
+    item.warnings.push(
+      issue(
+        "discount_code_generated",
+        "The coupon has no promotion code, so Creem generates a code; the report of the run names it.",
+      ),
+    );
+  return {
+    externalId: code?.id ?? coupon.id,
+    name,
+    ...(code ? { code: code.code } : {}),
+    ...value,
+    duration,
+    ...(duration === "repeating" ? { durationInMonths: months } : {}),
+    ...(maxRedemptions !== undefined ? { maxRedemptions } : {}),
+    ...(expiry ? { expiryDate: expiry } : {}),
+    appliesToProductExternalIds: [...new Set(applies)].sort(),
+  };
+}
+
 /**
  * Maps a Stripe account's catalog (Billing Meters, and one product per price)
  * onto a Creem store: the requests that make the store match it, and the
  * report of every item. Pure: it reads nothing and writes nothing.
  *
- * `creemCatalog` is the store's existing products and meters. A stored object
+ * Several migrated recurring prices of one Stripe product become a product
+ * group, and coupons become discounts: one per promotion code, or one per
+ * coupon without any.
+ *
+ * `creemCatalog` is the store's existing products, groups, discounts and meters. A stored object
  * with the key gets the keyed upsert, which changes only what differs; an
  * unkeyed look-alike is a proposal, adopted only when `adoption` answers it.
  */
@@ -313,8 +548,14 @@ export function fromStripe(
   const adoptions: MigrationRequest[] = [];
   const meterRequests: MigrationRequest[] = [];
   const productRequests: MigrationRequest[] = [];
+  const groupRequests: MigrationRequest[] = [];
+  const discountRequests: MigrationRequest[] = [];
   const meterItems: MigrationItem[] = [];
   const productItems: MigrationItem[] = [];
+  const groupItems: MigrationItem[] = [];
+  const discountItems: MigrationItem[] = [];
+  /** The body of every product the run writes, by key: what groups and discounts can name. */
+  const planned = new Map<string, ProductBody>();
 
   // ---- meters; a meter's unit label is the unit label of a product priced on it
   const unitLabels = new Map<string, string>();
@@ -508,6 +749,7 @@ export function fromStripe(
         issue("creem_product_archived", "The Creem product is archived; it stays archived."),
       );
     item.status = "pending";
+    planned.set(key, body);
     if (!existing) {
       item.action = "create";
       productRequests.push({
@@ -585,9 +827,267 @@ export function fromStripe(
     collides(item, price);
   }
 
+  // ---- product groups: two or more migrated recurring prices of one Stripe product
+  const groupsByKey = byKey<ProductGroupEntity>(creemCatalog.productGroups);
+  const keysOf = (productId: string) =>
+    productItems
+      .filter((i) => i.source.product_id === productId && planned.has(i.key))
+      .map((i) => i.key);
+  for (const product of objects.products) {
+    const members = keysOf(product.id)
+      .map((key) => [key, planned.get(key)!] as const)
+      .filter(([, b]) => b.billingType === "recurring" && b.status !== "archived")
+      .sort(
+        ([ka, a], [kb, b]) =>
+          periodDays(a) - periodDays(b) || a.price! - b.price! || (ka < kb ? -1 : 1),
+      )
+      .map(([key]) => key);
+    if (members.length < 2) continue;
+    const key = product.id;
+    const item = newItem({
+      kind: "product_group",
+      key,
+      name: product.name,
+      source: { type: "product", id: key },
+      action: "skip",
+      members,
+    });
+    groupItems.push(item);
+    const found = adoption.match(
+      "product_group",
+      key,
+      groupsByKey,
+      creemCatalog.productGroups,
+      creemCatalog.productGroups.filter((g) => sameName(g.name, product.name)),
+      (g) => [
+        ...(g.products.length !== members.length
+          ? [`${g.products.length} products${stripe(members.length)}`]
+          : []),
+        ...(g.upgradesEnabled ? [] : ["upgrades off"]),
+      ],
+      item,
+    );
+    if (found.rejected || found.pending) {
+      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
+      item.reason = found.rejected ?? adoption.unconfirmed("product_group", key, found.pending!);
+      continue;
+    }
+    const existing = found.existing;
+    item.status = "pending";
+    item.action = existing ? "update" : "create";
+    item.creem_id = existing?.id ?? null;
+    // `products` is the complete ordered list. A member this run adopts that is
+    // already in the group is named by its id, so it stays whether its adoption
+    // works or not; the merchant's other members stay after the migrated ones.
+    const stored = new Set(existing?.products.map((p) => p.id));
+    const adoptedId = (k: string) => productItems.find((i) => i.key === k)?.adopted_from;
+    const list: GroupBody["products"] = members.map((k) => {
+      const id = adoptedId(k);
+      return id && stored.has(id) ? { id } : { externalId: k };
+    });
+    for (const p of existing?.products ?? [])
+      if (
+        !(p.externalId && members.includes(p.externalId)) &&
+        !list.some((m) => "id" in m && m.id === p.id)
+      )
+        list.push({ id: p.id });
+    const body = { externalId: key, name: product.name, upgradesEnabled: true, products: list };
+    groupRequests.push(
+      item.adopted_from
+        ? {
+            type: "adopt_product_group",
+            key,
+            request: { id: existing!.id, updateProductGroupRequestEntity: body },
+          }
+        : { type: "upsert_product_group", key, request: { createProductGroupRequestEntity: body } },
+    );
+  }
+  // Keyed Creem groups that Stripe no longer groups stay as they are.
+  for (const g of creemCatalog.productGroups) {
+    const key = g.externalId ?? "";
+    if (!key.startsWith("prod_") || groupItems.some((i) => i.key === key)) continue;
+    groupItems.push(
+      newItem({
+        kind: "product_group",
+        key,
+        name: g.name,
+        source: { type: "product", id: key },
+        action: "skip",
+        creem_id: g.id,
+        reason: productsById.has(key)
+          ? issue(
+              "group_not_needed",
+              "The Stripe product has fewer than two migrated recurring prices.",
+            )
+          : issue(
+              "product_not_found",
+              `Stripe returned no ${options.includeArchived ? "" : "active "}product ${key}.`,
+            ),
+        warnings: [
+          issue(
+            "orphaned",
+            `Creem product group ${g.id} has this key and stays as it is. Delete it in Creem if its products shouldn't be grouped.`,
+          ),
+        ],
+      }),
+    );
+  }
+
+  // ---- discounts: one per promotion code, or one per coupon without any
+  const discountsByKey = byKey<DiscountEntity>(creemCatalog.discounts);
+  const keyOfProductId = new Map(
+    creemCatalog.products.filter((p) => p.externalId).map((p) => [p.id, p.externalId as string]),
+  );
+  const plannedProducts: Planned = {
+    bodies: planned,
+    keysOf,
+    skippedOf: (productId) =>
+      productsById.has(productId)
+        ? productItems
+            .filter((i) => i.source.product_id === productId && !planned.has(i.key))
+            .map((i) => i.key)
+        : [productId],
+  };
+  const codesOf = new Map<string, Stripe.PromotionCode[]>();
+  for (const code of objects.promotionCodes)
+    codesOf.set(couponIdOf(code), [...(codesOf.get(couponIdOf(code)) ?? []), code]);
+  const now = options.now ?? new Date();
+  for (const coupon of objects.coupons) {
+    const codes = codesOf.get(coupon.id) ?? [];
+    for (const code of codes.length ? codes : [null]) {
+      const key = code?.id ?? coupon.id;
+      const item = newItem({
+        kind: "discount",
+        key,
+        name: code?.code ?? coupon.name ?? coupon.id,
+        source: code
+          ? { type: "promotion_code", id: code.id, coupon_id: coupon.id }
+          : { type: "coupon", id: coupon.id },
+        action: "skip",
+      });
+      discountItems.push(item);
+      item.creem_id = discountsByKey.get(key)?.id ?? null;
+      const body = planDiscount(coupon, code, codes, plannedProducts, now, item);
+      if (!body) continue;
+      const found = adoption.match(
+        "discount",
+        key,
+        discountsByKey,
+        creemCatalog.discounts,
+        code
+          ? creemCatalog.discounts.filter((d) => d.code.toUpperCase() === code.code.toUpperCase())
+          : [],
+        (d) =>
+          [
+            d.name !== body.name ? `name "${d.name}"${stripe(`"${body.name}"`)}` : "",
+            d.type !== body.type ? `type ${d.type}${stripe(body.type)}` : "",
+            d.duration !== body.duration ? `duration ${d.duration}${stripe(body.duration)}` : "",
+          ].filter(Boolean),
+        item,
+      );
+      if (found.rejected || found.pending) {
+        item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
+        item.reason = found.rejected ?? adoption.unconfirmed("discount", key, found.pending!);
+        continue;
+      }
+      const existing = found.existing;
+      item.status = "pending";
+      // A code another key holds is sent as it is: Creem's check answers `discount_code_taken`.
+      if (!existing) {
+        item.action = "create";
+        discountRequests.push({
+          type: "upsert_discount",
+          key,
+          request: { createDiscountRequestEntity: body },
+        });
+        continue;
+      }
+      item.action = "update";
+      item.creem_id = existing.id;
+      if (!code)
+        item.warnings = item.warnings.map((w) =>
+          w.code === "discount_code_generated"
+            ? issue(w.code, `The coupon has no promotion code; Creem's code is ${existing.code}.`)
+            : w,
+        );
+      // Products are only added: the stored ones stay, the migrated ones it lacks are named by key.
+      const storedIds = existing.appliesToProducts ?? [];
+      const storedKeys = new Set(storedIds.map((id) => keyOfProductId.get(id)));
+      const missing = body.appliesToProductExternalIds!.filter((k) => !storedKeys.has(k));
+      const { externalId: _key, appliesToProductExternalIds: _keys, ...fields } = body;
+      const update: DiscountUpdate = { ...fields };
+      if (missing.length) {
+        update.appliesToProducts = storedIds;
+        update.appliesToProductExternalIds = missing;
+      }
+      // Clearing a limit or an expiry takes `null`, which only a PATCH by id sends.
+      if (existing.maxRedemptions != null && body.maxRedemptions === undefined)
+        update.maxRedemptions = null;
+      if (existing.expiryDate && !body.expiryDate) update.expiryDate = null;
+      discountRequests.push(
+        item.adopted_from || clearsField(update)
+          ? {
+              type: item.adopted_from ? "adopt_discount" : "update_discount",
+              key,
+              request: {
+                id: existing.id,
+                updateDiscountRequestEntity: {
+                  ...(item.adopted_from ? { externalId: key } : {}),
+                  ...update,
+                },
+              },
+            }
+          : {
+              type: "upsert_discount",
+              key,
+              request: {
+                createDiscountRequestEntity: { ...(update as DiscountBody), externalId: key },
+              },
+            },
+      );
+    }
+  }
+  // Promotion codes of a coupon Stripe didn't return.
+  const couponIds = new Set(objects.coupons.map((c) => c.id));
+  for (const code of objects.promotionCodes)
+    if (!couponIds.has(couponIdOf(code)))
+      discountItems.push(
+        newItem({
+          kind: "discount",
+          key: code.id,
+          name: code.code,
+          source: { type: "promotion_code", id: code.id, coupon_id: couponIdOf(code) },
+          action: "skip",
+          reason: issue("coupon_not_found", `Stripe returned no coupon ${couponIdOf(code)}.`),
+        }),
+      );
+  // Keyed Creem discounts whose promotion code is gone still redeem.
+  for (const d of creemCatalog.discounts) {
+    const key = d.externalId ?? "";
+    if (!key.startsWith("promo_") || d.status !== "active") continue;
+    if (discountItems.some((i) => i.key === key)) continue;
+    discountItems.push(
+      newItem({
+        kind: "discount",
+        key,
+        name: d.code,
+        source: { type: "promotion_code", id: key },
+        action: "skip",
+        creem_id: d.id,
+        reason: issue("promotion_code_not_found", `Stripe has no promotion code ${key}.`),
+        warnings: [
+          issue(
+            "orphaned",
+            `Creem discount ${d.id} has this key and stays active, so buyers can still redeem it. Expire or delete it in Creem if they shouldn't.`,
+          ),
+        ],
+      }),
+    );
+  }
+
   adoption.finish();
   keyMoves.finish();
-  const items = [...meterItems, ...productItems];
+  const items = [...meterItems, ...productItems, ...groupItems, ...discountItems];
   const notMigrated: MigrationReport["not_migrated"] = NOT_MIGRATED.map(
     ([kind, code, message]) => ({ kind, reason: issue(code, message) }),
   );
@@ -625,7 +1125,13 @@ export function fromStripe(
     fetch_failures: [],
   };
   return {
-    requests: [...adoptions, ...meterRequests, ...productRequests],
+    requests: [
+      ...adoptions,
+      ...meterRequests,
+      ...productRequests,
+      ...groupRequests,
+      ...discountRequests,
+    ],
     report,
     answerErrors: [...adoption.answerErrors, ...keyMoves.answerErrors],
     productGroupOf: Object.fromEntries(

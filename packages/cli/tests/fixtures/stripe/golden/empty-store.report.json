@@ -9,12 +9,12 @@
   },
   "mode": "plan",
   "summary": {
-    "create": 8,
+    "create": 15,
     "update": 0,
     "unchanged": 0,
-    "skip": 9,
+    "skip": 12,
     "failed": 0,
-    "warnings": 3
+    "warnings": 12
   },
   "items": [
     {
@@ -361,6 +361,237 @@
         "product_id": "prod_VhnOKj9aLGf4sU"
       },
       "action": "skip"
+    },
+    {
+      "status": "pending",
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": null,
+      "warnings": [],
+      "error": null,
+      "kind": "product_group",
+      "key": "prod_VhnO5VaRUVrKSX",
+      "name": "eng2012-Pro",
+      "source": {
+        "type": "product",
+        "id": "prod_VhnO5VaRUVrKSX"
+      },
+      "action": "create",
+      "members": [
+        "price_1UgNnQAXmbOrRaLZslqJaG2t",
+        "eng2012_pro_yearly"
+      ]
+    },
+    {
+      "status": null,
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": {
+        "code": "currency_unsupported",
+        "message": "The coupon is in GBP; Creem discounts are in USD or EUR, and the migrator converts no currency."
+      },
+      "warnings": [],
+      "error": null,
+      "kind": "discount",
+      "key": "9x9vxm01",
+      "name": "eng2404 GBP five",
+      "source": {
+        "type": "coupon",
+        "id": "9x9vxm01"
+      },
+      "action": "skip"
+    },
+    {
+      "status": null,
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": {
+        "code": "restrictions_unsupported",
+        "message": "The promotion code is restricted to first-time customers; Creem discounts have no such restriction, so it isn't migrated rather than migrated looser."
+      },
+      "warnings": [],
+      "error": null,
+      "kind": "discount",
+      "key": "promo_1UhRRoAXmbOrRaLZBqeHsB9z",
+      "name": "ENG2404FIRST",
+      "source": {
+        "type": "promotion_code",
+        "id": "promo_1UhRRoAXmbOrRaLZBqeHsB9z",
+        "coupon_id": "LOMWiU1L"
+      },
+      "action": "skip"
+    },
+    {
+      "status": null,
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": {
+        "code": "inactive",
+        "message": "The promotion code is inactive in Stripe. A Creem discount can't be inactive, so it isn't written."
+      },
+      "warnings": [],
+      "error": null,
+      "kind": "discount",
+      "key": "promo_1UhRRnAXmbOrRaLZoPTrMuQ2",
+      "name": "ENG2404OLD",
+      "source": {
+        "type": "promotion_code",
+        "id": "promo_1UhRRnAXmbOrRaLZoPTrMuQ2",
+        "coupon_id": "xzpO0pPG"
+      },
+      "action": "skip"
+    },
+    {
+      "status": "pending",
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": null,
+      "warnings": [
+        {
+          "code": "discount_products_partially_migrated",
+          "message": "The discount applies only to the migrated prices. Not migrated: price_1UgNnSAXmbOrRaLZKBuCuSFA."
+        },
+        {
+          "code": "shared_redemption_limit",
+          "message": "The coupon's 50 redemptions are shared by all its promotion codes; Creem can't share a limit, so each of their discounts gets the 50 left, and together they can be redeemed more often."
+        }
+      ],
+      "error": null,
+      "kind": "discount",
+      "key": "promo_1UhRRnAXmbOrRaLZxKfATda3",
+      "name": "ENG2404SHARE",
+      "source": {
+        "type": "promotion_code",
+        "id": "promo_1UhRRnAXmbOrRaLZxKfATda3",
+        "coupon_id": "xzpO0pPG"
+      },
+      "action": "create"
+    },
+    {
+      "status": "pending",
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": null,
+      "warnings": [
+        {
+          "code": "discount_products_partially_migrated",
+          "message": "The discount applies only to the migrated prices. Not migrated: price_1UgNnSAXmbOrRaLZKBuCuSFA."
+        }
+      ],
+      "error": null,
+      "kind": "discount",
+      "key": "promo_1UhRRnAXmbOrRaLZwdbBeHBZ",
+      "name": "ENG2404USAGE",
+      "source": {
+        "type": "promotion_code",
+        "id": "promo_1UhRRnAXmbOrRaLZwdbBeHBZ",
+        "coupon_id": "xzpO0pPG"
+      },
+      "action": "create"
+    },
+    {
+      "status": "pending",
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": null,
+      "warnings": [
+        {
+          "code": "discount_code_generated",
+          "message": "The coupon has no promotion code, so Creem generates a code; the report of the run names it."
+        }
+      ],
+      "error": null,
+      "kind": "discount",
+      "key": "gtAf0b50",
+      "name": "eng2012 Pro only",
+      "source": {
+        "type": "coupon",
+        "id": "gtAf0b50"
+      },
+      "action": "create"
+    },
+    {
+      "status": "pending",
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": null,
+      "warnings": [
+        {
+          "code": "discount_applies_to_all",
+          "message": "Stripe applies the coupon to every product; in Creem it applies to the 4 migrated products it can. Add it to products you create later."
+        },
+        {
+          "code": "discount_currency_mismatch",
+          "message": "The discount is in USD, and Creem doesn't convert it, so it doesn't apply to the products in another currency: price_1UgNnVAXmbOrRaLZxUHj4TlZ, price_1UgNnVAXmbOrRaLZMZgnPmhd."
+        },
+        {
+          "code": "discount_code_generated",
+          "message": "The coupon has no promotion code, so Creem generates a code; the report of the run names it."
+        }
+      ],
+      "error": null,
+      "kind": "discount",
+      "key": "UQrBZTdz",
+      "name": "eng2012 Five off",
+      "source": {
+        "type": "coupon",
+        "id": "UQrBZTdz"
+      },
+      "action": "create"
+    },
+    {
+      "status": "pending",
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": null,
+      "warnings": [
+        {
+          "code": "discount_applies_to_all",
+          "message": "Stripe applies the coupon to every product; in Creem it applies to the 6 migrated products it can. Add it to products you create later."
+        }
+      ],
+      "error": null,
+      "kind": "discount",
+      "key": "promo_1UgNnYAXmbOrRaLZfiGMo5kj",
+      "name": "ENG2012FRIENDS",
+      "source": {
+        "type": "promotion_code",
+        "id": "promo_1UgNnYAXmbOrRaLZfiGMo5kj",
+        "coupon_id": "nuTIfEb5"
+      },
+      "action": "create"
+    },
+    {
+      "status": "pending",
+      "creem_id": null,
+      "adopted_from": null,
+      "changes": [],
+      "reason": null,
+      "warnings": [
+        {
+          "code": "discount_applies_to_all",
+          "message": "Stripe applies the coupon to every product; in Creem it applies to the 6 migrated products it can. Add it to products you create later."
+        }
+      ],
+      "error": null,
+      "kind": "discount",
+      "key": "promo_1UgNnXAXmbOrRaLZSYA9GNL1",
+      "name": "ENG2012LAUNCH",
+      "source": {
+        "type": "promotion_code",
+        "id": "promo_1UgNnXAXmbOrRaLZSYA9GNL1",
+        "coupon_id": "nuTIfEb5"
+      },
+      "action": "create"
     }
   ],
   "proposals": [],
@@ -387,10 +618,10 @@
       }
     },
     {
-      "kind": "coupons",
+      "kind": "redemptions",
       "reason": {
-        "code": "not_yet_supported",
-        "message": "Coupons and promotion codes are not migrated yet: discounts come with v2 of the Stripe migrator."
+        "code": "out_of_scope",
+        "message": "Redemption history is not migrated: Creem counts redemptions from zero, so a limit carries over only the redemptions left in Stripe."
       }
     },
     {

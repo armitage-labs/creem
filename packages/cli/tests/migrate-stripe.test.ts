@@ -274,6 +274,8 @@ describe("Stripe source", () => {
         "/v1/products",
         "/v1/prices",
         "/v1/billing/meters",
+        "/v1/coupons",
+        "/v1/promotion_codes",
         "/v1/webhook_endpoints",
       ]),
     );
@@ -397,7 +399,7 @@ const productBody = (p: MigrationPlan, key: string) => {
 
 describe("fromStripe against an empty Creem store", () => {
   it("matches the golden requests and report", async () => {
-    const p = await plan();
+    const p = await plan(emptyCatalog, { now: NOW });
     await expect(JSON.stringify(p.requests, null, 2) + "\n").toMatchFileSnapshot(
       join(GOLDEN, "empty-store.requests.json"),
     );
@@ -429,7 +431,7 @@ describe("fromStripe against an empty Creem store", () => {
     for (const o of [...objects.products, ...objects.prices, ...objects.meters])
       expect(sources.has(o.id), o.id).toBe(true);
     expect(p.report.not_migrated.map((n) => n.kind)).toEqual(
-      expect.arrayContaining(["customers", "subscriptions", "coupons", "webhooks"]),
+      expect.arrayContaining(["customers", "subscriptions", "redemptions", "webhooks"]),
     );
   });
 
@@ -646,16 +648,17 @@ describe("fromStripe against an empty Creem store", () => {
     expect(gbp.reason?.message).toContain("EUR 1700");
   });
 
-  it("lists webhook endpoints once as not catalog data, and coupons once for v2", async () => {
+  it("lists webhook endpoints once as not catalog data, and redemption history once", async () => {
     const p = await plan();
     expect(p.report.not_migrated).toContainEqual({
       kind: "webhooks",
       reason: { code: "not_catalog", message: expect.stringContaining("webhook") },
     });
     expect(p.report.not_migrated).toContainEqual({
-      kind: "coupons",
-      reason: { code: "not_yet_supported", message: expect.stringContaining("v2") },
+      kind: "redemptions",
+      reason: { code: "out_of_scope", message: expect.stringContaining("Redemption history") },
     });
+    expect(p.report.not_migrated.map((n) => n.kind)).not.toContain("coupons");
     expect(p.report.source).toEqual({
       provider: "stripe",
       store_id: ACCOUNT_ID,
@@ -1019,13 +1022,15 @@ describe("the writer with a Stripe plan", () => {
   it("aborts when a dry run comes back without write_result.dry_run, and writes nothing more", async () => {
     const creem = fakeCreem();
     const checked = await checkMigration(creem.client, await plan());
+    // The check dry-runs each group and discount write.
+    const checks = creem.dryRuns().length;
     creem.ignoreDryRun = true;
     const run = executeMigration(creem.client, checked, { files: {}, delayMs: 0 });
     await expect(run).rejects.toBeInstanceOf(DryRunIgnoredError);
     const error = await run.catch((e) => e);
     // The ignored dry run wrote the first meter; nothing after it was sent.
     expect(creem.writes()).toEqual([]);
-    expect(creem.dryRuns()).toHaveLength(1);
+    expect(creem.dryRuns()).toHaveLength(checks + 1);
     expect(error.report.items.filter((i: MigrationItem) => i.status === "failed")).toHaveLength(1);
   });
 
@@ -1056,6 +1061,9 @@ describe("creem migrate stripe", () => {
       docs?: ReturnType<typeof stripeDocs>;
     } = {},
   ) {
+    // The fixtures' promotion codes expire in 2027.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
     const stripe = stripeFetch(options.docs);
     vi.stubGlobal("fetch", stripe.fetcher);
     const creem = fakeCreem(options.state);
@@ -1063,7 +1071,10 @@ describe("creem migrate stripe", () => {
     const h = harness(creem.client, { isTTY: options.isTTY ?? false, confirm });
     return { stripe, creem, h, confirm };
   }
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
 
   it("fails before any prompt or fetch without --yes or a key outside a terminal", async () => {
     vi.stubEnv("STRIPE_API_KEY", "");
@@ -1082,7 +1093,8 @@ describe("creem migrate stripe", () => {
     const report = JSON.parse(r.stdout);
     assertReportSchema(report);
     expect(report).toMatchObject({ mode: "plan", source: { provider: "stripe" } });
-    expect(report.summary).toMatchObject({ create: 8, skip: 9, failed: 0 });
+    // 2 meters, 6 products, 1 product group, 6 discounts.
+    expect(report.summary).toMatchObject({ create: 15, skip: 12, failed: 0 });
     expect(creem.validations()).toHaveLength(1);
     expect(creem.writes()).toEqual([]);
   });
@@ -1095,14 +1107,14 @@ describe("creem migrate stripe", () => {
     expect(stripe.requests[0].authorization).toBe(`Bearer ${STRIPE_KEY}`);
   });
 
-  it("--yes checks with validate, then writes meters and products, each after its dry run; a second run writes nothing", async () => {
+  it("--yes checks with validate, then writes meters, products, the group and discounts, each after its dry run; a second run writes nothing", async () => {
     const { creem, h } = setup();
     const first = await h.run(["--json", ...base, "--yes"]);
     expect(first.code, first.stderr).toBe(0);
     const report = JSON.parse(first.stdout);
     assertReportSchema(report);
     expect(report.mode).toBe("run");
-    expect(report.summary).toMatchObject({ create: 8, failed: 0 });
+    expect(report.summary).toMatchObject({ create: 15, failed: 0 });
     const firstWrite = creem.calls.findIndex(
       (c) => c.method !== "GET" && !c.dryRun && c.path !== "/v1/catalog/validate",
     );
@@ -1113,6 +1125,8 @@ describe("creem migrate stripe", () => {
       "/v1/meters",
       "/v1/meters",
       ...Array(6).fill("/v1/products"),
+      "/v1/product-groups",
+      ...Array(6).fill("/v1/discounts"),
     ]);
     for (const write of creem.writes()) {
       const index = creem.calls.indexOf(write);
@@ -1129,7 +1143,7 @@ describe("creem migrate stripe", () => {
     const second = await h.run(["--json", ...base, "--yes"]);
     expect(second.code, second.stderr).toBe(0);
     const again = JSON.parse(second.stdout);
-    expect(again.summary).toMatchObject({ create: 0, update: 0, unchanged: 8 });
+    expect(again.summary).toMatchObject({ create: 0, update: 0, unchanged: 15 });
     expect(creem.writes()).toHaveLength(writes);
   });
 
@@ -1446,7 +1460,11 @@ describe("creem migrate stripe", () => {
 
   it("is listed in creem migrate --help, and says customers are not migrated", async () => {
     const { h } = setup();
-    expect((await h.run(["migrate", "--help"])).stdout).toContain("creem migrate stripe");
+    const help = (await h.run(["migrate", "--help"])).stdout;
+    expect(help).toContain("creem migrate stripe");
+    expect(help).toMatch(/Migrate .*product groups and discounts from Stripe/);
+    const own = (await h.run(["migrate", "stripe", "--help"])).stdout;
+    expect(own).toMatch(/Billing\s+Meters,\s+Coupons\s+and\s+Promotion\s+Codes/);
     const r = await h.run([...base, "--dry-run"]);
     expect(r.stdout).toMatch(/customers.*not migrated/i);
   });
@@ -1498,8 +1516,8 @@ const discountJson = (id: string, fields: Json = {}) => ({
   ...fields,
 });
 /** The migrated products of the fixtures, by currency. */
-const USD_KEYS = [ID.priceProMonthly, "eng2012_pro_yearly", ID.priceUsageBase];
-const EUR_KEYS = [ID.priceSeats, ID.priceEbook, ID.priceWeekly];
+const USD_KEYS = [ID.priceProMonthly, "eng2012_pro_yearly", ID.priceUsageBase, ID.priceDonation];
+const EUR_KEYS = [ID.priceEbook, ID.priceWeekly];
 
 describe("Stripe source v2: coupons and promotion codes", () => {
   it("reads coupons with applies_to, and every promotion code, active or not", async () => {
@@ -1754,6 +1772,11 @@ describe("fromStripe v2: discounts", () => {
       (w) => w.code === "discount_currency_mismatch",
     );
     for (const key of EUR_KEYS) expect(warning?.message).toContain(key);
+    expect(
+      item(p, ID.couponFiveOff, "discount").warnings.find(
+        (w) => w.code === "discount_applies_to_all",
+      )?.message,
+    ).toContain(`the ${USD_KEYS.length} migrated products`);
   });
 
   it("maps applies_to to the keys of the product's migrated prices, warns about a skipped price, and takes the earlier expiry and the lower limit", async () => {

@@ -232,6 +232,8 @@ const actionOf = (result: string): MigrationAction => ACTIONS[result] ?? "update
 
 interface WriteAnswer {
   id: string;
+  /** A discount's code: the one Creem generated when the request named none. */
+  code?: string;
   writeResult: {
     result: string;
     dryRun: boolean;
@@ -258,6 +260,8 @@ async function send(
       return client.products.create({ ...request.request, dryRun });
     case "upsert_product_group":
       return client.productGroups.create({ ...request.request, dryRun });
+    case "adopt_product_group":
+      return client.productGroups.update({ ...request.request, dryRun });
     case "adopt_discount":
     case "update_discount":
       return client.discounts.update({ ...request.request, dryRun });
@@ -306,7 +310,7 @@ function itemFinder(report: MigrationReport) {
         ? "file"
         : request.type.endsWith("_meter")
           ? "meter"
-          : request.type === "upsert_product_group"
+          : request.type.endsWith("_product_group")
             ? "product_group"
             : request.type.endsWith("discount")
               ? "discount"
@@ -351,6 +355,14 @@ type ProductWrite = Exclude<ValidatedRequest, MeterWrite>;
 
 const isMeterWrite = (request: ValidatedRequest): request is MeterWrite =>
   request.type === "upsert_meter" || request.type === "adopt_meter";
+
+/** The body of a product group write. */
+const groupBodyOf = (
+  request: Extract<MigrationRequest, { type: "upsert_product_group" | "adopt_product_group" }>,
+) =>
+  request.type === "upsert_product_group"
+    ? request.request.createProductGroupRequestEntity
+    : request.request.updateProductGroupRequestEntity;
 
 /** The body of a product write. */
 const productBodyOf = (request: ProductWrite) =>
@@ -690,7 +702,8 @@ export async function checkMigration(
       original.type !== "adopt_discount" &&
       original.type !== "update_discount" &&
       original.type !== "upsert_discount" &&
-      original.type !== "upsert_product_group"
+      original.type !== "upsert_product_group" &&
+      original.type !== "adopt_product_group"
     )
       continue;
     const request = structuredClone(original);
@@ -700,8 +713,8 @@ export async function checkMigration(
     // product exists, whatever its dry run answers now: it is kept (`partial`).
     // Read from the full request, not the preview, which may leave keys out.
     const named =
-      request.type === "upsert_product_group"
-        ? (request.request.createProductGroupRequestEntity.products ?? []).flatMap((p) =>
+      request.type === "upsert_product_group" || request.type === "adopt_product_group"
+        ? (groupBodyOf(request).products ?? []).flatMap((p) =>
             "externalId" in p ? [p.externalId] : [],
           )
         : ((request.type === "upsert_discount"
@@ -709,7 +722,7 @@ export async function checkMigration(
             : request.request.updateDiscountRequestEntity
           ).appliesToProductExternalIds ?? []);
     let partial = named.some((key) => created.has(key));
-    if (request.type !== "upsert_product_group") {
+    if (request.type !== "upsert_product_group" && request.type !== "adopt_product_group") {
       const body =
         request.type === "upsert_discount"
           ? request.request.createDiscountRequestEntity
@@ -952,8 +965,9 @@ export async function executeMigration(
           if (!resolveFiles(body, item)) continue;
           break;
         }
-        case "upsert_product_group": {
-          const body = request.request.createProductGroupRequestEntity;
+        case "upsert_product_group":
+        case "adopt_product_group": {
+          const body = groupBodyOf(request);
           // A member by id is the merchant's own, kept as it is. Each product is
           // named once (the API refuses a repeat), whether by id or by key.
           const seen = new Set<string>();
@@ -1058,9 +1072,20 @@ export async function executeMigration(
           if (!item.adopted_from) item.action = actionOf(answer.writeResult.result);
           break;
         case "upsert_product_group":
+          item.creem_id = answer.id;
+          if (!item.adopted_from) item.action = actionOf(answer.writeResult.result);
+          break;
         case "upsert_discount":
           item.creem_id = answer.id;
           if (!item.adopted_from) item.action = actionOf(answer.writeResult.result);
+          // The plan could only say Creem generates one; the report names it.
+          if (!request.request.createDiscountRequestEntity.code && answer.code) {
+            const generated = {
+              code: "discount_code_generated",
+              message: `Creem generated the code ${answer.code}.`,
+            };
+            item.warnings = [...item.warnings.filter((w) => w.code !== generated.code), generated];
+          }
           break;
       }
     } catch (error) {
@@ -1087,7 +1112,11 @@ export async function executeMigration(
         throw error;
       }
       fail(item, migrationError(error, secrets, about(item)));
-      if (request.type === "adopt_product" || request.type === "adopt_discount")
+      if (
+        request.type === "adopt_product" ||
+        request.type === "adopt_product_group" ||
+        request.type === "adopt_discount"
+      )
         item.error!.message = `Adopting ${request.request.id} failed: ${item.error!.message}`;
     }
     await pause();

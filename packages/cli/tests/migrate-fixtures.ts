@@ -571,7 +571,8 @@ function writeDiscount(
   if (!existing) {
     const missing = ["name", "type", "duration"].filter((field) => b[field] === undefined);
     if (missing.length) throw apiError(400, "validation_error", `${missing.join(", ")} required`);
-    const code = String(b.code ?? "");
+    // Like the API: a discount without a code gets a generated one.
+    const code = String(b.code ?? `GEN${context.nextId("code").replace(/\D/g, "")}`);
     if (live.some((d) => d.code.toUpperCase() === code.toUpperCase()))
       throw apiError(
         b.external_id ? 409 : 400,
@@ -584,7 +585,7 @@ function writeDiscount(
       object: "discount",
       status: "active",
       name: b.name,
-      code: b.code,
+      code,
       type: b.type,
       ...(b.type === "fixed"
         ? { amount: b.amount, currency: b.currency }

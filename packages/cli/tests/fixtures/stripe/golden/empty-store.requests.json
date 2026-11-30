@@ -151,5 +151,146 @@
         }
       }
     }
+  },
+  {
+    "type": "upsert_product_group",
+    "key": "prod_VhnO5VaRUVrKSX",
+    "request": {
+      "createProductGroupRequestEntity": {
+        "externalId": "prod_VhnO5VaRUVrKSX",
+        "name": "eng2012-Pro",
+        "upgradesEnabled": true,
+        "products": [
+          {
+            "externalId": "price_1UgNnQAXmbOrRaLZslqJaG2t"
+          },
+          {
+            "externalId": "eng2012_pro_yearly"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "promo_1UhRRnAXmbOrRaLZxKfATda3",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "promo_1UhRRnAXmbOrRaLZxKfATda3",
+        "name": "eng2404 Usage 15%",
+        "code": "ENG2404SHARE",
+        "type": "percentage",
+        "percentage": 15,
+        "duration": "repeating",
+        "durationInMonths": 6,
+        "maxRedemptions": 50,
+        "expiryDate": "2027-12-31T00:00:00.000Z",
+        "appliesToProductExternalIds": [
+          "price_1UgNnSAXmbOrRaLZjN74EJWB"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "promo_1UhRRnAXmbOrRaLZwdbBeHBZ",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "promo_1UhRRnAXmbOrRaLZwdbBeHBZ",
+        "name": "eng2404 Usage 15%",
+        "code": "ENG2404USAGE",
+        "type": "percentage",
+        "percentage": 15,
+        "duration": "repeating",
+        "durationInMonths": 6,
+        "maxRedemptions": 10,
+        "expiryDate": "2027-06-30T00:00:00.000Z",
+        "appliesToProductExternalIds": [
+          "price_1UgNnSAXmbOrRaLZjN74EJWB"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "gtAf0b50",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "gtAf0b50",
+        "name": "eng2012 Pro only",
+        "type": "percentage",
+        "percentage": 10,
+        "duration": "forever",
+        "appliesToProductExternalIds": [
+          "eng2012_pro_yearly",
+          "price_1UgNnQAXmbOrRaLZslqJaG2t"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "UQrBZTdz",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "UQrBZTdz",
+        "name": "eng2012 Five off",
+        "type": "fixed",
+        "amount": 500,
+        "currency": "USD",
+        "duration": "repeating",
+        "durationInMonths": 3,
+        "appliesToProductExternalIds": [
+          "eng2012_pro_yearly",
+          "price_1UgNnQAXmbOrRaLZslqJaG2t",
+          "price_1UgNnSAXmbOrRaLZjN74EJWB",
+          "price_1UgNnUAXmbOrRaLZG1WZRuET"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "promo_1UgNnYAXmbOrRaLZfiGMo5kj",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "promo_1UgNnYAXmbOrRaLZfiGMo5kj",
+        "name": "eng2012 Launch 20%",
+        "code": "ENG2012FRIENDS",
+        "type": "percentage",
+        "percentage": 20,
+        "duration": "once",
+        "appliesToProductExternalIds": [
+          "eng2012_pro_yearly",
+          "price_1UgNnQAXmbOrRaLZslqJaG2t",
+          "price_1UgNnSAXmbOrRaLZjN74EJWB",
+          "price_1UgNnUAXmbOrRaLZG1WZRuET",
+          "price_1UgNnVAXmbOrRaLZMZgnPmhd",
+          "price_1UgNnVAXmbOrRaLZxUHj4TlZ"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "promo_1UgNnXAXmbOrRaLZSYA9GNL1",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "promo_1UgNnXAXmbOrRaLZSYA9GNL1",
+        "name": "eng2012 Launch 20%",
+        "code": "ENG2012LAUNCH",
+        "type": "percentage",
+        "percentage": 20,
+        "duration": "once",
+        "appliesToProductExternalIds": [
+          "eng2012_pro_yearly",
+          "price_1UgNnQAXmbOrRaLZslqJaG2t",
+          "price_1UgNnSAXmbOrRaLZjN74EJWB",
+          "price_1UgNnUAXmbOrRaLZG1WZRuET",
+          "price_1UgNnVAXmbOrRaLZMZgnPmhd",
+          "price_1UgNnVAXmbOrRaLZxUHj4TlZ"
+        ]
+      }
+    }
   }
 ]
