@@ -13,7 +13,15 @@ import type {
 } from "creem/models/operations";
 import { billing, FULL_DISCOUNT_CYCLES, trialDays } from "../billing";
 import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
-import { narrowedWarning, repeatingCycles, storedProductsKept, type Repeating } from "../repeating";
+import {
+  changesTerms,
+  countKept,
+  narrowedWarning,
+  repeatingCycles,
+  storedCount,
+  storedProductsKept,
+  type Repeating,
+} from "../repeating";
 import type { CreemCatalog } from "../catalog";
 import {
   UPLOAD_PREFIX,
@@ -1064,7 +1072,9 @@ export function fromPolar(
   };
   /** Products whose period isn't in Creem yet: created, or changed, in this run. */
   const created = new Set(productItems.filter((i) => i.action === "create").map((i) => i.key));
-  const unsettled = (keys: string[]) => keys.filter((k) => created.has(k) || periodChanges.has(k));
+  // A new one-time product never sets the count: without it the discount fits the rest.
+  const unsettled = (keys: string[]) =>
+    keys.filter((k) => (created.has(k) && periodOf(k) !== 0) || periodChanges.has(k));
   /** Removal-only updates, sent before any product write. */
   const removals: MigrationRequest[] = [];
   /** The key of each stored product: its own, or the one an adoption in this run gives it. */
@@ -1090,7 +1100,8 @@ export function fromPolar(
     item.creem_id = discountsByKey.get(discount.id)?.id ?? null;
     const mapped = planDiscount(discount, options.now ?? new Date(), keysOf, periodOf, item);
     if (!mapped) continue;
-    const { body, narrowed, repeating } = mapped;
+    const { body } = mapped;
+    let { narrowed, repeating } = mapped;
     const found = adoption.match(
       "discount",
       discount.id,
@@ -1133,6 +1144,27 @@ export function fromPolar(
       });
       continue;
     }
+    const redeemed = (existing.redeemCount ?? 0) > 0;
+    const storedCycles = existing.durationInMonths;
+    if (
+      redeemed &&
+      repeating &&
+      storedCycles != null &&
+      storedCycles !== body.durationInMonths &&
+      !changesTerms(existing, { ...body, durationInMonths: storedCycles })
+    ) {
+      const applies = [...(body.appliesToProductExternalIds ?? []), ...narrowed];
+      const fit = storedCount(repeating, applies, storedCycles, periodOf);
+      if (fit) {
+        item.warnings = item.warnings.filter((w) => w.code !== "discount_products_narrowed");
+        item.warnings.push(countKept(existing.id, storedCycles, body.durationInMonths!));
+        if (fit.dropped.length) item.warnings.push(narrowedWarning("Polar", fit));
+        body.durationInMonths = storedCycles;
+        body.appliesToProductExternalIds = fit.keep;
+        narrowed = new Set(fit.dropped.map((d) => d.key));
+        repeating = fit;
+      }
+    }
     // The stored products stay, except the migrated ones the cycle count leaves out.
     // The migrated ones it lacks are added by key.
     const stored = existing.appliesToProducts ?? [];
@@ -1167,7 +1199,8 @@ export function fromPolar(
     // first too (`guardPeriodChanges`, below); naming the set here puts back
     // the ones the new count fits.
     const detached = stored.filter((id) => !kept.includes(id));
-    if (detached.length && kept.length)
+    // Not before an update Creem refuses: the products would leave for nothing.
+    if (detached.length && kept.length && !(redeemed && changesTerms(existing, body)))
       removals.push({
         type: "detach_discount_products",
         key: discount.id,

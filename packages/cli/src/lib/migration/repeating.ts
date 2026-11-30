@@ -1,4 +1,4 @@
-import type { ProductEntity } from "creem/models/components";
+import type { DiscountEntity, ProductEntity } from "creem/models/components";
 import { issue } from "./plan";
 import type { MigrationIssue } from "./report";
 
@@ -63,6 +63,46 @@ export function repeatingCycles(
     .map((key) => ({ key, why: cycleReason(months, periodOf(key)) }));
   return { months, cycles: best?.[0], keep: applies.filter((k) => kept.has(k)), dropped };
 }
+
+/**
+ * A redeemed discount keeps its count in Creem (`discount_redeemed`), so a
+ * planned count that differs gives way to the stored one, on the products it
+ * fits: those whose cycles are that count, and the one-time ones. `undefined`
+ * when no recurring product fits it: the update then fails as before.
+ */
+export function storedCount(
+  { months }: Repeating,
+  applies: string[],
+  cycles: number,
+  periodOf: (key: string) => number | undefined,
+): (Repeating & { keep: string[] }) | undefined {
+  const fits = (k: string) => {
+    const period = periodOf(k);
+    return period === 0 || (!!period && cyclesOf(months, period) === cycles);
+  };
+  if (!applies.some((k) => periodOf(k) && fits(k))) return undefined;
+  const dropped = applies.filter((k) => !fits(k));
+  return {
+    months,
+    cycles,
+    keep: applies.filter(fits),
+    dropped: dropped.map((key) => ({ key, why: cycleReason(months, periodOf(key)) })),
+  };
+}
+
+type Terms = "type" | "percentage" | "amount" | "currency" | "duration" | "durationInMonths";
+/** Whether `body` changes what a redeemed discount keeps: amount, type, currency and duration. */
+export const changesTerms = (d: DiscountEntity, body: Partial<Pick<DiscountEntity, Terms>>) =>
+  (["type", "percentage", "amount", "currency", "duration", "durationInMonths"] as const).some(
+    (k) => body[k] !== undefined && body[k] !== d[k],
+  );
+
+/** The `discount_count_kept` warning. */
+export const countKept = (id: string, stored: number, planned: number) =>
+  issue(
+    "discount_count_kept",
+    `Creem discount ${id} has been redeemed, so its ${plural(stored, "billing cycle")} can't change to ${plural(planned, "billing cycle")} (\`discount_redeemed\`): it keeps them, on the products they fit. For the new count, create a new discount code in Creem.`,
+  );
 
 const PERIOD_MONTHS: Record<string, number> = {
   "every-month": 1,
