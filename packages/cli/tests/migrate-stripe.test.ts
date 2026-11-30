@@ -1795,7 +1795,11 @@ describe("fromStripe v2: discounts", () => {
       appliesToProductExternalIds: [ID.priceUsageBase],
     });
     const usage = item(p, ID.promoUsage, "discount");
-    expect(usage.warnings.map((w) => w.code)).toEqual(["discount_products_partially_migrated"]);
+    // And `shared_redemption_limit`: ENG2404SHARE has the coupon's 50 too.
+    expect(usage.warnings.map((w) => w.code)).toEqual([
+      "discount_products_partially_migrated",
+      "shared_redemption_limit",
+    ]);
     expect(usage.warnings[0].message).toContain(ID.priceUsageMetered);
   });
 

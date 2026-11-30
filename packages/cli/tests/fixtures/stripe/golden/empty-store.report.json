@@ -14,7 +14,7 @@
     "unchanged": 0,
     "skip": 12,
     "failed": 0,
-    "warnings": 13
+    "warnings": 14
   },
   "items": [
     {
@@ -458,7 +458,7 @@
         },
         {
           "code": "shared_redemption_limit",
-          "message": "The coupon's 50 redemptions are shared by all its promotion codes; Creem can't share a limit, so each of their discounts gets the 50 left, and together they can be redeemed more often."
+          "message": "The coupon's 50 redemptions (50 left) are shared by its promotion codes; Creem can't share a limit, so each of their discounts has its own, and together they can be redeemed 60 times."
         }
       ],
       "error": null,
@@ -482,6 +482,10 @@
         {
           "code": "discount_products_partially_migrated",
           "message": "The discount applies only to the migrated prices. Not migrated: price_1UgNnSAXmbOrRaLZKBuCuSFA."
+        },
+        {
+          "code": "shared_redemption_limit",
+          "message": "The coupon's 50 redemptions (50 left) are shared by its promotion codes; Creem can't share a limit, so each of their discounts has its own, and together they can be redeemed 60 times."
         }
       ],
       "error": null,

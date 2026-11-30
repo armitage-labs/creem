@@ -367,7 +367,6 @@ interface Planned {
 function planDiscount(
   coupon: Stripe.Coupon,
   code: Stripe.PromotionCode | null,
-  siblings: Stripe.PromotionCode[],
   planned: Planned,
   now: Date,
   item: MigrationItem,
@@ -519,18 +518,6 @@ function planDiscount(
     );
   }
   item.warnings.push(...notes);
-  if (
-    code &&
-    couponLeft !== undefined &&
-    maxRedemptions === couponLeft &&
-    siblings.filter((s) => s.active).length > 1
-  )
-    item.warnings.push(
-      issue(
-        "shared_redemption_limit",
-        `The coupon's ${coupon.max_redemptions} redemptions are shared by all its promotion codes; Creem can't share a limit, so each of their discounts gets the ${couponLeft} left, and together they can be redeemed more often.`,
-      ),
-    );
   let name = coupon.name?.trim() || code?.code || coupon.id;
   if (name.length > DISCOUNT_NAME_MAX) {
     name = name.slice(0, DISCOUNT_NAME_MAX).trimEnd();
@@ -1031,6 +1018,8 @@ export function fromStripe(
   };
   for (const coupon of objects.coupons) {
     const codes = codesOf.get(coupon.id) ?? [];
+    /** The discounts the coupon's limit is shared by, with the limit each gets. */
+    const sharing: [MigrationItem, number][] = [];
     for (const code of codes.length ? codes : [null]) {
       const key = code?.id ?? coupon.id;
       const item = newItem({
@@ -1044,11 +1033,12 @@ export function fromStripe(
       });
       discountItems.push(item);
       item.creem_id = discountsByKey.get(key)?.id ?? null;
-      const body = planDiscount(coupon, code, codes, plannedProducts, now, item);
+      const body = planDiscount(coupon, code, plannedProducts, now, item);
       if (!body) {
         stillRedeemable(item);
         continue;
       }
+      sharing.push([item, body.maxRedemptions ?? Infinity]);
       const found = adoption.match(
         "discount",
         key,
@@ -1147,6 +1137,18 @@ export function fromStripe(
             },
       );
     }
+    // Creem can't share a limit: each code gets its own, and together they may exceed it.
+    const couponLeft =
+      coupon.max_redemptions == null ? Infinity : coupon.max_redemptions - coupon.times_redeemed;
+    const total = sharing.reduce((sum, [, limit]) => sum + limit, 0);
+    if (total > couponLeft)
+      for (const [item] of sharing)
+        item.warnings.push(
+          issue(
+            "shared_redemption_limit",
+            `The coupon's ${coupon.max_redemptions} redemptions (${couponLeft} left) are shared by its promotion codes; Creem can't share a limit, so each of their discounts has its own, and together they can be redeemed ${Number.isFinite(total) ? `${total} times` : "without limit"}.`,
+          ),
+        );
   }
   // Promotion codes of a coupon Stripe didn't return.
   const couponIds = new Set(objects.coupons.map((c) => c.id));
