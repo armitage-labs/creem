@@ -16,9 +16,15 @@ export const SubscriptionItemHeader = ({
   className?: string;
   children?: ReactNode;
 }) => {
-  const { unstyled } = useSubscriptionItem();
+  const { unstyled, classes } = useSubscriptionItem();
   return (
-    <div className={partClass(unstyled, planCardClasses.header, className)}>
+    <div
+      className={partClass(
+        unstyled,
+        planCardClasses.header,
+        className ?? classes.header,
+      )}
+    >
       {children}
     </div>
   );
@@ -30,9 +36,15 @@ export const SubscriptionItemTitle = ({
 }: {
   className?: string;
 }) => {
-  const { plan, unstyled } = useSubscriptionItem();
+  const { plan, unstyled, classes } = useSubscriptionItem();
   return (
-    <h3 className={partClass(unstyled, planCardClasses.title, className)}>
+    <h3
+      className={partClass(
+        unstyled,
+        planCardClasses.title,
+        className ?? classes.title,
+      )}
+    >
       {plan.title ?? plan.planId}
     </h3>
   );
@@ -54,7 +66,7 @@ export const SubscriptionItemBadge = ({
   className?: string;
   children?: ReactNode;
 }) => {
-  const { card, unstyled } = useSubscriptionItem();
+  const { card, unstyled, classes } = useSubscriptionItem();
   const text = label ?? card.badge?.label ?? null;
   if (children == null && text == null) return null;
   return (
@@ -64,7 +76,7 @@ export const SubscriptionItemBadge = ({
         card.badge?.tone === "faded"
           ? planCardClasses.badge.faded
           : planCardClasses.badge.filled,
-        className,
+        className ?? classes.badge,
       )}
     >
       {children ?? text}
@@ -91,16 +103,22 @@ export const SubscriptionItemPrice = ({
   /** Class of the text after the interval. */
   tailClassName?: string;
 }) => {
-  const { card, unstyled } = useSubscriptionItem();
+  const { card, unstyled, classes } = useSubscriptionItem();
   const price = card.price;
   if (!price) return null;
   return (
-    <div className={partClass(unstyled, planCardClasses.price, className)}>
+    <div
+      className={partClass(
+        unstyled,
+        planCardClasses.price,
+        className ?? classes.price?.root,
+      )}
+    >
       <span
         className={partClass(
           unstyled,
           planCardClasses.priceMain,
-          mainClassName,
+          mainClassName ?? classes.price?.main,
         )}
       >
         {price.main}
@@ -110,7 +128,7 @@ export const SubscriptionItemPrice = ({
           className={partClass(
             unstyled,
             planCardClasses.priceSuffix,
-            suffixClassName,
+            suffixClassName ?? classes.price?.suffix,
           )}
         >
           {price.suffix}
@@ -121,7 +139,7 @@ export const SubscriptionItemPrice = ({
           className={partClass(
             unstyled,
             planCardClasses.priceTail,
-            tailClassName,
+            tailClassName ?? classes.price?.tail,
           )}
         >
           {price.tail}
@@ -140,10 +158,16 @@ export const SubscriptionItemPriceCaption = ({
 }: {
   className?: string;
 }) => {
-  const { card, unstyled } = useSubscriptionItem();
+  const { card, unstyled, classes } = useSubscriptionItem();
   if (!card.priceCaption) return null;
   return (
-    <p className={partClass(unstyled, planCardClasses.priceCaption, className)}>
+    <p
+      className={partClass(
+        unstyled,
+        planCardClasses.priceCaption,
+        className ?? classes.priceCaption,
+      )}
+    >
       {card.priceCaption}
     </p>
   );
@@ -161,9 +185,15 @@ export const SubscriptionItemActions = ({
   className?: string;
   children?: ReactNode;
 }) => {
-  const { card, unstyled } = useSubscriptionItem();
+  const { card, unstyled, classes } = useSubscriptionItem();
   return (
-    <div className={partClass(unstyled, planCardActionsClass(card), className)}>
+    <div
+      className={partClass(
+        unstyled,
+        planCardActionsClass(card),
+        className ?? classes.actions,
+      )}
+    >
       {children}
     </div>
   );
@@ -191,7 +221,7 @@ export const SubscriptionItemCTA = ({
   const [pending, setPending] = useState(false);
   const action = ctx.card.action;
   const classFor = (defaults: string) =>
-    partClass(ctx.unstyled, defaults, className);
+    partClass(ctx.unstyled, defaults, className ?? ctx.classes.cta);
   // Disabled while in flight, so a second press never opens a second checkout.
   const run = () => {
     const runAction = ctx.runAction;
@@ -285,13 +315,17 @@ export const SubscriptionCancel = ({
   /** Cancel button label override. */
   label?: string;
 }) => {
-  const { onCancelSubscription, editingUnits, unstyled, labels } =
+  const { onCancelSubscription, editingUnits, unstyled, labels, classes } =
     useSubscriptionItem();
   if (!onCancelSubscription || editingUnits) return null;
   return (
     <button
       type="button"
-      className={partClass(unstyled, planCardClasses.cancel, className)}
+      className={partClass(
+        unstyled,
+        planCardClasses.cancel,
+        className ?? classes.cancel,
+      )}
       onClick={onCancelSubscription}
     >
       {label ?? labels.subscription.cancelSubscription}
@@ -314,7 +348,7 @@ export const SubscriptionUnitPicker = ({
   actionsClassName,
   secondaryClassName,
   primaryClassName,
-  numberInputClassName = "",
+  numberInputClassName,
   label,
   changeLabel,
   updateLabel,
@@ -342,11 +376,15 @@ export const SubscriptionUnitPicker = ({
   const ctx = useSubscriptionItem();
   const [draftUnits, setDraftUnits] = useState(1);
   const classes = planCardClasses.unitPicker;
+  const rootClasses = ctx.classes.unitPicker;
   const cls = (defaults: string, own: string | undefined) =>
     partClass(ctx.unstyled, defaults, own);
-  const outerClassName = cls(classes.root, className ?? classProp);
-  const rowClass = cls(classes.row, rowClassName);
-  const labelClass = cls(classes.label, labelClassName);
+  const outerClassName = cls(
+    classes.root,
+    className ?? classProp ?? rootClasses?.root,
+  );
+  const rowClass = cls(classes.row, rowClassName ?? rootClasses?.row);
+  const labelClass = cls(classes.label, labelClassName ?? rootClasses?.label);
   const resolvedLabel = label ?? ctx.labels.subscription.units;
   const currentUnits = ctx.subscribedUnits ?? ctx.checkoutUnits;
 
@@ -365,7 +403,7 @@ export const SubscriptionUnitPicker = ({
         compact
         disabled={ctx.disableUnits}
         unstyled={ctx.unstyled}
-        className={numberInputClassName}
+        className={numberInputClassName ?? rootClasses?.numberInput}
         decreaseLabel={ctx.labels.accessibility.decreaseValue}
         increaseLabel={ctx.labels.accessibility.increaseValue}
         onValueChange={onChange}
@@ -392,7 +430,10 @@ export const SubscriptionUnitPicker = ({
         {detailed && quantityRow}
         <button
           type="button"
-          className={cls(classes.secondary, secondaryClassName)}
+          className={cls(
+            classes.secondary,
+            secondaryClassName ?? rootClasses?.secondary,
+          )}
           disabled={ctx.disableUnits}
           onClick={() => {
             setDraftUnits(currentUnits);
@@ -411,17 +452,28 @@ export const SubscriptionUnitPicker = ({
       {stepper(draftUnits, (next) => {
         if (next > 0) setDraftUnits(next);
       })}
-      <div className={cls(classes.actions, actionsClassName)}>
+      <div
+        className={cls(
+          classes.actions,
+          actionsClassName ?? rootClasses?.actions,
+        )}
+      >
         <button
           type="button"
-          className={cls(classes.secondary, secondaryClassName)}
+          className={cls(
+            classes.secondary,
+            secondaryClassName ?? rootClasses?.secondary,
+          )}
           onClick={() => ctx.setEditingUnits(false)}
         >
           {cancelLabel ?? ctx.labels.common.cancel}
         </button>
         <button
           type="button"
-          className={cls(classes.primary, primaryClassName)}
+          className={cls(
+            classes.primary,
+            primaryClassName ?? rootClasses?.primary,
+          )}
           disabled={ctx.disableUnits || !unitsChanged}
           onClick={() => void ctx.onUpdateUnits?.(draftUnits)}
         >
@@ -442,11 +494,11 @@ export const SubscriptionItemTrialCaption = ({
 }: {
   className?: string;
 }) => {
-  const { card, unstyled } = useSubscriptionItem();
+  const { card, unstyled, classes } = useSubscriptionItem();
   const resolvedClassName = partClass(
     unstyled,
     planCardClasses.trialCaption,
-    className,
+    className ?? classes.trialCaption,
   );
   // `data-part` lets `ItemActions` reserve this row only where it is placed.
   if (card.trialCaption) {
@@ -475,12 +527,16 @@ export const SubscriptionItemDescription = ({
 }: {
   className?: string;
 }) => {
-  const { plan, unstyled } = useSubscriptionItem();
+  const { plan, unstyled, classes } = useSubscriptionItem();
   const html = renderMarkdown(plan.description);
   if (!html) return null;
   return (
     <div
-      className={partClass(unstyled, planCardClasses.description, className)}
+      className={partClass(
+        unstyled,
+        planCardClasses.description,
+        className ?? classes.description,
+      )}
       // Merchant-authored Markdown from Creem, sanitized by renderMarkdown.
       dangerouslySetInnerHTML={{ __html: html }}
     />

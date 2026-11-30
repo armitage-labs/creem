@@ -42,13 +42,13 @@
   }
 
   let {
-    class: className = "",
-    rowClass: rowClassName = "",
-    labelClass: labelClassName = "",
-    actionsClass: actionsClassName = "",
-    secondaryClass: secondaryClassName = "",
-    primaryClass: primaryClassName = "",
-    numberInputClass: numberInputClassName = "",
+    class: className = undefined,
+    rowClass: rowClassName = undefined,
+    labelClass: labelClassName = undefined,
+    actionsClass: actionsClassName = undefined,
+    secondaryClass: secondaryClassName = undefined,
+    primaryClass: primaryClassName = undefined,
+    numberInputClass: numberInputClassName = undefined,
     label = undefined,
     changeLabel = undefined,
     updateLabel = undefined,
@@ -60,14 +60,14 @@
   const classes = planCardClasses.unitPicker;
   let draftUnits = $state(1);
 
-  const outerClass = $derived(partClass(ctx.unstyled, classes.root, className));
-  const rowClass = $derived(partClass(ctx.unstyled, classes.row, rowClassName));
-  const labelClass = $derived(partClass(ctx.unstyled, classes.label, labelClassName));
-  const actionsClass = $derived(partClass(ctx.unstyled, classes.actions, actionsClassName));
+  const outerClass = $derived(partClass(ctx.unstyled, classes.root, className ?? ctx.classes.unitPicker?.root));
+  const rowClass = $derived(partClass(ctx.unstyled, classes.row, rowClassName ?? ctx.classes.unitPicker?.row));
+  const labelClass = $derived(partClass(ctx.unstyled, classes.label, labelClassName ?? ctx.classes.unitPicker?.label));
+  const actionsClass = $derived(partClass(ctx.unstyled, classes.actions, actionsClassName ?? ctx.classes.unitPicker?.actions));
   const secondaryClass = $derived(
-    partClass(ctx.unstyled, classes.secondary, secondaryClassName),
+    partClass(ctx.unstyled, classes.secondary, secondaryClassName ?? ctx.classes.unitPicker?.secondary),
   );
-  const primaryClass = $derived(partClass(ctx.unstyled, classes.primary, primaryClassName));
+  const primaryClass = $derived(partClass(ctx.unstyled, classes.primary, primaryClassName ?? ctx.classes.unitPicker?.primary));
   const currentUnits = $derived(ctx.subscribedUnits ?? ctx.checkoutUnits);
   const unitsChanged = $derived(
     ctx.subscribedUnits != null && draftUnits !== ctx.subscribedUnits,
@@ -85,7 +85,7 @@
         compact
         disabled={ctx.disableUnits}
         unstyled={ctx.unstyled}
-        className={numberInputClassName}
+        className={numberInputClassName ?? ctx.classes.unitPicker?.numberInput}
         decreaseLabel={ctx.labels.accessibility.decreaseValue}
         increaseLabel={ctx.labels.accessibility.increaseValue}
         onValueChange={ctx.setCheckoutUnits}
@@ -103,7 +103,7 @@
           compact
           disabled={ctx.disableUnits}
           unstyled={ctx.unstyled}
-          className={numberInputClassName}
+          className={numberInputClassName ?? ctx.classes.unitPicker?.numberInput}
           decreaseLabel={ctx.labels.accessibility.decreaseValue}
           increaseLabel={ctx.labels.accessibility.increaseValue}
           onValueChange={(next) => {

@@ -5,6 +5,7 @@
   import { Portal } from "@ark-ui/svelte/portal";
 
   import PricingSection from "../primitives/PricingSection.svelte";
+  import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
   import {
     pricingSectionLayout,
     reservesTrialCaption,
@@ -151,6 +152,13 @@
      * interval selectors) with only the classes you pass.
      */
     unstyled?: boolean;
+    /**
+     * Classes for the parts of every card, keyed by part, such as
+     * `{ price: { suffix: "…" }, badge: "…" }`. They land after the defaults,
+     * and a part's own class prop replaces its entry. Change a few classes
+     * here; compose the cards to change their structure.
+     */
+    classes?: PlanCardPartClasses;
     /** Optional checkout guard for this root. Overrides provider guard. */
     onBeforeCheckout?: (intent: CheckoutIntent) => Promise<boolean> | boolean;
     /** Optional paid-plan-change guard for this root. Overrides provider guard. */
@@ -193,6 +201,7 @@
     updateBehavior = undefined,
     appPlanUpdateBehavior = undefined,
     unstyled = false,
+    classes = undefined,
     onBeforeCheckout = undefined,
     onBeforePlanChange = undefined,
     onBeforePlanActivation = undefined,
@@ -349,6 +358,7 @@
     getDisableSwitch: () => !canChange,
     getDisableUnits: () => !canUpdateUnits,
     getUnstyled: () => unstyled,
+    getClasses: () => classes ?? {},
     getColumns: () => columns,
     getLabels: () => resolvedI18n.labels,
     getCycleBadge: (cycle) => cycleBadges?.[cycle],
@@ -1354,6 +1364,7 @@
         labels={resolvedI18n.labels}
         formatCurrency={resolvedI18n.formatCurrency}
         {unstyled}
+        {classes}
         {item}
       />
     {/if}

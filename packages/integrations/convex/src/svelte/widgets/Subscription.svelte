@@ -46,7 +46,7 @@
     contactUrl = undefined,
     recommended = undefined,
     productIds = undefined,
-    class: className = "",
+    class: className = undefined,
     children,
   }: Props = $props();
 
@@ -106,6 +106,7 @@
     disableUnits={rootContext.getDisableUnits()}
     {className}
     unstyled={rootContext.getUnstyled()}
+    classes={rootContext.getClasses()}
     onCheckout={(payload) => rootContext.checkout(payload)}
     onSwitchPlan={rootContext.switchPlan}
     onUpdateUnits={rootContext.updateUnits}

@@ -25,7 +25,11 @@
   } from "../../core/i18n.js";
   import type { ConnectedProduct } from "../widgets/types.js";
   import { resolvePlanCard } from "../../core/planCard.js";
-  import { partClass, planCardClasses } from "../../core/planCardClasses.js";
+  import {
+    partClass,
+    planCardClasses,
+    type PlanCardPartClasses,
+  } from "../../core/planCardClasses.js";
   import {
     SUBSCRIPTION_ITEM_CONTEXT_KEY,
     type SubscriptionItemContextValue,
@@ -64,6 +68,11 @@
     className?: string;
     /** Render the frame and every part with only the classes you pass. */
     unstyled?: boolean;
+    /**
+     * Classes for the card's parts, keyed by part. A part's own class prop
+     * replaces its entry.
+     */
+    classes?: PlanCardPartClasses;
     onCheckout?: (payload: {
       plan: UIPlanEntry;
       productId: string;
@@ -102,8 +111,9 @@
     disableCheckout = false,
     disableSwitch = false,
     disableUnits = false,
-    className = "",
+    className = undefined,
     unstyled = false,
+    classes = {},
     onCheckout,
     onSwitchPlan,
     onUpdateUnits,
@@ -230,6 +240,9 @@
     get unstyled() {
       return unstyled;
     },
+    get classes() {
+      return classes;
+    },
     get labels() {
       return labels;
     },
@@ -278,7 +291,7 @@
       plan.recommended
         ? `${planCardClasses.frame} ${planCardClasses.frameRecommended}`
         : planCardClasses.frame,
-      className,
+      className ?? classes.card,
     ),
   );
 </script>

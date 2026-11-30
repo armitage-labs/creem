@@ -64,7 +64,7 @@ export const SubscriptionItem = ({
   children,
 }: PropsWithChildren<Props>) => {
   const rootContext = useContext(SubscriptionContext);
-  const resolvedClassName = className ?? classProp ?? "";
+  const resolvedClassName = className ?? classProp;
   const resolvedPlanId = planId ?? Object.values(productIds ?? {})[0] ?? type;
 
   // `productIds` is written inline (`productIds={{ "every-month": "prod_x" }}`),
@@ -143,6 +143,7 @@ export const SubscriptionItem = ({
       disableUnits={rootContext.disableUnits}
       className={resolvedClassName}
       unstyled={rootContext.unstyled}
+      classNames={rootContext.classes}
       onCheckout={rootContext.checkout}
       onSwitchPlan={rootContext.switchPlan}
       onUpdateUnits={rootContext.updateUnits}

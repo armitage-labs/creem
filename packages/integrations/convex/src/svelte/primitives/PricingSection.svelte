@@ -22,6 +22,7 @@
   } from "../../core/i18n.js";
   import type { ConnectedProduct } from "../widgets/types.js";
   import type { Snippet } from "svelte";
+  import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
   import { SvelteSet } from "svelte/reactivity";
   import {
     isTrialPlan,
@@ -54,6 +55,11 @@
     className?: string;
     /** Render the grid, the cycle toggle and every card with only the classes you pass. */
     unstyled?: boolean;
+    /**
+     * Classes for the card's parts, keyed by part. A part's own class prop
+     * replaces its entry.
+     */
+    classes?: PlanCardPartClasses;
     onCycleChange?: (cycle: RecurringCycle) => void;
     onCheckout?: (payload: {
       plan: UIPlanEntry;
@@ -100,6 +106,7 @@
     disableUnits = false,
     className = "",
     unstyled = false,
+    classes = undefined,
     onCycleChange,
     onCheckout,
     onSwitchPlan,
@@ -177,6 +184,7 @@
       {labels}
       {formatCurrency}
       {unstyled}
+      {classes}
       children={item ? parts : undefined}
     />
   {/snippet}

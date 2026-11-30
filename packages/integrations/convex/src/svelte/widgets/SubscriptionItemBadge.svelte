@@ -16,7 +16,7 @@
     children?: Snippet;
   }
 
-  let { label = undefined, class: className = "", children }: Props = $props();
+  let { label = undefined, class: className = undefined, children }: Props = $props();
 
   const ctx = getSubscriptionItemContext();
   const badge = $derived(ctx.card.badge);
@@ -27,7 +27,7 @@
       badge?.tone === "faded"
         ? planCardClasses.badge.faded
         : planCardClasses.badge.filled,
-      className,
+      className ?? ctx.classes.badge,
     ),
   );
 </script>

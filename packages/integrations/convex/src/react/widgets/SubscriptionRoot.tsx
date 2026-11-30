@@ -14,6 +14,10 @@ import { Dialog } from "@ark-ui/react/dialog";
 import { Portal } from "@ark-ui/react/portal";
 
 import { PricingSection } from "../primitives/PricingSection.js";
+import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
+
+// One object for every root without classNames, so the context stays stable.
+const EMPTY_CLASSES: PlanCardPartClasses = {};
 import {
   pricingSectionLayout,
   reservesTrialCaption,
@@ -131,6 +135,7 @@ const SubscriptionRootContent = ({
   updateBehavior,
   appPlanUpdateBehavior,
   unstyled = false,
+  classNames,
   onBeforeCheckout,
   onBeforePlanChange,
   onBeforePlanActivation,
@@ -176,6 +181,13 @@ const SubscriptionRootContent = ({
    * interval selectors) with only the classes you pass.
    */
   unstyled?: boolean;
+  /**
+   * Classes for the parts of every card, keyed by part, such as
+   * `{ price: { suffix: "…" }, badge: "…" }`. They land after the defaults,
+   * and a part's own className replaces its entry. Change a few classes here;
+   * compose the cards to change their structure.
+   */
+  classNames?: PlanCardPartClasses;
   /**
    * The parts of each default card (`Subscription.Item*`), given the plan.
    * The default section keeps its selector, grids and alignment around them.
@@ -1359,6 +1371,7 @@ const SubscriptionRootContent = ({
       disableSwitch: !canChange,
       disableUnits: !canUpdateUnits,
       unstyled,
+      classes: classNames ?? EMPTY_CLASSES,
       columns,
       labels: resolvedI18n.labels,
       cycleBadges,
@@ -1407,6 +1420,7 @@ const SubscriptionRootContent = ({
       canUpdateUnits,
       canUpdateSubscribedUnits,
       unstyled,
+      classNames,
       columns,
       resolvedI18n,
       cycleBadges,
@@ -1565,6 +1579,7 @@ const SubscriptionRootContent = ({
                 labels={resolvedI18n.labels}
                 formatCurrency={resolvedI18n.formatCurrency}
                 unstyled={unstyled}
+                classNames={classNames}
                 renderItem={renderItem}
               />
             )}

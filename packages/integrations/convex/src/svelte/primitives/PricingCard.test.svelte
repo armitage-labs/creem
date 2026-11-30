@@ -14,7 +14,7 @@
     partClass?: string;
   }
 
-  let { card, mode, part = "", partClass = "" }: Props = $props();
+  let { card, mode, part = "", partClass = undefined }: Props = $props();
 </script>
 
 {#if mode === "default"}
@@ -58,6 +58,8 @@
       <Subscription.ItemPrice mainClass={partClass} />
     {:else if part === "ItemPrice interval"}
       <Subscription.ItemPrice suffixClass={partClass} />
+    {:else if part === "ItemPrice tail"}
+      <Subscription.ItemPrice tailClass={partClass} />
     {:else if part === "ItemPriceCaption"}
       <Subscription.ItemPriceCaption class={partClass} />
     {:else if part === "ItemActions"}
@@ -66,6 +68,12 @@
       <Subscription.ItemUnitPicker class={partClass} />
     {:else if part === "ItemUnitPicker row"}
       <Subscription.ItemUnitPicker rowClass={partClass} />
+    {:else if part === "ItemUnitPicker label"}
+      <Subscription.ItemUnitPicker labelClass={partClass} />
+    {:else if part === "ItemUnitPicker stepper"}
+      <Subscription.ItemUnitPicker numberInputClass={partClass} />
+    {:else if part === "ItemUnitPicker change"}
+      <Subscription.ItemUnitPicker secondaryClass={partClass} />
     {:else if part === "ItemCTA"}
       <Subscription.ItemCTA class={partClass} />
     {:else if part === "ItemCancel"}

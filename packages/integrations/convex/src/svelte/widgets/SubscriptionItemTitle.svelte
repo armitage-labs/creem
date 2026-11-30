@@ -10,10 +10,10 @@
     class?: string;
   }
 
-  let { class: className = "" }: Props = $props();
+  let { class: className = undefined }: Props = $props();
   const ctx = getSubscriptionItemContext();
 </script>
 
-<h3 class={partClass(ctx.unstyled, planCardClasses.title, className)}>
+<h3 class={partClass(ctx.unstyled, planCardClasses.title, className ?? ctx.classes.title)}>
   {ctx.plan.title ?? ctx.plan.planId}
 </h3>

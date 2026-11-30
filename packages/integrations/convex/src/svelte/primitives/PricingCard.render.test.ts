@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import PricingCardFixture from "./PricingCard.test.svelte";
 import {
   cardProducts,
+  labelsWithTail,
   proPlan,
+  rootClassesFor,
   seatsPlan,
 } from "../../core/planCard.test.fixtures.js";
 
@@ -170,6 +172,11 @@ const parts: {
     select: (f) => f.querySelectorAll("span")[1] ?? null,
   },
   {
+    name: "ItemPrice tail",
+    card: { labels: labelsWithTail },
+    select: (f) => f.querySelectorAll("span")[2] ?? null,
+  },
+  {
     name: "ItemPriceCaption",
     card: subscribedSeats,
     select: (f) => f.querySelector("p"),
@@ -188,6 +195,22 @@ const parts: {
     name: "ItemUnitPicker row",
     card: checkingOutSeats,
     select: (f) => f.firstElementChild?.firstElementChild ?? null,
+  },
+  {
+    name: "ItemUnitPicker label",
+    card: checkingOutSeats,
+    select: (f) => f.querySelector("span"),
+  },
+  {
+    name: "ItemUnitPicker stepper",
+    card: checkingOutSeats,
+    select: (f) =>
+      f.firstElementChild?.firstElementChild?.lastElementChild ?? null,
+  },
+  {
+    name: "ItemUnitPicker change",
+    card: subscribedSeats,
+    select: (f) => f.querySelector("button"),
   },
   {
     name: "ItemCTA",
@@ -253,6 +276,70 @@ describe("card parts (Svelte)", () => {
       expect(classesOf(select(frame()))).toEqual(["app-part"]);
     },
   );
+
+  it.each(parts)(
+    "$name takes the root's class after its defaults",
+    async ({ name, card, select }) => {
+      await render({ ...card, classes: rootClassesFor[name] }, "part", name);
+      const classes = classesOf(select(frame()));
+      expect(classes.at(-1)).toBe("root-part");
+      expect(classes.length).toBeGreaterThan(1);
+    },
+  );
+
+  it.each(parts)(
+    "$name's own class replaces the root's",
+    async ({ name, card, select }) => {
+      const className = name === "frame" ? "app-part" : undefined;
+      await render(
+        { ...card, className, classes: rootClassesFor[name] },
+        "part",
+        name,
+        "app-part",
+      );
+      const classes = classesOf(select(frame()));
+      expect(classes.at(-1)).toBe("app-part");
+      expect(classes).not.toContain("root-part");
+    },
+  );
+
+  it.each(parts)(
+    "$name keeps only the root's class when unstyled",
+    async ({ name, card, select }) => {
+      await render(
+        { ...card, classes: rootClassesFor[name], unstyled: true },
+        "part",
+        name,
+      );
+      expect(classesOf(select(frame()))).toEqual(["root-part"]);
+    },
+  );
+
+  it("gives the change-units flow's buttons the root's classes", async () => {
+    await render(
+      {
+        ...subscribedSeats,
+        classes: {
+          unitPicker: {
+            actions: "root-actions",
+            secondary: "root-secondary",
+            primary: "root-primary",
+          },
+        },
+      },
+      "default",
+    );
+    frame().querySelector("button")!.click();
+    flushSync();
+    const update = [...frame().querySelectorAll("button")].find(
+      (button) => button.textContent?.trim() === "Update",
+    )!;
+    expect(classesOf(update).at(-1)).toBe("root-primary");
+    expect(classesOf(update.parentElement).at(-1)).toBe("root-actions");
+    expect(classesOf(update.previousElementSibling).at(-1)).toBe(
+      "root-secondary",
+    );
+  });
 
   it("strips the unit picker's number input when unstyled", async () => {
     await render({ ...checkingOutSeats, unstyled: true }, "composed");

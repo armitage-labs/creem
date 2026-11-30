@@ -1,5 +1,6 @@
 import type { BillingLabels } from "./i18n.js";
 import type { PlanCardState } from "./planCard.js";
+import type { PlanCardPartClasses } from "./planCardClasses.js";
 import type { RecurringCycle, UIPlanEntry } from "./types.js";
 
 /**
@@ -34,6 +35,8 @@ export type SubscriptionItemContextValue = {
   disableSwitch: boolean;
   /** The root is unstyled: parts render only the app's classes. */
   unstyled: boolean;
+  /** Classes the root sets on every card's parts. A part's own class replaces its entry. */
+  classes: PlanCardPartClasses;
   labels: BillingLabels;
   setCheckoutUnits: (units: number) => void;
   /** The active card's change-units flow is open. The cancel button waits meanwhile. */

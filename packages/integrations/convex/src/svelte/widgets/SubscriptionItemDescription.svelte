@@ -11,13 +11,13 @@
     class?: string;
   }
 
-  let { class: className = "" }: Props = $props();
+  let { class: className = undefined }: Props = $props();
   const ctx = getSubscriptionItemContext();
   const html = $derived(renderMarkdown(ctx.plan.description));
 </script>
 
 {#if html}
-  <div class={partClass(ctx.unstyled, planCardClasses.description, className)}>
+  <div class={partClass(ctx.unstyled, planCardClasses.description, className ?? ctx.classes.description)}>
     <!-- eslint-disable-next-line svelte/no-at-html-tags — merchant-authored markdown from Creem, sanitized by renderMarkdown -->
     {@html html}
   </div>

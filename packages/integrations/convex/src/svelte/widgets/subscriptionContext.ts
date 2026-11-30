@@ -1,4 +1,5 @@
 import type { PricingSectionLayout } from "../../core/gridColumns.js";
+import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
 import type {
   RecurringCycle,
   ScheduledSubscriptionUpdate,
@@ -43,6 +44,8 @@ export type SubscriptionContextValue = {
   getDisableSwitch: () => boolean;
   getDisableUnits: () => boolean;
   getUnstyled: () => boolean;
+  /** Classes the root sets on every card's parts. */
+  getClasses: () => PlanCardPartClasses;
   /** Preferred pricing column count resolved by the root. */
   getColumns: () => "auto" | 1 | 2 | 3 | 4;
   getLabels: () => BillingLabels;

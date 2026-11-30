@@ -16,10 +16,10 @@
     children?: Snippet;
   }
 
-  let { class: className = "", children }: Props = $props();
+  let { class: className = undefined, children }: Props = $props();
   const ctx = getSubscriptionItemContext();
 </script>
 
-<div class={partClass(ctx.unstyled, planCardActionsClass(ctx.card), className)}>
+<div class={partClass(ctx.unstyled, planCardActionsClass(ctx.card), className ?? ctx.classes.actions)}>
   {@render children?.()}
 </div>

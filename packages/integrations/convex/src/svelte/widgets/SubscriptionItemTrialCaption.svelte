@@ -13,10 +13,10 @@
     class?: string;
   }
 
-  let { class: className = "" }: Props = $props();
+  let { class: className = undefined }: Props = $props();
   const ctx = getSubscriptionItemContext();
   const resolvedClass = $derived(
-    partClass(ctx.unstyled, planCardClasses.trialCaption, className),
+    partClass(ctx.unstyled, planCardClasses.trialCaption, className ?? ctx.classes.trialCaption),
   );
 </script>
 

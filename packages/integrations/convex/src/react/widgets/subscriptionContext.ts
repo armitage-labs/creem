@@ -1,4 +1,5 @@
 import type { PricingSectionLayout } from "../../core/gridColumns.js";
+import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
 import { createContext } from "react";
 import type { BillingGate } from "../../core/billingGate.js";
 import type {
@@ -55,6 +56,8 @@ export type SubscriptionContextValue = {
   disableSwitch: boolean;
   disableUnits: boolean;
   unstyled: boolean;
+  /** Classes the root sets on every card's parts. */
+  classes: PlanCardPartClasses;
   /** Preferred pricing column count resolved by the root. */
   columns: "auto" | 1 | 2 | 3 | 4;
   labels: BillingLabels;

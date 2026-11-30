@@ -14,14 +14,14 @@
     label?: string;
   }
 
-  let { class: className = "", label = undefined }: Props = $props();
+  let { class: className = undefined, label = undefined }: Props = $props();
   const ctx = getSubscriptionItemContext();
 </script>
 
 {#if ctx.onCancelSubscription && !ctx.editingUnits}
   <button
     type="button"
-    class={partClass(ctx.unstyled, planCardClasses.cancel, className)}
+    class={partClass(ctx.unstyled, planCardClasses.cancel, className ?? ctx.classes.cancel)}
     onclick={ctx.onCancelSubscription}
   >
     {label ?? ctx.labels.subscription.cancelSubscription}

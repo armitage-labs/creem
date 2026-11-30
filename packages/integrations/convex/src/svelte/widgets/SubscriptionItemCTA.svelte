@@ -19,7 +19,7 @@
   }
 
   let {
-    class: className = "",
+    class: className = undefined,
     checkoutLabel = undefined,
     switchLabel = undefined,
   }: Props = $props();
@@ -42,7 +42,7 @@
         return action?.kind === "none" || !action ? "" : action.label;
     }
   });
-  const buttonClass = (defaults: string) => partClass(ctx.unstyled, defaults, className);
+  const buttonClass = (defaults: string) => partClass(ctx.unstyled, defaults, className ?? ctx.classes.cta);
   const toneClass = $derived(
     ctx.isRecommended ? planCardClasses.cta.filled : planCardClasses.cta.faded,
   );

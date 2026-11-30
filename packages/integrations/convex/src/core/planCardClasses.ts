@@ -85,3 +85,45 @@ export const planCardActionsClass = (
   state.reserveUnitActionHeight
     ? `${planCardClasses.actions} creem-base:min-h-[4.5rem] has-[[data-part=trial-caption]]:creem-base:min-h-[calc(5rem+var(--et-type-label-m-line-height-desktop))]`
     : `${planCardClasses.actions} creem-base:min-h-8 has-[[data-part=trial-caption]]:creem-base:min-h-[calc(2.5rem+var(--et-type-label-m-line-height-desktop))]`;
+
+/**
+ * Classes for the parts of every card under a root, keyed by part and, for a
+ * part with inner elements, by element. Svelte's `Subscription.Root` takes it as
+ * `classes`, React's as `classNames`.
+ *
+ * Each class lands after the part's defaults, like a class passed to the part
+ * itself, and `unstyled` strips only the defaults. A part's own class prop for
+ * the same element replaces the root's class there.
+ */
+export type PlanCardPartClasses = {
+  /** The card frame. */
+  card?: string;
+  header?: string;
+  title?: string;
+  badge?: string;
+  price?: {
+    /** The row holding the price. */
+    root?: string;
+    /** The amount, or a label such as "Free". */
+    main?: string;
+    /** The interval, such as `/mo`. */
+    suffix?: string;
+    /** The text after the interval. */
+    tail?: string;
+  };
+  priceCaption?: string;
+  actions?: string;
+  unitPicker?: {
+    root?: string;
+    row?: string;
+    label?: string;
+    actions?: string;
+    secondary?: string;
+    primary?: string;
+    numberInput?: string;
+  };
+  cta?: string;
+  cancel?: string;
+  trialCaption?: string;
+  description?: string;
+};

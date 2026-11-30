@@ -292,6 +292,55 @@ Export `subscriptions.cancelScheduledUpdate` in your connected API to give users
   updates](https://creem.featurebase.app/p/scheduled-subscription-updates).
 </Note>
 
+## Changing a few classes
+
+To change how some parts of the cards look, pass their classes to the root.
+`classes` (Svelte) and `classNames` (React) take one object keyed by part, and,
+for a part with inner elements, by element:
+
+<Tabs>
+  <Tab title="React">
+
+```tsx title="src/PricingPage.tsx"
+<Subscription.Root
+  plans={plansOf(billingCatalog, ["basic", "premium"])}
+  classNames={{
+    price: { suffix: "text-violet-600" },
+    badge: "bg-violet-600 text-white",
+  }}
+/>
+```
+
+  </Tab>
+  <Tab title="Svelte">
+
+```svelte title="src/routes/+page.svelte"
+<Subscription.Root
+  plans={plansOf(billingCatalog, ["basic", "premium"])}
+  classes={{
+    price: { suffix: "text-violet-600" },
+    badge: "bg-violet-600 text-white",
+  }}
+/>
+```
+
+  </Tab>
+</Tabs>
+
+They apply to every card of the root, including the parts of a composed card.
+Each class lands after the part's defaults, in the base cascade layer below
+your utilities, so it wins over them; with `unstyled` only your classes remain.
+A part's own `class`/`className` (or `suffixClass`, `rowClass` and the like)
+replaces the root's class for that element. The keys are `card`, `header`,
+`title`, `badge`, `price` (`root`, `main`, `suffix`, `tail`), `priceCaption`,
+`actions`, `unitPicker` (`root`, `row`, `label`, `actions`, `secondary`,
+`primary`, `numberInput`), `cta`, `cancel`, `trialCaption` and `description`.
+See the [card parts](/code/sdks/convex/reference#card-parts) for what each one
+renders.
+
+Compose the cards, below, when you change their structure: the parts' order,
+which ones show, or markup of your own.
+
 ## Custom card composition
 
 The default card is `<Subscription.Item>` rendering its parts. Compose a card
@@ -393,8 +442,10 @@ on the subscribed card, the trial caption where a trial is offered. The unit
 picker shows wherever you place it; the default card shows it when the root
 sets `showUnitPicker`.
 
-There are two ways to restyle a card:
+There are three ways to restyle a card:
 
+- **Root classes.** Set classes on the parts of every card with the root's
+  `classes`/`classNames`, as above, without composing.
 - **Override classes.** The library's defaults live in the base cascade layer,
   so a `class`/`className` you pass to a part wins over them without
   `tailwind-merge`. `ItemPrice` styles its amount, interval and trailing text

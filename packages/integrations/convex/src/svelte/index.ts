@@ -39,6 +39,7 @@ export type {
   PlanCardPrice,
   PlanCardState,
 } from "../core/planCard.js";
+export type { PlanCardPartClasses } from "../core/planCardClasses.js";
 export type {
   CheckoutSuccessParams,
   OneTimePaymentStatus,

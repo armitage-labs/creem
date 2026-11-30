@@ -11,12 +11,12 @@
     class?: string;
   }
 
-  let { class: className = "" }: Props = $props();
+  let { class: className = undefined }: Props = $props();
   const ctx = getSubscriptionItemContext();
 </script>
 
 {#if ctx.card.priceCaption}
-  <p class={partClass(ctx.unstyled, planCardClasses.priceCaption, className)}>
+  <p class={partClass(ctx.unstyled, planCardClasses.priceCaption, className ?? ctx.classes.priceCaption)}>
     {ctx.card.priceCaption}
   </p>
 {/if}

@@ -177,6 +177,7 @@ describe("a composed default section (Svelte)", () => {
   const showSection = (
     mode: "default" | "item" | "grid",
     showUnitPicker = true,
+    extra: Record<string, unknown> = {},
   ) => {
     convex.state.model = billingModel({ subscribed: false });
     target = document.createElement("div");
@@ -189,6 +190,7 @@ describe("a composed default section (Svelte)", () => {
         rootProps: {
           catalog: sectionCatalog,
           showUnitPicker,
+          ...extra,
           ...(mode === "grid" ? {} : { plans: sectionPlans }),
         },
       },
@@ -218,6 +220,29 @@ describe("a composed default section (Svelte)", () => {
       );
     },
   );
+
+  it("gives the default cards, and an item's default parts, the root's classes", async () => {
+    const classes = { price: { suffix: "root-suffix" }, badge: "root-badge" };
+    const expectRootClasses = () => {
+      const lastClass = (element: Element) =>
+        (element.getAttribute("class") ?? "").split(" ").at(-1);
+      const spans = [...target.querySelectorAll("section section span")];
+      const suffixes = spans.filter((span) => span.textContent === "/mo");
+      const badge = spans.find(
+        (span) => span.textContent?.trim() === "Recommended",
+      );
+      expect(suffixes.length).toBeGreaterThan(0);
+      expect(suffixes.map(lastClass)).toEqual(
+        suffixes.map(() => "root-suffix"),
+      );
+      expect(lastClass(badge!)).toBe("root-badge");
+    };
+    showSection("default", true, { classes });
+    expectRootClasses();
+    await remount();
+    showSection("grid", true, { classes });
+    expectRootClasses();
+  });
 
   it("lays out a section composed with Subscription.Grid like the default one", async () => {
     const section = html(

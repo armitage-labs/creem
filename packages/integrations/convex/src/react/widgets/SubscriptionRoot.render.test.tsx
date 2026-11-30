@@ -196,6 +196,41 @@ describe("a composed default section (React)", () => {
     },
   );
 
+  it("gives the default cards, and an item's default parts, the root's classNames", async () => {
+    const classNames = {
+      price: { suffix: "root-suffix" },
+      badge: "root-badge",
+    };
+    const expectRootClasses = () => {
+      const lastClass = (element: Element) =>
+        element.className.split(" ").at(-1);
+      const spans = [...container.querySelectorAll("section section span")];
+      const suffixes = spans.filter((span) => span.textContent === "/mo");
+      const badge = spans.find((span) => span.textContent === "Recommended");
+      expect(suffixes.length).toBeGreaterThan(0);
+      expect(suffixes.map(lastClass)).toEqual(
+        suffixes.map(() => "root-suffix"),
+      );
+      expect(lastClass(badge!)).toBe("root-badge");
+    };
+    await show(billingModel({ subscribed: false }), { ...section, classNames });
+    expectRootClasses();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await show(billingModel({ subscribed: false }), {
+      catalog: sectionCatalog,
+      plans: undefined,
+      classNames,
+      children: (
+        <Subscription.Grid>
+          <Subscription.Item planId="pro" />
+          <Subscription.Item planId="business" />
+        </Subscription.Grid>
+      ),
+    });
+    expectRootClasses();
+  });
+
   it("lays out a section composed with Subscription.Grid like the default one", async () => {
     await show(billingModel({ subscribed: false }), section);
     const fallback = html(container.querySelector("section > section"));

@@ -20,6 +20,7 @@ import {
   pricingSectionTrialGridClasses,
   reservesTrialCaption,
 } from "../../core/gridColumns.js";
+import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
 
 /**
  * Grid of pricing cards with an optional billing-cycle toggle.
@@ -50,6 +51,7 @@ export const PricingSection = ({
   disableUnits = false,
   className = "",
   unstyled = false,
+  classNames,
   onCycleChange,
   onCheckout,
   onSwitchPlan,
@@ -82,6 +84,11 @@ export const PricingSection = ({
   className?: string;
   /** Render the grid, the cycle toggle and every card with only the classes you pass. */
   unstyled?: boolean;
+  /**
+   * Classes for the parts of every card, keyed by part, such as
+   * `{ price: { suffix: "…" }, badge: "…" }`. They land after the defaults,
+   * and a part's own className replaces its entry.    */
+  classNames?: PlanCardPartClasses;
   onCycleChange?: (cycle: RecurringCycle) => void;
   onCheckout?: (payload: {
     plan: UIPlanEntry;
@@ -159,6 +166,7 @@ export const PricingSection = ({
       labels={labels}
       formatCurrency={formatCurrency}
       unstyled={unstyled}
+      classNames={classNames}
     >
       {renderItem?.(plan)}
     </PricingCard>

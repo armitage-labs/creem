@@ -1,7 +1,9 @@
 /**
  * Plans and products for the plan card tests in core, React and Svelte.
  */
+import { defaultBillingLabels, type BillingLabels } from "./i18n.js";
 import type { ConnectedProduct } from "./model.js";
+import type { PlanCardPartClasses } from "./planCardClasses.js";
 import type { UIPlanEntry } from "./types.js";
 
 const product = (id: string, price: number): ConnectedProduct =>
@@ -60,4 +62,36 @@ export const enterprisePlan: UIPlanEntry = {
   billingType: "custom",
   title: "Enterprise",
   contactUrl: "https://example.com/sales",
+};
+
+/** Labels whose monthly interval carries trailing text, so a price has a tail. */
+export const labelsWithTail: BillingLabels = {
+  ...defaultBillingLabels,
+  priceInterval: {
+    ...defaultBillingLabels.priceInterval,
+    "every-month": "/mo excl. VAT",
+  },
+};
+
+/** The root class each part test sets, keyed by the test's part name. */
+export const rootClassesFor: Record<string, PlanCardPartClasses> = {
+  frame: { card: "root-part" },
+  ItemHeader: { header: "root-part" },
+  ItemTitle: { title: "root-part" },
+  ItemBadge: { badge: "root-part" },
+  ItemPrice: { price: { root: "root-part" } },
+  "ItemPrice amount": { price: { main: "root-part" } },
+  "ItemPrice interval": { price: { suffix: "root-part" } },
+  "ItemPrice tail": { price: { tail: "root-part" } },
+  ItemPriceCaption: { priceCaption: "root-part" },
+  ItemActions: { actions: "root-part" },
+  ItemUnitPicker: { unitPicker: { root: "root-part" } },
+  "ItemUnitPicker row": { unitPicker: { row: "root-part" } },
+  "ItemUnitPicker label": { unitPicker: { label: "root-part" } },
+  "ItemUnitPicker stepper": { unitPicker: { numberInput: "root-part" } },
+  "ItemUnitPicker change": { unitPicker: { secondary: "root-part" } },
+  ItemCTA: { cta: "root-part" },
+  ItemCancel: { cancel: "root-part" },
+  ItemTrialCaption: { trialCaption: "root-part" },
+  ItemDescription: { description: "root-part" },
 };

@@ -11,7 +11,11 @@ import {
 } from "../../core/i18n.js";
 import type { ConnectedProduct } from "../widgets/types.js";
 import { resolvePlanCard } from "../../core/planCard.js";
-import { partClass, planCardClasses } from "../../core/planCardClasses.js";
+import {
+  partClass,
+  planCardClasses,
+  type PlanCardPartClasses,
+} from "../../core/planCardClasses.js";
 import type { SubscriptionItemContextValue } from "../../core/subscriptionItem.js";
 import { SubscriptionItemContext } from "../widgets/subscriptionItemContext.js";
 import { SubscriptionItemDefault } from "../widgets/SubscriptionItemSlots.js";
@@ -48,6 +52,11 @@ export type PricingCardProps = {
   className?: string;
   /** Render the frame and every part with only the classes you pass. */
   unstyled?: boolean;
+  /**
+   * Classes for the card's parts, keyed by part. A part's own className
+   * replaces its entry.
+   */
+  classNames?: PlanCardPartClasses;
   onCheckout?: (payload: {
     plan: UIPlanEntry;
     productId: string;
@@ -98,8 +107,9 @@ export const PricingCard = ({
   disableCheckout = false,
   disableSwitch = false,
   disableUnits = false,
-  className = "",
+  className,
   unstyled = false,
+  classNames = {},
   onCheckout,
   onSwitchPlan,
   onUpdateUnits,
@@ -192,6 +202,7 @@ export const PricingCard = ({
     disableCheckout,
     disableSwitch,
     unstyled,
+    classes: classNames,
     labels,
     setCheckoutUnits: (next) => {
       if (next > 0) setCheckoutUnitCount(next);
@@ -229,7 +240,7 @@ export const PricingCard = ({
           plan.recommended
             ? `${planCardClasses.frame} ${planCardClasses.frameRecommended}`
             : planCardClasses.frame,
-          className,
+          className ?? classNames.card,
         )}
       >
         {children ?? <SubscriptionItemDefault />}

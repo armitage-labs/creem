@@ -6,7 +6,9 @@ import { PricingCard, type PricingCardProps } from "./PricingCard.js";
 import { Subscription } from "../widgets/index.js";
 import {
   cardProducts,
+  labelsWithTail,
   proPlan,
+  rootClassesFor,
   seatsPlan,
 } from "../../core/planCard.test.fixtures.js";
 
@@ -162,7 +164,7 @@ describe("<PricingCard> (React)", () => {
 const parts: {
   name: string;
   props: Partial<PricingCardProps>;
-  part: (className: string) => ReactNode;
+  part: (className: string | undefined) => ReactNode;
   select: (frame: HTMLElement) => Element | null;
 }[] = [
   {
@@ -208,6 +210,12 @@ const parts: {
     select: (frame) => frame.querySelectorAll("span")[1] ?? null,
   },
   {
+    name: "ItemPrice tail",
+    props: { labels: labelsWithTail },
+    part: (className) => <Subscription.ItemPrice tailClassName={className} />,
+    select: (frame) => frame.querySelectorAll("span")[2] ?? null,
+  },
+  {
     name: "ItemPriceCaption",
     props: subscribedSeats,
     part: (className) => (
@@ -234,6 +242,31 @@ const parts: {
       <Subscription.ItemUnitPicker rowClassName={className} />
     ),
     select: (frame) => frame.firstElementChild?.firstElementChild ?? null,
+  },
+  {
+    name: "ItemUnitPicker label",
+    props: checkingOutSeats,
+    part: (className) => (
+      <Subscription.ItemUnitPicker labelClassName={className} />
+    ),
+    select: (frame) => frame.querySelector("span"),
+  },
+  {
+    name: "ItemUnitPicker stepper",
+    props: checkingOutSeats,
+    part: (className) => (
+      <Subscription.ItemUnitPicker numberInputClassName={className} />
+    ),
+    select: (frame) =>
+      frame.firstElementChild?.firstElementChild?.lastElementChild ?? null,
+  },
+  {
+    name: "ItemUnitPicker change",
+    props: subscribedSeats,
+    part: (className) => (
+      <Subscription.ItemUnitPicker secondaryClassName={className} />
+    ),
+    select: (frame) => frame.querySelector("button"),
   },
   {
     name: "ItemCTA",
@@ -305,6 +338,73 @@ describe("card parts (React)", () => {
       ]);
     },
   );
+
+  it.each(parts)(
+    "$name takes the root's class after its defaults",
+    async ({ name, props, part, select }) => {
+      await render(
+        { ...props, classNames: rootClassesFor[name] },
+        part(undefined),
+      );
+      const classes = classesOf(select(container.querySelector("section")!));
+      expect(classes.at(-1)).toBe("root-part");
+      expect(classes.length).toBeGreaterThan(1);
+    },
+  );
+
+  it.each(parts)(
+    "$name's own class replaces the root's",
+    async ({ name, props, part, select }) => {
+      const frameClass = name === "frame" ? "app-part" : undefined;
+      await render(
+        { ...props, className: frameClass, classNames: rootClassesFor[name] },
+        part("app-part"),
+      );
+      const classes = classesOf(select(container.querySelector("section")!));
+      expect(classes.at(-1)).toBe("app-part");
+      expect(classes).not.toContain("root-part");
+    },
+  );
+
+  it.each(parts)(
+    "$name keeps only the root's class when unstyled",
+    async ({ name, props, part, select }) => {
+      await render(
+        { ...props, classNames: rootClassesFor[name], unstyled: true },
+        part(undefined),
+      );
+      expect(classesOf(select(container.querySelector("section")!))).toEqual([
+        "root-part",
+      ]);
+    },
+  );
+
+  it("gives the change-units flow's buttons the root's classes", async () => {
+    await render(
+      {
+        ...subscribedSeats,
+        classNames: {
+          unitPicker: {
+            actions: "root-actions",
+            secondary: "root-secondary",
+            primary: "root-primary",
+          },
+        },
+      },
+      undefined,
+    );
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>("button")!.click(),
+    );
+    const update = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "Update",
+    )!;
+    expect(classesOf(update).at(-1)).toBe("root-primary");
+    expect(classesOf(update.parentElement).at(-1)).toBe("root-actions");
+    expect(classesOf(update.previousElementSibling).at(-1)).toBe(
+      "root-secondary",
+    );
+  });
 
   it("strips the unit picker's number input when unstyled", async () => {
     await render({ ...checkingOutSeats, unstyled: true }, defaultParts);
