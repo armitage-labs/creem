@@ -49,6 +49,17 @@ const bodyOf = (write: ProductWrite): Billing =>
     ? write.request.createProductRequestEntity
     : write.request.updateProductRequestEntity;
 
+/**
+ * The billing period a write leaves on a stored product: the stored fields with
+ * the written ones over them (an update may send only `billingPeriod`).
+ */
+const effective = (stored: Billing, written: Billing): Billing => ({
+  billingType: written.billingType ?? stored.billingType,
+  billingPeriod: written.billingPeriod ?? stored.billingPeriod,
+  recurringInterval: written.recurringInterval ?? stored.recurringInterval,
+  recurringIntervalCount: written.recurringIntervalCount ?? stored.recurringIntervalCount,
+});
+
 const listed = (keys: string[]) => keys.join(", ");
 const discountName = (d: DiscountEntity) => `${d.code} (${d.id})`;
 
@@ -61,18 +72,22 @@ const discountName = (d: DiscountEntity) => `${d.code} (${d.id})`;
  * (maps it, skips it, or no longer has it):
  *
  * - Every product write whose billing period differs from the stored product's
- *   (an update, a keyed upsert of a stored product, or the PATCH of an
- *   adoption, resolved to the stored Creem product) leaves each stored
- *   repeating discount that lists it first: a `detach_discount_products`
- *   request (the stored set without it, merged into the plan's own removal
- *   for that discount), which the write names in `dependsOn`, so the writer
- *   holds it when the removal isn't written.
+ *   (an update, also one that sends only some billing fields, a keyed upsert of
+ *   a stored product, or the PATCH of an adoption, resolved to the stored
+ *   Creem product) leaves each stored repeating discount that lists it first:
+ *   a `detach_discount_products` request, which the write names in
+ *   `dependsOn`, so the writer holds it when the removal isn't written. The
+ *   plan's own removal for that discount is kept, products and all; the guard
+ *   adds its products to it.
  * - Creem refuses a discount without products: when the products a discount
- *   would lose are all it has, the guard plans no removal, and their writes
- *   fail in the plan (`discount_last_product`, also with `--force`), with a hint
- *   naming the discount.
+ *   would lose are all it keeps after the plan's own removal, the guard takes
+ *   none of them off, and their writes fail in the plan
+ *   (`discount_last_product`, also with `--force`), with a hint naming the
+ *   discount. A product the plan's own removal takes off is never held.
  * - A discount the plan has no item for (no longer in the source, or made in
- *   Creem) gets one, and a skipped one becomes an update: the run changes it.
+ *   Creem) gets one, under a key no other item has, and a skipped one becomes
+ *   an update: the run changes it. Discounts and their items are matched by
+ *   Creem id, never by a key another discount's id could equal.
  *
  * A later write of the discount may put a product back when the new count fits
  * its new period. Pure: returns a new plan and changes neither input.
@@ -93,22 +108,37 @@ export function guardPeriodChanges<
       request.type === "upsert_product"
         ? productByKey.get(request.key)
         : productById.get(request.request.id);
-    const after = stored && billingPeriodKey(bodyOf(request));
-    if (after !== undefined && after !== billingPeriodKey(stored!))
-      changing.set(stored!.id, request);
+    if (!stored) continue;
+    const after = billingPeriodKey(effective(stored, bodyOf(request)));
+    if (after !== undefined && after !== billingPeriodKey(stored)) changing.set(stored.id, request);
   }
   const holding = catalog.discounts.filter(
     (d) => d.duration === "repeating" && (d.appliesToProducts ?? []).some((id) => changing.has(id)),
   );
   if (!holding.length) return next;
 
-  // A discount whose every product changes its period would be left with none:
-  // they stay on it, and their writes are held.
-  const held = new Map<string, DiscountEntity[]>();
-  for (const discount of holding) {
+  /** The plan's own removal for a discount. */
+  const ownRemoval = (discount: DiscountEntity) =>
+    next.requests.find(
+      (r): r is Removal => r.type === "detach_discount_products" && r.request.id === discount.id,
+    );
+  /** The products a discount keeps after the plan's own removal. */
+  const keeps = (discount: DiscountEntity) => {
     const on = discount.appliesToProducts ?? [];
-    if (!on.every((id) => changing.has(id))) continue;
-    for (const id of on) held.set(id, [...(held.get(id) ?? []), discount]);
+    return ownRemoval(discount)?.request.updateDiscountRequestEntity.appliesToProducts ?? on;
+  };
+  /** Of those, the ones whose period changes and that aren't held. */
+  const leaving = (discount: DiscountEntity) =>
+    keeps(discount).filter((id) => changing.has(id) && !held.has(id));
+
+  // A discount that would be left with no products keeps the ones whose period
+  // changes, and their writes are held. Smaller discounts first: a product held
+  // there stays on the larger ones, which then keep a product.
+  const held = new Map<string, DiscountEntity[]>();
+  for (const discount of [...holding].sort((a, b) => keeps(a).length - keeps(b).length)) {
+    const off = leaving(discount);
+    if (!off.length || off.length < keeps(discount).length) continue;
+    for (const id of off) held.set(id, [...(held.get(id) ?? []), discount]);
   }
 
   const items = next.report.items;
@@ -122,39 +152,44 @@ export function guardPeriodChanges<
     item.error = lastProduct(discounts);
   }
 
+  const taken = new Set([
+    ...items.map((i) => i.key),
+    ...next.requests.map((r) => r.key),
+    ...catalog.discounts.flatMap((d) => d.externalId ?? []),
+    ...catalog.products.flatMap((p) => p.externalId ?? []),
+  ]);
   const added: Removal[] = [];
   for (const discount of holding) {
     const on = discount.appliesToProducts ?? [];
-    const off = on.filter((id) => changing.has(id) && !held.has(id));
-    if (!off.length) continue;
-    const keys = off.map((id) => changing.get(id)!.key);
-    const item = discountItem(items, discount, keys);
-    let removal = next.requests.find(
-      (r): r is Removal => r.type === "detach_discount_products" && r.request.id === discount.id,
-    );
-    if (removal) {
-      const planned = removal.request.updateDiscountRequestEntity.appliesToProducts ?? on;
-      // The plan's own removal may take others off too; never down to none:
-      // those then leave with the discount's later write.
-      let left = planned.filter((id) => !off.includes(id));
-      if (!left.length) left = on.filter((id) => !off.includes(id));
-      const stays = (key: string) =>
-        left.some((id) => id === key || productById.get(id)?.externalId === key);
-      removal.request.updateDiscountRequestEntity.appliesToProducts = left;
-      removal.removed = [...new Set([...removal.removed.filter((k) => !stays(k)), ...keys])];
-    } else {
-      removal = {
-        type: "detach_discount_products",
-        key: item.key,
-        request: {
-          id: discount.id,
-          updateDiscountRequestEntity: { appliesToProducts: on.filter((id) => !off.includes(id)) },
-        },
-        removed: keys,
-      };
-      added.push(removal);
+    const off = leaving(discount);
+    let removal = ownRemoval(discount);
+    if (off.length) {
+      const keys = off.map((id) => changing.get(id)!.key);
+      if (removal) {
+        const body = removal.request.updateDiscountRequestEntity;
+        body.appliesToProducts = keeps(discount).filter((id) => !off.includes(id));
+        removal.removed = [...new Set([...removal.removed, ...keys])];
+      } else {
+        const item = discountItem(items, discount, keys, taken);
+        removal = {
+          type: "detach_discount_products",
+          key: item.key,
+          request: {
+            id: discount.id,
+            updateDiscountRequestEntity: {
+              appliesToProducts: on.filter((id) => !off.includes(id)),
+            },
+          },
+          removed: keys,
+        };
+        added.push(removal);
+      }
     }
-    for (const id of off) {
+    if (!removal) continue;
+    // Every write whose period changes waits for the removal, also the ones the
+    // plan's own removal takes off.
+    for (const id of on) {
+      if (!changing.has(id) || held.has(id)) continue;
       const write = changing.get(id)!;
       write.dependsOn = [...new Set([...(write.dependsOn ?? []), removal.key])];
     }
@@ -169,19 +204,23 @@ export function guardPeriodChanges<
 }
 
 /**
- * The plan's item of a stored discount the guard takes products off. Without
- * one it gets one; a skipped one becomes an update, its reason a warning.
+ * The plan's item of a stored discount the guard takes products off, found by
+ * Creem id (an adoption, a match the plan already made or proposes) or by the
+ * discount's own key. Without one it gets one, under its key, or, unkeyed,
+ * under its id when no other item, request or stored object has that key; a
+ * skipped one becomes an update, its reason a warning.
  */
 function discountItem(
   items: MigrationItem[],
   discount: DiscountEntity,
   keys: string[],
+  taken: Set<string>,
 ): MigrationItem {
-  const found = items.find(
-    (i) =>
-      i.kind === "discount" &&
-      ((discount.externalId && i.key === discount.externalId) || i.adopted_from === discount.id),
-  );
+  const discounts = items.filter((i) => i.kind === "discount");
+  const found =
+    discounts.find((i) => i.adopted_from === discount.id) ??
+    (discount.externalId ? discounts.find((i) => i.key === discount.externalId) : undefined) ??
+    discounts.find((i) => i.creem_id === discount.id);
   if (found && found.action !== "skip") return found;
   const warning = {
     code: "discount_products_removed",
@@ -191,7 +230,8 @@ function discountItem(
     found ??
     newItem({
       kind: "discount",
-      key: discount.externalId ?? discount.id,
+      // Its own key, or for an unkeyed one its id, unless that is taken.
+      key: discount.externalId ?? unusedKey(discount.id, taken),
       name: discount.code,
       source: { type: "creem_discount", id: discount.id },
       action: "skip",
@@ -208,6 +248,14 @@ function discountItem(
   });
   item.warnings.push(warning);
   return item;
+}
+
+/** `base`, or `base#2`, `base#3`, … when an item, request or stored object already has it. */
+function unusedKey(base: string, taken: Set<string>): string {
+  let key = base;
+  for (let n = 2; taken.has(key); n++) key = `${base}#${n}`;
+  taken.add(key);
+  return key;
 }
 
 /** The error of a product write held because it is the last product on a repeating discount. */
