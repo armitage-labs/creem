@@ -1111,6 +1111,16 @@ export function fromStripe(
         update.appliesToProducts = storedIds;
         update.appliesToProductExternalIds = missing;
       }
+      const unlisted = [...storedKeys].filter(
+        (k): k is string => k !== undefined && !body.appliesToProductExternalIds!.includes(k),
+      );
+      if (unlisted.length)
+        item.warnings.push(
+          issue(
+            "discount_product_kept",
+            `Stripe doesn't apply this discount to ${unlisted.join(", ")}. The migrator can't tell whether Stripe dropped them or you added them in Creem, so they stay; remove them in Creem if the discount shouldn't apply.`,
+          ),
+        );
       // Clearing a limit or an expiry takes `null`, which only a PATCH by id sends.
       if (existing.maxRedemptions != null && body.maxRedemptions === undefined)
         update.maxRedemptions = null;
