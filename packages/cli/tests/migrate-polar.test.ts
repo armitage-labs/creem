@@ -1179,8 +1179,12 @@ describe("ENG-2405 review: a repeating discount waits for the products its count
     await migrate(creem, { docs: repeating(12, [ID.productYearly]), force: true });
     expect(storedFiveOff(creem)).toMatchObject({ duration_in_months: 1 });
     // Run 2: the monthly group wins (12 cycles) and takes the yearly product off.
+    // The other discounts are renamed, so they have something to write.
+    const others: string[] = [ID.discountOneProduct, ID.discountPercentage];
     const { report } = await migrate(creem, {
-      docs: repeating(12, [ID.productYearly, ...monthly]),
+      docs: repeating(12, [ID.productYearly, ...monthly], (d) => {
+        for (const x of d.discounts.items) if (others.includes(x.id)) x.name = `${x.name} 2`;
+      }),
       force: true,
     });
     expect(item({ report: report! }, ID.discountFixed)).toMatchObject({

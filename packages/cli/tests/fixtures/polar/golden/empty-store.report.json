@@ -598,7 +598,7 @@
         },
         {
           "code": "discount_products_narrowed",
-          "message": "Creem counts a repeating discount in billing cycles, not months: it lasts 3 cycles, which are 3 months only on the products it keeps. It doesn't apply to: 1b8b5649-bf47-4a93-bb6b-ecb7bdf59e1a (3 months are 1 of its 3-month cycles), 7f034912-715e-4f0c-b2a9-2c9963ece4dc (3 months aren't a whole number of its 12-month cycles), 00000000-0000-4000-8000-00000000c002 (3 months aren't a whole number of its 12-month cycles)."
+          "message": "Creem counts a repeating discount in billing cycles, not months: it lasts 3 billing cycles, the ones that start within Polar's 3 months on the products it keeps. It doesn't apply to: 1b8b5649-bf47-4a93-bb6b-ecb7bdf59e1a (3 months are 1 billing cycle of 3 months), 7f034912-715e-4f0c-b2a9-2c9963ece4dc (3 months are 1 billing cycle of 12 months), 00000000-0000-4000-8000-00000000c002 (3 months are 1 billing cycle of 12 months)."
         }
       ],
       "error": null,
