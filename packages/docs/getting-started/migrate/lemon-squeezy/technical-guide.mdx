@@ -201,6 +201,7 @@ Create each code with [`POST /v1/discounts`](/api-reference/endpoint/create-disc
 - Give each discount an `external_id` such as `ls_discount_<id>` and create it with `If-None-Match: *`: on a re-run Creem answers `412` with the code `precondition_failed`, so you skip it. Edit a discount with [`PATCH /v1/discounts/{id}`](/api-reference/endpoint/update-discount-code). Once it has been redeemed, its amount, type, currency and duration are fixed, and changing them answers `409` with `discount_redeemed`; create a new code for new terms.
 - A code can exist only once, so a new key whose code another discount already holds answers `409` with `discount_code_taken`.
 - Lemon Squeezy's start date and draft status have no equivalent. A repeating discount applies to subscriptions only.
+- Lemon Squeezy counts `duration_in_months` in months (`years x 12` for a yearly subscription) and discounts every charge whose billing period starts within them; Creem counts `duration_in_months` in billing cycles of the product bought. Convert per product, rounding up: 3 months are 3 cycles of a monthly product and 1 of a yearly one, 13 months are 2 cycles of a yearly one. Products that need different counts need separate codes, and weekly or daily products can't be counted in months.
 - Creem counts redemptions from zero. If the Lemon Squeezy code had a limit, set `max_redemptions` to what's left.
 
 ### Product groups
@@ -425,7 +426,7 @@ For the catalog, the Creem CLI copies products, discount codes, license key sett
 | `amount_type`: `percent` or `fixed`         | `type`: `percentage` or `fixed`, with `currency` for `fixed` |
 | `amount`                                    | `percentage`, or `amount` in cents                           |
 | `duration`: `once`, `forever`, `repeating`  | `duration`: `once`, `forever`, `repeating`                   |
-| `duration_in_months`                        | `duration_in_months`                                         |
+| `duration_in_months`, in months             | `duration_in_months`, in billing cycles                      |
 | `is_limited_redemptions`, `max_redemptions` | `max_redemptions`, minus the redemptions already used        |
 | `expires_at`                                | `expiry_date`                                                |
 | `is_limited_to_products` and its variants   | `applies_to_products` or `applies_to_product_external_ids`   |
