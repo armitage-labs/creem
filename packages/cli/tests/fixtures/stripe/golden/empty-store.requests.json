@@ -189,7 +189,10 @@
           "price_1UgNnSAXmbOrRaLZjN74EJWB"
         ]
       }
-    }
+    },
+    "dependsOn": [
+      "price_1UgNnSAXmbOrRaLZjN74EJWB"
+    ]
   },
   {
     "type": "upsert_discount",
@@ -209,7 +212,10 @@
           "price_1UgNnSAXmbOrRaLZjN74EJWB"
         ]
       }
-    }
+    },
+    "dependsOn": [
+      "price_1UgNnSAXmbOrRaLZjN74EJWB"
+    ]
   },
   {
     "type": "upsert_discount",
@@ -246,7 +252,12 @@
           "price_1UgNnUAXmbOrRaLZG1WZRuET"
         ]
       }
-    }
+    },
+    "dependsOn": [
+      "price_1UgNnQAXmbOrRaLZslqJaG2t",
+      "price_1UgNnSAXmbOrRaLZjN74EJWB",
+      "price_1UgNnUAXmbOrRaLZG1WZRuET"
+    ]
   },
   {
     "type": "upsert_discount",

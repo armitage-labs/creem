@@ -538,7 +538,7 @@
         },
         {
           "code": "discount_products_narrowed",
-          "message": "Stripe applies the discount to invoices within 3 months; Creem counts a repeating discount in billing cycles, so it lasts 3 billing cycles and applies only to the products billed monthly. Left out: eng2012_pro_yearly."
+          "message": "Creem counts a repeating discount in billing cycles, not months: it lasts 3 billing cycles, the ones that start within Stripe's 3 months on the products it keeps. It doesn't apply to: eng2012_pro_yearly (3 months are 1 billing cycle of 12 months)."
         },
         {
           "code": "discount_code_generated",

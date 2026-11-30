@@ -2597,7 +2597,8 @@ describe("creem migrate stripe v2: review round 2, repeating discounts and stale
       const discount = item({ report: report! }, ID.couponProOnly, "discount");
       expect(discount.status).toBe("done");
       expect(stored(creem).duration_in_months).toBe(12);
-      expect(keysOn(creem)).toEqual([ID.priceProMonthly, null]);
+      // The stored ones it keeps first, then the one it adds.
+      expect(keysOn(creem)).toEqual([null, ID.priceProMonthly]);
       const warning = (code: string) =>
         discount.warnings.filter((w) => w.code === code).map((w) => w.message);
       expect(warning("discount_products_narrowed").join()).toContain("price_y2");

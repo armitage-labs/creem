@@ -309,46 +309,76 @@ const PERIOD_MONTHS: Record<string, number> = {
   "every-six-months": 6,
   "every-year": 12,
 };
-/** A recurring product's billing period in whole months; `undefined` for days and weeks. */
-const periodMonths = (b: ProductBody) =>
-  b.billingPeriod === "custom"
-    ? ({ month: 1, year: 12 }[b.recurringInterval as string] ?? NaN) *
-        (b.recurringIntervalCount ?? 1) || undefined
-    : PERIOD_MONTHS[b.billingPeriod ?? ""];
+/** A product's billing period in whole months: 0 for one-time, `undefined` for days and weeks. */
+const periodMonths = (b: {
+  billingType?: string;
+  billingPeriod?: string;
+  recurringInterval?: string | null;
+  recurringIntervalCount?: number | null;
+}) =>
+  b.billingType !== "recurring"
+    ? 0
+    : b.billingPeriod === "custom"
+      ? ({ month: 1, year: 12 }[b.recurringInterval as string] ?? NaN) *
+          (b.recurringIntervalCount ?? 1) || undefined
+      : PERIOD_MONTHS[b.billingPeriod ?? ""];
+/** The billing cycles of a `period`-month product that start within `months` months. */
+const cyclesOf = (months: number, period: number) => Math.ceil(months / period);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** Why a product with this period in months doesn't take the discount's count. */
+const cycleReason = (months: number, period: number | undefined) =>
+  period === undefined
+    ? "not billed in whole months"
+    : `${plural(months, "month")} are ${plural(cyclesOf(months, period), "billing cycle")} of ${plural(period, "month")}`;
+
+/** A repeating coupon's months in Stripe, its cycle count in Creem, and the products it leaves out. */
+interface Repeating {
+  months: number;
+  /** `undefined` when only one-time products keep the discount. */
+  cycles: number | undefined;
+  dropped: { key: string; why: string }[];
+}
+const narrowedWarning = ({ months, cycles, dropped }: Repeating) => {
+  const list = dropped.map((p) => `${p.key} (${p.why})`).join(", ");
+  return issue(
+    "discount_products_narrowed",
+    cycles === undefined
+      ? `Creem counts a repeating discount in billing cycles of whole months, so it applies only to the one-time products, once. It doesn't apply to: ${list}.`
+      : `Creem counts a repeating discount in billing cycles, not months: it lasts ${plural(cycles, "billing cycle")}, the ones that start within Stripe's ${plural(months, "month")} on the products it keeps. It doesn't apply to: ${list}.`,
+  );
+};
 
 /**
- * Stripe's `repeating` counts months, Creem's billing cycles (the checkout
- * feeds `duration_in_months` to the payment provider as a cycle count). The
- * products whose period divides the months evenly are grouped by their cycle
- * count; the largest group stays (on a tie the one with monthly products, else
- * the smaller count), so the discount is narrower than in Stripe, never looser.
- * One-time products are billed once either way and stay.
+ * Stripe applies a repeating coupon to the charges in its first months; Creem
+ * counts billing cycles (the checkout feeds `duration_in_months` to the
+ * payment provider as a cycle count). Per product the months are the cycles
+ * that start within them, rounded up. The products are grouped by their count;
+ * the largest group stays (on a tie the one with monthly products, else the
+ * smaller count), so the discount is narrower than in Stripe, never looser.
+ * One-time products are billed once either way and stay; products billed in
+ * days or weeks get no count. `undefined` when no product is left.
  */
 function repeatingCycles(
   months: number,
   applies: string[],
-  bodies: Map<string, ProductBody>,
-): { cycles: number; keep: string[]; drop: string[] } {
-  const byCycles = new Map<number, string[]>();
-  const drop: string[] = [];
-  const once: string[] = [];
+  periodOf: (key: string) => number | undefined,
+): (Repeating & { keep: string[] }) | undefined {
+  const groups = new Map<number, string[]>();
   for (const k of applies) {
-    const b = bodies.get(k)!;
-    if (b.billingType !== "recurring") {
-      once.push(k);
-      continue;
-    }
-    const period = periodMonths(b);
-    if (period && months % period === 0)
-      byCycles.set(months / period, [...(byCycles.get(months / period) ?? []), k]);
-    else drop.push(k);
+    const period = periodOf(k);
+    if (period)
+      groups.set(cyclesOf(months, period), [...(groups.get(cyclesOf(months, period)) ?? []), k]);
   }
-  const [best] = [...byCycles].sort(
-    ([ca, a], [cb, b]) =>
-      b.length - a.length || Number(cb === months) - Number(ca === months) || ca - cb,
+  const monthly = (keys: string[]) => keys.some((k) => periodOf(k) === 1);
+  const [best] = [...groups].sort(
+    ([a, x], [b, y]) => y.length - x.length || Number(monthly(y)) - Number(monthly(x)) || a - b,
   );
-  for (const [cycles, keys] of byCycles) if (cycles !== best[0]) drop.push(...keys);
-  return { cycles: best?.[0] ?? months, keep: [...(best?.[1] ?? []), ...once], drop };
+  const kept = new Set([...(best?.[1] ?? []), ...applies.filter((k) => periodOf(k) === 0)]);
+  if (!kept.size) return undefined;
+  const dropped = applies
+    .filter((k) => !kept.has(k))
+    .map((key) => ({ key, why: cycleReason(months, periodOf(key)) }));
+  return { months, cycles: best?.[0], keep: [...kept], dropped };
 }
 
 /** The products a discount can name: the planned ones by key, and what each Stripe product left out. */
@@ -370,7 +400,7 @@ function planDiscount(
   planned: Planned,
   now: Date,
   item: MigrationItem,
-): DiscountBody | undefined {
+): { body: DiscountBody; repeating?: Repeating } | undefined {
   const skip = (reason: string, message: string) => {
     item.reason = issue(reason, message);
     return undefined;
@@ -481,23 +511,18 @@ function planDiscount(
     if (!applies.length) return skip("discount_currency_mismatch", message);
     if (other.length) notes.push(issue("discount_currency_mismatch", message));
   }
+  let repeating: Repeating | undefined;
   if (duration === "repeating") {
-    const { cycles, keep, drop } = repeatingCycles(months!, applies, planned.bodies);
-    const why = `Stripe applies the discount to invoices within ${months} months; Creem counts a repeating discount in billing cycles`;
-    if (!keep.length)
+    const counted = repeatingCycles(months!, applies, (k) => periodMonths(planned.bodies.get(k)!));
+    if (!counted)
       return skip(
         "duration_unsupported",
-        `${why}, and no product it applies to has a billing period that divides ${months} months evenly.`,
+        "Creem counts a repeating discount in billing cycles, not months, and none of the discount's products is billed in whole months. Create it in Creem with a cycle count.",
       );
-    if (drop.length)
-      notes.push(
-        issue(
-          "discount_products_narrowed",
-          `${why}, so it lasts ${cycles} billing cycles and applies only to the products billed ${cycles === months ? "monthly" : `every ${months! / cycles} months`}. Left out: ${drop.join(", ")}.`,
-        ),
-      );
-    applies = keep;
-    months = cycles;
+    const { keep, ...cycles } = counted;
+    if (cycles.dropped.length) notes.push(narrowedWarning(cycles));
+    // With one-time products only, the count doesn't matter: they are charged once.
+    [applies, repeating, months] = [keep, cycles, cycles.cycles ?? months];
   }
   if (!restricted.length)
     notes.unshift(
@@ -535,7 +560,7 @@ function planDiscount(
         "The coupon has no promotion code, so Creem generates a code; the report of the run names it.",
       ),
     );
-  return {
+  const body: DiscountBody = {
     externalId: code?.id ?? coupon.id,
     name,
     ...(code ? { code: code.code } : {}),
@@ -546,6 +571,7 @@ function planDiscount(
     ...(expiry ? { expiryDate: expiry } : {}),
     appliesToProductExternalIds: [...new Set(applies)].sort(),
   };
+  return { body, repeating };
 }
 
 /**
@@ -1007,6 +1033,7 @@ export function fromStripe(
 
   // ---- discounts: one per promotion code, or one per coupon without any
   const discountsByKey = byKey<DiscountEntity>(creemCatalog.discounts);
+  const creemById = new Map(creemCatalog.products.map((p) => [p.id, p] as const));
   const keyOfProductId = new Map(
     creemCatalog.products.filter((p) => p.externalId).map((p) => [p.id, p.externalId as string]),
   );
@@ -1053,11 +1080,12 @@ export function fromStripe(
       });
       discountItems.push(item);
       item.creem_id = discountsByKey.get(key)?.id ?? null;
-      const body = planDiscount(coupon, code, plannedProducts, now, item);
-      if (!body) {
+      const mapped = planDiscount(coupon, code, plannedProducts, now, item);
+      if (!mapped) {
         stillRedeemable(item);
         continue;
       }
+      const { body, repeating } = mapped;
       sharing.push([item, body.maxRedemptions ?? Infinity]);
       const found = adoption.match(
         "discount",
@@ -1089,6 +1117,8 @@ export function fromStripe(
           type: "upsert_discount",
           key,
           request: { createDiscountRequestEntity: body },
+          // A count computed from its products' periods doesn't fit without them.
+          ...(repeating ? { dependsOn: body.appliesToProductExternalIds } : {}),
         });
         continue;
       }
@@ -1100,10 +1130,45 @@ export function fromStripe(
             ? issue(w.code, `The coupon has no promotion code; Creem's code is ${existing.code}.`)
             : w,
         );
-      // Products are only added: the stored ones stay, the migrated ones it lacks are named by key.
+      // The stored products stay, except, on a repeating discount, the migrated ones whose
+      // cycles give another count: those this run leaves out, and those it doesn't name
+      // (by their planned period, else the stored one). The migrated ones it lacks are added by key.
       const storedIds = existing.appliesToProducts ?? [];
-      const storedKeys = new Set(storedIds.map((id) => keyOfProductId.get(id)));
-      const missing = body.appliesToProductExternalIds!.filter((k) => !storedKeys.has(k));
+      const wanted = body.appliesToProductExternalIds!;
+      const offCount: Repeating["dropped"] = [];
+      const unfit: { id: string; why: string }[] = [];
+      const kept = storedIds.filter((id) => {
+        const key = keyOfProductId.get(id);
+        if (!repeating || (key && wanted.includes(key))) return true;
+        if (repeating.dropped.some((d) => d.key === key)) return false;
+        const billing = (key && planned.get(key)) || creemById.get(id);
+        const period = billing && periodMonths(billing);
+        if (
+          !billing ||
+          period === 0 ||
+          (period && cyclesOf(repeating.months, period) === body.durationInMonths)
+        )
+          return true;
+        if (key) offCount.push({ key, why: cycleReason(repeating.months, period) });
+        else unfit.push({ id, why: cycleReason(repeating.months, period) });
+        return !key;
+      });
+      if (offCount.length) {
+        const warning = narrowedWarning({
+          ...repeating!,
+          dropped: [...repeating!.dropped, ...offCount],
+        });
+        item.warnings = [...item.warnings.filter((w) => w.code !== warning.code), warning];
+      }
+      if (unfit.length)
+        item.warnings.push(
+          issue(
+            "discount_product_kept",
+            `The discount lasts ${plural(body.durationInMonths!, "billing cycle")} in Creem, which isn't Stripe's ${plural(repeating!.months, "month")} on ${unfit.map((p) => `${p.id} (${p.why})`).join(", ")}. The migrator didn't add ${unfit.length === 1 ? "it (it has no key)" : "them (they have no key)"}, so ${unfit.length === 1 ? "it stays" : "they stay"}; remove ${unfit.length === 1 ? "it" : "them"} in Creem if the discount shouldn't apply. This warning repeats on every run.`,
+          ),
+        );
+      const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
+      const missing = wanted.filter((k) => !storedKeys.has(k));
       const { externalId: _key, appliesToProductExternalIds: _keys, ...fields } = body;
       const update: DiscountUpdate = { ...fields };
       // Creem refuses a limit below its own redemptions (`max_redemptions_below_redeemed`).
@@ -1117,13 +1182,14 @@ export function fromStripe(
         );
         update.maxRedemptions = redeemed;
       }
-      if (missing.length) {
-        update.appliesToProducts = storedIds;
-        update.appliesToProductExternalIds = missing;
+      if (missing.length || kept.length < storedIds.length) {
+        update.appliesToProducts = kept;
+        if (missing.length) update.appliesToProductExternalIds = missing;
       }
       const unlisted = [...storedKeys].filter(
-        (k): k is string => k !== undefined && !body.appliesToProductExternalIds!.includes(k),
+        (k): k is string => k !== undefined && !wanted.includes(k),
       );
+      const dependsOn = repeating && [...new Set([...storedKeys, ...missing])].filter(Boolean);
       if (unlisted.length)
         item.warnings.push(
           issue(
@@ -1147,6 +1213,7 @@ export function fromStripe(
                   ...update,
                 },
               },
+              ...(dependsOn ? { dependsOn: dependsOn as string[] } : {}),
             }
           : {
               type: "upsert_discount",
@@ -1154,6 +1221,7 @@ export function fromStripe(
               request: {
                 createDiscountRequestEntity: { ...(update as DiscountBody), externalId: key },
               },
+              ...(dependsOn ? { dependsOn: dependsOn as string[] } : {}),
             },
       );
     }
