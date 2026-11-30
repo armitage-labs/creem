@@ -2469,48 +2469,53 @@ describe("creem migrate stripe v2: review round 1", () => {
   });
 });
 
-describe("creem migrate stripe v2: review round 2, repeating discounts and stale members", () => {
-  /** Plans the docs against the fake store, checks the plan and, unless refused (or forced), runs it. */
-  async function migrate(creem: ReturnType<typeof fakeCreem>, docs: Docs, force = false) {
-    const planned = await planV2(await catalogOf(creem.state), {}, docs);
-    const checked = await checkMigration(creem.client, planned);
-    if (checked.report.items.some((i) => i.status === "failed") && !force)
-      return { checked, report: undefined };
-    const report = await executeMigration(creem.client, checked, { files: {}, delayMs: 0, force });
-    return { checked, report };
-  }
-  type Docs = ReturnType<typeof stripeDocs>;
-  /** The fixtures with eng2012 Pro only repeating for `months` months on the given Stripe products. */
-  const repeating = (months: number, products: string[], change?: (d: Docs) => void) => {
-    const docs = stripeDocs();
-    change?.(docs);
-    docs.coupons.data = docs.coupons.data.map((c) =>
-      c.id === ID.couponProOnly
-        ? { ...c, duration: "repeating", duration_in_months: months, applies_to: { products } }
-        : c,
-    );
-    return docs;
-  };
-  const withoutMonthly = (d: Docs) => {
-    d.prices.data = d.prices.data.filter((p) => p.id !== ID.priceProMonthly);
-  };
-  const stored = (creem: ReturnType<typeof fakeCreem>) =>
-    creem.state.discounts.find((d) => d.external_id === ID.couponProOnly)!;
-  const keysOn = (creem: ReturnType<typeof fakeCreem>) =>
-    stored(creem).applies_to_products.map(
-      (id: string) => creem.state.products.find((p) => p.id === id)!.external_id,
-    );
-  const failWrites = (creem: ReturnType<typeof fakeCreem>, keys: string[]) =>
-    creem.fail(
-      (c) =>
-        c.path.startsWith("/v1/products") &&
-        c.dryRun !== true &&
-        c.method !== "GET" &&
-        keys.includes(c.body?.external_id as string),
-      422,
-      { code: "invalid_request", message: "Refused." },
-    );
+/** Plans the docs against the fake store, checks the plan and, unless refused (or forced), runs it. */
+async function migrate(
+  creem: ReturnType<typeof fakeCreem>,
+  docs: Docs,
+  force = false,
+  options: Parameters<typeof fromStripe>[2] = {},
+) {
+  const planned = await planV2(await catalogOf(creem.state), options, docs);
+  const checked = await checkMigration(creem.client, planned);
+  if (checked.report.items.some((i) => i.status === "failed") && !force)
+    return { planned, checked, report: undefined };
+  const report = await executeMigration(creem.client, checked, { files: {}, delayMs: 0, force });
+  return { planned, checked, report };
+}
+type Docs = ReturnType<typeof stripeDocs>;
+/** The fixtures with eng2012 Pro only repeating for `months` months on the given Stripe products. */
+const repeating = (months: number, products: string[], change?: (d: Docs) => void) => {
+  const docs = stripeDocs();
+  change?.(docs);
+  docs.coupons.data = docs.coupons.data.map((c) =>
+    c.id === ID.couponProOnly
+      ? { ...c, duration: "repeating", duration_in_months: months, applies_to: { products } }
+      : c,
+  );
+  return docs;
+};
+const withoutMonthly = (d: Docs) => {
+  d.prices.data = d.prices.data.filter((p) => p.id !== ID.priceProMonthly);
+};
+const stored = (creem: ReturnType<typeof fakeCreem>) =>
+  creem.state.discounts.find((d) => d.external_id === ID.couponProOnly)!;
+const keysOn = (creem: ReturnType<typeof fakeCreem>) =>
+  stored(creem).applies_to_products.map(
+    (id: string) => creem.state.products.find((p) => p.id === id)!.external_id,
+  );
+const failWrites = (creem: ReturnType<typeof fakeCreem>, keys: string[]) =>
+  creem.fail(
+    (c) =>
+      c.path.startsWith("/v1/products") &&
+      c.dryRun !== true &&
+      c.method !== "GET" &&
+      keys.includes(c.body?.external_id as string),
+    422,
+    { code: "invalid_request", message: "Refused." },
+  );
 
+describe("creem migrate stripe v2: review round 2, repeating discounts and stale members", () => {
   it("doesn't write the discount when the products of the group it keeps fail to create", async () => {
     const creem = fakeCreem();
     // Run 1: on the yearly price only, 1 cycle.
@@ -2645,5 +2650,371 @@ describe("creem migrate stripe v2: review round 2, repeating discounts and stale
         (w) => w.code === "group_product_removed",
       )?.message,
     ).toContain(ID.priceProLegacy);
+  });
+});
+
+describe("creem migrate stripe v2: review round 3, a period change waits for every stored repeating discount", () => {
+  const A = ID.priceProMonthly;
+  const Y = "eng2012_pro_yearly";
+  const D = ID.priceDonation;
+  /** The yearly Pro price billed every `count` `interval`s instead (as if its lookup key moved). */
+  const billed =
+    (interval: string, count = 1) =>
+    (d: Docs) => {
+      d.prices.data = d.prices.data.map((p) =>
+        p.id === ID.priceProYearly
+          ? { ...p, recurring: { ...p.recurring!, interval, interval_count: count } }
+          : p,
+      );
+    };
+  const both =
+    (...changes: ((d: Docs) => void)[]) =>
+    (d: Docs) => {
+      for (const change of changes) change(d);
+    };
+  const product = (creem: ReturnType<typeof fakeCreem>, key: string) =>
+    creem.state.products.find((p) => p.external_id === key)!;
+  const isRemoval =
+    (creem: ReturnType<typeof fakeCreem>) =>
+    (c: { path: string; method: string; body?: Record<string, unknown> }) =>
+      c.path === `/v1/discounts/${stored(creem).id}` &&
+      c.method === "PATCH" &&
+      Object.keys(c.body ?? {}).join() === "applies_to_products";
+  const isProductWrite = (c: { path: string; body?: Record<string, unknown> }, key: string) =>
+    c.path.startsWith("/v1/products") && c.body?.external_id === key;
+  /** Index of the first real write matching `match`, from `from` on. */
+  const writeAt = (
+    creem: ReturnType<typeof fakeCreem>,
+    match: (c: ReturnType<typeof creem.writes>[number]) => boolean,
+    from = 0,
+  ) => creem.writes().findIndex((c, i) => i >= from && match(c));
+  const failRealWrites = (
+    creem: ReturnType<typeof fakeCreem>,
+    match: (c: ReturnType<typeof creem.writes>[number]) => boolean,
+  ) =>
+    creem.fail((c) => c.dryRun !== true && c.method !== "GET" && match(c), 422, {
+      code: "invalid_request",
+      message: "Refused.",
+    });
+  /** Stored: the Pro coupon repeating for 12 cycles on A and Y, both billed monthly. */
+  const setUp = async (products = [ID.productPro], change: (d: Docs) => void = billed("month")) => {
+    const creem = fakeCreem();
+    await migrate(creem, repeating(12, products, change));
+    expect(stored(creem)).toMatchObject({ duration: "repeating", duration_in_months: 12 });
+    return creem;
+  };
+  /** Y isn't billed monthly any more, yet the 12-cycle discount still lists it. */
+  const loosened = (creem: ReturnType<typeof fakeCreem>, id: string) => {
+    const p = creem.state.products.find((x) => x.id === id)!;
+    const discount = stored(creem);
+    return (
+      p.billing_period !== "every-month" &&
+      discount.duration === "repeating" &&
+      discount.duration_in_months === 12 &&
+      discount.applies_to_products.includes(id)
+    );
+  };
+
+  it("S1: takes the product off a stored discount whose coupon Stripe no longer has before its period changes", async () => {
+    const creem = await setUp();
+    const yId = product(creem, Y).id;
+    const docs = repeating(12, [ID.productPro]);
+    docs.coupons.data = docs.coupons.data.filter((c) => c.id !== ID.couponProOnly);
+    const before = creem.writes().length;
+    const { planned, report } = await migrate(creem, docs);
+    expect(request(planned, ID.couponProOnly, "detach_discount_products")).toBeDefined();
+    expect(writeAt(creem, isRemoval(creem), before)).toBeLessThan(
+      writeAt(creem, (c) => isProductWrite(c, Y), before),
+    );
+    expect(product(creem, Y).billing_period).toBe("every-year");
+    expect(keysOn(creem)).toEqual([A]);
+    expect(loosened(creem, yId)).toBe(false);
+    expect(item({ report: report! }, ID.couponProOnly, "discount")).toMatchObject({
+      action: "update",
+      status: "done",
+      warnings: expect.arrayContaining([
+        expect.objectContaining({ code: "discount_products_removed" }),
+      ]),
+    });
+  });
+
+  it("S1: takes the product off a stored discount the run skips (used up in Stripe)", async () => {
+    const creem = await setUp();
+    const yId = product(creem, Y).id;
+    const docs = repeating(12, [ID.productPro], (d) => {
+      d.coupons.data = d.coupons.data.map((c) =>
+        c.id === ID.couponProOnly ? { ...c, max_redemptions: 1, times_redeemed: 1 } : c,
+      );
+    });
+    const { checked, report } = await migrate(creem, docs);
+    expect(item(checked, ID.couponProOnly, "discount").reason).toBeNull();
+    expect(item(checked, ID.couponProOnly, "discount").warnings).toContainEqual(
+      expect.objectContaining({ code: "discount_used_up" }),
+    );
+    expect(item({ report: report! }, Y, "product").status).toBe("done");
+    expect(product(creem, Y).billing_period).toBe("every-year");
+    expect(keysOn(creem)).toEqual([A]);
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("S3: takes the product off before its period changes when the coupon becomes once and its update fails", async () => {
+    const creem = await setUp();
+    const yId = product(creem, Y).id;
+    failRealWrites(creem, (c) => c.path.startsWith("/v1/discounts") && c.body?.duration === "once");
+    const docs = repeating(12, [ID.productPro]);
+    docs.coupons.data = docs.coupons.data.map((c) =>
+      c.id === ID.couponProOnly ? { ...c, duration: "once", duration_in_months: null } : c,
+    );
+    const { report } = await migrate(creem, docs, true);
+    expect(item({ report: report! }, ID.couponProOnly, "discount").status).toBe("failed");
+    expect(product(creem, Y).billing_period).toBe("every-year");
+    expect(stored(creem).duration_in_months).toBe(12);
+    expect(keysOn(creem)).toEqual([A]);
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("S4: takes an adopted product off the stored discount before its period changes", async () => {
+    const creem = await setUp();
+    const y = product(creem, Y);
+    const yId = y.id;
+    y.external_id = null;
+    failRealWrites(creem, (c) => c.path.startsWith("/v1/discounts") && c.method !== "PATCH");
+    const { planned, report } = await migrate(creem, repeating(12, [ID.productPro]), true, {
+      adoption: { [`adopt:${Y}`]: yId },
+    });
+    expect(request(planned, ID.couponProOnly, "detach_discount_products")).toMatchObject({
+      removed: [Y],
+    });
+    expect(request(planned, Y, "adopt_product")).toMatchObject({
+      dependsOn: expect.arrayContaining([ID.couponProOnly]),
+    });
+    // The adopted product is the run's Y, not a product the merchant added.
+    const discount = item(planned, ID.couponProOnly, "discount");
+    expect(discount.warnings.map((w) => w.code)).not.toContain("discount_product_kept");
+    expect(
+      discount.warnings.find((w) => w.code === "discount_products_narrowed")?.message,
+    ).toContain(Y);
+    expect(item({ report: report! }, Y, "product").status).toBe("done");
+    expect(creem.state.products.find((p) => p.id === yId)!.billing_period).toBe("every-year");
+    expect(stored(creem).applies_to_products).not.toContain(yId);
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("S5a: holds the period change of the only product when the coupon can't be migrated any more, also with --force", async () => {
+    const creem = await setUp([ID.productPro], both(withoutMonthly, billed("month")));
+    expect(keysOn(creem)).toEqual([Y]);
+    const yId = product(creem, Y).id;
+    const docs = repeating(12, [ID.productPro], both(withoutMonthly, billed("week", 8)));
+    const { checked } = await migrate(creem, docs);
+    expect(item(checked, ID.couponProOnly, "discount").reason?.code).toBe("duration_unsupported");
+    expect(item(checked, Y, "product")).toMatchObject({
+      status: "failed",
+      error: { code: "discount_last_product", hint: expect.stringContaining(stored(creem).id) },
+    });
+    const forced = await migrate(creem, docs, true);
+    expect(item({ report: forced.report! }, Y, "product").status).toBe("failed");
+    expect(product(creem, Y).billing_period).toBe("every-month");
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("S5b: a period change to weeks waits for the removal, and Creem refusing it holds the change", async () => {
+    const creem = await setUp();
+    const yId = product(creem, Y).id;
+    creem.fail(isRemoval(creem), 409, {
+      code: "discount_managed_by_stripe",
+      message: "The discount has a Stripe coupon.",
+    });
+    const docs = repeating(12, [ID.productPro], billed("week", 8));
+    const { planned, checked, report } = await migrate(creem, docs, true);
+    expect(request(planned, Y, "upsert_product")).toMatchObject({
+      dependsOn: expect.arrayContaining([ID.couponProOnly]),
+    });
+    expect(item(checked, Y, "product").error).toMatchObject({
+      code: "dependency_failed",
+      message: expect.stringContaining("its billing period changes"),
+    });
+    expect(item({ report: report! }, Y, "product").status).toBe("failed");
+    expect(product(creem, Y).billing_period).toBe("every-month");
+    expect(keysOn(creem).sort()).toEqual([Y, A].sort());
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("doesn't change the period of the discount's last product, also with --force, and keeps the plan's own removal", async () => {
+    // Stored: 12 cycles on A and Y, both monthly. Now A is billed in weeks (no count) and Y yearly.
+    const creem = await setUp();
+    const yId = product(creem, Y).id;
+    const docs = repeating(12, [ID.productPro], (d) => {
+      d.prices.data = d.prices.data.map((p) =>
+        p.id === ID.priceProMonthly
+          ? { ...p, recurring: { ...p.recurring!, interval: "week", interval_count: 2 } }
+          : p,
+      );
+    });
+    const before = creem.writes().length;
+    const { planned, checked, report } = await migrate(creem, docs, true);
+    // The run's own removal of A stays; Y would be the last product, so its change is held.
+    expect(request(planned, ID.couponProOnly, "detach_discount_products")).toMatchObject({
+      removed: [A],
+    });
+    expect(item(checked, Y, "product")).toMatchObject({
+      status: "failed",
+      error: {
+        code: "discount_last_product",
+        hint: expect.stringContaining(stored(creem).id),
+      },
+    });
+    expect(item({ report: report! }, Y, "product").status).toBe("failed");
+    expect(item({ report: report! }, ID.couponProOnly, "discount").status).toBe("failed");
+    expect(
+      creem
+        .writes()
+        .slice(before)
+        .filter((c) => isProductWrite(c, Y)),
+    ).toEqual([]);
+    expect(product(creem, Y).billing_period).toBe("every-month");
+    expect(keysOn(creem)).toEqual([Y]);
+    expect(stored(creem).duration_in_months).toBe(12);
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("takes the product off a redeemed discount with --force before its period changes, while the new duration is refused", async () => {
+    const creem = await setUp();
+    stored(creem).redeem_count = 1;
+    const before = creem.writes().length;
+    const { checked, report } = await migrate(creem, repeating(6, [ID.productPro]), true);
+    expect(item(checked, ID.couponProOnly, "discount")).toMatchObject({
+      status: "failed",
+      error: { code: "discount_redeemed" },
+    });
+    expect(item({ report: report! }, ID.couponProOnly, "discount")).toMatchObject({
+      status: "failed",
+      error: { code: "discount_redeemed" },
+    });
+    expect(writeAt(creem, isRemoval(creem), before)).toBeLessThan(
+      writeAt(creem, (c) => isProductWrite(c, Y), before),
+    );
+    expect(product(creem, Y).billing_period).toBe("every-year");
+    expect(stored(creem).duration_in_months).toBe(12);
+    expect(keysOn(creem)).toEqual([A]);
+    expect(item({ report: report! }, ID.couponProOnly, "discount").warnings).toContainEqual({
+      code: "discount_products_removed",
+      message: expect.stringContaining(Y),
+    });
+  });
+
+  it("leaves the product off when the discount's update fails after its period changed, and the next run puts it back", async () => {
+    // Stored: 12 cycles on Y (monthly) and the one-time donation.
+    const creem = await setUp(
+      [ID.productPro, ID.productDonation],
+      both(withoutMonthly, billed("month")),
+    );
+    expect(keysOn(creem).sort()).toEqual([Y, D].sort());
+    let failing = true;
+    failRealWrites(
+      creem,
+      (c) =>
+        failing && c.path.startsWith("/v1/discounts") && c.body?.duration_in_months !== undefined,
+    );
+    // Y is yearly now: 1 cycle on Y and the donation.
+    const docs = repeating(12, [ID.productPro, ID.productDonation], withoutMonthly);
+    const { report } = await migrate(creem, docs, true);
+    expect(item({ report: report! }, Y, "product").status).toBe("done");
+    expect(product(creem, Y).billing_period).toBe("every-year");
+    expect(item({ report: report! }, ID.couponProOnly, "discount").status).toBe("failed");
+    expect(stored(creem).duration_in_months).toBe(12);
+    expect(keysOn(creem)).toEqual([D]);
+    failing = false;
+    await migrate(creem, docs);
+    expect(stored(creem).duration_in_months).toBe(1);
+    expect(keysOn(creem).sort()).toEqual([Y, D].sort());
+  });
+
+  it("puts the product back in the same run when the new count fits its new period", async () => {
+    const creem = await setUp(
+      [ID.productPro, ID.productDonation],
+      both(withoutMonthly, billed("month")),
+    );
+    const { report } = await migrate(
+      creem,
+      repeating(12, [ID.productPro, ID.productDonation], withoutMonthly),
+    );
+    expect(item({ report: report! }, ID.couponProOnly, "discount").status).toBe("done");
+    expect(stored(creem).duration_in_months).toBe(1);
+    expect(keysOn(creem).sort()).toEqual([Y, D].sort());
+  });
+
+  it("takes the product off when its lookup key moves to a yearly price while a stored 12-month discount lists it", async () => {
+    const newPrice = (d: Docs, id: string, interval: string, lookup: string | null) =>
+      priceLike(d, ID.priceProMonthly, {
+        id,
+        lookup_key: lookup,
+        nickname: `Plan ${interval}`,
+        recurring: {
+          ...d.prices.data.find((p) => p.id === ID.priceProMonthly)!.recurring!,
+          interval,
+        },
+      });
+    const creem = fakeCreem();
+    // Run 1: `pro_plan` is a monthly price: 12 cycles on A and pro_plan (Y yearly is left out).
+    await migrate(
+      creem,
+      repeating(12, [ID.productPro], (d) =>
+        d.prices.data.push(newPrice(d, "price_m", "month", "pro_plan")),
+      ),
+    );
+    expect(keysOn(creem).sort()).toEqual([A, "pro_plan"].sort());
+    const planId = product(creem, "pro_plan").id;
+    // Run 2: Stripe moved the lookup key to a new yearly price.
+    const before = creem.writes().length;
+    const { planned, report } = await migrate(
+      creem,
+      repeating(12, [ID.productPro], (d) =>
+        d.prices.data.push(
+          newPrice(d, "price_m", "month", null),
+          newPrice(d, "price_y", "year", "pro_plan"),
+        ),
+      ),
+    );
+    expect(request(planned, ID.couponProOnly, "detach_discount_products")).toMatchObject({
+      removed: ["pro_plan"],
+    });
+    expect(writeAt(creem, isRemoval(creem), before)).toBeLessThan(
+      writeAt(creem, (c) => isProductWrite(c, "pro_plan"), before),
+    );
+    expect(item({ report: report! }, "pro_plan", "product").status).toBe("done");
+    expect(product(creem, "pro_plan").billing_period).toBe("every-year");
+    expect(stored(creem).applies_to_products).not.toContain(planId);
+    expect(stored(creem).duration_in_months).toBe(12);
+    expect(keysOn(creem).sort()).toEqual([A, "price_m"].sort());
+  });
+
+  it("finds everything unchanged on a re-run after a period change, and sends no removal", async () => {
+    const creem = await setUp();
+    const docs = repeating(12, [ID.productPro]);
+    await migrate(creem, docs);
+    const writes = creem.writes().length;
+    const { planned, checked } = await migrate(creem, docs);
+    expect(planned.requests.filter((r) => r.type === "detach_discount_products")).toEqual([]);
+    expect(checked.report.items.filter((i) => i.status === "failed")).toEqual([]);
+    expect(item(checked, ID.couponProOnly, "discount").action).toBe("unchanged");
+    expect(creem.writes()).toHaveLength(writes);
+  });
+
+  it("waits only for products whose period isn't in Creem yet: an unchanged discount stays unchanged with --force when a stored product's update that keeps its period is refused", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, repeating(12, [ID.productPro]));
+    creem.refuse(A, 422, "invalid_request", "Refused.");
+    const renamed = repeating(12, [ID.productPro], (d) => {
+      d.products.data = d.products.data.map((p) =>
+        p.id === ID.productPro ? { ...p, description: "Renamed" } : p,
+      );
+    });
+    const { planned, checked, report } = await migrate(creem, renamed, true);
+    expect(request(planned, ID.couponProOnly)).toMatchObject({ dependsOn: [] });
+    expect(item(checked, A, "product").status).toBe("failed");
+    expect(item({ report: report! }, ID.couponProOnly, "discount")).toMatchObject({
+      action: "unchanged",
+      status: null,
+    });
   });
 });
