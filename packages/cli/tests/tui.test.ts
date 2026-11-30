@@ -4,6 +4,7 @@ import { getProductsTuiDescriptor } from "../src/tui/products";
 import { getCustomersTuiDescriptor } from "../src/tui/customers";
 import { getSubscriptionsTuiDescriptor } from "../src/tui/subscriptions";
 import { getTransactionsTuiDescriptor } from "../src/tui/transactions";
+import { launchInteractiveMode } from "../src/tui/engine";
 it("all existing TUI lists use typed SDK pages, including authoritative subscription search", async () => {
   const h = harness();
   const result = {
@@ -40,4 +41,47 @@ it("shows a billing type the CLI doesn't know as it is, not as recurring", () =>
   expect(billing.value(product("recurring", "every-year"))).toBe("Recurring / year");
   // creem 2 passes values the API adds later through (open response enums).
   expect(billing.value(product("usage_only", "every-month"))).toBe("usage_only");
+});
+it("search keeps characters outside the BMP and backspace removes them whole", async () => {
+  const stdin = process.stdin;
+  const saved = [stdin, process.stdout].map((s) => Object.getOwnPropertyDescriptor(s, "isTTY"));
+  for (const stream of [stdin, process.stdout])
+    Object.defineProperty(stream, "isTTY", { value: true, configurable: true });
+  const setRawMode = stdin.setRawMode;
+  stdin.setRawMode = () => stdin;
+  vi.spyOn(stdin, "resume").mockReturnValue(stdin);
+  vi.spyOn(stdin, "pause").mockReturnValue(stdin);
+  vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  try {
+    const queries: string[] = [];
+    const done = launchInteractiveMode<{ id: string }>({
+      title: "Products",
+      columns: [],
+      fetchPage: async () => ({ items: [{ id: "prod_1" }], hasMore: false }),
+      getId: (p) => p.id,
+      renderDetail: () => [],
+      commands: [],
+      searchFilter: (_, query) => queries.push(query) > 0,
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    const type = (input: string) => stdin.emit("data", Buffer.from(input));
+
+    type("/");
+    type("A🚀B");
+    expect(queries.at(-1)).toBe("A🚀B");
+    type("\x7f");
+    expect(queries.at(-1)).toBe("A🚀");
+    type("\x7f");
+    expect(queries.at(-1)).toBe("A");
+
+    type("\x03");
+    await done;
+  } finally {
+    stdin.setRawMode = setRawMode;
+    [stdin, process.stdout].forEach((stream, i) => {
+      if (saved[i]) Object.defineProperty(stream, "isTTY", saved[i]!);
+      else delete (stream as { isTTY?: boolean }).isTTY;
+    });
+    vi.restoreAllMocks();
+  }
 });

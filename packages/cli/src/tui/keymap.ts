@@ -76,8 +76,8 @@ export class VimKeymap {
     // Ctrl-c should quit
     if (key?.ctrl && key?.name === "c") return "quit";
 
-    // Printable character
-    if (str && str.length === 1 && !key?.ctrl && !key?.meta) {
+    // Printable character. Count code points: emoji are two UTF-16 units long.
+    if (str && [...str].length === 1 && !key?.ctrl && !key?.meta) {
       return { type: "char_input", char: str };
     }
 
