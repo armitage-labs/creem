@@ -121,9 +121,10 @@ const discountName = (d: DiscountEntity) => `${d.code} (${d.id})`;
  *   the plan's own update of the discount moves it to other products, that
  *   update no longer waits for the held product, and the hint says to run once
  *   with `--force` (the discount moves) and then again (the period is written).
- * - A stored repeating discount of Creem's maximum length
- *   (`FULL_DISCOUNT_CYCLES`, which stands for 100% off forever) is left alone:
- *   no period change makes it last longer than at the source.
+ * - A stored 100% discount of Creem's maximum length (`FULL_DISCOUNT_CYCLES`,
+ *   which stands for 100% off forever) is left alone: no period change makes
+ *   it last longer than at the source. Any other percentage of that length is
+ *   guarded like every count.
  * - A discount the plan has no item for (no longer in the source, or made in
  *   Creem) gets one, under a key no other item has, and a skipped one becomes
  *   an update: the run changes it. Discounts and their items are matched by
@@ -152,12 +153,17 @@ export function guardPeriodChanges<
     const after = billingPeriodKey(effective(stored, bodyOf(request)));
     if (after !== undefined && after !== billingPeriodKey(stored)) changing.set(stored.id, request);
   }
-  // A repeating discount of Creem's maximum length stands for "forever" (100%
-  // off forever, which Creem refuses): no period change makes it looser.
+  // 100% off for Creem's maximum length stands for "forever" (100% off forever,
+  // which Creem refuses): no period change makes it looser. Any other discount
+  // of that length is a count like the rest.
+  const forever = (d: DiscountEntity) =>
+    d.type === "percentage" &&
+    d.percentage === 100 &&
+    (d.durationInMonths ?? 1) >= FULL_DISCOUNT_CYCLES;
   const holding = catalog.discounts.filter(
     (d) =>
       d.duration === "repeating" &&
-      (d.durationInMonths ?? 1) < FULL_DISCOUNT_CYCLES &&
+      !forever(d) &&
       (d.appliesToProducts ?? []).some((id) => changing.has(id)),
   );
   if (!holding.length) return next;
@@ -277,7 +283,9 @@ function discountItem(
     // By Creem id only for an adoption still waiting for its answer: a skipped
     // source discount can name the merchant's discount it collides with.
     discounts.find((i) => i.creem_id === discount.id && i.reason?.code === "adoption_unconfirmed");
-  if (found && found.action !== "skip") return found;
+  // A failed item (a key two source objects share) stays failed: the removal
+  // only takes products off, the rest of the discount isn't written.
+  if (found && (found.action !== "skip" || found.status === "failed")) return found;
   const warning = {
     code: "discount_products_removed",
     message: `Creem counts a repeating discount in billing cycles (this one lasts ${discount.durationInMonths ?? 1}), and the billing period of ${listed(keys)} changes in this run, so ${keys.length === 1 ? "it leaves" : "they leave"} the discount first: the stored count would no longer fit. Add ${keys.length === 1 ? "it" : "them"} back in Creem if the discount should apply.`,
