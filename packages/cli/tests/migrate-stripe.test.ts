@@ -2715,6 +2715,28 @@ describe("creem migrate stripe v2: review round 3, a period change waits for eve
     );
   };
 
+  it("keeps both key_collision items failed when a stored discount under that key loses a product to a period change (--force)", async () => {
+    const creem = await setUp();
+    const yId = product(creem, Y).id;
+    const docs = repeating(12, [ID.productPro], billed("year"));
+    // A promotion code whose id is the stored codeless coupon's key.
+    docs.promotionCodes.data.push(
+      promoLike(docs, ID.promoFriends, { id: ID.couponProOnly, code: "ENG2404CLASH" }),
+    );
+    const before = creem.writes().length;
+    const { report } = await migrate(creem, docs, true);
+    const both = report!.items.filter((i) => i.kind === "discount" && i.key === ID.couponProOnly);
+    expect(both.map((i) => [i.status, i.error?.code])).toEqual([
+      ["failed", "key_collision"],
+      ["failed", "key_collision"],
+    ]);
+    expect(writeAt(creem, isRemoval(creem), before)).toBeLessThan(
+      writeAt(creem, (c) => isProductWrite(c, Y), before),
+    );
+    expect(product(creem, Y).billing_period).toBe("every-year");
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
   it("S1: takes the product off a stored discount whose coupon Stripe no longer has before its period changes", async () => {
     const creem = await setUp();
     const yId = product(creem, Y).id;

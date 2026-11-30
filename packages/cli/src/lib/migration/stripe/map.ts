@@ -288,7 +288,6 @@ function productDifferences(p: ProductEntity, body: ProductBody): string[] {
 
 const DISCOUNT_CODE_MAX = 14;
 const DISCOUNT_NAME_MAX = 40;
-/** Creem's longest repeating discount, which it asks for in place of 100% off forever. */
 const PERIOD_MONTHS: Record<string, number> = {
   "every-month": 1,
   "every-three-months": 3,
