@@ -104,29 +104,38 @@ Stripe's maximum for a customer-chosen amount is dropped with a warning, because
 
 ### Product groups
 
-A Stripe product with two or more copied recurring prices becomes a Creem product group with upgrades enabled, so a subscriber can switch between its prices. The group's key is the Stripe product ID (`prod_...`) and its name is the product's name. Its products are ordered by billing period, shortest first, then by price: `Pro - Monthly`, then `Pro - Yearly`. One-time prices, skipped prices and, with `--include-archived`, archived prices aren't in the group, so a product with one copied recurring price gets no group.
+A Stripe product with two or more copied recurring prices becomes a Creem product group with upgrades enabled, so a subscriber can switch between its prices. The group's key is the Stripe product ID (`prod_...`) and its name is the product's name. Its products are ordered by billing period, shortest first, then by price: `Pro - Monthly`, then `Pro - Yearly`. One-time prices, skipped prices and, with `--include-archived`, archived prices aren't in the group, so a product with one copied recurring price gets no group. Creem's group names have at least 3 characters: a product with a shorter name gets no group (`group_name_too_short`), and its prices are still copied.
 
-A product that the group would contain but that's already in another Creem group fails the group with `product_already_grouped`, and the error names that group. Products you added to the group in Creem stay in it, after the copied ones.
+A product that the group would contain but that's already in another Creem group fails the group with `product_already_grouped`, and the error names that group. Products you added to the group in Creem stay in it, after the copied ones. A product copied from one of the Stripe product's own prices that Stripe no longer groups, for example because the price was archived or is skipped now, leaves the group, and the plan names it (`group_product_removed`). The CLI recognizes these by the prices it reads, so without `--include-archived` the product of an archived price stays in the group.
+
+Every run sends the group with upgrades enabled, so a re-run turns upgrades back on for a group where you switched them off in Creem.
 
 ### Discounts
 
 Every active promotion code becomes a Creem discount with the same code, keyed by the promotion code's ID (`promo_...`). A coupon without promotion codes becomes one discount keyed by the coupon ID, and Creem generates its code; the report of the run names the code.
 
-| Stripe coupon or promotion code                       | Creem discount                                                                                                                |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `percent_off`                                         | A percentage discount                                                                                                         |
-| `amount_off` in USD or EUR                            | A fixed discount in that currency, on the products in the same currency only. The plan names the products it leaves out       |
-| `duration` `once`, `forever`, `repeating` with months | The same duration. Creem counts a repeating discount in months, as Stripe does                                                |
-| 100% off `forever`                                    | Repeating for 1200 months, because Creem has no 100% discount forever. The plan warns about it                                |
-| `max_redemptions`                                     | The redemptions left: the limit minus what was redeemed in Stripe. With limits on both the code and the coupon, the lower one |
-| `redeem_by` and the promotion code's `expires_at`     | The expiry date, the earlier of the two                                                                                       |
-| `applies_to.products`                                 | The Creem products copied from those Stripe products' prices. Skipped prices are left out, and the plan names them            |
-| No `applies_to`                                       | Every copied product that isn't archived, because a Creem discount names its products. Add it to products you create later    |
-| Coupon name                                           | The discount's name, cut to 40 characters with a warning. A coupon without a name uses the code                               |
+| Stripe coupon or promotion code                   | Creem discount                                                                                                                |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `percent_off`                                     | A percentage discount                                                                                                         |
+| `amount_off` in USD or EUR                        | A fixed discount in that currency, on the products in the same currency only. The plan names the products it leaves out       |
+| `duration` `once`, `forever`                      | The same duration                                                                                                             |
+| `duration` `repeating` with months                | Repeating for as many billing cycles as fit the months ([below](#repeating-discounts))                                        |
+| 100% off `forever`                                | Repeating for 1200 billing cycles, because Creem has no 100% discount forever. The plan warns about it                        |
+| `max_redemptions`                                 | The redemptions left: the limit minus what was redeemed in Stripe. With limits on both the code and the coupon, the lower one |
+| `redeem_by` and the promotion code's `expires_at` | The expiry date, the earlier of the two                                                                                       |
+| `applies_to.products`                             | The Creem products copied from those Stripe products' prices. Skipped prices are left out, and the plan names them            |
+| No `applies_to`                                   | Every copied product that isn't archived, because a Creem discount names its products. Add it to products you create later    |
+| Coupon name                                       | The discount's name, cut to 40 characters with a warning. A coupon without a name uses the code                               |
 
-A coupon-wide limit can't be split between codes. When two or more active promotion codes share the coupon's limit, each of their discounts gets the whole limit that's left, and the plan warns with `shared_redemption_limit`: together they can be redeemed more often than in Stripe.
+A coupon-wide limit can't be split between codes. Each promotion code's discount gets its own limit: the code's, or the coupon's when it's lower or the code has none. When the limits of a coupon's copied codes add up to more than the coupon has left, the plan warns with `shared_redemption_limit`: together they can be redeemed more often than in Stripe.
 
-A discount the CLI wrote before keeps the products you added to it in Creem; the CLI only adds the copied products it lacks.
+A discount the CLI wrote before keeps the products you added to it in Creem; the CLI only adds the copied products it lacks. The plan names the products it keeps that Stripe doesn't apply the discount to (`discount_product_kept`), because the CLI can't tell whether Stripe dropped them or you added them. Creem refuses a limit below the redemptions a discount already has in Creem, so when Stripe has fewer redemptions left than Creem redeemed, the limit becomes Creem's redemptions so far and the code can't be redeemed again (`discount_redemptions_exhausted`).
+
+#### Repeating discounts
+
+Stripe applies a repeating coupon to the invoices within its months; Creem counts a repeating discount in billing cycles. The CLI turns the months into cycles for each product the discount applies to: 12 months are 12 cycles of a monthly product, 4 of a quarterly one and 1 of a yearly one. When the months don't divide evenly, for example 3 months on a yearly product, or the product bills by the day or week, the product can't carry the discount.
+
+When all products give the same number of cycles, the discount repeats for that many. Otherwise the CLI keeps the largest set of products with one number, preferring the monthly products on a tie and then the smaller number, and leaves the others out with a `discount_products_narrowed` warning that names them. One-time products are billed once either way and always stay. When no product is left, the discount is skipped with `duration_unsupported`. The Creem discount is never looser than the Stripe coupon.
 
 ### Keys and re-runs
 
@@ -169,17 +178,21 @@ Billing Meters with the `last` aggregation are skipped (`aggregation_unsupported
 
 These coupons and promotion codes are skipped, with the reason in the plan:
 
-| Stripe coupon or promotion code                                                     | Reason in the plan                                    | Why                                                                                                   |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Promotion code for first-time customers, with a minimum amount, or for one customer | `restrictions_unsupported`                            | Creem discounts have no such restriction, and the CLI doesn't copy a code looser than it is in Stripe |
-| Inactive promotion code                                                             | `inactive`                                            | A Creem discount can't be inactive                                                                    |
-| Coupon that's no longer valid, or whose redemptions are used up                     | `coupon_invalid`, `discount_used_up`                  | It can't be redeemed in Stripe either                                                                 |
-| Promotion code or coupon past its expiry                                            | `discount_expired`                                    | Creem refuses an expiry date in the past                                                              |
-| `amount_off` in a currency other than USD or EUR                                    | `currency_unsupported`                                | The CLI converts no currency                                                                          |
-| Code longer than 14 characters                                                      | `discount_code_too_long`                              | Creem codes have at most 14 characters                                                                |
-| Coupon without promotion codes whose custom ID isn't a valid Creem key              | `key_unusable`                                        | The discount would have no key. Add a promotion code to the coupon in Stripe                          |
-| Coupon whose products aren't copied                                                 | `no_migrated_products`                                | A Creem discount needs at least one product                                                           |
-| Percentage below 1%, or repeating for more than 1200 months                         | `discount_amount_unsupported`, `duration_unsupported` | Creem percentages are 1 to 100, and repeating discounts last 1 to 1200 months                         |
+| Stripe coupon or promotion code                                                     | Reason in the plan            | Why                                                                                                   |
+| ----------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Promotion code for first-time customers, with a minimum amount, or for one customer | `restrictions_unsupported`    | Creem discounts have no such restriction, and the CLI doesn't copy a code looser than it is in Stripe |
+| Inactive promotion code                                                             | `inactive`                    | A Creem discount can't be inactive                                                                    |
+| Coupon that's no longer valid: past its redeem-by date, or its redemptions used up  | `coupon_invalid`              | It can't be redeemed in Stripe either                                                                 |
+| Promotion code whose redemption limit is used up                                    | `discount_used_up`            | It can't be redeemed in Stripe either                                                                 |
+| Promotion code past its expiry                                                      | `discount_expired`            | Creem refuses an expiry date in the past                                                              |
+| `amount_off` in a currency other than USD or EUR                                    | `currency_unsupported`        | The CLI converts no currency                                                                          |
+| `amount_off` whose products are all in the other currency                           | `discount_currency_mismatch`  | The CLI converts no amount                                                                            |
+| Promotion code whose coupon Stripe didn't return                                    | `coupon_not_found`            | The discount's amount and duration are on the coupon                                                  |
+| Code longer than 14 characters                                                      | `discount_code_too_long`      | Creem codes have at most 14 characters                                                                |
+| Coupon without promotion codes whose custom ID isn't a valid Creem key              | `key_unusable`                | The discount would have no key. Add a promotion code to the coupon in Stripe                          |
+| Coupon whose products aren't copied                                                 | `no_migrated_products`        | A Creem discount needs at least one product                                                           |
+| Percentage below 1%                                                                 | `discount_amount_unsupported` | Creem percentages are 1 to 100                                                                        |
+| Repeating for a number of months no copied product's billing period divides evenly  | `duration_unsupported`        | Creem counts a repeating discount in billing cycles, 1 to 1200 ([above](#repeating-discounts))        |
 
 The plan also lists, once each:
 
@@ -188,7 +201,7 @@ The plan also lists, once each:
 - **Usage already recorded on your meters.** Send new usage events to Creem once your app reports to it.
 - **Webhook endpoints.** They aren't catalog data. Add your endpoint in Creem and handle [Creem's events](/code/webhooks).
 
-Product images aren't copied; the plan warns about each product that has some. The CLI never archives or deletes a Creem object because its Stripe price is gone. A product group whose Stripe product no longer has two copied recurring prices, and a discount whose promotion code is gone from Stripe, stay as they are in Creem; the plan lists them with an `orphaned` warning, so you can delete them yourself. With `--include-archived`, it archives the Creem products of prices and products that are archived in Stripe.
+Product images aren't copied; the plan warns about each product that has some. The CLI never archives or deletes a Creem object because its Stripe price is gone. A product group whose Stripe product no longer has two copied recurring prices, and a discount whose promotion code is gone from Stripe, stay as they are in Creem; the plan lists them with an `orphaned` warning, so you can delete them yourself. The same warning comes with a promotion code or coupon that's skipped now, for example because it became inactive or its limit is used up, while its Creem discount is still active: buyers can still redeem it in Creem until you expire or delete it. A coupon's own discount, written before the coupon got promotion codes, is listed with `coupon_has_promotion_codes` and the warning too. When a coupon without promotion codes is deleted in Stripe, the CLI can't tell its discount from one you created, because coupon IDs have no prefix, so the plan doesn't list it. With `--include-archived`, it archives the Creem products of prices and products that are archived in Stripe.
 
 ## Checks and exit codes
 
