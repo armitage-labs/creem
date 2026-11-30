@@ -1056,7 +1056,8 @@ export async function executeMigration(
         );
         await retrying(() => send(client, request, false), sleep, describeRequest(request));
         detached.set(request.key, request.removed);
-        if (!discountWrites.has(request.key)) written.add(item);
+        // A failed item stays failed; the report names the products that left.
+        if (!discountWrites.has(request.key) && item.status !== "failed") written.add(item);
         await pause();
         continue;
       }
