@@ -1,4 +1,5 @@
 import type { DiscountEntity, ProductEntity } from "creem/models/components";
+import { FULL_DISCOUNT_CYCLES } from "./billing";
 import type { MigrationRequest } from "./plan";
 import type { MigrationError, MigrationItem, MigrationReport } from "./report";
 import { newItem, summarize } from "./report";
@@ -84,6 +85,9 @@ const discountName = (d: DiscountEntity) => `${d.code} (${d.id})`;
  *   none of them off, and their writes fail in the plan
  *   (`discount_last_product`, also with `--force`), with a hint naming the
  *   discount. A product the plan's own removal takes off is never held.
+ * - A stored repeating discount of Creem's maximum length
+ *   (`FULL_DISCOUNT_CYCLES`, which stands for 100% off forever) is left alone:
+ *   no period change makes it last longer than at the source.
  * - A discount the plan has no item for (no longer in the source, or made in
  *   Creem) gets one, under a key no other item has, and a skipped one becomes
  *   an update: the run changes it. Discounts and their items are matched by
@@ -112,8 +116,13 @@ export function guardPeriodChanges<
     const after = billingPeriodKey(effective(stored, bodyOf(request)));
     if (after !== undefined && after !== billingPeriodKey(stored)) changing.set(stored.id, request);
   }
+  // A repeating discount of Creem's maximum length stands for "forever" (100%
+  // off forever, which Creem refuses): no period change makes it looser.
   const holding = catalog.discounts.filter(
-    (d) => d.duration === "repeating" && (d.appliesToProducts ?? []).some((id) => changing.has(id)),
+    (d) =>
+      d.duration === "repeating" &&
+      (d.durationInMonths ?? 1) < FULL_DISCOUNT_CYCLES &&
+      (d.appliesToProducts ?? []).some((id) => changing.has(id)),
   );
   if (!holding.length) return next;
 

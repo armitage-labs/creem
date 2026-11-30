@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DiscountEntity, ProductEntity } from "creem/models/components";
 import type { MigrationRequest } from "../src/lib/migration/plan";
+import { FULL_DISCOUNT_CYCLES } from "../src/lib/migration/billing";
 import { billingPeriodKey, guardPeriodChanges } from "../src/lib/migration/period-guard";
 import { executeMigration } from "../src/lib/migration/writer";
 import {
@@ -519,6 +520,22 @@ describe("guardPeriodChanges", () => {
         expect.objectContaining({ code: "discount_products_removed" }),
       ],
     });
+  });
+  it("leaves a stored repeating discount of Creem's maximum length alone: it stands for forever", () => {
+    const forever = (products: string[]) => ({
+      ...discount("disc_1", "d1", products),
+      durationInMonths: FULL_DISCOUNT_CYCLES,
+    });
+    const only = { requests: [upsert("y")], report: report([productItem("y")]) };
+    expect(guardPeriodChanges(only, catalog([forever(["prod_y"])]))).toEqual(only);
+    const shared = { requests: [upsert("y")], report: report([productItem("y")]) };
+    expect(guardPeriodChanges(shared, catalog([forever(["prod_a", "prod_y"])]))).toEqual(shared);
+    // One cycle less is a count, which a period change would stretch.
+    const counted = guardPeriodChanges(
+      { requests: [upsert("y")], report: report([productItem("y")]) },
+      catalog([{ ...forever(["prod_y"]), durationInMonths: FULL_DISCOUNT_CYCLES - 1 }]),
+    );
+    expect(counted.report.items[0].error?.code).toBe("discount_last_product");
   });
 });
 
