@@ -2,7 +2,13 @@
 // The client half of `expectedEntityId`: every billing call carries the entity
 // the widget showed when the person acted, so the server can refuse a call
 // that would bill another one (`convex/namedEntity.test.ts` has that half).
-import { act, type ReactNode } from "react";
+import {
+  act,
+  StrictMode,
+  useEffect,
+  useLayoutEffect,
+  type ReactNode,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreemConvexProvider } from "../CreemConvexProvider.js";
@@ -245,6 +251,78 @@ describe("the known items (React)", () => {
     expect(convex.action).not.toHaveBeenCalled();
   });
 
+  it("sends nothing from a standalone Product.Root checkout that unmounted while its guard waited", async () => {
+    let release: (proceed: boolean) => void = () => {};
+    const onBeforeCheckout = () =>
+      new Promise<boolean>((resolve) => (release = resolve));
+    await render(
+      billingModel({ subscribed: false }),
+      <Product.Root onBeforeCheckout={onBeforeCheckout}>
+        <Product.Item productId="prod_business_m" type="one-time" />
+      </Product.Root>,
+    );
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((candidate) => !candidate.disabled)!
+        .click(),
+    );
+    await render(billingModel({ subscribed: false }), null);
+    await act(async () => release(true));
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing from a Product.Root checkout whose guard resolves while its replacement commits", async () => {
+    let guardStarted = false;
+    let release: (proceed: boolean) => void = () => {};
+    const onBeforeCheckout = () => {
+      guardStarted = true;
+      return new Promise<boolean>((resolve) => (release = resolve));
+    };
+    await render(
+      billingModel({ subscribed: false }),
+      <Product.Root onBeforeCheckout={onBeforeCheckout}>
+        <Product.Item productId="prod_business_m" type="one-time" />
+      </Product.Root>,
+    );
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((candidate) => !candidate.disabled)!
+        .click(),
+    );
+    expect(guardStarted).toBe(true);
+    // The guard resolves in the replacement's layout effect: after the old
+    // widget left the DOM, before React runs the commit's passive cleanup.
+    // Rendered outside `act`, which would flush that cleanup first: as in a
+    // browser, the passive effects then run in a later task, after the
+    // checkout's continuation. The count is read once the replacement's own
+    // passive effect ran, so the commit is complete.
+    let layoutRan = false;
+    let committed: () => void = () => {};
+    const passiveRan = new Promise<void>((resolve) => (committed = resolve));
+    const Replacement = () => {
+      useLayoutEffect(() => {
+        layoutRan = true;
+        release(true);
+      }, []);
+      useEffect(() => committed(), []);
+      return null;
+    };
+    const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    environment.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      root.render(
+        <CreemConvexProvider api={billingApi}>
+          <Replacement />
+        </CreemConvexProvider>,
+      );
+      await passiveRan;
+    } finally {
+      environment.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+    expect(layoutRan).toBe(true);
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
   it("refreshes credits for the entity whose balance it shows, also from inside a named root", async () => {
     convex.action.mockResolvedValue({ balance: "5", entityId: "user_1" });
     await render(
@@ -381,6 +459,132 @@ describe("saved intents and credits after the entity changed (React)", () => {
       "checkoutsCreate",
       expect.objectContaining({ expectedEntityId: "user_A" }),
     );
+  });
+
+  const sentFrom = () =>
+    convex.action.mock.calls.map(
+      ([, args]) => (args as { successUrl?: string }).successUrl,
+    );
+  const productRootAt = (successUrl: string, key = successUrl) => (
+    <Product.Root key={key} successUrl={successUrl}>
+      <Product.Item productId="prod_business_m" type="one-time" />
+    </Product.Root>
+  );
+  const withProvider = (node: ReactNode) => (
+    <CreemConvexProvider api={billingApi}>{node}</CreemConvexProvider>
+  );
+
+  // Known, accepted cost: the intent is used up when the first root starts
+  // resuming it, and that root's checkout is refused once it's unmounted.
+  it("sends nothing when a Product.Root is replaced before its resumed checkout starts", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    convex.state.model = billingModel({ subscribed: false });
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      await act(async () =>
+        root.render(withProvider(productRootAt("https://app.test/first"))),
+      );
+      await act(async () =>
+        root.render(withProvider(productRootAt("https://app.test/second"))),
+      );
+      await act(async () => {
+        vi.runAllTimers();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(sentFrom()).toEqual([]);
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
+  it("resumes a Product.Root checkout next to a default Subscription.Root with an active subscription", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    await render(
+      billingModel(),
+      <StrictMode>
+        {productRootAt("https://app.test/product")}
+        <Subscription.Root
+          catalog={billingCatalog}
+          plans={["team", "business"]}
+          successUrl="https://app.test/subscription"
+        />
+      </StrictMode>,
+    );
+    expect(sentFrom()).toEqual(["https://app.test/product"]);
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
+  it("resumes an intent saved for a later sign-in with the entity shown then", async () => {
+    convex.state.model = billingModel({ subscribed: false });
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      // Signed in as one entity with nothing saved, then signed out.
+      await act(async () =>
+        root.render(withProvider(productRootAt("https://app.test/product"))),
+      );
+      convex.state.model = {
+        ...billingModel({ subscribed: false }),
+        user: null,
+      };
+      await act(async () =>
+        root.render(withProvider(productRootAt("https://app.test/product"))),
+      );
+      // The checkout saved while signed out, then a sign-in as another one.
+      pendingCheckout.save({ productId: "prod_business_m" });
+      convex.state.model = {
+        ...billingModel({ subscribed: false, entityId: "user_2" }),
+        user: { id: "user_2", email: "c@d.com" },
+      };
+      await act(async () =>
+        root.render(withProvider(productRootAt("https://app.test/product"))),
+      );
+      await act(async () => {
+        vi.runAllTimers();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(convex.action).toHaveBeenCalledTimes(1);
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ expectedEntityId: "user_2" }),
+    );
+  });
+
+  it("sends a saved checkout once under StrictMode, from the first root on the page", async () => {
+    pendingCheckout.save({ productId: "prod_business_m" });
+    await render(
+      billingModel({ subscribed: false }),
+      <StrictMode>
+        {productRootAt("https://app.test/first")}
+        {productRootAt("https://app.test/second")}
+        <Subscription.Root
+          catalog={billingCatalog}
+          plans={["team", "business"]}
+          layout="choice"
+          successUrl="https://app.test/subscription"
+        />
+      </StrictMode>,
+    );
+    expect(sentFrom()).toEqual(["https://app.test/first"]);
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+
+  it("sends a Product.Root checkout under StrictMode", async () => {
+    await render(
+      billingModel({ subscribed: false }),
+      <StrictMode>
+        <Product.Root>
+          <Product.Item productId="prod_business_m" type="one-time" />
+        </Product.Root>
+      </StrictMode>,
+    );
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((candidate) => !candidate.disabled)!
+        .click(),
+    );
+    expect(convex.action).toHaveBeenCalledTimes(1);
   });
 
   it("drops a saved choice checkout of a tier subscribed at another cycle", async () => {

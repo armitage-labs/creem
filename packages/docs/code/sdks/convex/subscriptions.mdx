@@ -13,7 +13,7 @@ Plans, billing cycles, trials, unit-based pricing, and scheduled changes.
 
 ## Standard plans
 
-Render catalog plans by ID. Titles, descriptions (Markdown), and prices resolve from synced Creem product data:
+Render catalog plans by ID. Titles, descriptions (Markdown), and prices resolve from synced Creem product data. Raw HTML in a description shows as text, and only http, https, mailto and tel links (or relative ones) render as links:
 
 ```tsx title="Pricing page"
 <Subscription.Root plans={plansOf(billingCatalog, ["free", "basic", "premium"])} />

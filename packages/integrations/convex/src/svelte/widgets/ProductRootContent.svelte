@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getContext, setContext, untrack } from "svelte";
+  import { getContext, onDestroy, setContext, untrack } from "svelte";
   import { useConvexClient, useQuery } from "convex-svelte";
   import {
     BILLING_GATE_CONTEXT_KEY,
@@ -32,7 +32,10 @@
     pendingCheckout,
   } from "../../core/pendingCheckout.js";
   import { getConvexErrorMessage } from "../../core/convexError.js";
-  import { expectedEntityArg } from "../../core/billingGate.js";
+  import {
+    createBillingGate,
+    expectedEntityArg,
+  } from "../../core/billingGate.js";
   import {
     getActiveOwnedProductId,
     getEffectiveOwnedProductIds,
@@ -80,6 +83,18 @@
   // Inside a `Subscription.Root`, the root's billing gate; absent outside one.
   const rootGate = getContext<BillingGateContextValue | undefined>(
     BILLING_GATE_CONTEXT_KEY,
+  );
+
+  // Closed once this widget is gone: a checkout still awaiting its guard then
+  // sends nothing, inside a root or standalone. It always bills the default
+  // entity.
+  let destroyed = false;
+  onDestroy(() => {
+    destroyed = true;
+  });
+  const lifetime = createBillingGate(
+    () => undefined,
+    () => !destroyed,
   );
 
   const provider = getContext<CreemConvexContextValue | undefined>(
@@ -215,9 +230,11 @@
     // resumed intent keeps the entity shown when it was saved.
     const expectedEntityId = savedExpectedEntityId ?? model?.snapshot?.entityId;
     const sendCheckout = (request: () => Promise<{ url: string }>) =>
-      rootGate
-        ? rootGate.gate.send({ startedFor, bills: undefined }, request)
-        : request();
+      lifetime.send({ startedFor: undefined, bills: undefined }, () =>
+        rootGate
+          ? rootGate.gate.send({ startedFor, bills: undefined }, request)
+          : request(),
+      );
     if (resolvedOnBeforeCheckout) {
       let proceed: boolean;
       try {
