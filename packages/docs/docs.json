@@ -132,6 +132,7 @@
                 ]
               },
               "getting-started/dashboard-overview",
+              "getting-started/mobile-app",
               {
                 "group": "Migrate to Creem",
                 "pages": [
