@@ -41,3 +41,33 @@ it("shows a billing type the CLI doesn't know as it is, not as recurring", () =>
   // creem 2 passes values the API adds later through (open response enums).
   expect(billing.value(product("usage_only", "every-month"))).toBe("usage_only");
 });
+
+it.each([
+  [2, "Every 2 weeks"],
+  [3, "Every 3 weeks"],
+  [1, "Every 1 week"],
+])("shows the custom cadence for a %i-week product", (count, expected) => {
+  const h = harness();
+  const billing = getProductsTuiDescriptor(h.context).columns.find((c) => c.header === "Billing")!;
+  const product = {
+    billingType: "recurring",
+    billingPeriod: "custom",
+    recurringInterval: "week",
+    recurringIntervalCount: count,
+  } as never;
+
+  expect(billing.value(product)).toBe(expected);
+});
+
+it("preserves the monthly preset label when cadence fields are present", () => {
+  const h = harness();
+  const billing = getProductsTuiDescriptor(h.context).columns.find((c) => c.header === "Billing")!;
+  const product = {
+    billingType: "recurring",
+    billingPeriod: "every-month",
+    recurringInterval: "month",
+    recurringIntervalCount: 1,
+  } as never;
+
+  expect(billing.value(product)).toBe("Recurring / month");
+});
