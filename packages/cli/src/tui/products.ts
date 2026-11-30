@@ -17,8 +17,10 @@ function formatBilling(product: Product): string {
   }
   const { billingPeriod, recurringInterval, recurringIntervalCount } = product;
   if (billingPeriod === "custom" && recurringInterval && recurringIntervalCount != null) {
-    const unit = recurringIntervalCount === 1 ? recurringInterval : `${recurringInterval}s`;
-    return `Every ${recurringIntervalCount} ${unit}`;
+    if (recurringIntervalCount === 1) {
+      return `Every ${recurringInterval}`;
+    }
+    return `Every ${recurringIntervalCount} ${recurringInterval}s`;
   }
   const period = billingPeriod?.replace("every-", "") || "month";
   return `Recurring / ${period}`;

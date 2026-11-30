@@ -45,7 +45,7 @@ it("shows a billing type the CLI doesn't know as it is, not as recurring", () =>
 it.each([
   [2, "Every 2 weeks"],
   [3, "Every 3 weeks"],
-  [1, "Every 1 week"],
+  [1, "Every week"],
 ])("shows the custom cadence for a %i-week product", (count, expected) => {
   const h = harness();
   const billing = getProductsTuiDescriptor(h.context).columns.find((c) => c.header === "Billing")!;
