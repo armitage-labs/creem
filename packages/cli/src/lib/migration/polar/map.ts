@@ -42,6 +42,9 @@ import type {
   PolarProduct,
 } from "./source";
 
+/** A Polar object id, the key of every product this migrator writes. */
+const POLAR_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type ProductBody = CreateProductRequest["createProductRequestEntity"];
 type Feature = NonNullable<ProductBody["features"]>[number];
 type UsagePrice = NonNullable<ProductBody["usagePrices"]>[number];
@@ -1228,7 +1231,9 @@ export function fromPolar(
     const offCount: { key: string; why: string }[] = [];
     const unfit: { id: string; why: string }[] = [];
     const kept = stored.filter((id) => {
-      const key = keyOfProductId.get(id);
+      // Only a Polar id marks a product the migrator wrote; any other key is the merchant's.
+      const own = keyOfProductId.get(id);
+      const key = own && POLAR_ID.test(own) ? own : undefined;
       if (key && narrowed.has(key)) return false;
       if (!repeating || (key && wanted.has(key))) return true;
       const product = productById.get(id);
@@ -1258,7 +1263,7 @@ export function fromPolar(
       item.warnings.push(
         issue(
           "discount_product_kept",
-          `The discount lasts ${plural(body.durationInMonths!, "billing cycle")} in Creem, which isn't Polar's ${plural(repeating.months, "month")} on ${unfit.map((p) => `${p.id} (${p.why})`).join(", ")}. The migrator didn't add ${unfit.length === 1 ? "it (it has no key)" : "them (they have no key)"}, so ${unfit.length === 1 ? "it stays" : "they stay"}; remove ${unfit.length === 1 ? "it" : "them"} in Creem if the discount shouldn't apply. This warning repeats on every run.`,
+          `The discount lasts ${plural(body.durationInMonths!, "billing cycle")} in Creem, which isn't Polar's ${plural(repeating.months, "month")} on ${unfit.map((p) => `${p.id} (${p.why})`).join(", ")}. The migrator didn't add ${unfit.length === 1 ? "it (it has no Polar key)" : "them (they have no Polar key)"}, so ${unfit.length === 1 ? "it stays" : "they stay"}; remove ${unfit.length === 1 ? "it" : "them"} in Creem if the discount shouldn't apply. This warning repeats on every run.`,
         ),
       );
     const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));

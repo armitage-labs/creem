@@ -1303,24 +1303,31 @@ describe("ENG-2405 review: a repeating discount checks every stored product agai
     ).toContain(Y2);
   });
 
-  it("keeps a product the merchant added in Creem, and warns when its cycles give another count", async () => {
-    const creem = fakeCreem();
-    await migrate(creem, { docs: repeating(12, [A]) });
-    creem.state.products.push(
-      productJson("prod_merchant_yearly", {
-        billing_type: "recurring",
-        billing_period: "every-year",
-        currency: "USD",
-      }),
-    );
-    storedFiveOff(creem).applies_to_products.push("prod_merchant_yearly");
-    const { report } = await migrate(creem, { docs: repeating(12, [A]) });
-    expect(storedFiveOff(creem).applies_to_products).toContain("prod_merchant_yearly");
-    expect(item({ report: report! }, ID.discountFixed).warnings).toContainEqual({
-      code: "discount_product_kept",
-      message: expect.stringContaining("prod_merchant_yearly"),
-    });
-  });
+  it.each([
+    ["without a key", null],
+    ["with a key of its own", "merchant_yearly"],
+  ])(
+    "keeps a product the merchant added in Creem %s, and warns when its cycles give another count",
+    async (_, externalId) => {
+      const creem = fakeCreem();
+      await migrate(creem, { docs: repeating(12, [A]) });
+      creem.state.products.push(
+        productJson("prod_merchant_yearly", {
+          billing_type: "recurring",
+          billing_period: "every-year",
+          currency: "USD",
+          external_id: externalId,
+        }),
+      );
+      storedFiveOff(creem).applies_to_products.push("prod_merchant_yearly");
+      const { report } = await migrate(creem, { docs: repeating(12, [A]) });
+      expect(storedFiveOff(creem).applies_to_products).toContain("prod_merchant_yearly");
+      expect(item({ report: report! }, ID.discountFixed).warnings).toContainEqual({
+        code: "discount_product_kept",
+        message: expect.stringContaining("prod_merchant_yearly"),
+      });
+    },
+  );
 
   it("writes nothing when Creem refuses the update of a redeemed discount, and shows the hint", async () => {
     const creem = fakeCreem();
