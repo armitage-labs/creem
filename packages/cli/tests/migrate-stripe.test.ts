@@ -1766,7 +1766,7 @@ describe("fromStripe v2: discounts", () => {
       currency: "USD",
       duration: "repeating",
       durationInMonths: 3,
-      // A yearly price can't bill 3 months: see "a repeating discount in billing cycles".
+      // 3 months are 1 yearly cycle, 3 monthly: see "a repeating discount in billing cycles".
       appliesToProductExternalIds: USD_KEYS.filter((k) => k !== "eng2012_pro_yearly").sort(),
     });
     const warning = item(p, ID.couponFiveOff, "discount").warnings.find(
@@ -2121,9 +2121,9 @@ describe("fromStripe v2: a repeating discount in billing cycles", () => {
   const codes = (p: MigrationPlan, key: string) =>
     item(p, key, "discount").warnings.map((w) => w.code);
 
-  it("counts the months in each product's billing cycles, and leaves out the products whose cycles don't divide them", async () => {
+  it("counts the months in each product's billing cycles, and leaves out the products that need another count", async () => {
     const p = await planV2();
-    // 3 months: 3 monthly cycles; a yearly price can't bill 3 months, a one-time price bills once.
+    // 3 months: 3 monthly cycles, 1 yearly cycle (the one that starts within them); a one-time price bills once.
     expect(discountBody(p, ID.couponFiveOff)).toMatchObject({
       duration: "repeating",
       durationInMonths: 3,
@@ -2132,8 +2132,28 @@ describe("fromStripe v2: a repeating discount in billing cycles", () => {
     const narrowed = item(p, ID.couponFiveOff, "discount").warnings.find(
       (w) => w.code === "discount_products_narrowed",
     );
-    expect(narrowed?.message).toContain("eng2012_pro_yearly");
-    expect(narrowed?.message).toContain("billing cycles");
+    expect(narrowed?.message).toBe(
+      "Creem counts a repeating discount in billing cycles, not months: it lasts 3 billing cycles, the ones that start within Stripe's 3 months on the products it keeps. It doesn't apply to: eng2012_pro_yearly (3 months are 1 billing cycle of 12 months).",
+    );
+  });
+
+  it("rounds up: 3 months on a yearly price are 1 cycle, 13 months are 2", async () => {
+    for (const [months, cycles] of [
+      [3, 1],
+      [12, 1],
+      [13, 2],
+    ]) {
+      const docs = stripeDocs();
+      docs.prices.data = docs.prices.data.filter((p) => p.id !== ID.priceProMonthly);
+      proCoupon(docs, months);
+      const p = await planV2(emptyCatalog, {}, docs);
+      expect(discountBody(p, ID.couponProOnly)).toMatchObject({
+        duration: "repeating",
+        durationInMonths: cycles,
+        appliesToProductExternalIds: ["eng2012_pro_yearly"],
+      });
+      expect(codes(p, ID.couponProOnly)).not.toContain("discount_products_narrowed");
+    }
   });
 
   it("sends the cycles of a yearly price: 24 months are 2 yearly cycles", async () => {
@@ -2160,7 +2180,11 @@ describe("fromStripe v2: a repeating discount in billing cycles", () => {
       durationInMonths: 1,
       appliesToProductExternalIds: ["eng2012_pro_yearly", "price_y2"],
     });
-    expect(codes(p, ID.couponProOnly)).toContain("discount_products_narrowed");
+    const narrowed = item(p, ID.couponProOnly, "discount").warnings.find(
+      (w) => w.code === "discount_products_narrowed",
+    );
+    expect(narrowed?.message).toContain("lasts 1 billing cycle,");
+    expect(narrowed?.message).not.toContain("1 cycles");
   });
 
   it("on a tie keeps the monthly products, else the smaller cycle count", async () => {
@@ -2182,16 +2206,29 @@ describe("fromStripe v2: a repeating discount in billing cycles", () => {
     });
   });
 
-  it("skips a repeating discount none of whose products bills in cycles that divide its months", async () => {
+  it("keeps only a one-time product, and says so without cycles of the products it keeps", async () => {
     const docs = stripeDocs();
-    docs.prices.data = docs.prices.data.filter((p) => p.id !== ID.priceProMonthly);
-    proCoupon(docs, 3);
+    docs.coupons.data = [
+      couponLike(docs, ID.couponProOnly, {
+        duration: "repeating",
+        duration_in_months: 3,
+        applies_to: { products: [ID.productDonation, ID.productCycles] },
+      }),
+    ];
+    docs.promotionCodes.data = [];
     const p = await planV2(emptyCatalog, {}, docs);
-    expect(item(p, ID.couponProOnly, "discount").reason).toMatchObject({
-      code: "duration_unsupported",
-      message: expect.stringContaining("billing cycles"),
-    });
+    expect(discountBody(p, ID.couponProOnly)?.appliesToProductExternalIds).toEqual([
+      ID.priceDonation,
+    ]);
+    const message = item(p, ID.couponProOnly, "discount").warnings.find(
+      (w) => w.code === "discount_products_narrowed",
+    )!.message;
+    expect(message).toContain(ID.priceWeekly);
+    expect(message).not.toContain("on the products it keeps");
+    expect(message).not.toMatch(/lasts \d+/);
+  });
 
+  it("skips a repeating discount whose products are all billed in weeks or days", async () => {
     const weekly = stripeDocs();
     weekly.coupons.data = [
       couponLike(weekly, ID.couponProOnly, {
@@ -2202,8 +2239,12 @@ describe("fromStripe v2: a repeating discount in billing cycles", () => {
     ];
     weekly.promotionCodes.data = [];
     expect(
-      item(await planV2(emptyCatalog, {}, weekly), ID.couponProOnly, "discount").reason?.code,
-    ).toBe("duration_unsupported");
+      item(await planV2(emptyCatalog, {}, weekly), ID.couponProOnly, "discount").reason,
+    ).toEqual({
+      code: "duration_unsupported",
+      message:
+        "Creem counts a repeating discount in billing cycles, not months, and none of the discount's products is billed in whole months. Create it in Creem with a cycle count.",
+    });
   });
 });
 
@@ -2224,7 +2265,7 @@ describe("fromStripe v2: re-running against discounts and groups the CLI wrote",
           duration: "repeating",
           duration_in_months: 6,
           percentage: 15,
-          applies_to_products: ["prod_u", "prod_y"],
+          applies_to_products: ["prod_u", "prod_m"],
         }),
       ],
     });
@@ -2232,7 +2273,8 @@ describe("fromStripe v2: re-running against discounts and groups the CLI wrote",
     const kept = item(p, ID.promoUsage, "discount").warnings.find(
       (w) => w.code === "discount_product_kept",
     );
-    expect(kept?.message).toContain("eng2012_pro_yearly");
+    // A monthly product gets the same 6 cycles, so it stays.
+    expect(kept?.message).toContain(ID.priceProMonthly);
     expect(kept?.message).not.toContain(ID.priceUsageBase);
   });
 
@@ -2424,5 +2466,183 @@ describe("creem migrate stripe v2: review round 1", () => {
     } as unknown as Parameters<typeof stripeSource.read>[0]);
     const p = read.plan(emptyCatalog, {}, new Date("2027-07-01T00:00:00.000Z"));
     expect(item(p, ID.promoUsage, "discount").reason?.code).toBe("discount_expired");
+  });
+});
+
+describe("creem migrate stripe v2: review round 2, repeating discounts and stale members", () => {
+  /** Plans the docs against the fake store, checks the plan and, unless refused (or forced), runs it. */
+  async function migrate(creem: ReturnType<typeof fakeCreem>, docs: Docs, force = false) {
+    const planned = await planV2(await catalogOf(creem.state), {}, docs);
+    const checked = await checkMigration(creem.client, planned);
+    if (checked.report.items.some((i) => i.status === "failed") && !force)
+      return { checked, report: undefined };
+    const report = await executeMigration(creem.client, checked, { files: {}, delayMs: 0, force });
+    return { checked, report };
+  }
+  type Docs = ReturnType<typeof stripeDocs>;
+  /** The fixtures with eng2012 Pro only repeating for `months` months on the given Stripe products. */
+  const repeating = (months: number, products: string[], change?: (d: Docs) => void) => {
+    const docs = stripeDocs();
+    change?.(docs);
+    docs.coupons.data = docs.coupons.data.map((c) =>
+      c.id === ID.couponProOnly
+        ? { ...c, duration: "repeating", duration_in_months: months, applies_to: { products } }
+        : c,
+    );
+    return docs;
+  };
+  const withoutMonthly = (d: Docs) => {
+    d.prices.data = d.prices.data.filter((p) => p.id !== ID.priceProMonthly);
+  };
+  const stored = (creem: ReturnType<typeof fakeCreem>) =>
+    creem.state.discounts.find((d) => d.external_id === ID.couponProOnly)!;
+  const keysOn = (creem: ReturnType<typeof fakeCreem>) =>
+    stored(creem).applies_to_products.map(
+      (id: string) => creem.state.products.find((p) => p.id === id)!.external_id,
+    );
+  const failWrites = (creem: ReturnType<typeof fakeCreem>, keys: string[]) =>
+    creem.fail(
+      (c) =>
+        c.path.startsWith("/v1/products") &&
+        c.dryRun !== true &&
+        c.method !== "GET" &&
+        keys.includes(c.body?.external_id as string),
+      422,
+      { code: "invalid_request", message: "Refused." },
+    );
+
+  it("doesn't write the discount when the products of the group it keeps fail to create", async () => {
+    const creem = fakeCreem();
+    // Run 1: on the yearly price only, 1 cycle.
+    await migrate(creem, repeating(12, [ID.productPro], withoutMonthly));
+    expect(stored(creem).duration_in_months).toBe(1);
+    // Run 2: the monthly price wins the tie (12 cycles) and fails to create.
+    failWrites(creem, [ID.priceProMonthly]);
+    const { report } = await migrate(creem, repeating(12, [ID.productPro]), true);
+    expect(item({ report: report! }, ID.couponProOnly, "discount")).toMatchObject({
+      status: "failed",
+      error: { code: "dependency_failed", message: expect.stringContaining(ID.priceProMonthly) },
+    });
+    expect(stored(creem).duration_in_months).toBe(1);
+    expect(keysOn(creem)).toEqual(["eng2012_pro_yearly"]);
+    // An unrelated discount still writes.
+    expect(item({ report: report! }, ID.promoLaunch, "discount").status).toBe("done");
+  });
+
+  it("doesn't write the discount when Creem refuses the update that changes its product's billing period", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, repeating(24, [ID.productPro], withoutMonthly));
+    expect(stored(creem).duration_in_months).toBe(2);
+    creem.refuse("eng2012_pro_yearly", 409, "billing_period_fixed", "Subscribers exist.");
+    const monthlyNow = repeating(24, [ID.productPro], (d) => {
+      withoutMonthly(d);
+      d.prices.data = d.prices.data.map((p) =>
+        p.id === ID.priceProYearly
+          ? { ...p, recurring: { ...p.recurring!, interval: "month" } }
+          : p,
+      );
+    });
+    const { checked } = await migrate(creem, monthlyNow);
+    expect(item(checked, ID.couponProOnly, "discount")).toMatchObject({
+      status: "failed",
+      error: { code: "dependency_failed", message: expect.stringContaining("eng2012_pro_yearly") },
+    });
+    const { report } = await migrate(creem, monthlyNow, true);
+    expect(item({ report: report! }, ID.couponProOnly, "discount").status).toBe("failed");
+    expect(stored(creem).duration_in_months).toBe(2);
+  });
+
+  /** A second Stripe product, eng2012-Extra, with one yearly price `price_y2`. */
+  const withExtra = (d: Docs) => {
+    d.products.data.push({
+      ...structuredClone(d.products.data.find((p) => p.id === ID.productPro)!),
+      id: "prod_extra",
+      name: "eng2012-Extra",
+    });
+    d.prices.data.push(
+      priceLike(d, ID.priceProYearly, { id: "price_y2", product: "prod_extra", lookup_key: null }),
+    );
+  };
+
+  it.each([
+    ["leaves the coupon's applies_to", [ID.productPro], (d: Docs) => withExtra(d)],
+    [
+      "has its price archived",
+      [ID.productPro, "prod_extra"],
+      (d: Docs) => {
+        withExtra(d);
+        d.prices.data = d.prices.data.map((p) =>
+          p.id === "price_y2" ? { ...p, active: false } : p,
+        );
+      },
+    ],
+  ])(
+    "takes a stored yearly product off when it %s and the count changes, and keeps the merchant's",
+    async (_, products, change) => {
+      const creem = fakeCreem();
+      // Run 1: 12 months on A (12 cycles) and Y1, Y2 (1 cycle): the yearly pair wins.
+      await migrate(creem, repeating(12, [ID.productPro, "prod_extra"], withExtra));
+      expect(stored(creem).duration_in_months).toBe(1);
+      expect(keysOn(creem).sort()).toEqual(["eng2012_pro_yearly", "price_y2"]);
+      creem.state.products.push(
+        productJson("prod_merchant_yearly", {
+          billing_type: "recurring",
+          billing_period: "every-year",
+          currency: "USD",
+        }),
+      );
+      stored(creem).applies_to_products.push("prod_merchant_yearly");
+      // Run 2: A and Y1 tie, the monthly A wins (12 cycles).
+      const { report } = await migrate(creem, repeating(12, products, change));
+      const discount = item({ report: report! }, ID.couponProOnly, "discount");
+      expect(discount.status).toBe("done");
+      expect(stored(creem).duration_in_months).toBe(12);
+      expect(keysOn(creem)).toEqual([ID.priceProMonthly, null]);
+      const warning = (code: string) =>
+        discount.warnings.filter((w) => w.code === code).map((w) => w.message);
+      expect(warning("discount_products_narrowed").join()).toContain("price_y2");
+      expect(warning("discount_product_kept").join()).toContain("prod_merchant_yearly");
+      expect(warning("discount_product_kept").join()).not.toContain("price_y2");
+    },
+  );
+
+  it("removes a former member made from an archived price without --include-archived, by its metadata", async () => {
+    const meta = (priceId: string) => ({
+      metadata: { stripe_product_id: ID.productPro, stripe_price_id: priceId },
+    });
+    const catalog = await catalogOf({
+      products: [
+        productJson("prod_m", { external_id: ID.priceProMonthly, ...meta(ID.priceProMonthly) }),
+        productJson("prod_y", { external_id: "eng2012_pro_yearly", ...meta(ID.priceProYearly) }),
+        productJson("prod_l", { external_id: ID.priceProLegacy, ...meta(ID.priceProLegacy) }),
+        productJson("prod_own", { name: "Own add-on" }),
+        productJson("prod_keyed", { name: "Own keyed", external_id: "own_key" }),
+      ],
+      productGroups: [
+        productGroupJson("pgrp_1", {
+          name: "eng2012-Pro",
+          external_id: ID.productPro,
+          products: [
+            { id: "prod_m", external_id: ID.priceProMonthly },
+            { id: "prod_y", external_id: "eng2012_pro_yearly" },
+            { id: "prod_l", external_id: ID.priceProLegacy },
+            { id: "prod_own", external_id: null },
+            { id: "prod_keyed", external_id: "own_key" },
+          ],
+        }),
+      ],
+    });
+    const p = await planV2(catalog);
+    expect(groupBody(p, ID.productPro)?.products).toEqual([
+      { externalId: ID.priceProMonthly },
+      { externalId: "eng2012_pro_yearly" },
+      { id: "prod_own" },
+      { id: "prod_keyed" },
+    ]);
+    expect(
+      item(p, ID.productPro, "product_group").warnings.find(
+        (w) => w.code === "group_product_removed",
+      )?.message,
+    ).toContain(ID.priceProLegacy);
   });
 });
