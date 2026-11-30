@@ -13,7 +13,7 @@ import type {
   UpdateDiscountRequest,
   UpdateMeterRequest,
 } from "creem/models/operations";
-import { billing, trialDays } from "../billing";
+import { billing, FULL_DISCOUNT_CYCLES, trialDays } from "../billing";
 import type { CreemCatalog } from "../catalog";
 import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
 import { adoptionMatcher, clearsField, issue, sameName, type MigrationPlan } from "../plan";
@@ -289,7 +289,6 @@ function productDifferences(p: ProductEntity, body: ProductBody): string[] {
 const DISCOUNT_CODE_MAX = 14;
 const DISCOUNT_NAME_MAX = 40;
 /** Creem's longest repeating discount, which it asks for in place of 100% off forever. */
-const FULL_DISCOUNT_CYCLES = 1200;
 const PERIOD_MONTHS: Record<string, number> = {
   "every-month": 1,
   "every-three-months": 3,
