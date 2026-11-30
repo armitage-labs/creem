@@ -278,26 +278,33 @@ describe("ENG-3472: a stored Lemon Squeezy discount gets the cycle count", () =>
     expect(narrowed({ report: report! })?.message).toContain(key(Y));
   });
 
-  it("keeps a product the merchant added in Creem, and warns when its cycles give another count", async () => {
-    const docs = repeating(12, [M1]);
-    const creem = fakeCreem();
-    await migrate(creem, docs);
-    creem.state.products.push(
-      productJson("prod_merchant_yearly", {
-        billing_type: "recurring",
-        billing_period: "every-year",
-      }),
-    );
-    storedLaunch(creem).applies_to_products.push("prod_merchant_yearly");
-    const { report } = await migrate(creem, docs);
-    expect(storedLaunch(creem).applies_to_products).toContain("prod_merchant_yearly");
-    expect(item({ report: report! }, LAUNCH).warnings).toContainEqual({
-      code: "discount_product_kept",
-      message: expect.stringMatching(
-        /^The discount lasts 12 billing cycles in Creem, which isn't Lemon Squeezy's 12 months on prod_merchant_yearly \(12 months are 1 billing cycle of 12 months\)\./,
-      ),
-    });
-  });
+  it.each([
+    ["without a key", null],
+    ["with a key of its own", "merchant_yearly"],
+  ])(
+    "keeps a product the merchant added in Creem %s, and warns when its cycles give another count",
+    async (_, externalId) => {
+      const docs = repeating(12, [M1]);
+      const creem = fakeCreem();
+      await migrate(creem, docs);
+      creem.state.products.push(
+        productJson("prod_merchant_yearly", {
+          billing_type: "recurring",
+          billing_period: "every-year",
+          external_id: externalId,
+        }),
+      );
+      storedLaunch(creem).applies_to_products.push("prod_merchant_yearly");
+      const { report } = await migrate(creem, docs);
+      expect(storedLaunch(creem).applies_to_products).toContain("prod_merchant_yearly");
+      expect(item({ report: report! }, LAUNCH).warnings).toContainEqual({
+        code: "discount_product_kept",
+        message: expect.stringMatching(
+          /^The discount lasts 12 billing cycles in Creem, which isn't Lemon Squeezy's 12 months on prod_merchant_yearly \(12 months are 1 billing cycle of 12 months\)\./,
+        ),
+      });
+    },
+  );
 
   it("doesn't write the discount when the variant whose period it counts failed to create", async () => {
     const creem = fakeCreem();

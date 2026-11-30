@@ -1241,7 +1241,16 @@ export function fromLemonSqueezy(
       "Lemon Squeezy",
       storedIds,
       { cycles: planned.durationInMonths, wanted: new Set(wanted), narrowed, repeating },
-      { keyOf: (id) => keyOfProductId.get(id), plannedKeys, periodOf, productById },
+      {
+        // Only a variant key marks a product the migrator wrote; any other key is the merchant's.
+        keyOf: (id) => {
+          const key = keyOfProductId.get(id);
+          return key && LS_VARIANT_KEY.test(key) ? key : undefined;
+        },
+        plannedKeys,
+        periodOf,
+        productById,
+      },
       item.warnings,
     );
     const storedKeys = new Set(

@@ -168,7 +168,7 @@ export function storedProductsKept(
     warnings.push(
       issue(
         "discount_product_kept",
-        `The discount lasts ${plural(cycles!, "billing cycle")} in Creem, which isn't ${source}'s ${plural(repeating.months, "month")} on ${unfit.map((p) => `${p.id} (${p.why})`).join(", ")}. The migrator didn't add ${unfit.length === 1 ? "it (it has no key)" : "them (they have no key)"}, so ${unfit.length === 1 ? "it stays" : "they stay"}; remove ${unfit.length === 1 ? "it" : "them"} in Creem if the discount shouldn't apply. This warning repeats on every run.`,
+        `The discount lasts ${plural(cycles!, "billing cycle")} in Creem, which isn't ${source}'s ${plural(repeating.months, "month")} on ${unfit.map((p) => `${p.id} (${p.why})`).join(", ")}. The migrator didn't add ${unfit.length === 1 ? `it (it has no ${source} key)` : `them (they have no ${source} key)`}, so ${unfit.length === 1 ? "it stays" : "they stay"}; remove ${unfit.length === 1 ? "it" : "them"} in Creem if the discount shouldn't apply. This warning repeats on every run.`,
       ),
     );
   return kept;
