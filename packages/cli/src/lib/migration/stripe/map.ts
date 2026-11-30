@@ -286,20 +286,6 @@ function productDifferences(p: ProductEntity, body: ProductBody): string[] {
   return list;
 }
 
-const PERIOD_DAYS: Record<string, number> = {
-  "every-day": 1,
-  "every-month": 30,
-  "every-three-months": 90,
-  "every-six-months": 180,
-  "every-year": 365,
-};
-const UNIT_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
-/** How long a billing period is, in days, to order a group's members. */
-const periodDays = (b: ProductBody) =>
-  b.billingPeriod === "custom"
-    ? (UNIT_DAYS[b.recurringInterval ?? ""] ?? 0) * (b.recurringIntervalCount ?? 1)
-    : (PERIOD_DAYS[b.billingPeriod ?? ""] ?? 0);
-
 const DISCOUNT_CODE_MAX = 14;
 const DISCOUNT_NAME_MAX = 40;
 /** Creem's longest repeating discount, which it asks for in place of 100% off forever. */
@@ -323,6 +309,19 @@ const periodMonths = (b: {
       ? ({ month: 1, year: 12 }[b.recurringInterval as string] ?? NaN) *
           (b.recurringIntervalCount ?? 1) || undefined
       : PERIOD_MONTHS[b.billingPeriod ?? ""];
+const UNIT_DAYS: Record<string, number> = { day: 1, week: 7 };
+/**
+ * How long a billing period is, in days, to order a group's members. Months
+ * count as twelfths of a year, so 12 months and a year are the same period and
+ * their prices decide the order.
+ */
+const periodDays = (b: ProductBody) => {
+  const months = periodMonths(b);
+  if (months) return months * (365.25 / 12);
+  if (b.billingPeriod === "custom")
+    return (UNIT_DAYS[b.recurringInterval ?? ""] ?? 0) * (b.recurringIntervalCount ?? 1);
+  return b.billingPeriod === "every-day" ? 1 : 0;
+};
 /** The billing cycles of a `period`-month product that start within `months` months. */
 const cyclesOf = (months: number, period: number) => Math.ceil(months / period);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -382,6 +381,13 @@ function repeatingCycles(
   return { months, cycles: best?.[0], keep: [...kept], dropped };
 }
 
+/** Why a fixed discount leaves out `keys`: they are in another currency. */
+const currencyWarning = (currency: string, keys: string[]) =>
+  issue(
+    "discount_currency_mismatch",
+    `The discount is in ${currency}, and Creem doesn't convert it, so it doesn't apply to the products in another currency: ${keys.join(", ")}.`,
+  );
+
 /** The products a discount can name: the planned ones by key, and what each Stripe product left out. */
 interface Planned {
   bodies: Map<string, ProductBody>;
@@ -401,7 +407,7 @@ function planDiscount(
   planned: Planned,
   now: Date,
   item: MigrationItem,
-): { body: DiscountBody; repeating?: Repeating } | undefined {
+): { body: DiscountBody; repeating?: Repeating; otherCurrency: string[] } | undefined {
   const skip = (reason: string, message: string) => {
     item.reason = issue(reason, message);
     return undefined;
@@ -505,12 +511,13 @@ function planDiscount(
   if (!applies.length)
     return skip("no_migrated_products", "None of the products the coupon applies to is migrated.");
   // Creem converts no amounts, so a fixed discount stays on products in its own currency.
+  let otherCurrency: string[] = [];
   if (value.type === "fixed") {
-    const other = applies.filter((k) => planned.bodies.get(k)!.currency !== value.currency);
+    otherCurrency = applies.filter((k) => planned.bodies.get(k)!.currency !== value.currency);
     applies = applies.filter((k) => planned.bodies.get(k)!.currency === value.currency);
-    const message = `The discount is in ${value.currency}, and Creem doesn't convert it, so it doesn't apply to the products in another currency: ${other.join(", ")}.`;
-    if (!applies.length) return skip("discount_currency_mismatch", message);
-    if (other.length) notes.push(issue("discount_currency_mismatch", message));
+    const warning = currencyWarning(value.currency!, otherCurrency);
+    if (!applies.length) return skip(warning.code, warning.message);
+    if (otherCurrency.length) notes.push(warning);
   }
   let repeating: Repeating | undefined;
   if (duration === "repeating") {
@@ -572,7 +579,7 @@ function planDiscount(
     ...(expiry ? { expiryDate: expiry } : {}),
     appliesToProductExternalIds: [...new Set(applies)].sort(),
   };
-  return { body, repeating };
+  return { body, repeating, otherCurrency };
 }
 
 /**
@@ -1079,6 +1086,32 @@ export function fromStripe(
   const codesOf = new Map<string, Stripe.PromotionCode[]>();
   for (const code of objects.promotionCodes)
     codesOf.set(couponIdOf(code), [...(codesOf.get(couponIdOf(code)) ?? []), code]);
+  // A codeless coupon is keyed by its id, which the merchant can choose: it can be another
+  // coupon's promotion code id, so two Stripe objects would write one Creem discount.
+  const discountSources = new Map<string, string[]>();
+  const claim = (key: string, what: string) =>
+    discountSources.set(key, [...(discountSources.get(key) ?? []), what]);
+  for (const code of objects.promotionCodes)
+    claim(
+      code.id,
+      `the id of promotion code ${code.id} (${code.code}) of coupon ${couponIdOf(code)}`,
+    );
+  for (const coupon of objects.coupons)
+    if (!codesOf.has(coupon.id))
+      claim(coupon.id, `the id of coupon ${coupon.id}, which has no promotion code`);
+  /** Fails a discount whose key another Stripe object has too; nothing is written for either. */
+  const discountCollides = (item: MigrationItem): boolean => {
+    const sources = discountSources.get(item.key) ?? [];
+    if (sources.length < 2) return false;
+    item.status = "failed";
+    item.error = {
+      code: "key_collision",
+      message: `The key ${item.key} is ${sources.join(" and ")}; one Creem discount can't stand for both, so neither is migrated.`,
+      status: null,
+      hint: "Stripe can't rename a coupon: create the coupon again under another id, or give it a promotion code, then re-run.",
+    };
+    return true;
+  };
   const now = options.now ?? new Date();
   /** A skipped or gone Stripe code whose keyed Creem discount buyers can still redeem. */
   const stillRedeemable = (item: MigrationItem) => {
@@ -1109,12 +1142,13 @@ export function fromStripe(
       });
       discountItems.push(item);
       item.creem_id = discountsByKey.get(key)?.id ?? null;
+      if (discountCollides(item)) continue;
       const mapped = planDiscount(coupon, code, plannedProducts, now, item);
       if (!mapped) {
         stillRedeemable(item);
         continue;
       }
-      const { body, repeating } = mapped;
+      const { body, repeating, otherCurrency } = mapped;
       sharing.push([item, body.maxRedemptions ?? Infinity]);
       const found = adoption.match(
         "discount",
@@ -1189,15 +1223,32 @@ export function fromStripe(
         });
         item.warnings = [...item.warnings.filter((w) => w.code !== warning.code), warning];
       }
-      if (unfit.length)
-        item.warnings.push(
-          issue(
-            "discount_product_kept",
-            `The discount lasts ${plural(body.durationInMonths!, "billing cycle")} in Creem, which isn't Stripe's ${plural(repeating!.months, "month")} on ${unfit.map((p) => `${p.id} (${p.why})`).join(", ")}. The migrator didn't add ${unfit.length === 1 ? "it (it has no key)" : "them (they have no key)"}, so ${unfit.length === 1 ? "it stays" : "they stay"}; remove ${unfit.length === 1 ? "it" : "them"} in Creem if the discount shouldn't apply. This warning repeats on every run.`,
-          ),
-        );
       const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
       const missing = wanted.filter((k) => !storedKeys.has(k));
+      const unlisted = [...storedKeys].filter(
+        (k): k is string => k !== undefined && !wanted.includes(k),
+      );
+      // A stored product in another currency that stays isn't one the discount leaves out.
+      if (otherCurrency.some((k) => storedKeys.has(k))) {
+        const left = otherCurrency.filter((k) => !storedKeys.has(k));
+        item.warnings = item.warnings.flatMap((w) =>
+          w.code !== "discount_currency_mismatch"
+            ? [w]
+            : left.length
+              ? [currencyWarning(body.currency!, left)]
+              : [],
+        );
+      }
+      // The stored products that stay although Stripe doesn't name them, or the count doesn't fit them.
+      const keptWhy = [
+        unlisted.length
+          ? `Stripe doesn't apply this discount to ${unlisted.join(", ")}. The migrator can't tell whether Stripe dropped them or you added them in Creem, so they stay; remove them in Creem if the discount shouldn't apply.`
+          : "",
+        unfit.length
+          ? `The discount lasts ${plural(body.durationInMonths!, "billing cycle")} in Creem, which isn't Stripe's ${plural(repeating!.months, "month")} on ${unfit.map((p) => `${p.id} (${p.why})`).join(", ")}. The migrator didn't add ${unfit.length === 1 ? "it (it has no key)" : "them (they have no key)"}, so ${unfit.length === 1 ? "it stays" : "they stay"}; remove ${unfit.length === 1 ? "it" : "them"} in Creem if the discount shouldn't apply. This warning repeats on every run.`
+          : "",
+      ].filter(Boolean);
+      if (keptWhy.length) item.warnings.push(issue("discount_product_kept", keptWhy.join(" ")));
       const { externalId: _key, appliesToProductExternalIds: _keys, ...fields } = body;
       const update: DiscountUpdate = { ...fields };
       // Creem refuses a limit below its own redemptions (`max_redemptions_below_redeemed`).
@@ -1230,21 +1281,11 @@ export function fromStripe(
         update.appliesToProducts = kept;
         if (missing.length) update.appliesToProductExternalIds = missing;
       }
-      const unlisted = [...storedKeys].filter(
-        (k): k is string => k !== undefined && !wanted.includes(k),
-      );
       const dependsOn =
         repeating &&
         unsettled([
           ...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing]),
         ]);
-      if (unlisted.length)
-        item.warnings.push(
-          issue(
-            "discount_product_kept",
-            `Stripe doesn't apply this discount to ${unlisted.join(", ")}. The migrator can't tell whether Stripe dropped them or you added them in Creem, so they stay; remove them in Creem if the discount shouldn't apply.`,
-          ),
-        );
       // Clearing a limit or an expiry takes `null`, which only a PATCH by id sends.
       if (existing.maxRedemptions != null && body.maxRedemptions === undefined)
         update.maxRedemptions = null;
@@ -1299,7 +1340,7 @@ export function fromStripe(
         reason: issue("coupon_not_found", `Stripe returned no coupon ${couponIdOf(code)}.`),
       });
       discountItems.push(item);
-      stillRedeemable(item);
+      if (!discountCollides(item)) stillRedeemable(item);
     }
   // Keyed Creem discounts whose promotion code is gone still redeem.
   for (const d of creemCatalog.discounts) {
