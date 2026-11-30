@@ -351,13 +351,68 @@ function differences(p: ProductEntity, body: ProductBody): string[] {
 const DISCOUNT_CODE_MAX = 14;
 const DISCOUNT_NAME_MAX = 40;
 
+/**
+ * Polar counts a repeating discount in months; Creem's checkout counts it in
+ * billing cycles of the product bought. Per product, the months are a cycle
+ * count only when its period divides them (monthly: N, quarterly: N/3,
+ * yearly: N/12). One count fits one group of products: the largest (on a tie
+ * the monthly one, else the smaller count) keeps the discount and the others
+ * lose it, so it is narrower than in Polar, never looser. A one-time product
+ * gets the discount once whatever the count, so it always keeps it.
+ *
+ * `periodOf` gives a product key's period in months: 0 for one-time, and
+ * `undefined` when it isn't whole months.
+ */
+function repeatingCycles(
+  months: number,
+  applies: string[],
+  periodOf: (key: string) => number | undefined,
+):
+  | { cycles: number; keep: string[]; dropped: { key: string; why: string }[] }
+  | { skip: MigrationIssue } {
+  const groups = new Map<number, string[]>();
+  for (const key of applies) {
+    const period = periodOf(key);
+    if (period && months % period === 0)
+      groups.set(months / period, [...(groups.get(months / period) ?? []), key]);
+  }
+  const monthly = (keys: string[]) => keys.some((k) => periodOf(k) === 1);
+  const best = [...groups].sort(
+    ([a, x], [b, y]) => y.length - x.length || Number(monthly(y)) - Number(monthly(x)) || a - b,
+  )[0];
+  const oneTime = applies.filter((k) => periodOf(k) === 0);
+  if (!best && !oneTime.length)
+    return {
+      skip: issue(
+        "duration_unsupported",
+        `Creem counts a repeating discount in billing cycles, not months, and Polar's ${months} months aren't a whole number of billing cycles of any of the discount's products. Create it in Creem with a cycle count.`,
+      ),
+    };
+  const [cycles, group] = best ?? [months, []];
+  const kept = new Set([...group, ...oneTime]);
+  const dropped = applies
+    .filter((k) => !kept.has(k))
+    .map((key) => {
+      const period = periodOf(key);
+      const why =
+        period === undefined
+          ? "not billed in whole months"
+          : months % period
+            ? `${months} months aren't a whole number of its ${period}-month cycles`
+            : `${months} months are ${months / period} of its ${period}-month cycles`;
+      return { key, why };
+    });
+  return { cycles, keep: applies.filter((k) => kept.has(k)), dropped };
+}
+
 /** The Creem discount for a Polar discount, or `undefined` with the skip reason on the item. */
 function planDiscount(
   d: PolarDiscount,
   now: Date,
   keysOf: Map<string, string[]>,
+  periodOf: (key: string) => number | undefined,
   item: MigrationItem,
-): (DiscountBody & { code: string }) | undefined {
+): { body: DiscountBody & { code: string }; narrowed: Set<string> } | undefined {
   const skip = (code: string, message: string) => {
     item.reason = issue(code, message);
     return undefined;
@@ -420,7 +475,25 @@ function planDiscount(
       );
     Object.assign(body, { amount: d.amount, currency });
   }
-  if (d.duration === "repeating") body.durationInMonths = d.duration_in_months ?? 1;
+  const narrowed = new Set<string>();
+  if (d.duration === "repeating") {
+    const months = d.duration_in_months ?? 1;
+    const counted = repeatingCycles(months, applies, periodOf);
+    if ("skip" in counted) {
+      item.reason = counted.skip;
+      return undefined;
+    }
+    body.durationInMonths = counted.cycles;
+    applies = counted.keep;
+    for (const { key } of counted.dropped) narrowed.add(key);
+    if (counted.dropped.length)
+      item.warnings.push(
+        issue(
+          "discount_products_narrowed",
+          `Creem counts a repeating discount in billing cycles, not months: it lasts ${counted.cycles} cycles, which are ${months} months only on the products it keeps. It doesn't apply to: ${counted.dropped.map((p) => `${p.key} (${p.why})`).join(", ")}.`,
+        ),
+      );
+  }
   if (remaining !== undefined) body.maxRedemptions = remaining;
   if (d.ends_at) body.expiryDate = new Date(d.ends_at);
   if (d.max_redemptions_per_customer)
@@ -440,7 +513,7 @@ function planDiscount(
     );
   }
   body.appliesToProductExternalIds = applies;
-  return body;
+  return { body, narrowed };
 }
 
 interface Offer {
@@ -1005,6 +1078,17 @@ export function fromPolar(
       const id = i.source.product_id ?? i.source.id;
       keysOf.set(id, [...(keysOf.get(id) ?? []), i.key]);
     }
+  /** A migrated product's billing period in months: 0 for one-time, `undefined` if not whole months. */
+  const offerOf = new Map(offers.map(({ offer }) => [offer.key, offer] as const));
+  const periodOf = (key: string) => {
+    const offer = offerOf.get(key);
+    if (!offer) return undefined;
+    if (!offer.interval) return 0;
+    const count = offer.count ?? 1;
+    if (offer.interval === "month") return count;
+    if (offer.interval === "year") return 12 * count;
+    return undefined;
+  };
   const keyOfProductId = new Map(
     creemCatalog.products.filter((p) => p.externalId).map((p) => [p.id, p.externalId as string]),
   );
@@ -1018,8 +1102,9 @@ export function fromPolar(
     });
     discountItems.push(item);
     item.creem_id = discountsByKey.get(discount.id)?.id ?? null;
-    const body = planDiscount(discount, options.now ?? new Date(), keysOf, item);
-    if (!body) continue;
+    const mapped = planDiscount(discount, options.now ?? new Date(), keysOf, periodOf, item);
+    if (!mapped) continue;
+    const { body, narrowed } = mapped;
     const found = adoption.match(
       "discount",
       discount.id,
@@ -1061,15 +1146,17 @@ export function fromPolar(
       });
       continue;
     }
-    // Products are only added: the stored ones stay, and the migrated ones it lacks are named by key.
+    // The stored products stay, except the migrated ones the cycle count leaves out;
+    // the migrated ones it lacks are added by key.
     const stored = existing.appliesToProducts ?? [];
-    const storedKeys = new Set(stored.map((id) => keyOfProductId.get(id)));
+    const kept = stored.filter((id) => !narrowed.has(keyOfProductId.get(id) ?? ""));
+    const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
     const missing = (body.appliesToProductExternalIds ?? []).filter((k) => !storedKeys.has(k));
     const { externalId: _key, appliesToProductExternalIds: _keys, ...update } = body;
     const changes: UpdateDiscountRequest["updateDiscountRequestEntity"] = { ...update };
-    if (missing.length) {
-      changes.appliesToProducts = stored;
-      changes.appliesToProductExternalIds = missing;
+    if (missing.length || kept.length < stored.length) {
+      changes.appliesToProducts = kept;
+      if (missing.length) changes.appliesToProductExternalIds = missing;
     }
     // Clearing a limit or an end date takes `null`, which only a PATCH by id sends.
     if (existing.maxRedemptions != null && body.maxRedemptions === undefined)
