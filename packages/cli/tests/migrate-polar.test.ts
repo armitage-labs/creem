@@ -1223,6 +1223,25 @@ describe("ENG-2405 review: a repeating discount waits for the products its count
     );
   });
 
+  it("writes the discount on its other products when a new one-time product failed: its one payment doesn't set the count", async () => {
+    const creem = fakeCreem();
+    failWrites(creem, [ID.productLicense]);
+    const { report } = await migrate(creem, {
+      docs: repeating(3, [ID.productCredits, ID.productLicense]),
+      force: true,
+    });
+    expect(item({ report: report! }, ID.productLicense).status).toBe("failed");
+    expect(item({ report: report! }, ID.discountFixed)).toMatchObject({ status: "done" });
+    expect(item({ report: report! }, ID.discountFixed).warnings).toContainEqual({
+      code: "product_not_written",
+      message: expect.stringContaining(ID.productLicense),
+    });
+    expect(storedFiveOff(creem)).toMatchObject({
+      duration_in_months: 3,
+      applies_to_products: [productId(creem, ID.productCredits)],
+    });
+  });
+
   it("doesn't write the discount when the update that changes its product's billing period is refused", async () => {
     const creem = fakeCreem();
     await migrate(creem, { docs: repeating(24, [ID.productYearly]) });
@@ -1329,11 +1348,44 @@ describe("ENG-2405 review: a repeating discount checks every stored product agai
     },
   );
 
-  it("writes nothing when Creem refuses the update of a redeemed discount, and shows the hint", async () => {
+  it("keeps a redeemed discount's count on the products it fits, and says how to get the new count", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, { docs: repeating(12, [A]) });
+    // Y1 and Y2 got the stored 12 cycles too, then a buyer redeemed the discount.
+    Object.assign(storedFiveOff(creem), {
+      applies_to_products: [A, Y1, Y2].map(
+        (k) => creem.state.products.find((pr) => pr.external_id === k)!.id,
+      ),
+      redeem_count: 1,
+    });
+    // Polar now applies it to all three: the yearly group wins, 1 cycle, which Creem refuses.
+    const { checked, report } = await migrate(creem, { docs: repeating(12, [A, Y1, Y2]) });
+    expect(item(checked, ID.discountFixed).status).toBe("pending");
+    expect(item({ report: report! }, ID.discountFixed).status).toBe("done");
+    expect(storedFiveOff(creem).duration_in_months).toBe(12);
+    expect(keysOn(creem)).toEqual([A]);
+    const warnings = item({ report: report! }, ID.discountFixed).warnings;
+    expect(warnings).toContainEqual({
+      code: "discount_count_kept",
+      message: expect.stringMatching(
+        /has been redeemed, so its 12 billing cycles can't change to 1 billing cycle .*create a new discount code/,
+      ),
+    });
+    const narrowed = warnings.find((w) => w.code === "discount_products_narrowed")!.message;
+    expect(narrowed).toContain("it lasts 12 billing cycles");
+    expect(narrowed).toContain(`${Y1} (12 months are 1 billing cycle of 12 months)`);
+    expect(narrowed).toContain(Y2);
+  });
+
+  it("writes nothing when Creem refuses the update of a redeemed discount no product fits, and shows the hint", async () => {
     const creem = fakeCreem();
     await migrate(creem, { docs: repeating(12, [A, Y1, Y2]) });
+    // 1 cycle on the yearly products, and on A, which the merchant added in Creem.
+    storedFiveOff(creem).applies_to_products.push(
+      creem.state.products.find((pr) => pr.external_id === A)!.id,
+    );
     storedFiveOff(creem).redeem_count = 1;
-    const docs = repeating(12, [A, Y1]);
+    const docs = repeating(12, [A]);
     const { checked, report } = await migrate(creem, { docs });
     expect(report).toBeUndefined();
     expect(item(checked, ID.discountFixed)).toMatchObject({
@@ -1353,7 +1405,8 @@ describe("ENG-2405 review: a repeating discount checks every stored product agai
         .filter((c) => c.path.startsWith("/v1/discounts")),
     ).toEqual([]);
     expect(storedFiveOff(creem).duration_in_months).toBe(1);
-    expect(keysOn(creem)).toEqual([Y1, Y2]);
+    // No product left before the refused update.
+    expect(keysOn(creem)).toEqual([Y1, Y2, A]);
   });
 });
 
