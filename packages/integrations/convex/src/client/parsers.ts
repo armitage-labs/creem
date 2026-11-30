@@ -35,11 +35,49 @@ type WebhookLikeEvent = {
 };
 
 /**
+ * Gives every expanded product in a webhook body the `external_id` and
+ * `metadata` keys, as `null`, where it has neither. creem 2.1's types require
+ * both, and Creem resends an event with the body it recorded, which can
+ * predate them: without this, a resent event that passed its signature check
+ * would fail the parse and never be mirrored. Run it after the signature check,
+ * which needs the body as Creem sent it.
+ */
+export const withProductDefaults = (body: string): string => {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    // The parser reports the malformed body.
+    return body;
+  }
+  let changed = false;
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    const node = value as Record<string, unknown>;
+    if (node.object === "product") {
+      for (const key of ["external_id", "metadata"]) {
+        if (!(key in node)) {
+          node[key] = null;
+          changed = true;
+        }
+      }
+    }
+    Object.values(node).forEach(visit);
+  };
+  visit(raw);
+  return changed ? JSON.stringify(raw) : body;
+};
+
+/**
  * Parses a webhook body with the SDK's own rules: an event type the SDK
  * doesn't know comes back as the unknown variant, a malformed payload throws.
  */
 export const parseGeneratedWebhookEvent = (body: string): WebhookEventEntity =>
-  parseWebhookEventEntity(body);
+  parseWebhookEventEntity(withProductDefaults(body));
 
 const asWebhookLikeEvent = (event: unknown): WebhookLikeEvent =>
   event && typeof event === "object" ? (event as WebhookLikeEvent) : {};

@@ -10,6 +10,7 @@ import {
   parseProduct,
   parseRefund,
   parseGeneratedWebhookEvent,
+  withProductDefaults,
 } from "./parsers.js";
 
 // ── Real webhook payloads from Creem test mode ──────────────────────
@@ -901,5 +902,35 @@ describe("parse helpers on a malformed object", () => {
       .map((value) => (typeof value === "string" ? value : inspect(value)))
       .join("\n");
     expect(text).not.toContain("buyer@example.com");
+  });
+});
+
+describe("withProductDefaults", () => {
+  it("gives an expanded product without external_id or metadata both as null", () => {
+    const body = JSON.stringify({
+      eventType: "subscription.active",
+      object: {
+        product: { id: "prod_1", object: "product", name: "Pro" },
+        items: [{ product: { id: "prod_2", object: "product", metadata: {} } }],
+      },
+    });
+    const parsed = JSON.parse(withProductDefaults(body));
+    expect(parsed.object.product).toMatchObject({
+      external_id: null,
+      metadata: null,
+    });
+    // A key the product has stays as it is.
+    expect(parsed.object.items[0].product).toMatchObject({
+      external_id: null,
+      metadata: {},
+    });
+  });
+
+  it("leaves a body without such a product, or not JSON, unchanged", () => {
+    const body = JSON.stringify({
+      object: { product: "prod_1", customer: { object: "customer" } },
+    });
+    expect(withProductDefaults(body)).toBe(body);
+    expect(withProductDefaults("not json")).toBe("not json");
   });
 });

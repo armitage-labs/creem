@@ -10,7 +10,7 @@ import type {
   WebhookEventEntity,
 } from "creem/models/components";
 import {
-  constructWebhookEventEntity,
+  verifyWebhookSignature,
   WebhookVerificationError,
 } from "creem/webhooks";
 import { SDKValidationError } from "creem/models/errors";
@@ -20,6 +20,7 @@ import {
   getEventType,
   getCustomerId,
   getConvexEntityId,
+  parseGeneratedWebhookEvent,
 } from "./parsers.js";
 import {
   type FunctionReference,
@@ -1042,7 +1043,8 @@ export class Creem {
     if (!this.webhookSecret) {
       throw new ConvexError("Missing CREEM_WEBHOOK_SECRET");
     }
-    return constructWebhookEventEntity(body, headers, this.webhookSecret);
+    await verifyWebhookSignature(body, headers, this.webhookSecret);
+    return parseGeneratedWebhookEvent(body);
   }
 
   /**
