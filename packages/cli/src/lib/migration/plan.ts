@@ -22,22 +22,58 @@ import type { AdoptionProposal, MigrationIssue, MigrationItem, MigrationReport }
  * item's changes in the same request), and an update that clears a field
  * (`update_*`: a trial, a redemption limit or an expiry date), because the
  * upsert's body takes no `null`.
+ *
+ * A discount whose terms were computed from its products (a repeating
+ * discount's cycle count, from their billing periods) names in `dependsOn`
+ * the ones whose period isn't in Creem yet (created, or changed, in this run):
+ * when one of them fails or is blocked in the run, the discount is blocked too
+ * and not written, since its count would no longer fit.
+ *
+ * Products the plan takes off a stored repeating discount leave it first, in a
+ * removal-only update (`detach_discount_products`, the stored set without
+ * them, sent before any product write): a product whose billing period
+ * changes must not carry the stored count meanwhile. A product write that
+ * changes such a period names the discount in `dependsOn` and is blocked when
+ * that removal isn't written. `guardPeriodChanges` (`period-guard.ts`) plans
+ * these for every period change, from Creem's stored discounts.
  */
 export type MigrationRequest =
   | { type: "upsert_meter"; key: string; request: CreateMeterRequest }
-  | { type: "adopt_product"; key: string; request: UpdateProductRequest }
-  | { type: "adopt_discount"; key: string; request: UpdateDiscountRequest }
+  | { type: "adopt_product"; key: string; request: UpdateProductRequest; dependsOn?: string[] }
+  | {
+      type: "adopt_discount";
+      key: string;
+      request: UpdateDiscountRequest;
+      dependsOn?: string[];
+    }
   | {
       type: "upload_file";
       key: string;
       lsFileId: string;
       request: CreateFileUploadRequestEntity;
     }
-  | { type: "upsert_product"; key: string; request: CreateProductRequest }
-  | { type: "update_product"; key: string; request: UpdateProductRequest }
+  | {
+      type: "detach_discount_products";
+      key: string;
+      request: UpdateDiscountRequest;
+      /** The products it takes off, by key (by id without one), for the report. */
+      removed: string[];
+    }
+  | { type: "upsert_product"; key: string; request: CreateProductRequest; dependsOn?: string[] }
+  | { type: "update_product"; key: string; request: UpdateProductRequest; dependsOn?: string[] }
   | { type: "upsert_product_group"; key: string; request: CreateProductGroupRequest }
-  | { type: "upsert_discount"; key: string; request: CreateDiscountRequest }
-  | { type: "update_discount"; key: string; request: UpdateDiscountRequest };
+  | {
+      type: "upsert_discount";
+      key: string;
+      request: CreateDiscountRequest;
+      dependsOn?: string[];
+    }
+  | {
+      type: "update_discount";
+      key: string;
+      request: UpdateDiscountRequest;
+      dependsOn?: string[];
+    };
 
 export interface MigrationPlan {
   requests: MigrationRequest[];

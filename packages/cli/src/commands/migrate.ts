@@ -25,6 +25,7 @@ import {
 } from "../lib/migration/lemon-squeezy/source";
 import {
   MIGRATION_EXIT_CODES,
+  describeFailed,
   migrationExitCode,
   type AdoptionProposal,
   type MigrationItem,
@@ -508,9 +509,9 @@ function createSourceCommand(context: CliContext, source: MigrationSource): Comm
             }
           }
           const refused = plan.report.items.filter((i) => i.status === "failed");
-          const refusedMessage = `Creem's check refused ${refused.length} item(s) (${refused.map((i) => i.key).join(", ")})`;
+          const refusedMessage = describeFailed(refused);
           const FORCE_HINT =
-            "Fix what each refused item's error says and re-run, or pass --force to write the other items.";
+            "Fix what each failed item's error says and re-run, or pass --force to write the other items.";
           const preview = options.dryRun || (json && !globals.yes);
           if (preview) {
             plan.report.mode = options.dryRun ? "dry_run" : "plan";
@@ -564,7 +565,7 @@ function createSourceCommand(context: CliContext, source: MigrationSource): Comm
           if (refused.length && !options.force) {
             if (json) writeResult(context, plan.report, "json");
             throw new CliError(
-              `Nothing was written: ${refusedMessage}.`,
+              `${refusedMessage}, so nothing was written.`,
               MIGRATION_EXIT_CODES.validationFailed,
               FORCE_HINT,
             );
