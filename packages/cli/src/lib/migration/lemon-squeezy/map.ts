@@ -21,7 +21,7 @@ import {
   type MigrationPlan,
   type MigrationRequest,
 } from "../plan";
-import { billing, trialDays } from "../billing";
+import { FULL_DISCOUNT_CYCLES, billing, trialDays } from "../billing";
 import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
 import {
   narrowedWarning,
@@ -1530,6 +1530,17 @@ function planDiscount(
     for (const { key } of counted.dropped) narrowed.add(key);
     repeating = { months, cycles: counted.cycles, dropped: counted.dropped };
     if (counted.dropped.length) item.warnings.push(narrowedWarning("Lemon Squeezy", repeating));
+  }
+  if (a.duration === "forever" && body.percentage === 100) {
+    // Creem refuses a 100% discount forever and asks for its longest repeating one.
+    body.duration = "repeating";
+    body.durationInMonths = FULL_DISCOUNT_CYCLES;
+    item.warnings.push(
+      issue(
+        "discount_forever_repeating",
+        `Creem has no 100% discount forever; it becomes repeating for ${FULL_DISCOUNT_CYCLES} billing cycles, as Creem advises.`,
+      ),
+    );
   }
   if (remaining !== undefined) body.maxRedemptions = remaining;
   if (a.expires_at) body.expiryDate = new Date(a.expires_at);

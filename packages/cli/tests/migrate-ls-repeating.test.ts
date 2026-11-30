@@ -364,3 +364,26 @@ describe("ENG-3472: a Lemon Squeezy variant's period change leaves stored repeat
     expect(storedLaunch(creem).duration_in_months).toBe(3);
   });
 });
+
+describe("ENG-3472: a 100% Lemon Squeezy discount forever", () => {
+  it("becomes repeating for 1200 billing cycles, which Creem accepts, with a warning", async () => {
+    const docs = repeating(12, [M1, Y]);
+    const launch = docs.discounts.data.find((d: any) => d.id === "930001");
+    Object.assign(launch.attributes, {
+      amount_type: "percent",
+      amount: 100,
+      duration: "forever",
+      duration_in_months: null,
+    });
+    const plan = await planWith(docs);
+    expect(discountBody(plan)).toMatchObject({
+      percentage: 100,
+      duration: "repeating",
+      durationInMonths: 1200,
+      appliesToProductExternalIds: [key(M1), key(Y)],
+    });
+    expect(plan.report.items.find((i) => i.key === LAUNCH)!.warnings.map((w) => w.code)).toContain(
+      "discount_forever_repeating",
+    );
+  });
+});

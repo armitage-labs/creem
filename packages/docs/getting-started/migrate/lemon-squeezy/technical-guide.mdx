@@ -419,18 +419,18 @@ For the catalog, the Creem CLI copies products, discount codes, license key sett
 
 ### Discount codes
 
-| Lemon Squeezy                               | Creem discount field                                         |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| `name`                                      | `name`                                                       |
-| `code`                                      | `code`                                                       |
-| `amount_type`: `percent` or `fixed`         | `type`: `percentage` or `fixed`, with `currency` for `fixed` |
-| `amount`                                    | `percentage`, or `amount` in cents                           |
-| `duration`: `once`, `forever`, `repeating`  | `duration`: `once`, `forever`, `repeating`                   |
-| `duration_in_months`, in months             | `duration_in_months`, in billing cycles                      |
-| `is_limited_redemptions`, `max_redemptions` | `max_redemptions`, minus the redemptions already used        |
-| `expires_at`                                | `expiry_date`                                                |
-| `is_limited_to_products` and its variants   | `applies_to_products` or `applies_to_product_external_ids`   |
-| `starts_at`, draft status                   | No equivalent                                                |
+| Lemon Squeezy                               | Creem discount field                                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `name`                                      | `name`                                                                                          |
+| `code`                                      | `code`                                                                                          |
+| `amount_type`: `percent` or `fixed`         | `type`: `percentage` or `fixed`, with `currency` for `fixed`                                    |
+| `amount`                                    | `percentage`, or `amount` in cents                                                              |
+| `duration`: `once`, `forever`, `repeating`  | `duration`: `once`, `forever`, `repeating`; 100% `forever` becomes `repeating` for 1,200 cycles |
+| `duration_in_months`, in months             | `duration_in_months`, in billing cycles                                                         |
+| `is_limited_redemptions`, `max_redemptions` | `max_redemptions`, minus the redemptions already used                                           |
+| `expires_at`                                | `expiry_date`                                                                                   |
+| `is_limited_to_products` and its variants   | `applies_to_products` or `applies_to_product_external_ids`                                      |
+| `starts_at`, draft status                   | No equivalent                                                                                   |
 
 ### Customers
 
