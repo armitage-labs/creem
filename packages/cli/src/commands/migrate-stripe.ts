@@ -81,19 +81,20 @@ export const stripeSource: MigrationSource = {
     const { account } = objects;
     if (account.id)
       print(chalk.dim(`Stripe account: ${account.name || account.id} (${account.id})`));
-    const plan = (catalog: CreemCatalog, adoption: Record<string, string>) =>
+    const plan = (catalog: CreemCatalog, adoption: Record<string, string>, now: Date) =>
       fromStripe(objects, catalog, {
         adoption,
         includeArchived: Boolean(options.includeArchived),
+        now,
       });
     return {
-      plan: (catalog, adoption) => {
-        if (!options.createNewUnmatched) return plan(catalog, adoption);
+      plan: (catalog, adoption, now) => {
+        if (!options.createNewUnmatched) return plan(catalog, adoption, now);
         // --create-new-unmatched answers `new` only to what --adopt leaves open: bare
         // --adopt first takes each proposal with one candidate, as the shared loop does.
         const answers = { ...adoption };
         for (;;) {
-          const planned = plan(catalog, answers);
+          const planned = plan(catalog, answers, now);
           const open = planned.report.proposals.find(
             (p) => p.decision === "pending" && !(p.id in answers),
           );
