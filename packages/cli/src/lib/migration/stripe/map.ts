@@ -1017,6 +1017,18 @@ export function fromStripe(
   for (const code of objects.promotionCodes)
     codesOf.set(couponIdOf(code), [...(codesOf.get(couponIdOf(code)) ?? []), code]);
   const now = options.now ?? new Date();
+  /** A skipped or gone Stripe code whose keyed Creem discount buyers can still redeem. */
+  const stillRedeemable = (item: MigrationItem) => {
+    const stored = discountsByKey.get(item.key);
+    if (stored?.status !== "active") return;
+    item.creem_id = stored.id;
+    item.warnings.push(
+      issue(
+        "orphaned",
+        `Creem discount ${stored.id} has this key and stays active, so buyers can still redeem it. Expire or delete it in Creem if they shouldn't.`,
+      ),
+    );
+  };
   for (const coupon of objects.coupons) {
     const codes = codesOf.get(coupon.id) ?? [];
     for (const code of codes.length ? codes : [null]) {
@@ -1033,7 +1045,10 @@ export function fromStripe(
       discountItems.push(item);
       item.creem_id = discountsByKey.get(key)?.id ?? null;
       const body = planDiscount(coupon, code, codes, plannedProducts, now, item);
-      if (!body) continue;
+      if (!body) {
+        stillRedeemable(item);
+        continue;
+      }
       const found = adoption.match(
         "discount",
         key,
@@ -1115,39 +1130,33 @@ export function fromStripe(
   // Promotion codes of a coupon Stripe didn't return.
   const couponIds = new Set(objects.coupons.map((c) => c.id));
   for (const code of objects.promotionCodes)
-    if (!couponIds.has(couponIdOf(code)))
-      discountItems.push(
-        newItem({
-          kind: "discount",
-          key: code.id,
-          name: code.code,
-          source: { type: "promotion_code", id: code.id, coupon_id: couponIdOf(code) },
-          action: "skip",
-          reason: issue("coupon_not_found", `Stripe returned no coupon ${couponIdOf(code)}.`),
-        }),
-      );
+    if (!couponIds.has(couponIdOf(code))) {
+      const item = newItem({
+        kind: "discount",
+        key: code.id,
+        name: code.code,
+        source: { type: "promotion_code", id: code.id, coupon_id: couponIdOf(code) },
+        action: "skip",
+        reason: issue("coupon_not_found", `Stripe returned no coupon ${couponIdOf(code)}.`),
+      });
+      discountItems.push(item);
+      stillRedeemable(item);
+    }
   // Keyed Creem discounts whose promotion code is gone still redeem.
   for (const d of creemCatalog.discounts) {
     const key = d.externalId ?? "";
     if (!key.startsWith("promo_") || d.status !== "active") continue;
     if (discountItems.some((i) => i.key === key)) continue;
-    discountItems.push(
-      newItem({
-        kind: "discount",
-        key,
-        name: d.code,
-        source: { type: "promotion_code", id: key },
-        action: "skip",
-        creem_id: d.id,
-        reason: issue("promotion_code_not_found", `Stripe has no promotion code ${key}.`),
-        warnings: [
-          issue(
-            "orphaned",
-            `Creem discount ${d.id} has this key and stays active, so buyers can still redeem it. Expire or delete it in Creem if they shouldn't.`,
-          ),
-        ],
-      }),
-    );
+    const item = newItem({
+      kind: "discount",
+      key,
+      name: d.code,
+      source: { type: "promotion_code", id: key },
+      action: "skip",
+      reason: issue("promotion_code_not_found", `Stripe has no promotion code ${key}.`),
+    });
+    discountItems.push(item);
+    stillRedeemable(item);
   }
 
   adoption.finish();
