@@ -3018,3 +3018,133 @@ describe("creem migrate stripe v2: review round 3, a period change waits for eve
     });
   });
 });
+
+describe("creem migrate stripe v2: review round 4", () => {
+  /** A codeless 10% coupon whose custom id is the id of ENG2012LAUNCH, a 20% promotion code. */
+  const colliding = () => {
+    const docs = stripeDocs();
+    docs.coupons.data.push(
+      couponLike(docs, ID.couponProOnly, { id: ID.promoLaunch, name: "eng2404 Ten off" }),
+    );
+    return docs;
+  };
+  const discountWrites = (creem: ReturnType<typeof fakeCreem>) =>
+    creem
+      .writes()
+      .filter(
+        (c) =>
+          c.path.startsWith("/v1/discounts") &&
+          (c.body?.external_id === ID.promoLaunch || c.body?.code === "ENG2012LAUNCH"),
+      );
+
+  it("fails a codeless coupon and a promotion code with the same key, and writes neither", async () => {
+    const p = await planV2(emptyCatalog, {}, colliding());
+    const both = p.report.items.filter((i) => i.kind === "discount" && i.key === ID.promoLaunch);
+    expect(both.map((i) => i.source).sort((a, b) => a.type.localeCompare(b.type))).toEqual([
+      { type: "coupon", id: ID.promoLaunch },
+      { type: "promotion_code", id: ID.promoLaunch, coupon_id: ID.couponLaunch },
+    ]);
+    for (const i of both) {
+      expect(i).toMatchObject({ action: "skip", status: "failed" });
+      expect(i.error).toMatchObject({ code: "key_collision", status: null });
+      expect(i.error?.message).toContain(`coupon ${ID.promoLaunch}`);
+      expect(i.error?.message).toContain(`promotion code ${ID.promoLaunch}`);
+      expect(i.error?.message).toContain(ID.couponLaunch);
+      expect(i.error?.hint).toContain("coupon");
+    }
+    expect(p.requests.filter((r) => r.key === ID.promoLaunch)).toEqual([]);
+    // The launch coupon's other code still writes.
+    expect(discountBody(p, ID.promoFriends)).toMatchObject({ code: "ENG2012FRIENDS" });
+    expect(migrationExitCode(p.report)).toBe(8);
+  });
+
+  it("writes neither discount on a first or a second run, and leaves one an earlier run wrote as it is", async () => {
+    const creem = fakeCreem();
+    const docs = colliding();
+    await migrate(creem, docs, true);
+    await migrate(creem, docs, true);
+    expect(discountWrites(creem)).toEqual([]);
+    expect(creem.state.discounts.filter((d) => d.external_id === ID.promoLaunch)).toEqual([]);
+    // A store an earlier run wrote the key to.
+    const catalog = await catalogOf({
+      discounts: [discountJson("disc_l", { code: "ENG2012LAUNCH", external_id: ID.promoLaunch })],
+    });
+    const p = await planV2(catalog, {}, docs);
+    expect(p.requests.filter((r) => r.key === ID.promoLaunch)).toEqual([]);
+    const both = p.report.items.filter((i) => i.kind === "discount" && i.key === ID.promoLaunch);
+    expect(both.map((i) => [i.status, i.error?.code, i.creem_id])).toEqual([
+      ["failed", "key_collision", "disc_l"],
+      ["failed", "key_collision", "disc_l"],
+    ]);
+  });
+
+  it("orders 12 months and a year as the same period in a group, so the cheaper price comes first", async () => {
+    const docs = stripeDocs();
+    const yearly = docs.prices.data.find((x) => x.id === ID.priceProYearly)!;
+    yearly.unit_amount = 20000;
+    docs.prices.data.push(
+      priceLike(docs, ID.priceProYearly, {
+        id: "price_12m",
+        lookup_key: null,
+        unit_amount: 30000,
+        recurring: { ...yearly.recurring, interval: "month", interval_count: 12 },
+      }),
+    );
+    expect(
+      item(await planV2(emptyCatalog, {}, docs), ID.productPro, "product_group").members,
+    ).toEqual([ID.priceProMonthly, "eng2012_pro_yearly", "price_12m"]);
+  });
+
+  it("names the stored products a repeating discount keeps in one discount_product_kept warning", async () => {
+    const catalog = await catalogOf({
+      products: [
+        productJson("prod_m", { external_id: ID.priceProMonthly }),
+        productJson("prod_u", { external_id: ID.priceUsageBase }),
+        productJson("prod_merchant_yearly", {
+          billing_type: "recurring",
+          billing_period: "every-year",
+          currency: "USD",
+        }),
+      ],
+      discounts: [
+        discountJson("disc_p", {
+          external_id: ID.couponProOnly,
+          percentage: 10,
+          duration: "repeating",
+          duration_in_months: 12,
+          applies_to_products: ["prod_m", "prod_u", "prod_merchant_yearly"],
+        }),
+      ],
+    });
+    const p = await planV2(catalog, {}, repeating(12, [ID.productPro]));
+    const kept = item(p, ID.couponProOnly, "discount").warnings.filter(
+      (w) => w.code === "discount_product_kept",
+    );
+    expect(kept).toHaveLength(1);
+    expect(kept[0].message).toContain(ID.priceUsageBase);
+    expect(kept[0].message).toContain("prod_merchant_yearly");
+  });
+
+  it("names only the products a fixed discount leaves out as in another currency, not the stored ones that stay", async () => {
+    const catalog = await catalogOf({
+      products: [productJson("prod_e", { external_id: ID.priceEbook })],
+      discounts: [
+        discountJson("disc_f", {
+          external_id: ID.couponFiveOff,
+          type: "fixed",
+          amount: 500,
+          currency: "USD",
+          percentage: undefined,
+          duration: "repeating",
+          duration_in_months: 3,
+          applies_to_products: ["prod_e"],
+        }),
+      ],
+    });
+    const warnings = item(await planV2(catalog), ID.couponFiveOff, "discount").warnings;
+    const message = (code: string) => warnings.find((w) => w.code === code)?.message ?? "";
+    expect(message("discount_product_kept")).toContain(ID.priceEbook);
+    expect(message("discount_currency_mismatch")).toContain(ID.priceWeekly);
+    expect(message("discount_currency_mismatch")).not.toContain(ID.priceEbook);
+  });
+});
