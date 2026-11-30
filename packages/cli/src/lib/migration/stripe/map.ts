@@ -15,6 +15,7 @@ import type {
 } from "creem/models/operations";
 import { billing, trialDays } from "../billing";
 import type { CreemCatalog } from "../catalog";
+import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
 import { adoptionMatcher, clearsField, issue, sameName, type MigrationPlan } from "../plan";
 import type { MigrationRequest } from "../plan";
 import {
@@ -632,6 +633,8 @@ export function fromStripe(
   const productItems: MigrationItem[] = [];
   const groupItems: MigrationItem[] = [];
   const discountItems: MigrationItem[] = [];
+  /** Keys of stored products whose billing period this run changes. */
+  const periodChanges = new Set<string>();
   /** The body of every product the run writes, by key: what groups and discounts can name. */
   const planned = new Map<string, ProductBody>();
 
@@ -837,6 +840,7 @@ export function fromStripe(
       });
       return;
     }
+    if (billingPeriodKey(existing) !== billingPeriodKey(body)) periodChanges.add(key);
     item.creem_id = existing.id;
     item.action = "update";
     const { externalId: _key, ...update } = body;
@@ -1048,9 +1052,20 @@ export function fromStripe(
 
   // ---- discounts: one per promotion code, or one per coupon without any
   const discountsByKey = byKey<DiscountEntity>(creemCatalog.discounts);
-  const keyOfProductId = new Map(
-    creemCatalog.products.filter((p) => p.externalId).map((p) => [p.id, p.externalId as string]),
-  );
+  /** The key of each stored product: its own, or the one an adoption in this run gives it. */
+  const keyOfProductId = new Map([
+    ...creemCatalog.products
+      .filter((p) => p.externalId)
+      .map((p) => [p.id, p.externalId as string] as const),
+    ...productItems
+      .filter((i) => i.adopted_from && i.action !== "skip")
+      .map((i) => [i.adopted_from as string, i.key] as const),
+  ]);
+  /** Products whose period isn't in Creem yet: created, or changed, in this run. */
+  const created = new Set(productItems.filter((i) => i.action === "create").map((i) => i.key));
+  const unsettled = (keys: string[]) => keys.filter((k) => created.has(k) || periodChanges.has(k));
+  /** Removal-only updates, sent before any product write. */
+  const removals: MigrationRequest[] = [];
   const plannedProducts: Planned = {
     bodies: planned,
     keysOf,
@@ -1132,7 +1147,7 @@ export function fromStripe(
           key,
           request: { createDiscountRequestEntity: body },
           // A count computed from its products' periods doesn't fit without them.
-          ...(repeating ? { dependsOn: body.appliesToProductExternalIds } : {}),
+          ...(repeating ? { dependsOn: unsettled(body.appliesToProductExternalIds!) } : {}),
         });
         continue;
       }
@@ -1196,14 +1211,33 @@ export function fromStripe(
         );
         update.maxRedemptions = redeemed;
       }
-      if (missing.length || kept.length < storedIds.length) {
+      // The products the count leaves out leave first, in a request of their own.
+      // Products whose period changes leave every stored repeating discount
+      // first too (`guardPeriodChanges`, below); naming the set here puts back
+      // the ones the new count fits.
+      const detached = storedIds.filter((id) => !kept.includes(id));
+      if (detached.length && kept.length)
+        removals.push({
+          type: "detach_discount_products",
+          key,
+          request: { id: existing.id, updateDiscountRequestEntity: { appliesToProducts: kept } },
+          removed: detached.map((id) => keyOfProductId.get(id) ?? id),
+        });
+      const periodChanged =
+        existing.duration === "repeating" &&
+        storedIds.some((id) => periodChanges.has(keyOfProductId.get(id) ?? ""));
+      if (missing.length || kept.length < storedIds.length || periodChanged) {
         update.appliesToProducts = kept;
         if (missing.length) update.appliesToProductExternalIds = missing;
       }
       const unlisted = [...storedKeys].filter(
         (k): k is string => k !== undefined && !wanted.includes(k),
       );
-      const dependsOn = repeating && [...new Set([...storedKeys, ...missing])].filter(Boolean);
+      const dependsOn =
+        repeating &&
+        unsettled([
+          ...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing]),
+        ]);
       if (unlisted.length)
         item.warnings.push(
           issue(
@@ -1227,7 +1261,7 @@ export function fromStripe(
                   ...update,
                 },
               },
-              ...(dependsOn ? { dependsOn: dependsOn as string[] } : {}),
+              ...(dependsOn ? { dependsOn } : {}),
             }
           : {
               type: "upsert_discount",
@@ -1235,7 +1269,7 @@ export function fromStripe(
               request: {
                 createDiscountRequestEntity: { ...(update as DiscountBody), externalId: key },
               },
-              ...(dependsOn ? { dependsOn: dependsOn as string[] } : {}),
+              ...(dependsOn ? { dependsOn } : {}),
             },
       );
     }
@@ -1341,20 +1375,25 @@ export function fromStripe(
     not_migrated: notMigrated,
     fetch_failures: [],
   };
-  return {
-    requests: [
-      ...adoptions,
-      ...meterRequests,
-      ...productRequests,
-      ...groupRequests,
-      ...discountRequests,
-    ],
-    report,
-    answerErrors: [...adoption.answerErrors, ...keyMoves.answerErrors],
-    productGroupOf: Object.fromEntries(
-      creemCatalog.productGroups.flatMap((g) =>
-        g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
+  // A product whose billing period changes leaves every stored repeating discount first.
+  return guardPeriodChanges(
+    {
+      requests: [
+        ...removals,
+        ...adoptions,
+        ...meterRequests,
+        ...productRequests,
+        ...groupRequests,
+        ...discountRequests,
+      ],
+      report,
+      answerErrors: [...adoption.answerErrors, ...keyMoves.answerErrors],
+      productGroupOf: Object.fromEntries(
+        creemCatalog.productGroups.flatMap((g) =>
+          g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
+        ),
       ),
-    ),
-  };
+    },
+    creemCatalog,
+  );
 }
