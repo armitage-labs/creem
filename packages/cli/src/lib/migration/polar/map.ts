@@ -433,7 +433,7 @@ function narrowedWarning(
   return issue(
     "discount_products_narrowed",
     cycles === undefined
-      ? `Creem counts a repeating discount in billing cycles of whole months, so it applies only to the one-time products, once. It doesn't apply to: ${list}.`
+      ? `Creem counts a repeating discount in billing cycles of whole months, so of Polar's products it keeps only the one-time ones, which it discounts once. It doesn't apply to: ${list}.`
       : `Creem counts a repeating discount in billing cycles, not months: it lasts ${plural(cycles, "billing cycle")}, the ones that start within Polar's ${plural(months, "month")} on the products it keeps. It doesn't apply to: ${list}.`,
   );
 }
@@ -565,6 +565,15 @@ interface Offer {
   metered: PolarPrice[];
   interval: string | null | undefined;
   count: number | null | undefined;
+}
+
+/** An offer's billing period in months: 0 for one-time, `undefined` if not whole months. */
+function offerPeriod(offer: Offer): number | undefined {
+  if (!offer.interval) return 0;
+  const count = offer.count ?? 1;
+  if (offer.interval === "month") return count;
+  if (offer.interval === "year") return 12 * count;
+  return undefined;
 }
 
 /**
@@ -874,6 +883,10 @@ export function fromPolar(
 
   /** The planned body of each migrated offer, for the product groups. */
   const planned = new Map<string, ProductBody>();
+  /** Each product's write, by key: a period change may have to wait for a discount. */
+  const productWrites = new Map<string, MigrationRequest & { dependsOn?: string[] }>();
+  /** Stored products whose billing period this run changes. */
+  const periodChanges = new Set<string>();
   for (const { offer, item } of offers) {
     const { product } = offer;
     item.name = offer.name;
@@ -1030,8 +1043,10 @@ export function fromPolar(
         key: offer.key,
         request: { createProductRequestEntity: body },
       });
+      productWrites.set(offer.key, requests[requests.length - 1]);
       continue;
     }
+    if (storedPeriod(existing) !== offerPeriod(offer)) periodChanges.add(offer.key);
     item.creem_id = existing.id;
     item.action = "update";
     const { externalId: _key, ...update } = body;
@@ -1056,6 +1071,7 @@ export function fromPolar(
         key: offer.key,
         request: { createProductRequestEntity: body },
       });
+    productWrites.set(offer.key, requests[requests.length - 1]);
   }
 
   // ---- product groups: the migrated recurring prices of a legacy product
@@ -1123,13 +1139,13 @@ export function fromPolar(
   const offerOf = new Map(offers.map(({ offer }) => [offer.key, offer] as const));
   const periodOf = (key: string) => {
     const offer = offerOf.get(key);
-    if (!offer) return undefined;
-    if (!offer.interval) return 0;
-    const count = offer.count ?? 1;
-    if (offer.interval === "month") return count;
-    if (offer.interval === "year") return 12 * count;
-    return undefined;
+    return offer ? offerPeriod(offer) : undefined;
   };
+  /** Products whose period isn't in Creem yet: created, or changed, in this run. */
+  const created = new Set(productItems.filter((i) => i.action === "create").map((i) => i.key));
+  const unsettled = (keys: string[]) => keys.filter((k) => created.has(k) || periodChanges.has(k));
+  /** Removal-only updates, sent before any product write. */
+  const removals: MigrationRequest[] = [];
   const keyOfProductId = new Map(
     creemCatalog.products.filter((p) => p.externalId).map((p) => [p.id, p.externalId as string]),
   );
@@ -1186,7 +1202,7 @@ export function fromPolar(
         type: "upsert_discount",
         key: discount.id,
         request: { createDiscountRequestEntity: body },
-        ...(repeating ? { dependsOn: body.appliesToProductExternalIds } : {}),
+        ...(repeating ? { dependsOn: unsettled(body.appliesToProductExternalIds ?? []) } : {}),
       });
       continue;
     }
@@ -1234,11 +1250,39 @@ export function fromPolar(
     const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
     const missing = (body.appliesToProductExternalIds ?? []).filter((k) => !storedKeys.has(k));
     const dependsOn = repeating
-      ? [...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing])]
+      ? unsettled([...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing])])
       : undefined;
+    // A stored product whose period gets longer would carry the stored count
+    // until the discount's update: it leaves the discount first, with the
+    // products taken off, and its period change waits for that removal.
+    const storedCount =
+      existing.duration === "repeating" ? (existing.durationInMonths ?? undefined) : undefined;
+    const waits = stored.flatMap((id) => {
+      const key = keyOfProductId.get(id);
+      if (!repeating || !storedCount || !key || !periodChanges.has(key)) return [];
+      const period = periodOf(key);
+      return period && cyclesOf(repeating.months, period) < storedCount ? [key] : [];
+    });
+    const first = kept.filter((id) => !waits.includes(keyOfProductId.get(id) ?? ""));
+    const detached = stored.filter((id) => !first.includes(id));
+    // Creem refuses a discount without products; a removal that leaves none is
+    // sent only for a period change, which then waits on Creem's refusal.
+    const detaching = detached.length > 0 && (first.length > 0 || waits.length > 0);
+    if (detaching) {
+      removals.push({
+        type: "detach_discount_products",
+        key: discount.id,
+        request: { id: existing.id, updateDiscountRequestEntity: { appliesToProducts: first } },
+        removed: detached.map((id) => keyOfProductId.get(id) ?? id),
+      });
+      for (const key of waits) {
+        const write = productWrites.get(key);
+        if (write) write.dependsOn = [...(write.dependsOn ?? []), discount.id];
+      }
+    }
     const { externalId: _key, appliesToProductExternalIds: _keys, ...update } = body;
     const changes: UpdateDiscountRequest["updateDiscountRequestEntity"] = { ...update };
-    if (missing.length || kept.length < stored.length) {
+    if (missing.length || kept.length < stored.length || detaching) {
       changes.appliesToProducts = kept;
       if (missing.length) changes.appliesToProductExternalIds = missing;
     }
@@ -1333,7 +1377,12 @@ export function fromPolar(
   };
   const meters = requests.filter((r) => r.type === "upsert_meter");
   return {
-    requests: [...meters, ...uploads, ...requests.filter((r) => r.type !== "upsert_meter")],
+    requests: [
+      ...meters,
+      ...removals,
+      ...uploads,
+      ...requests.filter((r) => r.type !== "upsert_meter"),
+    ],
     report,
     answerErrors: adoption.answerErrors,
     productGroupOf: Object.fromEntries(
