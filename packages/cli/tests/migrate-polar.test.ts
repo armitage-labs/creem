@@ -797,6 +797,13 @@ const polarMeter = (docs: ReturnType<typeof polarDocs>, id: string) =>
   docs.meters.items.find((m) => m.id === id)!;
 const polarProduct = (docs: ReturnType<typeof polarDocs>, id: string) =>
   docs.products.items.find((p) => p.id === id)!;
+/** Bills a Polar product, and its prices, every `unit`. */
+const billedEvery = (docs: ReturnType<typeof polarDocs>, id: string, unit: string) => {
+  const product = polarProduct(docs, id);
+  product.recurring_interval = unit;
+  product.recurring_interval_count = 1;
+  for (const price of product.prices) price.recurring_interval = unit;
+};
 
 describe("ENG-2405 review: stored meters", () => {
   it("keeps a stored meter's unit label for its credit features, and warns that Polar's differs", async () => {
@@ -1027,8 +1034,24 @@ describe("ENG-2405 review: a repeating discount counts billing cycles in Creem",
     });
   });
 
-  it("skips 3 months on a yearly product: no whole number of billing cycles", async () => {
+  it("sends 3 months on a yearly product as 1 cycle: Polar discounts every charge that starts within them", async () => {
     const p = await planWith(repeating(3, [ID.productYearly]));
+    expect(discountBody(p)).toMatchObject({
+      durationInMonths: 1,
+      appliesToProductExternalIds: [ID.productYearly],
+    });
+    expect(narrowed(p)).toBeUndefined();
+  });
+
+  it("sends 13 months on a yearly product as 2 cycles", async () => {
+    const p = await planWith(repeating(13, [ID.productYearly]));
+    expect(discountBody(p)).toMatchObject({ durationInMonths: 2 });
+  });
+
+  it("skips a discount whose products are all billed in weeks or days", async () => {
+    const docs = repeating(3, [ID.productCredits]);
+    billedEvery(docs, ID.productCredits, "week");
+    const p = await planWith(docs);
     expect(request(p, ID.discountFixed)).toBeUndefined();
     expect(item(p, ID.discountFixed)).toMatchObject({
       action: "skip",
@@ -1058,6 +1081,8 @@ describe("ENG-2405 review: a repeating discount counts billing cycles in Creem",
       appliesToProductExternalIds: [ID.productYearly, ID.priceLegacyYearly],
     });
     expect(narrowed(p)?.message).toContain(ID.priceLegacyMonthly);
+    expect(narrowed(p)?.message).toContain("lasts 1 billing cycle,");
+    expect(narrowed(p)?.message).not.toContain("1 cycles");
   });
 
   it("keeps the monthly products on a tie", async () => {
@@ -1069,13 +1094,26 @@ describe("ENG-2405 review: a repeating discount counts billing cycles in Creem",
     expect(narrowed(p)?.message).toContain(ID.productYearly);
   });
 
-  it("keeps a one-time product, which the discount applies to once", async () => {
+  it("keeps a one-time product next to the group it keeps", async () => {
     const p = await planWith(repeating(3, [ID.productLicense, ID.productYearly]));
     expect(discountBody(p)).toMatchObject({
-      durationInMonths: 3,
+      durationInMonths: 1,
+      appliesToProductExternalIds: [ID.productLicense, ID.productYearly],
+    });
+    expect(narrowed(p)).toBeUndefined();
+  });
+
+  it("keeps only a one-time product, and says so without cycles of the products it keeps", async () => {
+    const docs = repeating(3, [ID.productLicense, ID.productCredits]);
+    billedEvery(docs, ID.productCredits, "week");
+    const p = await planWith(docs);
+    expect(discountBody(p)).toMatchObject({
       appliesToProductExternalIds: [ID.productLicense],
     });
-    expect(narrowed(p)?.message).toContain(ID.productYearly);
+    const message = narrowed(p)!.message;
+    expect(message).toContain(ID.productCredits);
+    expect(message).not.toContain("on the products it keeps");
+    expect(message).not.toMatch(/lasts \d+/);
   });
 
   it("finds a narrowed discount unchanged on a second run", async () => {
@@ -1102,5 +1140,188 @@ describe("ENG-2405 review: a repeating discount counts billing cycles in Creem",
     );
     expect(keys).toEqual([ID.productCredits, ID.productPwywRecurring]);
     expect(stored.duration_in_months).toBe(12);
+  });
+});
+
+describe("ENG-2405 review: a repeating discount waits for the products its count depends on", () => {
+  /** The fixtures with FIVEOFF repeating for `months` months on the given Polar products. */
+  const repeating = (
+    months: number,
+    productIds: string[],
+    change?: (d: ReturnType<typeof polarDocs>) => void,
+  ) =>
+    docsWith((d) => {
+      change?.(d);
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.duration_in_months = months;
+      fiveOff.products = productIds.map((id) => polarProduct(d, id));
+    });
+  const productId = (creem: ReturnType<typeof fakeCreem>, key: string) =>
+    creem.state.products.find((pr) => pr.external_id === key)!.id;
+  const storedFiveOff = (creem: ReturnType<typeof fakeCreem>) =>
+    creem.state.discounts.find((d) => d.external_id === ID.discountFixed)!;
+  const failWrites = (creem: ReturnType<typeof fakeCreem>, keys: string[]) =>
+    creem.fail(
+      (c) =>
+        c.path.startsWith("/v1/products") &&
+        c.dryRun !== true &&
+        c.method !== "GET" &&
+        keys.includes(c.body?.external_id as string),
+      422,
+      { code: "invalid_request", message: "Refused." },
+    );
+
+  it("doesn't write the discount when the products of the group it keeps failed to create", async () => {
+    const creem = fakeCreem();
+    const monthly = [ID.productCredits, ID.productPwywRecurring];
+    failWrites(creem, monthly);
+    // Run 1: on the yearly product only, 1 cycle; the monthly products fail.
+    await migrate(creem, { docs: repeating(12, [ID.productYearly]), force: true });
+    expect(storedFiveOff(creem)).toMatchObject({ duration_in_months: 1 });
+    // Run 2: the monthly group wins (12 cycles) and takes the yearly product off.
+    const { report } = await migrate(creem, {
+      docs: repeating(12, [ID.productYearly, ...monthly]),
+      force: true,
+    });
+    expect(item({ report: report! }, ID.discountFixed)).toMatchObject({
+      status: "failed",
+      error: { code: "dependency_failed", message: expect.stringContaining(ID.productCredits) },
+    });
+    expect(storedFiveOff(creem)).toMatchObject({
+      duration_in_months: 1,
+      applies_to_products: [productId(creem, ID.productYearly)],
+    });
+    // An unrelated discount, and one without a cycle count, still write.
+    expect(item({ report: report! }, ID.discountOneProduct).status).toBe("done");
+    expect(item({ report: report! }, ID.discountPercentage)).toMatchObject({ status: "done" });
+    expect(item({ report: report! }, ID.discountPercentage).warnings.map((w) => w.code)).toContain(
+      "product_not_written",
+    );
+  });
+
+  it("doesn't write the discount when the update that changes its product's billing period is refused", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, { docs: repeating(24, [ID.productYearly]) });
+    expect(storedFiveOff(creem)).toMatchObject({ duration_in_months: 2 });
+    failWrites(creem, [ID.productYearly]);
+    const { report } = await migrate(creem, {
+      docs: repeating(24, [ID.productYearly], (d) => billedEvery(d, ID.productYearly, "month")),
+      force: true,
+    });
+    expect(item({ report: report! }, ID.productYearly).status).toBe("failed");
+    expect(item({ report: report! }, ID.discountFixed)).toMatchObject({
+      status: "failed",
+      error: { code: "dependency_failed", message: expect.stringContaining(ID.productYearly) },
+    });
+    expect(storedFiveOff(creem)).toMatchObject({ duration_in_months: 2 });
+  });
+
+  it("is refused by the check too when Creem's check refuses one of its products", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, { docs: repeating(24, [ID.productYearly]) });
+    creem.refuse(ID.productYearly, 409, "billing_period_fixed", "Subscribers exist.");
+    const { checked } = await migrate(creem, {
+      docs: repeating(24, [ID.productYearly], (d) => billedEvery(d, ID.productYearly, "month")),
+    });
+    expect(item(checked, ID.discountFixed)).toMatchObject({
+      status: "failed",
+      error: { code: "dependency_failed", message: expect.stringContaining(ID.productYearly) },
+    });
+  });
+});
+
+describe("ENG-2405 review: a repeating discount checks every stored product against its count", () => {
+  /** FIVEOFF for `months` months on the given products; the PWYW subscription is billed yearly. */
+  const repeating = (
+    months: number,
+    productIds: string[],
+    change?: (d: ReturnType<typeof polarDocs>) => void,
+  ) =>
+    docsWith((d) => {
+      billedEvery(d, ID.productPwywRecurring, "year");
+      change?.(d);
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.duration_in_months = months;
+      fiveOff.products = productIds.map((id) => polarProduct(d, id));
+    });
+  const A = ID.productCredits;
+  const Y1 = ID.productYearly;
+  const Y2 = ID.productPwywRecurring;
+  const storedFiveOff = (creem: ReturnType<typeof fakeCreem>) =>
+    creem.state.discounts.find((d) => d.external_id === ID.discountFixed)!;
+  const keysOn = (creem: ReturnType<typeof fakeCreem>) =>
+    storedFiveOff(creem).applies_to_products.map(
+      (id: string) => creem.state.products.find((pr) => pr.id === id)!.external_id,
+    );
+
+  it.each([
+    ["leaves Polar's discount", (d: ReturnType<typeof polarDocs>) => d],
+    [
+      "is archived in Polar and skipped",
+      (d: ReturnType<typeof polarDocs>) => {
+        polarProduct(d, Y2).is_archived = true;
+        return d;
+      },
+    ],
+  ])("takes a stored yearly product off when it %s and the count changes", async (_, change) => {
+    const creem = fakeCreem();
+    await migrate(creem, { docs: repeating(12, [A, Y1, Y2]) });
+    expect(storedFiveOff(creem).duration_in_months).toBe(1);
+    expect(keysOn(creem)).toEqual([Y1, Y2]);
+    const { report } = await migrate(creem, { docs: repeating(12, [A, Y1], change) });
+    expect(item({ report: report! }, ID.discountFixed).status).toBe("done");
+    expect(storedFiveOff(creem).duration_in_months).toBe(12);
+    expect(keysOn(creem)).toEqual([A]);
+    expect(
+      item({ report: report! }, ID.discountFixed).warnings.find(
+        (w) => w.code === "discount_products_narrowed",
+      )?.message,
+    ).toContain(Y2);
+  });
+
+  it("keeps a product the merchant added in Creem, and warns when its cycles give another count", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, { docs: repeating(12, [A]) });
+    creem.state.products.push(
+      productJson("prod_merchant_yearly", {
+        billing_type: "recurring",
+        billing_period: "every-year",
+        currency: "USD",
+      }),
+    );
+    storedFiveOff(creem).applies_to_products.push("prod_merchant_yearly");
+    const { report } = await migrate(creem, { docs: repeating(12, [A]) });
+    expect(storedFiveOff(creem).applies_to_products).toContain("prod_merchant_yearly");
+    expect(item({ report: report! }, ID.discountFixed).warnings).toContainEqual({
+      code: "discount_product_kept",
+      message: expect.stringContaining("prod_merchant_yearly"),
+    });
+  });
+
+  it("writes nothing when Creem refuses the update of a redeemed discount, and shows the hint", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, { docs: repeating(12, [A, Y1, Y2]) });
+    storedFiveOff(creem).redeem_count = 1;
+    const docs = repeating(12, [A, Y1]);
+    const { checked, report } = await migrate(creem, { docs });
+    expect(report).toBeUndefined();
+    expect(item(checked, ID.discountFixed)).toMatchObject({
+      status: "failed",
+      error: { code: "discount_redeemed", status: 409 },
+    });
+    const before = creem.writes().length;
+    const forced = await migrate(creem, { docs, force: true });
+    expect(item({ report: forced.report! }, ID.discountFixed)).toMatchObject({
+      status: "failed",
+      error: { code: "discount_redeemed", hint: expect.stringContaining("new discount code") },
+    });
+    expect(
+      creem
+        .writes()
+        .slice(before)
+        .filter((c) => c.path.startsWith("/v1/discounts")),
+    ).toEqual([]);
+    expect(storedFiveOff(creem).duration_in_months).toBe(1);
+    expect(keysOn(creem)).toEqual([Y1, Y2]);
   });
 });
