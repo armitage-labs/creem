@@ -650,6 +650,21 @@ export async function checkMigration(
     });
   }
 
+  // A discount computed from its products (`dependsOn`) can't be written
+  // without one of them either.
+  const refusedProducts = new Set(
+    report.items.filter((i) => i.kind === "product" && i.status === "failed").map((i) => i.key),
+  );
+  for (const request of plan.requests) {
+    const failed = dependenciesIn(request, refusedProducts);
+    if (!failed.length) continue;
+    refuse(itemOf(request), {
+      ...blockedBy(failed),
+      message: `Creem's check refused ${productsNamed(failed)}, and the discount's terms were computed from ${failed.length === 1 ? "it" : "them"}, so the discount is not written.`,
+      hint: "Fix the product (see its error), then run the migration again.",
+    });
+  }
+
   // An adopted product gets its key only when its PATCH runs, so a dry run can't
   // find it by key either: it counts as created here.
   created = new Set(
@@ -775,6 +790,26 @@ export async function checkMigration(
   return { ...plan, report };
 }
 
+/** The products a request's `dependsOn` names that are in `failed`. */
+function dependenciesIn(request: MigrationRequest, failed: Set<string>): string[] {
+  return "dependsOn" in request && request.dependsOn
+    ? request.dependsOn.filter((key) => failed.has(key))
+    : [];
+}
+
+const productsNamed = (keys: string[]) =>
+  `${keys.length === 1 ? "its product" : "its products"} ${keys.join(", ")}`;
+
+/** The error of a discount blocked by products that failed or were blocked in the run. */
+function blockedBy(keys: string[]): MigrationError {
+  return {
+    code: "dependency_failed",
+    message: `${keys.length === 1 ? "Its product" : "Its products"} ${keys.join(", ")} ${keys.length === 1 ? "was" : "were"} not written, and the discount's terms were computed from ${keys.length === 1 ? "it" : "them"}, so the discount was not written.`,
+    status: null,
+    hint: "Re-run the migration to retry.",
+  };
+}
+
 /**
  * Sends a checked plan's requests in order and returns the report with each
  * item's outcome. Each catalog write runs with `?dry_run=true` right before it
@@ -782,7 +817,8 @@ export async function checkMigration(
  * products, is checked first; a refused dry run fails the item without writing
  * it. A failed item never stops the run: the items that depend on it (a product
  * on its file upload, a group or discount on its products) fail or shrink with
- * the reason, and everything else goes on. A dry run answered as a real write
+ * the reason, and everything else goes on. A discount whose terms were
+ * computed from its products (`dependsOn`) never shrinks: it fails with them. A dry run answered as a real write
  * stops the run (`DryRunIgnoredError`).
  */
 export async function executeMigration(
@@ -937,6 +973,12 @@ export async function executeMigration(
         item.creem_id = file.id;
         written.add(item);
         await pause();
+        continue;
+      }
+      // A discount computed from its products waits until every one of them is written.
+      const failedDependencies = dependenciesIn(request, failedKeys);
+      if (failedDependencies.length) {
+        fail(item, blockedBy(failedDependencies));
         continue;
       }
       // Resolve what this run's earlier writes decided.
