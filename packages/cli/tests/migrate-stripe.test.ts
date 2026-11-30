@@ -2612,6 +2612,51 @@ describe("creem migrate stripe v2: review round 2, repeating discounts and stale
     },
   );
 
+  it("doesn't write a stored discount's new count when none of the products it names was written", async () => {
+    const creem = fakeCreem();
+    const failEbook = () =>
+      creem.fail(
+        (c) =>
+          c.path.startsWith("/v1/products") &&
+          c.dryRun !== true &&
+          c.method !== "GET" &&
+          (c.body?.metadata as Record<string, unknown> | undefined)?.stripe_price_id ===
+            ID.priceEbook,
+        422,
+        { code: "invalid_request", message: "Refused." },
+      );
+    failEbook();
+    // Run 1: 12 months on the yearly price only, 1 cycle; the one-time ebook fails.
+    await migrate(creem, repeating(12, ["prod_extra"], withExtra), true);
+    expect(stored(creem).duration_in_months).toBe(1);
+    // Run 2: the coupon applies to the ebook only, which fails again.
+    const { report } = await migrate(creem, repeating(12, [ID.productEbook], withExtra), true);
+    expect(stored(creem).duration_in_months).toBe(1);
+    expect(keysOn(creem)).toEqual(["price_y2"]);
+    expect(item({ report: report! }, ID.couponProOnly, "discount")).toMatchObject({
+      status: "failed",
+      error: { code: "dependency_failed" },
+    });
+  });
+
+  it("keeps a redeemed discount's count when only a one-time product fits it", async () => {
+    const creem = fakeCreem();
+    // Run 1: the monthly price wins the tie, 3 cycles.
+    await migrate(creem, repeating(3, [ID.productPro]));
+    stored(creem).redeem_count = 1;
+    // Run 2: a yearly price (1 cycle) and the one-time ebook, which fits any count.
+    const { checked, report } = await migrate(
+      creem,
+      repeating(3, ["prod_extra", ID.productEbook], withExtra),
+    );
+    expect(item(checked, ID.couponProOnly, "discount").status).toBe("pending");
+    expect(item({ report: report! }, ID.couponProOnly, "discount").status).toBe("done");
+    expect(stored(creem).duration_in_months).toBe(3);
+    const ebook = creem.state.products.find((p) => p.metadata?.stripe_price_id === ID.priceEbook)!;
+    expect(keysOn(creem)).toContain(ebook.external_id);
+    expect(keysOn(creem)).not.toContain("price_y2");
+  });
+
   it("keeps a redeemed discount's count on the products it fits, and says how to get the new count", async () => {
     const creem = fakeCreem();
     // Run 1: the monthly price wins the tie, 12 cycles.
