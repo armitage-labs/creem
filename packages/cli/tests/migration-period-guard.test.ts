@@ -322,6 +322,27 @@ describe("guardPeriodChanges", () => {
     expect(guardPeriodChanges(nameOnly, catalog(discounts))).toEqual(nameOnly);
   });
 
+  it("keeps a failed item of the discount failed, and still takes the product off", () => {
+    const failed = discountItem("d1", {
+      action: "skip",
+      status: "failed",
+      error: { code: "key_collision", message: "Two source objects share the key.", status: null },
+    });
+    const plan = { requests: [upsert("y")], report: report([productItem("y"), failed]) };
+    const guarded = guardPeriodChanges(
+      plan,
+      catalog([discount("disc_1", "d1", ["prod_a", "prod_y"])]),
+    );
+    expect(guarded.report.items.find((i) => i.key === "d1")).toMatchObject({
+      action: "skip",
+      status: "failed",
+      error: { code: "key_collision" },
+    });
+    expect(removals(guarded.requests)).toEqual([
+      expect.objectContaining({ key: "d1", request: expect.objectContaining({ id: "disc_1" }) }),
+    ]);
+  });
+
   it("never matches an unkeyed discount by its id as a key: each discount gets its own removal", () => {
     const products = [product("prod_a", "a"), product("prod_y", "y")];
     const plan = {
@@ -524,6 +545,8 @@ describe("guardPeriodChanges", () => {
   it("leaves a stored repeating discount of Creem's maximum length alone: it stands for forever", () => {
     const forever = (products: string[]) => ({
       ...discount("disc_1", "d1", products),
+      type: "percentage",
+      percentage: 100,
       durationInMonths: FULL_DISCOUNT_CYCLES,
     });
     const only = { requests: [upsert("y")], report: report([productItem("y")]) };
@@ -536,6 +559,12 @@ describe("guardPeriodChanges", () => {
       catalog([{ ...forever(["prod_y"]), durationInMonths: FULL_DISCOUNT_CYCLES - 1 }]),
     );
     expect(counted.report.items[0].error?.code).toBe("discount_last_product");
+    // Only 100% off stands for forever: a 10% discount of 1200 cycles is a count.
+    const partial = guardPeriodChanges(
+      { requests: [upsert("y")], report: report([productItem("y")]) },
+      catalog([{ ...forever(["prod_y"]), percentage: 10 }]),
+    );
+    expect(partial.report.items[0].error?.code).toBe("discount_last_product");
   });
 
   it("says how to get out when the plan's own update moves the discount off its last product", () => {
