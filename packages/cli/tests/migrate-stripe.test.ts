@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { harness } from "./helpers";
-import { fakeCreem, productJson, type CreemState } from "./migrate-fixtures";
+import { fakeCreem, productGroupJson, productJson, type CreemState } from "./migrate-fixtures";
 import { ACCOUNT_ID, ID, STRIPE_KEY, stripeDocs, stripeFetch } from "./migrate-stripe-fixtures";
 import { fetchStripeCatalog, stripeClient } from "../src/lib/migration/stripe/source";
 import { fromStripe } from "../src/lib/migration/stripe/map";
@@ -20,6 +20,8 @@ import {
 } from "../src/lib/migration/report";
 
 afterEach(() => vi.unstubAllGlobals());
+
+type Json = Record<string, any>;
 
 const meterJson = (id: string, fields: Record<string, unknown> = {}) => ({
   id,
@@ -1447,5 +1449,595 @@ describe("creem migrate stripe", () => {
     expect((await h.run(["migrate", "--help"])).stdout).toContain("creem migrate stripe");
     const r = await h.run([...base, "--dry-run"]);
     expect(r.stdout).toMatch(/customers.*not migrated/i);
+  });
+});
+
+// ---- v2 (ENG-2404): product groups and discounts
+
+/** Before every promotion code and coupon of the fixtures expires. */
+const NOW = new Date("2026-12-01T00:00:00.000Z");
+const planV2 = (
+  catalog: CreemCatalog = emptyCatalog,
+  options: Parameters<typeof fromStripe>[2] = {},
+  docs = stripeDocs(),
+) => plan(catalog, { now: NOW, ...options }, docs);
+const groupBody = (p: MigrationPlan, key: string) => {
+  const r = request(p, key, "upsert_product_group");
+  return r?.type === "upsert_product_group" ? r.request.createProductGroupRequestEntity : undefined;
+};
+const discountBody = (p: MigrationPlan, key: string) => {
+  const r = request(p, key, "upsert_discount");
+  return r?.type === "upsert_discount" ? r.request.createDiscountRequestEntity : undefined;
+};
+/** A price of the fixtures with other fields (hand-written variants of recorded objects). */
+const priceLike = (docs: ReturnType<typeof stripeDocs>, from: string, fields: Json) => ({
+  ...structuredClone(docs.prices.data.find((p) => p.id === from)!),
+  ...fields,
+});
+const couponLike = (docs: ReturnType<typeof stripeDocs>, from: string, fields: Json) => ({
+  ...structuredClone(docs.coupons.data.find((c) => c.id === from)!),
+  ...fields,
+});
+const promoLike = (docs: ReturnType<typeof stripeDocs>, from: string, fields: Json) => ({
+  ...structuredClone(docs.promotionCodes.data.find((p) => p.id === from)!),
+  ...fields,
+});
+const discountJson = (id: string, fields: Json = {}) => ({
+  id,
+  object: "discount",
+  mode: "test",
+  status: "active",
+  name: id,
+  code: id.toUpperCase(),
+  type: "percentage",
+  percentage: 20,
+  duration: "once",
+  applies_to_products: [],
+  redeem_count: 0,
+  external_id: null,
+  ...fields,
+});
+/** The migrated products of the fixtures, by currency. */
+const USD_KEYS = [ID.priceProMonthly, "eng2012_pro_yearly", ID.priceUsageBase];
+const EUR_KEYS = [ID.priceSeats, ID.priceEbook, ID.priceWeekly];
+
+describe("Stripe source v2: coupons and promotion codes", () => {
+  it("reads coupons with applies_to, and every promotion code, active or not", async () => {
+    const { objects, failures, stripe } = await stripeObjects();
+    expect(failures).toEqual([]);
+    expect(objects.coupons.map((c) => c.id).sort()).toEqual(
+      [
+        ID.couponLaunch,
+        ID.couponFiveOff,
+        ID.couponProOnly,
+        ID.couponUsage,
+        ID.couponFirst,
+        ID.couponGbp,
+      ].sort(),
+    );
+    expect(objects.coupons.find((c) => c.id === ID.couponUsage)?.applies_to).toEqual({
+      products: [ID.productUsage],
+    });
+    expect(objects.promotionCodes.map((p) => p.id)).toContain(ID.promoOld);
+    expect(objects.promotionCodes).toHaveLength(6);
+    const query = (path: string) =>
+      new URL(stripe.requests.find((r) => new URL(r.url).pathname === path)!.url).searchParams;
+    expect(query("/v1/coupons").getAll("expand[0]")).toEqual(["data.applies_to"]);
+    expect(query("/v1/promotion_codes").get("active")).toBeNull();
+  });
+
+  it("reports a refused coupon or promotion code read as a fetch failure", async () => {
+    const stripe = stripeFetch();
+    const denied = {
+      error: { type: "invalid_request_error", message: "The key may not read this." },
+    };
+    stripe.fail("/v1/coupons", 403, denied);
+    stripe.fail("/v1/promotion_codes", 403, denied);
+    const read = await fetchStripeCatalog(stripeClient(STRIPE_KEY, { fetch: stripe.fetcher }));
+    expect(read.failures.map((f) => f.kind)).toEqual(["coupons", "promotion_codes"]);
+  });
+});
+
+describe("fromStripe v2: product groups", () => {
+  it("groups the monthly and yearly prices of a product, keyed by the product id, shortest period first", async () => {
+    const p = await planV2();
+    expect(groupBody(p, ID.productPro)).toEqual({
+      externalId: ID.productPro,
+      name: "eng2012-Pro",
+      upgradesEnabled: true,
+      products: [{ externalId: ID.priceProMonthly }, { externalId: "eng2012_pro_yearly" }],
+    });
+    expect(item(p, ID.productPro, "product_group")).toMatchObject({
+      kind: "product_group",
+      action: "create",
+      status: "pending",
+      source: { type: "product", id: ID.productPro },
+      members: [ID.priceProMonthly, "eng2012_pro_yearly"],
+    });
+  });
+
+  it("groups no product with fewer than two migrated recurring prices", async () => {
+    const p = await planV2();
+    // Usage plan: its metered price is skipped. Cycles: its 400-day price is skipped.
+    expect(p.report.items.filter((i) => i.kind === "product_group").map((i) => i.key)).toEqual([
+      ID.productPro,
+    ]);
+  });
+
+  it("leaves one-time prices out: a product with a one-time and a recurring price is no group", async () => {
+    const docs = stripeDocs();
+    docs.prices.data.push(
+      priceLike(docs, ID.priceEbook, {
+        id: "price_ebook_monthly",
+        type: "recurring",
+        recurring: { interval: "month", interval_count: 1, usage_type: "licensed", meter: null },
+      }),
+      priceLike(docs, ID.priceEbook, { id: "price_pro_lifetime", product: ID.productPro }),
+    );
+    const p = await planV2(emptyCatalog, {}, docs);
+    expect(p.report.items.filter((i) => i.kind === "product_group").map((i) => i.key)).toEqual([
+      ID.productPro,
+    ]);
+    expect(item(p, ID.productPro, "product_group").members).toEqual([
+      ID.priceProMonthly,
+      "eng2012_pro_yearly",
+    ]);
+  });
+
+  it("orders members the same in every run: by period, then price, then key", async () => {
+    const docs = stripeDocs();
+    const month = { interval: "month", interval_count: 1, usage_type: "licensed", meter: null };
+    docs.prices.data.push(
+      priceLike(docs, ID.priceProMonthly, { id: "price_b", lookup_key: null, unit_amount: 1900 }),
+      priceLike(docs, ID.priceProMonthly, { id: "price_a", lookup_key: null, unit_amount: 1900 }),
+      priceLike(docs, ID.priceProMonthly, {
+        id: "price_q",
+        lookup_key: null,
+        recurring: { ...month, interval_count: 3 },
+      }),
+    );
+    const members = (await planV2(emptyCatalog, {}, docs)).report.items.find(
+      (i) => i.key === ID.productPro,
+    )!.members;
+    expect(members).toEqual([
+      "price_a",
+      "price_b",
+      ID.priceProMonthly,
+      "price_q",
+      "eng2012_pro_yearly",
+    ]);
+    docs.prices.data.reverse();
+    expect(
+      (await planV2(emptyCatalog, {}, docs)).report.items.find((i) => i.key === ID.productPro)!
+        .members,
+    ).toEqual(members);
+  });
+
+  it("leaves archived prices out of the group with --include-archived", async () => {
+    const p = await planV2(emptyCatalog, { includeArchived: true });
+    expect(item(p, ID.productPro, "product_group").members).toEqual([
+      ID.priceProMonthly,
+      "eng2012_pro_yearly",
+    ]);
+  });
+
+  it("updates the group with the key, keeping the merchant's other members after the migrated ones", async () => {
+    const catalog = await catalogOf({
+      products: [productJson("prod_own", { name: "Own add-on" })],
+      productGroups: [
+        productGroupJson("pgrp_1", {
+          name: "Pro (old name)",
+          external_id: ID.productPro,
+          products: [{ id: "prod_own", external_id: null }],
+        }),
+      ],
+    });
+    const p = await planV2(catalog);
+    expect(item(p, ID.productPro, "product_group")).toMatchObject({
+      action: "update",
+      creem_id: "pgrp_1",
+    });
+    expect(groupBody(p, ID.productPro)?.products).toEqual([
+      { externalId: ID.priceProMonthly },
+      { externalId: "eng2012_pro_yearly" },
+      { id: "prod_own" },
+    ]);
+    expect(groupBody(p, ID.productPro)?.name).toBe("eng2012-Pro");
+  });
+
+  it("proposes an unkeyed group with the same name, and adopts it with a group PATCH after the products", async () => {
+    const catalog = await catalogOf({
+      productGroups: [productGroupJson("pgrp_1", { name: "ENG2012-pro" })],
+    });
+    const pending = await planV2(catalog);
+    expect(pending.report.proposals).toEqual([
+      expect.objectContaining({
+        id: `adopt:${ID.productPro}`,
+        kind: "product_group",
+        candidates: [expect.objectContaining({ creem_id: "pgrp_1" })],
+        decision: "pending",
+      }),
+    ]);
+    expect(item(pending, ID.productPro, "product_group")).toMatchObject({
+      action: "skip",
+      creem_id: "pgrp_1",
+      reason: { code: "adoption_unconfirmed" },
+    });
+
+    const p = await planV2(catalog, { adoption: { [`adopt:${ID.productPro}`]: "pgrp_1" } });
+    const adopt = p.requests.findIndex((r) => r.type === "adopt_product_group");
+    expect(p.requests[adopt]).toEqual({
+      type: "adopt_product_group",
+      key: ID.productPro,
+      request: {
+        id: "pgrp_1",
+        updateProductGroupRequestEntity: {
+          externalId: ID.productPro,
+          name: "eng2012-Pro",
+          upgradesEnabled: true,
+          products: [{ externalId: ID.priceProMonthly }, { externalId: "eng2012_pro_yearly" }],
+        },
+      },
+    });
+    expect(p.requests.findLastIndex((r) => r.type === "upsert_product")).toBeLessThan(adopt);
+    expect(item(p, ID.productPro, "product_group")).toMatchObject({ adopted_from: "pgrp_1" });
+  });
+
+  it("reports a keyed group whose Stripe product no longer has two migrated recurring prices, and leaves it", async () => {
+    const catalog = await catalogOf({
+      productGroups: [productGroupJson("pgrp_9", { name: "Usage", external_id: ID.productUsage })],
+    });
+    const p = await planV2(catalog);
+    expect(item(p, ID.productUsage, "product_group")).toMatchObject({
+      action: "skip",
+      creem_id: "pgrp_9",
+      reason: { code: "group_not_needed" },
+      warnings: [{ code: "orphaned" }],
+    });
+    expect(p.requests.filter((r) => r.key === ID.productUsage)).toEqual([]);
+  });
+});
+
+describe("fromStripe v2: discounts", () => {
+  it("makes one discount per active promotion code, keyed by its id, with its code", async () => {
+    const p = await planV2();
+    for (const [promo, code] of [
+      [ID.promoLaunch, "ENG2012LAUNCH"],
+      [ID.promoFriends, "ENG2012FRIENDS"],
+    ]) {
+      expect(discountBody(p, promo)).toEqual({
+        externalId: promo,
+        name: "eng2012 Launch 20%",
+        code,
+        type: "percentage",
+        percentage: 20,
+        duration: "once",
+        appliesToProductExternalIds: [...USD_KEYS, ...EUR_KEYS].sort(),
+      });
+      expect(item(p, promo, "discount")).toMatchObject({
+        action: "create",
+        name: code,
+        source: { type: "promotion_code", id: promo, coupon_id: ID.couponLaunch },
+        warnings: [{ code: "discount_applies_to_all" }],
+      });
+    }
+    expect(p.requests.some((r) => r.key === ID.couponLaunch)).toBe(false);
+  });
+
+  it("makes one discount without a code for a coupon without promotion codes, keyed by the coupon id", async () => {
+    const p = await planV2();
+    expect(discountBody(p, ID.couponProOnly)).toEqual({
+      externalId: ID.couponProOnly,
+      name: "eng2012 Pro only",
+      type: "percentage",
+      percentage: 10,
+      duration: "forever",
+      appliesToProductExternalIds: [ID.priceProMonthly, "eng2012_pro_yearly"].sort(),
+    });
+    expect(item(p, ID.couponProOnly, "discount")).toMatchObject({
+      source: { type: "coupon", id: ID.couponProOnly },
+      warnings: [{ code: "discount_code_generated" }],
+    });
+  });
+
+  it("applies a fixed discount to the products in its currency only", async () => {
+    const p = await planV2();
+    expect(discountBody(p, ID.couponFiveOff)).toMatchObject({
+      type: "fixed",
+      amount: 500,
+      currency: "USD",
+      duration: "repeating",
+      durationInMonths: 3,
+      appliesToProductExternalIds: [...USD_KEYS].sort(),
+    });
+    const warning = item(p, ID.couponFiveOff, "discount").warnings.find(
+      (w) => w.code === "discount_currency_mismatch",
+    );
+    for (const key of EUR_KEYS) expect(warning?.message).toContain(key);
+  });
+
+  it("maps applies_to to the keys of the product's migrated prices, warns about a skipped price, and takes the earlier expiry and the lower limit", async () => {
+    const p = await planV2();
+    expect(discountBody(p, ID.promoUsage)).toEqual({
+      externalId: ID.promoUsage,
+      name: "eng2404 Usage 15%",
+      code: "ENG2404USAGE",
+      type: "percentage",
+      percentage: 15,
+      duration: "repeating",
+      durationInMonths: 6,
+      maxRedemptions: 10,
+      expiryDate: new Date("2027-06-30T00:00:00.000Z"),
+      appliesToProductExternalIds: [ID.priceUsageBase],
+    });
+    const usage = item(p, ID.promoUsage, "discount");
+    expect(usage.warnings.map((w) => w.code)).toEqual(["discount_products_partially_migrated"]);
+    expect(usage.warnings[0].message).toContain(ID.priceUsageMetered);
+  });
+
+  it("gives every code the coupon-wide limit it shares, with a warning", async () => {
+    const p = await planV2();
+    expect(discountBody(p, ID.promoShare)).toMatchObject({
+      maxRedemptions: 50,
+      expiryDate: new Date("2027-12-31T00:00:00.000Z"),
+    });
+    expect(item(p, ID.promoShare, "discount").warnings.map((w) => w.code)).toContain(
+      "shared_redemption_limit",
+    );
+    expect(item(p, ID.promoUsage, "discount").warnings.map((w) => w.code)).not.toContain(
+      "shared_redemption_limit",
+    );
+  });
+
+  it("carries over only the redemptions left in Stripe", async () => {
+    const docs = stripeDocs();
+    docs.coupons.data = [
+      couponLike(docs, ID.couponUsage, { times_redeemed: 45 }),
+      couponLike(docs, ID.couponProOnly, { max_redemptions: 5, times_redeemed: 5, valid: false }),
+    ];
+    docs.promotionCodes.data = [promoLike(docs, ID.promoUsage, { times_redeemed: 8 })];
+    const p = await planV2(emptyCatalog, {}, docs);
+    expect(discountBody(p, ID.promoUsage)?.maxRedemptions).toBe(2);
+    expect(item(p, ID.couponProOnly, "discount").reason?.code).toBe("coupon_invalid");
+  });
+
+  it("skips an inactive promotion code, one with restrictions, a GBP coupon and an unusable coupon id", async () => {
+    const docs = stripeDocs();
+    docs.coupons.data.push(
+      couponLike(docs, ID.couponProOnly, { id: "SUMMER SALE!", name: "Summer" }),
+      couponLike(docs, ID.couponFirst, { id: "MIN50", name: "Minimum 50" }),
+    );
+    docs.promotionCodes.data.push(
+      promoLike(docs, ID.promoFirst, {
+        id: "promo_min",
+        code: "MIN50",
+        promotion: { type: "coupon", coupon: "MIN50" },
+        restrictions: {
+          first_time_transaction: false,
+          minimum_amount: 5000,
+          minimum_amount_currency: "usd",
+        },
+      }),
+      promoLike(docs, ID.promoFirst, {
+        id: "promo_vip",
+        code: "VIP",
+        customer: "cus_fixture",
+        restrictions: {
+          first_time_transaction: false,
+          minimum_amount: null,
+          minimum_amount_currency: null,
+        },
+      }),
+    );
+    const p = await planV2(emptyCatalog, {}, docs);
+    const reason = (key: string) => item(p, key, "discount").reason?.code;
+    expect(reason(ID.promoOld)).toBe("inactive");
+    expect(reason(ID.promoFirst)).toBe("restrictions_unsupported");
+    expect(item(p, ID.promoFirst, "discount").reason?.message).toContain("first-time");
+    expect(reason("promo_min")).toBe("restrictions_unsupported");
+    expect(reason("promo_vip")).toBe("restrictions_unsupported");
+    expect(reason(ID.couponGbp)).toBe("currency_unsupported");
+    expect(p.report.items.find((i) => i.source.id === "SUMMER SALE!")).toMatchObject({
+      kind: "discount",
+      action: "skip",
+      reason: { code: "key_unusable" },
+    });
+    expect(p.requests.filter((r) => r.type === "upsert_discount").map((r) => r.key)).toEqual(
+      expect.not.arrayContaining([ID.promoOld, ID.promoFirst, "promo_min", "promo_vip"]),
+    );
+  });
+
+  it("skips a discount none of whose products is migrated", async () => {
+    const docs = stripeDocs();
+    docs.coupons.data = [
+      couponLike(docs, ID.couponProOnly, { applies_to: { products: [ID.productUk] } }),
+    ];
+    docs.promotionCodes.data = [];
+    const p = await planV2(emptyCatalog, {}, docs);
+    expect(item(p, ID.couponProOnly, "discount").reason?.code).toBe("no_migrated_products");
+  });
+
+  it("makes 100% off forever repeating for 1200 months, as Creem asks", async () => {
+    const docs = stripeDocs();
+    docs.coupons.data = [couponLike(docs, ID.couponProOnly, { percent_off: 100 })];
+    docs.promotionCodes.data = [];
+    const p = await planV2(emptyCatalog, {}, docs);
+    expect(discountBody(p, ID.couponProOnly)).toMatchObject({
+      duration: "repeating",
+      durationInMonths: 1200,
+    });
+    expect(item(p, ID.couponProOnly, "discount").warnings.map((w) => w.code)).toContain(
+      "discount_forever_repeating",
+    );
+  });
+
+  it("skips an expired promotion code", async () => {
+    const p = await planV2(emptyCatalog, { now: new Date("2027-07-01T00:00:00.000Z") });
+    expect(item(p, ID.promoUsage, "discount").reason?.code).toBe("discount_expired");
+    expect(item(p, ID.promoShare, "discount").action).toBe("create");
+  });
+
+  it("proposes an unkeyed Creem discount with the same code, and adopts it with a discount PATCH", async () => {
+    const catalog = await catalogOf({
+      discounts: [discountJson("disc_1", { code: "eng2012launch" })],
+    });
+    const pending = await planV2(catalog);
+    expect(pending.report.proposals).toEqual([
+      expect.objectContaining({
+        id: `adopt:${ID.promoLaunch}`,
+        kind: "discount",
+        candidates: [expect.objectContaining({ creem_id: "disc_1" })],
+      }),
+    ]);
+    const p = await planV2(catalog, { adoption: { [`adopt:${ID.promoLaunch}`]: "disc_1" } });
+    expect(request(p, ID.promoLaunch)).toMatchObject({
+      type: "adopt_discount",
+      request: {
+        id: "disc_1",
+        updateDiscountRequestEntity: { externalId: ID.promoLaunch, percentage: 20 },
+      },
+    });
+  });
+
+  it("sends a code another key holds, so Creem's check answers discount_code_taken", async () => {
+    const catalog = await catalogOf({
+      discounts: [discountJson("disc_1", { code: "ENG2012LAUNCH", external_id: "other" })],
+    });
+    const p = await planV2(catalog);
+    expect(p.report.proposals).toEqual([]);
+    expect(request(p, ID.promoLaunch, "upsert_discount")).toBeDefined();
+  });
+
+  it("orders the writes: adoptions, meters, products, product groups, discounts", async () => {
+    const catalog = await catalogOf({
+      products: [productJson("prod_1", { name: "eng2012-Ebook" })],
+    });
+    const p = await planV2(catalog, { adoption: { [`adopt:${ID.priceEbook}`]: "prod_1" } });
+    const order = ["adopt_product", "upsert_meter", "upsert_product", "upsert_product_group"];
+    const rank = (t: string) => (t.endsWith("discount") ? 4 : order.indexOf(t));
+    const ranks = p.requests.map((r) => rank(r.type));
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    expect(new Set(ranks)).toEqual(new Set([0, 1, 2, 3, 4]));
+  });
+
+  it("puts every fetched coupon and promotion code in an item or in not_migrated", async () => {
+    const { objects } = await stripeObjects();
+    const p = fromStripe(objects, emptyCatalog, { now: NOW });
+    const sources = new Set(
+      p.report.items.flatMap((i) => [i.source.id, (i.source as { coupon_id?: string }).coupon_id]),
+    );
+    for (const o of [...objects.coupons, ...objects.promotionCodes])
+      expect(sources.has(o.id), o.id).toBe(true);
+    expect(p.report.not_migrated.map((n) => n.kind)).not.toContain("coupons");
+  });
+});
+
+describe("creem migrate stripe v2", () => {
+  const base = ["migrate", "stripe", "--stripe-key", STRIPE_KEY];
+  function setup(state?: Partial<CreemState>) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const stripe = stripeFetch();
+    vi.stubGlobal("fetch", stripe.fetcher);
+    const creem = fakeCreem(state);
+    const h = harness(creem.client, { isTTY: false, confirm: vi.fn(async () => false) });
+    return { stripe, creem, h };
+  }
+  afterEach(() => vi.useRealTimers());
+
+  it("--yes writes groups and discounts after the products, each after its dry run; a second run reports every group and discount unchanged and writes nothing", async () => {
+    const { creem, h } = setup();
+    const first = await h.run(["--json", ...base, "--yes"]);
+    expect(first.code, first.stderr).toBe(0);
+    const report = JSON.parse(first.stdout);
+    assertReportSchema(report);
+    const paths = creem.writes().map((c) => c.path);
+    expect(paths.lastIndexOf("/v1/products")).toBeLessThan(paths.indexOf("/v1/product-groups"));
+    expect(paths.lastIndexOf("/v1/product-groups")).toBeLessThan(paths.indexOf("/v1/discounts"));
+    expect(paths.filter((p) => p === "/v1/product-groups")).toHaveLength(1);
+    expect(paths.filter((p) => p === "/v1/discounts")).toHaveLength(6);
+    for (const write of creem.writes()) {
+      const index = creem.calls.indexOf(write);
+      expect(creem.calls[index - 1]).toMatchObject({ path: write.path, dryRun: true });
+    }
+    const group = creem.state.productGroups[0];
+    expect(group).toMatchObject({ external_id: ID.productPro, upgrades_enabled: true });
+    const ids = (keys: string[]) =>
+      keys.map((k) => creem.state.products.find((p) => p.external_id === k)!.id);
+    expect(group.products.map((m: Json) => m.id)).toEqual(
+      ids([ID.priceProMonthly, "eng2012_pro_yearly"]),
+    );
+    const codeless = creem.state.discounts.find((d) => d.external_id === ID.couponProOnly)!;
+    expect(
+      report.items.find((i: MigrationItem) => i.key === ID.couponProOnly).warnings,
+    ).toContainEqual({
+      code: "discount_code_generated",
+      message: expect.stringContaining(codeless.code),
+    });
+
+    const writes = creem.writes().length;
+    const second = await h.run(["--json", ...base, "--yes"]);
+    expect(second.code, second.stderr).toBe(0);
+    const again = JSON.parse(second.stdout);
+    for (const i of again.items.filter((i: MigrationItem) =>
+      ["product_group", "discount"].includes(i.kind),
+    ))
+      expect([i.key, i.action]).toEqual([i.key, i.action === "skip" ? "skip" : "unchanged"]);
+    expect(again.summary).toMatchObject({ create: 0, update: 0 });
+    expect(creem.writes()).toHaveLength(writes);
+  });
+
+  it("fails a group whose member is in another group (product_already_grouped), before any write", async () => {
+    const { creem, h } = setup();
+    await h.run(["--json", ...base, "--yes"]);
+    const monthly = creem.state.products.find((p) => p.external_id === ID.priceProMonthly)!;
+    creem.state.productGroups = [
+      productGroupJson("pgrp_other", {
+        name: "Other",
+        external_id: "other",
+        products: [{ id: monthly.id, external_id: ID.priceProMonthly }],
+      }),
+    ];
+    const writes = creem.writes().length;
+    const r = await h.run(["--json", ...base, "--yes"]);
+    expect(r.code).toBe(8);
+    expect(
+      JSON.parse(r.stdout).items.find((i: MigrationItem) => i.key === ID.productPro),
+    ).toMatchObject({ status: "failed", error: { code: "product_already_grouped" } });
+    expect(creem.writes()).toHaveLength(writes);
+  });
+
+  it.each(["discount_code_taken", "discount_redeemed", "discount_managed_by_stripe"])(
+    "shows Creem's %s in the dry run and fails the discount with it",
+    async (code) => {
+      const { creem, h } = setup();
+      creem.refuse(ID.promoLaunch, 409, code);
+      const r = await h.run(["--json", ...base]);
+      expect(r.code).toBe(8);
+      expect(
+        JSON.parse(r.stdout).items.find((i: MigrationItem) => i.key === ID.promoLaunch),
+      ).toMatchObject({ status: "failed", error: { code, status: 409 } });
+      expect(creem.writes()).toEqual([]);
+    },
+  );
+
+  it("refuses to write when the coupons can't be read (exit 4)", async () => {
+    const { creem, h, stripe } = setup();
+    stripe.fail("/v1/promotion_codes", 403, {
+      error: { type: "invalid_request_error", message: "The key may not read promotion codes." },
+    });
+    const r = await h.run(["--json", ...base, "--yes"]);
+    expect(r.code).toBe(4);
+    expect(JSON.parse(r.stdout).fetch_failures).toEqual([
+      { kind: "promotion_codes", message: expect.stringContaining("promotion codes") },
+    ]);
+    expect(creem.writes()).toEqual([]);
+  });
+
+  it("never sends the Stripe key to Creem", async () => {
+    const { creem, h } = setup();
+    await h.run(["--json", ...base, "--yes"]);
+    expect(creem.writes().some((c) => c.path === "/v1/discounts")).toBe(true);
+    expect(JSON.stringify(creem.calls)).not.toContain(STRIPE_KEY);
   });
 });

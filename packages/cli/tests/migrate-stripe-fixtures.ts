@@ -9,8 +9,9 @@ import { vi } from "vitest";
  * API would. They are the answers of a Stripe sandbox (`livemode: false`),
  * recorded through the SDK: only the `eng2012-` objects are kept, the account
  * is reduced to a fixture id and name, and object ids are kept (they are keys).
- * It refuses every non-GET request to Stripe and every read of customers,
- * subscriptions, invoices, coupons or promotion codes.
+ * Coupons and promotion codes are the `eng2012 ` and `eng2404 ` coupons and
+ * their codes (ENG-2404). It refuses every non-GET request to Stripe and every
+ * read of customers, subscriptions or invoices.
  */
 
 const FIXTURES = join(__dirname, "fixtures", "stripe");
@@ -56,6 +57,30 @@ export const ID = {
   priceLegacyUsage: "price_1UgNnWAXmbOrRaLZqQrNW36k",
   /** Active, on the inactive product `eng2012-Old plan`. */
   priceOld: "price_1UgNnWAXmbOrRaLZoAxgfz1L",
+  /** 20% once; two promotion codes, ENG2012LAUNCH and ENG2012FRIENDS. */
+  couponLaunch: "nuTIfEb5",
+  promoLaunch: "promo_1UgNnXAXmbOrRaLZSYA9GNL1",
+  promoFriends: "promo_1UgNnYAXmbOrRaLZfiGMo5kj",
+  /** 500 USD off for 3 months; no promotion code. */
+  couponFiveOff: "UQrBZTdz",
+  /** 10% forever, `applies_to` eng2012-Pro; no promotion code. */
+  couponProOnly: "gtAf0b50",
+  /**
+   * 15% for 6 months, `applies_to` eng2012-Usage plan (its metered price is
+   * skipped); 50 redemptions coupon-wide, redeem by 2027-12-31.
+   */
+  couponUsage: "xzpO0pPG",
+  /** ENG2404USAGE: 10 redemptions, expires 2027-06-30. */
+  promoUsage: "promo_1UhRRnAXmbOrRaLZwdbBeHBZ",
+  /** ENG2404SHARE: no limit of its own. */
+  promoShare: "promo_1UhRRnAXmbOrRaLZxKfATda3",
+  /** ENG2404OLD: inactive. */
+  promoOld: "promo_1UhRRnAXmbOrRaLZoPTrMuQ2",
+  /** 25% once; its one code, ENG2404FIRST, is for first-time customers only. */
+  couponFirst: "LOMWiU1L",
+  promoFirst: "promo_1UhRRoAXmbOrRaLZBqeHsB9z",
+  /** 500 GBP off once; no promotion code. */
+  couponGbp: "9x9vxm01",
 } as const;
 
 export function stripeDocs() {
@@ -65,6 +90,8 @@ export function stripeDocs() {
     prices: read<List>("recorded/prices.json"),
     meters: read<List>("recorded/meters.json"),
     webhookEndpoints: read<List>("recorded/webhook_endpoints.json"),
+    coupons: read<List>("recorded/coupons.json"),
+    promotionCodes: read<List>("recorded/promotion_codes.json"),
   };
 }
 
@@ -73,12 +100,15 @@ const LISTS: Record<string, keyof Omit<ReturnType<typeof stripeDocs>, "account">
   "/v1/prices": "prices",
   "/v1/billing/meters": "meters",
   "/v1/webhook_endpoints": "webhookEndpoints",
+  "/v1/coupons": "coupons",
+  "/v1/promotion_codes": "promotionCodes",
 };
 
 /**
  * Lists as Stripe pages them: newest first, `limit` objects, `starting_after`
  * the last id of the page before, and the filters the source sends (`active`,
- * `status`). `currency_options` is in a price only when the list expands it.
+ * `status`). `currency_options` is in a price, and `applies_to` in a coupon,
+ * only when the list expands it.
  */
 export function stripeFetch(docs = stripeDocs(), options: { pageSize?: number } = {}) {
   const requests: { url: string; authorization: string | null }[] = [];
@@ -90,7 +120,7 @@ export function stripeFetch(docs = stripeDocs(), options: { pageSize?: number } 
       throw new Error(`UNEXPECTED_FETCH ${request.method} ${url}`);
     if (request.method !== "GET") throw new Error(`STRIPE_WRITE_REFUSED ${request.method} ${url}`);
     requests.push({ url: url.toString(), authorization: request.headers.get("authorization") });
-    if (/customers|subscriptions|invoices|coupons|promotion_codes|charges/.test(url.pathname))
+    if (/customers|subscriptions|invoices|charges/.test(url.pathname))
       throw new Error(`UNEXPECTED_STRIPE_FETCH ${url.pathname}`);
     const failure = failing.get(url.pathname);
     if (failure) return Response.json(failure.body, { status: failure.status });
@@ -109,6 +139,8 @@ export function stripeFetch(docs = stripeDocs(), options: { pageSize?: number } 
     const expand = [...url.searchParams].filter(([k]) => k.startsWith("expand")).map(([, v]) => v);
     if (list === "prices" && !expand.includes("data.currency_options"))
       data = data.map(({ currency_options: _options, ...price }) => price);
+    if (list === "coupons" && !expand.includes("data.applies_to"))
+      data = data.map(({ applies_to: _appliesTo, ...coupon }) => coupon);
     const after = url.searchParams.get("starting_after");
     const start = after ? data.findIndex((o) => o.id === after) + 1 : 0;
     const size = options.pageSize ?? Number(url.searchParams.get("limit") ?? 10);

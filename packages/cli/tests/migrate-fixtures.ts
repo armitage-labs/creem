@@ -722,6 +722,7 @@ function writeProductGroup(
       description: b.description ?? null,
       external_id: b.external_id ?? null,
       products: members ?? [],
+      upgrades_enabled: b.upgrades_enabled ?? false,
     });
     state.productGroups.push(group);
     return { status: 201, body: { group, result: "created", changes: [], warnings: [] } };
@@ -729,7 +730,13 @@ function writeProductGroup(
   const after: Json = structuredClone(existing);
   for (const [key, value] of Object.entries(b)) if (key !== "products") after[key] = value;
   if (members) after.products = members;
-  const changes = changesOf(existing, after, ["name", "description", "external_id", "products"]);
+  const changes = changesOf(existing, after, [
+    "name",
+    "description",
+    "external_id",
+    "products",
+    "upgrades_enabled",
+  ]);
   if (!changes.length)
     return { status: 200, body: { group: existing, result: "unchanged", changes, warnings: [] } };
   Object.assign(existing, after);
