@@ -159,13 +159,25 @@
     !rootGate ||
       (rootGate.gate.allowsDefaultEntity() && rootGate.allowsDefaultResume()),
   );
+  // A derived resume or undo acts on the default entity's billing, so it's
+  // offered only when it's tied to what the banner shows: a `subscriptionId`,
+  // which the server accepts only for the entity it bills, or the enclosing
+  // root's entity, sent as `expectedEntityId`. A standalone banner shown from
+  // explicit props alone knows neither, so it only calls the app's handlers.
+  const tiedToShownState = $derived(
+    Boolean(subscriptionId) || shownEntityId() !== undefined,
+  );
   const defaultResume = $derived(
-    !onResume && resumeRef && canResume && rootAllowsResume
+    !onResume && resumeRef && canResume && rootAllowsResume && tiedToShownState
       ? resumeSubscription
       : undefined,
   );
   const defaultUndoUpdate = $derived(
-    !onUndoUpdate && cancelScheduledUpdateRef && canResume && rootAllowsResume
+    !onUndoUpdate &&
+      cancelScheduledUpdateRef &&
+      canResume &&
+      rootAllowsResume &&
+      tiedToShownState
       ? cancelScheduledUpdate
       : undefined,
   );

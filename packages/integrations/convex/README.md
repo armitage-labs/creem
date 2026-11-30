@@ -74,22 +74,35 @@ npx convex env set CREEM_SERVER test
 ```ts
 // convex/billing.ts
 import { Creem, type ApiResolver } from "@creem_io/convex";
-import { components } from "./_generated/api";
-import { internalAction } from "./_generated/server";
+import { v } from "convex/values";
+import { components, internal } from "./_generated/api";
+import { internalAction, internalQuery } from "./_generated/server";
 
 export const creem = new Creem(components.creem);
 
-// Return `null` for an unauthenticated caller. Public pricing pages rely on
-// that. Anything thrown here counts as a real failure and propagates.
-const resolve: ApiResolver = async (ctx) => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) return null;
-  return {
-    userId: identity.subject,
-    email: identity.email!,
-    entityId: identity.subject, // for org billing, return the verified org ID
-  };
-};
+// The resolver gets a context with only `runQuery`, so it reads the caller
+// through an internal query. Return `null` for an unauthenticated caller.
+// Public pricing pages rely on that. Anything thrown here counts as a real
+// failure and propagates.
+export const billingIdentity = internalQuery({
+  args: {},
+  returns: v.union(
+    v.object({ userId: v.string(), email: v.string(), entityId: v.string() }),
+    v.null(),
+  ),
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    return {
+      userId: identity.subject,
+      email: identity.email!,
+      entityId: identity.subject, // for org billing, return the verified org ID
+    };
+  },
+});
+
+const resolve: ApiResolver = (ctx) =>
+  ctx.runQuery(internal.billing.billingIdentity);
 
 const { uiModel, checkouts, subscriptions, customers } = creem.api({ resolve });
 

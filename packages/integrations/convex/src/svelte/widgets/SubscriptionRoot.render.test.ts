@@ -434,6 +434,33 @@ describe("<Product.Root> next to a named <Subscription.Root> (Svelte)", () => {
     expect(target.textContent).toContain("Checkout failed");
     expect(convex.action).not.toHaveBeenCalled();
   });
+
+  it("sends nothing from a standalone Product.Root checkout that unmounted while its guard waited", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    let release: (proceed: boolean) => void = () => {};
+    convex.state.model = billingModel({ subscribed: false });
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(ProductRootGuard, {
+      target,
+      props: {
+        onBeforeCheckout: () =>
+          new Promise<boolean>((resolve) => (release = resolve)),
+      },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+    [...target.querySelectorAll("button")]
+      .find((candidate) => !candidate.disabled)!
+      .click();
+    await settle();
+    await unmount(component);
+    component = undefined;
+    release(true);
+    await settle();
+    expect(convex.action).not.toHaveBeenCalled();
+  });
 });
 
 describe("<Subscription.Root> billing gate (Svelte)", () => {
