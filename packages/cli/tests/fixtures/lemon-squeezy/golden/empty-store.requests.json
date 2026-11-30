@@ -191,16 +191,21 @@
         "durationInMonths": 3,
         "externalId": "ls_discount_930001",
         "appliesToProductExternalIds": [
-          "ls_variant_365902",
           "ls_variant_752120",
           "ls_variant_910001",
           "ls_variant_910003",
           "ls_variant_910004",
-          "ls_variant_910006",
           "ls_variant_910007"
         ]
       }
-    }
+    },
+    "dependsOn": [
+      "ls_variant_752120",
+      "ls_variant_910001",
+      "ls_variant_910003",
+      "ls_variant_910004",
+      "ls_variant_910007"
+    ]
   },
   {
     "type": "upsert_discount",

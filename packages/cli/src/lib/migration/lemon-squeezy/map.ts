@@ -22,6 +22,14 @@ import {
   type MigrationRequest,
 } from "../plan";
 import { billing, trialDays } from "../billing";
+import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
+import {
+  narrowedWarning,
+  periodMonths,
+  repeatingCycles,
+  storedProductsKept,
+  type Repeating,
+} from "../repeating";
 import {
   MIGRATION_REPORT_SCHEMA,
   MIGRATION_REPORT_VERSION,
@@ -1052,6 +1060,30 @@ export function fromLemonSqueezy(
   const migratedKeys = productItems
     .filter((i) => i.action === "create" || i.action === "update" || i.action === "unchanged")
     .map((i) => i.key);
+  const productById = new Map(creemCatalog.products.map((p) => [p.id, p] as const));
+  const specByKey = new Map(specs.map((s) => [s.key, s] as const));
+  /** A planned variant's billing period in months: 0 for one-time, `undefined` if not whole months. */
+  const periodOf = (k: string) => {
+    const spec = specByKey.get(k);
+    return spec ? periodMonths(spec.create) : undefined;
+  };
+  /** Variants whose period isn't in Creem yet: created, or changed, in this run. */
+  const unsettledKeys = new Set(
+    specs
+      .filter(({ item, create }) => {
+        if (item.action === "create") return true;
+        const stored = item.action !== "skip" && item.creem_id && productById.get(item.creem_id);
+        return !!stored && billingPeriodKey(stored) !== billingPeriodKey(create);
+      })
+      .map((s) => s.key),
+  );
+  /** A repeating discount waits for those of its products: its count would no longer fit them. */
+  const waitFor = (keys: string[]) => {
+    const on = [...new Set(keys)].filter((k) => unsettledKeys.has(k));
+    return on.length ? { dependsOn: on } : {};
+  };
+  /** Removal-only updates, sent before any product write. */
+  const removals: MigrationRequest[] = [];
   // Like a product orphan: a keyed Creem discount this run doesn't migrate still
   // redeems. Reported, never expired: that would be a write nobody asked for.
   const stillRedeemable = (id: string) =>
@@ -1068,15 +1100,16 @@ export function fromLemonSqueezy(
       action: "skip",
     });
     discountItems.push(item);
-    const planned = planDiscount(
+    const mapped = planDiscount(
       discount,
       currency,
       options.now,
       migratedKeys,
+      periodOf,
       objects.discountRedemptions?.[discount.id],
       item,
     );
-    if (!planned) {
+    if (!mapped) {
       const stored = discountsByKey.get(item.key);
       if (stored) {
         item.creem_id = stored.id;
@@ -1086,6 +1119,7 @@ export function fromLemonSqueezy(
       }
       continue;
     }
+    const { body: planned, narrowed, repeating } = mapped;
     const found = match(
       "discount",
       item.key,
@@ -1127,6 +1161,7 @@ export function fromLemonSqueezy(
         type: "upsert_discount",
         key: item.key,
         request: { createDiscountRequestEntity: planned },
+        ...(repeating ? waitFor(planned.appliesToProductExternalIds ?? []) : {}),
       });
       continue;
     }
@@ -1196,21 +1231,42 @@ export function fromLemonSqueezy(
     }
     // The API keeps no record of which products the migrator put on a
     // discount, so it can't tell a variant LS dropped from one the merchant
-    // added. The set only grows: missing migrated products are added, every
-    // stored product is sent back, and LS-keyed ones LS doesn't list are
-    // reported, never removed.
+    // added. Missing migrated products are added, every stored product is sent
+    // back, and LS-keyed ones LS doesn't list are reported, never removed;
+    // only those a repeating discount's cycle count leaves out are taken off
+    // (`storedProductsKept`), first, in a request of their own.
     const storedIds = existing.appliesToProducts ?? [];
+    const wanted = planned.appliesToProductExternalIds ?? [];
+    const kept = storedProductsKept(
+      "Lemon Squeezy",
+      storedIds,
+      { cycles: planned.durationInMonths, wanted: new Set(wanted), narrowed, repeating },
+      { keyOf: (id) => keyOfProductId.get(id), plannedKeys, periodOf, productById },
+      item.warnings,
+    );
     const storedKeys = new Set(
-      storedIds
+      kept
         .map((id) => keyOfProductId.get(id))
         .filter((k): k is string => k !== undefined && LS_VARIANT_KEY.test(k)),
     );
-    const wanted = planned.appliesToProductExternalIds ?? [];
     const missing = wanted.filter((k) => !storedKeys.has(k));
     const unlisted = [...storedKeys].filter((k) => !wanted.includes(k));
-    if (missing.length) {
-      if (storedIds.length) update.appliesToProducts = [...storedIds];
-      update.appliesToProductExternalIds = missing;
+    const detached = storedIds.filter((id) => !kept.includes(id));
+    if (detached.length && kept.length)
+      removals.push({
+        type: "detach_discount_products",
+        key: item.key,
+        request: { id: existing.id, updateDiscountRequestEntity: { appliesToProducts: kept } },
+        removed: detached.map((id) => keyOfProductId.get(id) ?? id),
+      });
+    // Products whose period changes leave every stored repeating discount first
+    // (`guardPeriodChanges`, below); naming the set puts back the ones the count fits.
+    const periodChanged =
+      existing.duration === "repeating" &&
+      storedIds.some((id) => unsettledKeys.has(keyOfProductId.get(id) ?? ""));
+    if (missing.length || detached.length || periodChanged) {
+      if (storedIds.length) update.appliesToProducts = kept;
+      if (missing.length) update.appliesToProductExternalIds = missing;
       changes.push("applies_to_products");
     }
     if (unlisted.length)
@@ -1220,6 +1276,9 @@ export function fromLemonSqueezy(
           `Lemon Squeezy doesn't apply this discount to ${unlisted.join(", ")}. The migrator can't tell whether Lemon Squeezy dropped them or you added them in Creem, so they stay; remove them in Creem if the discount shouldn't apply. This warning repeats on every run.`,
         ),
       );
+    const dependsOn = repeating
+      ? waitFor([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing])
+      : {};
     if (item.adopted_from) {
       // One PATCH by id gives the key and makes the changes (see the products).
       item.changes.push(...changes);
@@ -1232,6 +1291,7 @@ export function fromLemonSqueezy(
           id: existing.id,
           updateDiscountRequestEntity: { externalId: item.key, ...update },
         },
+        ...dependsOn,
       });
     } else if (changes.length) {
       item.changes.push(...changes);
@@ -1243,6 +1303,7 @@ export function fromLemonSqueezy(
               type: "update_discount",
               key: item.key,
               request: { id: existing.id, updateDiscountRequestEntity: update },
+              ...dependsOn,
             }
           : {
               type: "upsert_discount",
@@ -1253,6 +1314,7 @@ export function fromLemonSqueezy(
                   externalId: item.key,
                 },
               },
+              ...dependsOn,
             },
       );
     } else item.action = "unchanged";
@@ -1307,27 +1369,43 @@ export function fromLemonSqueezy(
     not_migrated: notMigrated,
     fetch_failures: [],
   };
-  return {
-    requests: [...uploadRequests, ...productRequests, ...groupRequests, ...discountRequests],
-    report,
-    answerErrors,
-    productGroupOf: Object.fromEntries(
-      creemCatalog.productGroups.flatMap((g) =>
-        g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
+  // A variant whose billing period changes leaves every stored repeating discount first.
+  return guardPeriodChanges(
+    {
+      requests: [
+        ...removals,
+        ...uploadRequests,
+        ...productRequests,
+        ...groupRequests,
+        ...discountRequests,
+      ],
+      report,
+      answerErrors,
+      productGroupOf: Object.fromEntries(
+        creemCatalog.productGroups.flatMap((g) =>
+          g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
+        ),
       ),
-    ),
-  };
+    },
+    creemCatalog,
+  );
 }
 
-/** The Creem discount for an LS discount, or `undefined` with the skip reason on the item. */
+/**
+ * The Creem discount for an LS discount, or `undefined` with the skip reason
+ * on the item. LS counts a repeating discount in months ("years x 12" for a
+ * yearly subscription); Creem counts billing cycles (`repeatingCycles`).
+ * `periodOf` gives a migrated variant's billing period in months.
+ */
 function planDiscount(
   discount: LSDiscount,
   currency: "USD" | "EUR",
   now: Date,
   migratedKeys: string[],
+  periodOf: (key: string) => number | undefined,
   redeemed: number | undefined,
   item: MigrationItem,
-): CreateDiscountBody | undefined {
+): { body: CreateDiscountBody; narrowed: Set<string>; repeating?: Repeating } | undefined {
   const a = discount.attributes;
   if (a.status !== "published") {
     item.reason = issue("discount_not_published", `The discount is ${a.status}, not published.`);
@@ -1428,12 +1506,27 @@ function planDiscount(
     ...(a.amount_type === "percent" ? { percentage: a.amount } : { amount: a.amount, currency }),
     duration: a.duration,
   };
-  if (a.duration === "repeating") body.durationInMonths = a.duration_in_months ?? 1;
+  const narrowed = new Set<string>();
+  let repeating: Repeating | undefined;
+  if (a.duration === "repeating") {
+    const months = a.duration_in_months ?? 1;
+    const counted = repeatingCycles(months, applies, periodOf);
+    if ("skip" in counted) {
+      item.reason = counted.skip;
+      return undefined;
+    }
+    // With one-time products only, the count doesn't matter: they are charged once.
+    body.durationInMonths = counted.cycles ?? months;
+    applies = counted.keep;
+    for (const { key } of counted.dropped) narrowed.add(key);
+    repeating = { months, cycles: counted.cycles, dropped: counted.dropped };
+    if (counted.dropped.length) item.warnings.push(narrowedWarning("Lemon Squeezy", repeating));
+  }
   if (remaining !== undefined) body.maxRedemptions = remaining;
   if (a.expires_at) body.expiryDate = new Date(a.expires_at);
   body.externalId = discountKey(discount.id);
   body.appliesToProductExternalIds = applies;
-  return body;
+  return { body, narrowed, repeating };
 }
 
 /** How a candidate discount differs from the planned one: shown, never matched on. */

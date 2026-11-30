@@ -55,11 +55,18 @@ function repeating(months: number, variantIds: string[], change?: (d: Docs) => v
   return docs;
 }
 
-/** Bills the hand-written variant `variantId` every `interval`. */
+/** Bills the variant `variantId` every `interval`, in its price model too. */
 function billedEvery(docs: Docs, variantId: string, interval: string) {
-  for (const doc of docs.variants.values())
+  for (const doc of docs.variants.values()) {
     for (const v of doc.data)
       if (v.id === variantId) Object.assign(v.attributes, { interval, interval_count: 1 });
+    for (const price of doc.included ?? [])
+      if (price.type === "prices" && String(price.attributes.variant_id) === variantId)
+        Object.assign(price.attributes, {
+          renewal_interval_unit: interval,
+          renewal_interval_quantity: 1,
+        });
+  }
 }
 
 async function objectsOf(docs: Docs) {
