@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DiscountEntity, ProductEntity } from "creem/models/components";
 import type { MigrationRequest } from "../src/lib/migration/plan";
 import { billingPeriodKey, guardPeriodChanges } from "../src/lib/migration/period-guard";
+import { executeMigration } from "../src/lib/migration/writer";
 import {
   MIGRATION_REPORT_SCHEMA,
   MIGRATION_REPORT_VERSION,
@@ -183,7 +184,7 @@ describe("guardPeriodChanges", () => {
     expect(guarded.report.items.find((i) => i.key === "d1")!.warnings).toEqual([]);
   });
 
-  it("never merges a removal down to no products: the plan's own removals then wait for the discount's write", () => {
+  it("keeps the plan's own removal and holds the product it would leave alone on the discount", () => {
     const own: MigrationRequest = {
       type: "detach_discount_products",
       key: "d1",
@@ -198,12 +199,183 @@ describe("guardPeriodChanges", () => {
       plan,
       catalog([discount("disc_1", "d1", ["prod_a", "prod_y"])]),
     );
+    // No fallback that puts `a` back: the plan's own removal stays as it is.
+    expect(removals(guarded.requests)).toEqual([own]);
+    expect(guarded.requests.find((r) => r.key === "y")).toBeUndefined();
+    expect(guarded.report.items.find((i) => i.key === "y")).toMatchObject({
+      status: "failed",
+      error: { code: "discount_last_product" },
+    });
+  });
+
+  it("decides the last product after the plan's own removal: a product it takes off is never held (G1)", () => {
+    const own: MigrationRequest = {
+      type: "detach_discount_products",
+      key: "d1",
+      request: { id: "disc_1", updateDiscountRequestEntity: { appliesToProducts: ["prod_a"] } },
+      removed: ["n"],
+    };
+    const products = [product("prod_a", "a"), product("prod_n", "n")];
+    const plan = {
+      requests: [own, upsert("a"), upsert("n")],
+      report: report([productItem("a"), productItem("n"), discountItem("d1")]),
+    };
+    const guarded = guardPeriodChanges(
+      plan,
+      catalog([discount("disc_1", "d1", ["prod_a", "prod_n"])], products),
+    );
+    expect(removals(guarded.requests)).toEqual([own]);
+    expect(guarded.requests.find((r) => r.key === "a")).toBeUndefined();
+    expect(guarded.report.items.find((i) => i.key === "a")!.error?.code).toBe(
+      "discount_last_product",
+    );
+    expect(guarded.requests.find((r) => r.key === "n")).toMatchObject({ dependsOn: ["d1"] });
+    expect(guarded.report.items.find((i) => i.key === "n")!.status).toBe("pending");
+  });
+
+  it("holds the product the plan's own removal leaves alone, and keeps the removal (G2)", () => {
+    const own: MigrationRequest = {
+      type: "detach_discount_products",
+      key: "d1",
+      request: { id: "disc_1", updateDiscountRequestEntity: { appliesToProducts: ["prod_a"] } },
+      removed: ["n"],
+    };
+    const products = [product("prod_a", "a"), product("prod_n", "n")];
+    const plan = {
+      requests: [own, upsert("a"), upsert("n", monthly)],
+      report: report([productItem("a"), productItem("n"), discountItem("d1")]),
+    };
+    const guarded = guardPeriodChanges(
+      plan,
+      catalog([discount("disc_1", "d1", ["prod_a", "prod_n"])], products),
+    );
+    expect(removals(guarded.requests)).toEqual([own]);
+    expect(guarded.report.items.find((i) => i.key === "a")!.error?.code).toBe(
+      "discount_last_product",
+    );
+    expect(guarded.requests.find((r) => r.key === "n")).not.toHaveProperty("dependsOn");
+  });
+
+  it("doesn't hold a product only because another one is held on the same discount", () => {
+    const products = [product("prod_a", "a"), product("prod_b", "b")];
+    const plan = {
+      requests: [upsert("a"), upsert("b")],
+      report: report([productItem("a"), productItem("b"), discountItem("d2"), discountItem("d1")]),
+    };
+    const guarded = guardPeriodChanges(
+      plan,
+      catalog(
+        [discount("disc_2", "d2", ["prod_a", "prod_b"]), discount("disc_1", "d1", ["prod_a"])],
+        products,
+      ),
+    );
+    // `a` is the last product on d1, so it stays on d2 too, and `b` leaves d2.
+    expect(guarded.report.items.find((i) => i.key === "a")!.error?.code).toBe(
+      "discount_last_product",
+    );
     expect(removals(guarded.requests)).toEqual([
-      {
-        ...own,
-        request: { id: "disc_1", updateDiscountRequestEntity: { appliesToProducts: ["prod_a"] } },
-        removed: ["y"],
-      },
+      expect.objectContaining({
+        key: "d2",
+        request: { id: "disc_2", updateDiscountRequestEntity: { appliesToProducts: ["prod_a"] } },
+        removed: ["b"],
+      }),
+    ]);
+    expect(guarded.requests.find((r) => r.key === "b")).toMatchObject({ dependsOn: ["d2"] });
+  });
+
+  it("treats a partial update as the stored period with the written fields over it", () => {
+    const update = (fields: object): MigrationRequest => ({
+      type: "update_product",
+      key: "y",
+      request: { id: "prod_y", updateProductRequestEntity: fields as never },
+    });
+    const discounts = [discount("disc_1", "d1", ["prod_a", "prod_y"])];
+    const yearlyOnly = {
+      requests: [update({ billingPeriod: "every-year" })],
+      report: report([productItem("y")]),
+    };
+    const guarded = guardPeriodChanges(yearlyOnly, catalog(discounts));
+    expect(removals(guarded.requests)).toEqual([
+      expect.objectContaining({ key: "d1", removed: ["y"] }),
+    ]);
+    expect(guarded.requests.find((r) => r.type === "update_product")).toMatchObject({
+      dependsOn: ["d1"],
+    });
+    const countOnly = {
+      requests: [update({ recurringIntervalCount: 3 })],
+      report: report([productItem("y")]),
+    };
+    const custom = product("prod_y", "y", {
+      billingType: "recurring",
+      billingPeriod: "custom",
+      recurringInterval: "month",
+      recurringIntervalCount: 1,
+    });
+    expect(
+      removals(
+        guardPeriodChanges(countOnly, catalog(discounts, [product("prod_a", "a"), custom]))
+          .requests,
+      ),
+    ).toHaveLength(1);
+    const nameOnly = { requests: [update({ name: "Y" })], report: report([productItem("y")]) };
+    expect(guardPeriodChanges(nameOnly, catalog(discounts))).toEqual(nameOnly);
+  });
+
+  it("never matches an unkeyed discount by its id as a key: each discount gets its own removal", () => {
+    const products = [product("prod_a", "a"), product("prod_y", "y")];
+    const plan = {
+      requests: [upsert("y")],
+      report: report([productItem("y"), discountItem("disc_25", { creem_id: "disc_99" })]),
+    };
+    const guarded = guardPeriodChanges(
+      plan,
+      catalog(
+        [
+          // Unkeyed, whose id is the other discount's key.
+          discount("disc_25", null, ["prod_a", "prod_y"]),
+          discount("disc_99", "disc_25", ["prod_a", "prod_y"]),
+        ],
+        products,
+      ),
+    );
+    const planned = removals(guarded.requests);
+    expect(planned.map((r) => r.request.id)).toEqual(["disc_25", "disc_99"]);
+    const keys = planned.map((r) => r.key);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys).toContain("disc_25");
+    expect(guarded.requests.find((r) => r.key === "y")).toMatchObject({
+      dependsOn: expect.arrayContaining(keys),
+    });
+    const discountKeys = guarded.report.items
+      .filter((i) => i.kind === "discount")
+      .map((i) => i.key);
+    expect(new Set(discountKeys).size).toBe(discountKeys.length);
+    expect(guarded.report.items.find((i) => i.key === "disc_25")!.creem_id).toBe("disc_99");
+  });
+
+  it("matches a discount's item by Creem id: an unanswered adoption gets no second item", () => {
+    const plan = {
+      requests: [upsert("y")],
+      report: report([
+        productItem("y"),
+        discountItem("polar_d", {
+          action: "skip",
+          status: null,
+          creem_id: "disc_1",
+          reason: { code: "adoption_unconfirmed", message: "Answer the proposal." },
+        }),
+      ]),
+    };
+    const guarded = guardPeriodChanges(
+      plan,
+      catalog([discount("disc_1", null, ["prod_a", "prod_y"])]),
+    );
+    expect(guarded.report.items.filter((i) => i.kind === "discount")).toHaveLength(1);
+    expect(removals(guarded.requests)).toEqual([
+      expect.objectContaining({
+        key: "polar_d",
+        request: expect.objectContaining({ id: "disc_1" }),
+      }),
     ]);
   });
 
@@ -293,8 +465,10 @@ describe("guardPeriodChanges", () => {
         discount("disc_2", "d2", ["prod_a", "prod_y"]),
       ]),
     );
-    expect(removals(guarded.requests).map((r) => r.key)).toEqual(["disc_1", "d2"]);
-    const added = guarded.report.items.find((i) => i.key === "disc_1")!;
+    const [synthetic, keyed] = removals(guarded.requests);
+    expect(keyed.key).toBe("d2");
+    expect(synthetic.request.id).toBe("disc_1");
+    const added = guarded.report.items.find((i) => i.key === synthetic.key)!;
     expect(added).toMatchObject({
       kind: "discount",
       source: { type: "creem_discount", id: "disc_1" },
@@ -313,5 +487,32 @@ describe("guardPeriodChanges", () => {
         expect.objectContaining({ code: "discount_products_removed" }),
       ],
     });
+  });
+});
+
+describe("a run stopped by the plan's own holds", () => {
+  const stopped = (items: MigrationItem[]) =>
+    executeMigration(
+      {} as never,
+      { requests: [], report: report(items), answerErrors: [], productGroupOf: {} },
+      { files: {} },
+    );
+  const held = (key: string, code: string) =>
+    productItem(key, { status: "failed", error: { code, message: "Held.", status: null } });
+
+  it("says the migrator held the items, not that Creem's check refused them", async () => {
+    await expect(
+      stopped([held("y", "discount_last_product"), held("z", "dependency_failed")]),
+    ).rejects.toThrow(/^The migrator held 2 item\(s\) \(y, z\), so nothing was written/);
+  });
+
+  it("names Creem's refusals and the holds apart", async () => {
+    const refused = productItem("x", {
+      status: "failed",
+      error: { code: "invalid_request", message: "Refused.", status: 422 },
+    });
+    await expect(stopped([refused, held("y", "discount_last_product")])).rejects.toThrow(
+      /^Creem's check refused 1 item\(s\) \(x\) and the migrator held 1 item\(s\) \(y\), so nothing was written/,
+    );
   });
 });
