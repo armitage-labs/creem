@@ -905,6 +905,15 @@ export function fromStripe(
       members,
     });
     groupItems.push(item);
+    // Creem's group names have at least 3 characters (the API doesn't trim them).
+    if (product.name.length < 3) {
+      item.creem_id = groupsByKey.get(key)?.id ?? null;
+      item.reason = issue(
+        "group_name_too_short",
+        `Creem product group names have at least 3 characters; "${product.name}" has ${product.name.length}. Its products are migrated; group them in Creem.`,
+      );
+      continue;
+    }
     const found = adoption.match(
       "product_group",
       key,
