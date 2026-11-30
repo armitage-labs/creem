@@ -22,21 +22,11 @@ import type { AdoptionProposal, MigrationIssue, MigrationItem, MigrationReport }
  * item's changes in the same request), and an update that clears a field
  * (`update_*`: a trial, a redemption limit or an expiry date), because the
  * upsert's body takes no `null`.
- *
- * A discount whose terms were computed from its products (a repeating
- * discount's cycle count, from their billing periods) names them in
- * `dependsOn`: when one of them fails or is blocked in the run, the discount
- * is blocked too and not written, since its count would no longer fit.
  */
 export type MigrationRequest =
   | { type: "upsert_meter"; key: string; request: CreateMeterRequest }
   | { type: "adopt_product"; key: string; request: UpdateProductRequest }
-  | {
-      type: "adopt_discount";
-      key: string;
-      request: UpdateDiscountRequest;
-      dependsOn?: string[];
-    }
+  | { type: "adopt_discount"; key: string; request: UpdateDiscountRequest }
   | {
       type: "upload_file";
       key: string;
@@ -46,18 +36,8 @@ export type MigrationRequest =
   | { type: "upsert_product"; key: string; request: CreateProductRequest }
   | { type: "update_product"; key: string; request: UpdateProductRequest }
   | { type: "upsert_product_group"; key: string; request: CreateProductGroupRequest }
-  | {
-      type: "upsert_discount";
-      key: string;
-      request: CreateDiscountRequest;
-      dependsOn?: string[];
-    }
-  | {
-      type: "update_discount";
-      key: string;
-      request: UpdateDiscountRequest;
-      dependsOn?: string[];
-    };
+  | { type: "upsert_discount"; key: string; request: CreateDiscountRequest }
+  | { type: "update_discount"; key: string; request: UpdateDiscountRequest };
 
 export interface MigrationPlan {
   requests: MigrationRequest[];
