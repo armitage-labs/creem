@@ -1019,6 +1019,23 @@ describe("ENG-2405 review: a repeating discount counts billing cycles in Creem",
   const narrowed = (p: MigrationPlan) =>
     item(p, ID.discountFixed).warnings.find((w) => w.code === "discount_products_narrowed");
 
+  it("sends a 100% forever discount as repeating for 1200 billing cycles, as Creem asks", async () => {
+    const docs = docsWith((d) => {
+      const full = d.discounts.items.find((x) => x.id === ID.discountPercentage)!;
+      Object.assign(full, { basis_points: 10000, duration: "forever", duration_in_months: null });
+    });
+    const p = await planWith(docs);
+    const r = request(p, ID.discountPercentage);
+    expect(r?.type === "upsert_discount" && r.request.createDiscountRequestEntity).toMatchObject({
+      percentage: 100,
+      duration: "repeating",
+      durationInMonths: 1200,
+    });
+    expect(item(p, ID.discountPercentage).warnings).toContainEqual(
+      expect.objectContaining({ code: "discount_forever_repeating" }),
+    );
+  });
+
   it("sends 3 months on a monthly product as 3 cycles", async () => {
     const p = await planWith(repeating(3, [ID.productCredits]));
     expect(discountBody(p)).toMatchObject({
