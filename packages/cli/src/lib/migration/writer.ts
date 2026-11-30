@@ -13,6 +13,7 @@ import { isRecord } from "../operation";
 import { FILE_ID_METADATA } from "./lemon-squeezy/map";
 import { UPLOAD_PREFIX, type MigrationPlan, type MigrationRequest } from "./plan";
 import {
+  describeFailed,
   summarize,
   type MigrationAction,
   type MigrationError,
@@ -656,7 +657,7 @@ export async function checkMigration(
     if (!waiting.length || item.status === "failed") continue;
     refuse(item, {
       ...removalFailed(waiting),
-      message: `Creem's check refused taking it off ${discountsNamed(waiting)} first, and its billing period gets longer, so the stored cycle count would no longer fit: the product is not written.`,
+      message: `Creem's check refused taking it off ${discountsNamed(waiting)} first, and its billing period changes, so the stored cycle count would no longer fit: the product is not written.`,
     });
   }
 
@@ -820,7 +821,7 @@ const discountsNamed = (keys: string[]) =>
 function removalFailed(keys: string[]): MigrationError {
   return {
     code: "dependency_failed",
-    message: `It wasn't taken off ${discountsNamed(keys)} first, and its billing period gets longer, so the stored cycle count would no longer fit: the product was not written.`,
+    message: `It wasn't taken off ${discountsNamed(keys)} first, and its billing period changes, so the stored cycle count would no longer fit: the product was not written.`,
     status: null,
     hint: "Fix the discount (see its error), then run the migration again.",
   };
@@ -865,7 +866,7 @@ export async function executeMigration(
   const refused = plan.report.items.filter((i) => i.status === "failed");
   if (refused.length && !options.force)
     throw new Error(
-      `Creem's check refused ${refused.length} item(s) (${refused.map((i) => i.key).join(", ")}), so nothing was written. Fix them, or force the run to write the rest.`,
+      `${describeFailed(refused)}, so nothing was written. Fix them, or force the run to write the rest.`,
     );
   const report: MigrationReport = structuredClone(plan.report);
   report.mode = "run";

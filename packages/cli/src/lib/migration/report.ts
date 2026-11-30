@@ -41,9 +41,11 @@ export const MIGRATION_EXIT_CODES = {
   adoptionPending: 7,
   /**
    * Creem's check refused at least one item (`POST /v1/catalog/validate`, or the
-   * dry run of a product group or discount), so nothing was written; the item
-   * carries Creem's error. A preview exits 8 too. `--force` writes the other
-   * items and leaves the refused ones out (exit 6 then).
+   * dry run of a product group or discount), or the migrator held one itself
+   * (`discount_last_product`, or `dependency_failed` for an item that needs a
+   * refused one), so nothing was written; the item carries the error. A preview
+   * exits 8 too. `--force` writes the other items and leaves the failed ones
+   * out (exit 6 then).
    */
   validationFailed: 8,
 } as const;
@@ -153,6 +155,25 @@ export interface MigrationSummary {
   skip: number;
   failed: number;
   warnings: number;
+}
+
+/** Codes of the items the migrator holds itself instead of Creem's check refusing them. */
+const MIGRATOR_HOLDS = new Set(["discount_last_product", "dependency_failed"]);
+
+/**
+ * The failed items of a checked plan, for a message: Creem's refusals and the
+ * migrator's own holds apart, e.g. "Creem's check refused 1 item(s) (a) and the
+ * migrator held 1 item(s) (b)".
+ */
+export function describeFailed(items: MigrationItem[]): string {
+  const failed = items.filter((i) => i.status === "failed");
+  const held = failed.filter((i) => i.error && MIGRATOR_HOLDS.has(i.error.code));
+  const refused = failed.filter((i) => !held.includes(i));
+  const named = (list: MigrationItem[]) =>
+    `${list.length} item(s) (${list.map((i) => i.key).join(", ")})`;
+  if (!refused.length) return `The migrator held ${named(held)}`;
+  if (!held.length) return `Creem's check refused ${named(refused)}`;
+  return `Creem's check refused ${named(refused)} and the migrator held ${named(held)}`;
 }
 
 export function summarize(items: MigrationItem[]): MigrationSummary {
