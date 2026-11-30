@@ -378,6 +378,43 @@ describe("ENG-3472: a stored Lemon Squeezy discount gets the cycle count", () =>
     expect(storedLaunch(creem).duration_in_months).toBe(3);
   });
 
+  it("doesn't write a stored discount's new count when none of the variants it names was written", async () => {
+    const creem = fakeCreem();
+    creem.fail(
+      (c) =>
+        c.path.startsWith("/v1/products") &&
+        c.dryRun !== true &&
+        c.method !== "GET" &&
+        c.body?.external_id === key(O),
+      422,
+      { code: "invalid_request", message: "Refused." },
+    );
+    // Run 1: 12 months on the yearly variant, 1 cycle; the one-time variant fails.
+    await migrate(creem, repeating(12, [Y, O]), { force: true });
+    expect(storedLaunch(creem).duration_in_months).toBe(1);
+    // Run 2: the discount names the one-time variant only, which fails again.
+    const { report } = await migrate(creem, repeating(12, [O]), { force: true });
+    expect(storedLaunch(creem).duration_in_months).toBe(1);
+    expect(keysOn(creem)).toEqual([key(Y)]);
+    expect(item({ report: report! }, LAUNCH)).toMatchObject({
+      status: "failed",
+      error: { code: "dependency_failed" },
+    });
+  });
+
+  it("keeps a redeemed discount's count when only a one-time variant fits it", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, repeating(3, [M1]));
+    storedLaunch(creem).redeem_count = 1;
+    // Now the yearly variant (1 cycle) and the one-time one, which fits any count.
+    const { checked, report } = await migrate(creem, repeating(3, [Y, O]));
+    expect(item(checked, LAUNCH).status).toBe("pending");
+    expect(item({ report: report! }, LAUNCH).status).toBe("done");
+    expect(storedLaunch(creem).duration_in_months).toBe(3);
+    expect(keysOn(creem)).toContain(key(O));
+    expect(keysOn(creem)).not.toContain(key(Y));
+  });
+
   it("doesn't write the discount when the variant whose period it counts failed to create", async () => {
     const creem = fakeCreem();
     creem.fail(
