@@ -1931,6 +1931,19 @@ describe("fromStripe v2: discounts", () => {
     expect(request(p, ID.promoLaunch, "upsert_discount")).toBeDefined();
   });
 
+  it("reports a keyed discount whose promotion code Stripe no longer has, and leaves it", async () => {
+    const catalog = await catalogOf({
+      discounts: [discountJson("disc_9", { code: "GONE", external_id: "promo_gone" })],
+    });
+    const p = await planV2(catalog);
+    expect(item(p, "promo_gone", "discount")).toMatchObject({
+      action: "skip",
+      creem_id: "disc_9",
+      reason: { code: "promotion_code_not_found" },
+      warnings: [{ code: "orphaned" }],
+    });
+  });
+
   it("orders the writes: adoptions, meters, products, product groups, discounts", async () => {
     const catalog = await catalogOf({
       products: [productJson("prod_1", { name: "eng2012-Ebook" })],
@@ -2055,6 +2068,33 @@ describe("creem migrate stripe v2", () => {
       { kind: "promotion_codes", message: expect.stringContaining("promotion codes") },
     ]);
     expect(creem.writes()).toEqual([]);
+  });
+
+  it("--adopt gives an unkeyed group with the same name its key with a group PATCH after the products, checked by its dry run", async () => {
+    const { creem, h } = setup({
+      productGroups: [productGroupJson("pgrp_1", { name: "eng2012-Pro" })],
+    });
+    const r = await h.run(["--json", ...base, "--yes", "--adopt", `${ID.productPro}=pgrp_1`]);
+    expect(r.code, r.stderr).toBe(0);
+    const patch = creem.writes().findIndex((c) => c.path === "/v1/product-groups/pgrp_1");
+    expect(creem.writes()[patch]).toMatchObject({
+      method: "PATCH",
+      body: { external_id: ID.productPro, upgrades_enabled: true },
+    });
+    expect(creem.calls[creem.calls.indexOf(creem.writes()[patch]) - 1]).toMatchObject({
+      path: "/v1/product-groups/pgrp_1",
+      dryRun: true,
+    });
+    expect(creem.writes().findLastIndex((c) => c.path === "/v1/products")).toBeLessThan(patch);
+    expect(creem.state.productGroups).toHaveLength(1);
+    expect(creem.state.productGroups[0]).toMatchObject({
+      external_id: ID.productPro,
+      products: [{ external_id: ID.priceProMonthly }, { external_id: "eng2012_pro_yearly" }],
+    });
+    const again = JSON.parse((await h.run(["--json", ...base, "--yes"])).stdout);
+    expect(again.items.find((i: MigrationItem) => i.key === ID.productPro).action).toBe(
+      "unchanged",
+    );
   });
 
   it("never sends the Stripe key to Creem", async () => {
