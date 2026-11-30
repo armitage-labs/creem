@@ -1066,6 +1066,17 @@ export function fromStripe(
       .filter((i) => i.adopted_from && i.action !== "skip")
       .map((i) => [i.adopted_from as string, i.key] as const),
   ]);
+  /**
+   * The key of a stored product the migrator wrote: one carrying the `stripe_price_id` it
+   * writes into metadata, or one this run adopts. A product with any other key is the merchant's.
+   */
+  const adoptedIds = new Set(
+    productItems.filter((i) => i.adopted_from && i.action !== "skip").map((i) => i.adopted_from),
+  );
+  const migratedKey = (id: string) =>
+    adoptedIds.has(id) || typeof creemById.get(id)?.metadata?.stripe_price_id === "string"
+      ? keyOfProductId.get(id)
+      : undefined;
   /** Products whose period isn't in Creem yet: created, or changed, in this run. */
   const created = new Set(productItems.filter((i) => i.action === "create").map((i) => i.key));
   const unsettled = (keys: string[]) => keys.filter((k) => created.has(k) || periodChanges.has(k));
@@ -1199,7 +1210,7 @@ export function fromStripe(
       const offCount: Repeating["dropped"] = [];
       const unfit: { id: string; why: string }[] = [];
       const kept = storedIds.filter((id) => {
-        const key = keyOfProductId.get(id);
+        const key = migratedKey(id);
         if (!repeating || (key && wanted.includes(key))) return true;
         if (repeating.dropped.some((d) => d.key === key)) return false;
         const billing = (key && planned.get(key)) || creemById.get(id);
@@ -1243,7 +1254,7 @@ export function fromStripe(
           ? `Stripe doesn't apply this discount to ${unlisted.join(", ")}. The migrator can't tell whether Stripe dropped them or you added them in Creem, so they stay; remove them in Creem if the discount shouldn't apply.`
           : "",
         unfit.length
-          ? `The discount lasts ${plural(body.durationInMonths!, "billing cycle")} in Creem, which isn't Stripe's ${plural(repeating!.months, "month")} on ${unfit.map((p) => `${p.id} (${p.why})`).join(", ")}. The migrator didn't add ${unfit.length === 1 ? "it (it has no key)" : "them (they have no key)"}, so ${unfit.length === 1 ? "it stays" : "they stay"}; remove ${unfit.length === 1 ? "it" : "them"} in Creem if the discount shouldn't apply. This warning repeats on every run.`
+          ? `The discount lasts ${plural(body.durationInMonths!, "billing cycle")} in Creem, which isn't Stripe's ${plural(repeating!.months, "month")} on ${unfit.map((p) => `${p.id} (${p.why})`).join(", ")}. The migrator didn't add ${unfit.length === 1 ? "it (it has no Stripe key)" : "them (they have no Stripe key)"}, so ${unfit.length === 1 ? "it stays" : "they stay"}; remove ${unfit.length === 1 ? "it" : "them"} in Creem if the discount shouldn't apply. This warning repeats on every run.`
           : "",
       ].filter(Boolean);
       if (keptWhy.length) item.warnings.push(issue("discount_product_kept", keptWhy.join(" ")));

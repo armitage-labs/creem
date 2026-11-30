@@ -2612,6 +2612,28 @@ describe("creem migrate stripe v2: review round 2, repeating discounts and stale
     },
   );
 
+  it("keeps a yearly product the merchant keyed themselves, and warns", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, repeating(12, [ID.productPro]));
+    expect(stored(creem).duration_in_months).toBe(12);
+    creem.state.products.push(
+      productJson("prod_merchant_yearly", {
+        billing_type: "recurring",
+        billing_period: "every-year",
+        currency: "USD",
+        external_id: "merchant_yearly",
+      }),
+    );
+    stored(creem).applies_to_products.push("prod_merchant_yearly");
+    const { report } = await migrate(creem, repeating(12, [ID.productPro]));
+    const discount = item({ report: report! }, ID.couponProOnly, "discount");
+    expect(stored(creem).applies_to_products).toContain("prod_merchant_yearly");
+    expect(discount.warnings).toContainEqual({
+      code: "discount_product_kept",
+      message: expect.stringContaining("prod_merchant_yearly"),
+    });
+  });
+
   it("removes a former member made from an archived price without --include-archived, by its metadata", async () => {
     const meta = (priceId: string) => ({
       metadata: { stripe_product_id: ID.productPro, stripe_price_id: priceId },
