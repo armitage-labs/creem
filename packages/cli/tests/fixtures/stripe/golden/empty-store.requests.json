@@ -241,7 +241,6 @@
         "duration": "repeating",
         "durationInMonths": 3,
         "appliesToProductExternalIds": [
-          "eng2012_pro_yearly",
           "price_1UgNnQAXmbOrRaLZslqJaG2t",
           "price_1UgNnSAXmbOrRaLZjN74EJWB",
           "price_1UgNnUAXmbOrRaLZG1WZRuET"

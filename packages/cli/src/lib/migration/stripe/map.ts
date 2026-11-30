@@ -302,7 +302,54 @@ const periodDays = (b: ProductBody) =>
 const DISCOUNT_CODE_MAX = 14;
 const DISCOUNT_NAME_MAX = 40;
 /** Creem's longest repeating discount, which it asks for in place of 100% off forever. */
-const FULL_DISCOUNT_MONTHS = 1200;
+const FULL_DISCOUNT_CYCLES = 1200;
+const PERIOD_MONTHS: Record<string, number> = {
+  "every-month": 1,
+  "every-three-months": 3,
+  "every-six-months": 6,
+  "every-year": 12,
+};
+/** A recurring product's billing period in whole months; `undefined` for days and weeks. */
+const periodMonths = (b: ProductBody) =>
+  b.billingPeriod === "custom"
+    ? ({ month: 1, year: 12 }[b.recurringInterval as string] ?? NaN) *
+        (b.recurringIntervalCount ?? 1) || undefined
+    : PERIOD_MONTHS[b.billingPeriod ?? ""];
+
+/**
+ * Stripe's `repeating` counts months, Creem's billing cycles (the checkout
+ * feeds `duration_in_months` to the payment provider as a cycle count). The
+ * products whose period divides the months evenly are grouped by their cycle
+ * count; the largest group stays (on a tie the one with monthly products, else
+ * the smaller count), so the discount is narrower than in Stripe, never looser.
+ * One-time products are billed once either way and stay.
+ */
+function repeatingCycles(
+  months: number,
+  applies: string[],
+  bodies: Map<string, ProductBody>,
+): { cycles: number; keep: string[]; drop: string[] } {
+  const byCycles = new Map<number, string[]>();
+  const drop: string[] = [];
+  const once: string[] = [];
+  for (const k of applies) {
+    const b = bodies.get(k)!;
+    if (b.billingType !== "recurring") {
+      once.push(k);
+      continue;
+    }
+    const period = periodMonths(b);
+    if (period && months % period === 0)
+      byCycles.set(months / period, [...(byCycles.get(months / period) ?? []), k]);
+    else drop.push(k);
+  }
+  const [best] = [...byCycles].sort(
+    ([ca, a], [cb, b]) =>
+      b.length - a.length || Number(cb === months) - Number(ca === months) || ca - cb,
+  );
+  for (const [cycles, keys] of byCycles) if (cycles !== best[0]) drop.push(...keys);
+  return { cycles: best?.[0] ?? months, keep: [...(best?.[1] ?? []), ...once], drop };
+}
 
 /** The products a discount can name: the planned ones by key, and what each Stripe product left out. */
 interface Planned {
@@ -401,11 +448,11 @@ function planDiscount(
   let months = coupon.duration_in_months ?? undefined;
   if (
     !["once", "forever", "repeating"].includes(duration) ||
-    (duration === "repeating" && !(months && months <= FULL_DISCOUNT_MONTHS))
+    (duration === "repeating" && !(months && months <= FULL_DISCOUNT_CYCLES))
   )
     return skip(
       "duration_unsupported",
-      `Creem discounts last once, forever, or 1 to ${FULL_DISCOUNT_MONTHS} months; this one is ${duration}${months ? ` for ${months} months` : ""}.`,
+      `Creem discounts last once, forever, or 1 to ${FULL_DISCOUNT_CYCLES} billing cycles; this one is ${duration}${months ? ` for ${months} months` : ""}.`,
     );
   // Warnings of a discount that is written; a skipped one carries only its reason.
   const notes: MigrationIssue[] = [];
@@ -435,6 +482,24 @@ function planDiscount(
     if (!applies.length) return skip("discount_currency_mismatch", message);
     if (other.length) notes.push(issue("discount_currency_mismatch", message));
   }
+  if (duration === "repeating") {
+    const { cycles, keep, drop } = repeatingCycles(months!, applies, planned.bodies);
+    const why = `Stripe applies the discount to invoices within ${months} months; Creem counts a repeating discount in billing cycles`;
+    if (!keep.length)
+      return skip(
+        "duration_unsupported",
+        `${why}, and no product it applies to has a billing period that divides ${months} months evenly.`,
+      );
+    if (drop.length)
+      notes.push(
+        issue(
+          "discount_products_narrowed",
+          `${why}, so it lasts ${cycles} billing cycles and applies only to the products billed ${cycles === months ? "monthly" : `every ${months! / cycles} months`}. Left out: ${drop.join(", ")}.`,
+        ),
+      );
+    applies = keep;
+    months = cycles;
+  }
   if (!restricted.length)
     notes.unshift(
       issue(
@@ -445,11 +510,11 @@ function planDiscount(
   // Creem refuses 100% off forever and asks for repeating with its maximum instead.
   if (duration === "forever" && value.percentage === 100) {
     duration = "repeating";
-    months = FULL_DISCOUNT_MONTHS;
+    months = FULL_DISCOUNT_CYCLES;
     notes.push(
       issue(
         "discount_forever_repeating",
-        `Creem has no 100% discount forever; it becomes repeating for ${FULL_DISCOUNT_MONTHS} months, as Creem advises.`,
+        `Creem has no 100% discount forever; it becomes repeating for ${FULL_DISCOUNT_CYCLES} billing cycles, as Creem advises.`,
       ),
     );
   }

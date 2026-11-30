@@ -14,7 +14,7 @@
     "unchanged": 0,
     "skip": 12,
     "failed": 0,
-    "warnings": 12
+    "warnings": 13
   },
   "items": [
     {
@@ -526,11 +526,15 @@
       "warnings": [
         {
           "code": "discount_applies_to_all",
-          "message": "Stripe applies the coupon to every product; in Creem it applies to the 4 migrated products it can. Add it to products you create later."
+          "message": "Stripe applies the coupon to every product; in Creem it applies to the 3 migrated products it can. Add it to products you create later."
         },
         {
           "code": "discount_currency_mismatch",
           "message": "The discount is in USD, and Creem doesn't convert it, so it doesn't apply to the products in another currency: price_1UgNnVAXmbOrRaLZxUHj4TlZ, price_1UgNnVAXmbOrRaLZMZgnPmhd."
+        },
+        {
+          "code": "discount_products_narrowed",
+          "message": "Stripe applies the discount to invoices within 3 months; Creem counts a repeating discount in billing cycles, so it lasts 3 billing cycles and applies only to the products billed monthly. Left out: eng2012_pro_yearly."
         },
         {
           "code": "discount_code_generated",
