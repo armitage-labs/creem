@@ -13,8 +13,6 @@ import { Dialog } from "@ark-ui/react/dialog";
 import { Portal } from "@ark-ui/react/portal";
 
 import { PricingSection } from "../primitives/PricingSection.js";
-import { PlanChoice } from "../primitives/PlanChoice.js";
-import { choiceCycles, choiceSells } from "../../core/planChoice.js";
 import { expectedEntityArg } from "../../core/billingGate.js";
 import {
   useBillingGate,
@@ -128,7 +126,6 @@ const SubscriptionRootContent = ({
   updateBehavior,
   appPlanUpdateBehavior,
   unstyled = false,
-  layout = "cards",
   onBeforeCheckout,
   onBeforePlanChange,
   onBeforePlanActivation,
@@ -168,14 +165,11 @@ const SubscriptionRootContent = ({
   updateBehavior?: UpdateBehaviorSetting;
   /** Cancellation behavior for paid-to-app-owned plan switches. */
   appPlanUpdateBehavior?: AppPlanUpdateBehaviorSetting;
-  unstyled?: boolean;
   /**
-   * Default layout without children: `"cards"`, a card and a button per plan,
-   * or `"choice"`, the plans as one single choice with one checkout button
-   * (`PlanChoice`), for a checkout that only buys. `"choice"` offers no plan
-   * switch or cancellation.
+   * Render every part (the cards and their parts, the grid, the group and
+   * interval selectors) with only the classes you pass.
    */
-  layout?: "cards" | "choice";
+  unstyled?: boolean;
   onBeforeCheckout?: (intent: CheckoutIntent) => Promise<boolean> | boolean;
   onBeforePlanChange?: (intent: PlanChangeIntent) => Promise<boolean> | boolean;
   onBeforePlanActivation?: (intent: {
@@ -448,24 +442,9 @@ const SubscriptionRootContent = ({
 
   // Cycles come from the plans that actually render, so a plan hidden by
   // eligibility never contributes an interval to the selector.
-  // The single choice sells only mapped products, so its cycles (`custom`
-  // included) come from those, and it never opens on an empty cycle.
-  // Every active subscription's product, so the choice never sells a second
-  // subscribed tier again.
-  const subscribedProductIds = useMemo(
-    () =>
-      (model?.activeSubscriptions ?? []).map(
-        (subscription) => subscription.productId,
-      ),
-    [model?.activeSubscriptions],
-  );
-  const showsChoice = layout === "choice" && !children;
   const availableCycles = useMemo(
-    () =>
-      showsChoice
-        ? choiceCycles(visiblePlans, subscribedProductIds)
-        : deriveAvailableCycles(visiblePlans),
-    [showsChoice, subscribedProductIds, visiblePlans],
+    () => deriveAvailableCycles(visiblePlans),
+    [visiblePlans],
   );
   const effectiveCycle = useMemo(
     () =>
@@ -497,22 +476,8 @@ const SubscriptionRootContent = ({
         model,
         activePlanId,
         activeOrScheduledPlanIds,
-        ...(showsChoice
-          ? {
-              cyclesOf: (groupPlans: readonly UIPlanEntry[]) =>
-                choiceCycles(groupPlans, subscribedProductIds),
-            }
-          : {}),
       }),
-    [
-      activeOrScheduledPlanIds,
-      activePlanId,
-      groupItems,
-      model,
-      plans,
-      showsChoice,
-      subscribedProductIds,
-    ],
+    [activeOrScheduledPlanIds, activePlanId, groupItems, model, plans],
   );
 
   const clampCycleForGroup = useCallback(
@@ -748,16 +713,9 @@ const SubscriptionRootContent = ({
     pendingCheckoutHandled.current = true;
     pendingCheckout.clear();
     const active = model.activeSubscriptions ?? [];
-    // With the cards, a subscriber's checkout would be a plan switch, so the
-    // intent is dropped; the choice only buys, so it resumes when the choice
-    // would sell that product now (no active subscription to its tier).
-    if (
-      showsChoice
-        ? !choiceSells(visiblePlans, pending.productId, subscribedProductIds)
-        : active.length > 0
-    ) {
-      return;
-    }
+    // A subscriber's checkout would be a plan switch, so the intent is
+    // dropped.
+    if (active.length > 0) return;
     // Deferred so the effect body does not update state synchronously, and
     // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
     // cancel the resume, and the ref guard above already prevents a duplicate.
@@ -1546,31 +1504,6 @@ const SubscriptionRootContent = ({
 
             {children ? (
               children
-            ) : layout === "choice" ? (
-              <>
-                {intervalSelector === "auto" && availableCycles.length > 1 && (
-                  <IntervalSelector
-                    cycles={availableCycles}
-                    value={effectiveCycle}
-                    cycleBadges={cycleBadges}
-                    onValueChange={handleCycleChange}
-                    unstyled={unstyled}
-                    labels={resolvedI18n.labels}
-                  />
-                )}
-                <PlanChoice
-                  plans={visiblePlans}
-                  selectedCycle={effectiveCycle}
-                  products={allProducts}
-                  subscribedProductIds={subscribedProductIds}
-                  disableCheckout={!canCheckout}
-                  units={units}
-                  onCheckout={canCheckout ? handlePricingCheckout : undefined}
-                  unstyled={unstyled}
-                  labels={resolvedI18n.labels}
-                  formatCurrency={resolvedI18n.formatCurrency}
-                />
-              </>
             ) : (
               <PricingSection
                 plans={visiblePlans}
@@ -1618,6 +1551,7 @@ const SubscriptionRootContent = ({
                 }
                 labels={resolvedI18n.labels}
                 formatCurrency={resolvedI18n.formatCurrency}
+                unstyled={unstyled}
               />
             )}
 

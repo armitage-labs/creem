@@ -75,6 +75,12 @@ const show = async (
 };
 
 const buttons = () => [...container.querySelectorAll("button")];
+// The button labelled `label` on the card titled `title`.
+const cardButton = (title: string, label = "Subscribe") =>
+  [...container.querySelectorAll<HTMLElement>("section")]
+    .filter((card) => card.querySelector("h3")?.textContent === title)
+    .flatMap((card) => [...card.querySelectorAll("button")])
+    .find((candidate) => candidate.textContent === label)!;
 const offered = (label: string) =>
   buttons().some((button) => button.textContent === label && !button.disabled);
 
@@ -106,17 +112,13 @@ describe("<Subscription.Root entityId> (React)", () => {
     expect(offered("Undo cancellation")).toBe(false);
   });
 
-  it('checks out the chosen plan with the root\'s units in layout="choice"', async () => {
+  it("checks out a card with the root's units for a named entity", async () => {
     convex.action.mockReturnValue(new Promise(() => {}));
-    await show(billingModel(), {
+    await show(billingModel({ subscribed: false }), {
       entityId: "org_2",
-      layout: "choice",
       units: 4,
     });
-    const checkout = container.querySelector<HTMLButtonElement>(
-      '[data-part="checkout"]',
-    )!;
-    await act(async () => checkout.click());
+    await act(async () => cardButton("Business").click());
     expect(convex.action).toHaveBeenCalledWith(
       "checkoutsCreate",
       expect.objectContaining({
@@ -138,6 +140,29 @@ const dialogOpen = (label: string) =>
   button(label)
     ?.closest('[data-part="content"]')
     ?.getAttribute("data-state") === "open";
+
+describe("<Subscription.Root unstyled> (React)", () => {
+  it("renders no built-in class in the grid, the selectors or the cards", async () => {
+    // jsdom has no `ResizeObserver`, which the segment group's indicator uses.
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    await show(billingModel({ subscribed: false }), {
+      plans: ["team", "business", "pro"],
+      unstyled: true,
+    });
+    // `pro` has two cycles, so the interval selector renders too.
+    expect(container.querySelectorAll("h3")).toHaveLength(3);
+    expect(
+      container.querySelector('[data-scope="segment-group"]'),
+    ).not.toBeNull();
+    for (const element of container.querySelectorAll("*")) {
+      expect(element.getAttribute("class") ?? "").toBe("");
+    }
+  });
+});
 
 describe("<Subscription.Root> when entityId changes (React)", () => {
   it("sends no cancellation from a dialog opened for the default entity", async () => {
@@ -170,26 +195,20 @@ describe("<Subscription.Root> when entityId changes (React)", () => {
     const onBeforeCheckout = vi.fn(
       () => new Promise<boolean>((resolve) => (release = resolve)),
     );
-    await show(billingModel(), {
+    await show(billingModel({ subscribed: false }), {
       entityId: "org_2",
-      layout: "choice",
       onBeforeCheckout,
     });
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>('[data-part="checkout"]')!
-        .click(),
-    );
+    await act(async () => cardButton("Business").click());
     expect(onBeforeCheckout).toHaveBeenCalledWith({
       productId: "prod_business_m",
-      units: undefined,
+      units: 1,
       entityId: "org_2",
       expectedEntityId: "user_1",
     });
 
-    await show(billingModel(), {
+    await show(billingModel({ subscribed: false }), {
       entityId: "org_3",
-      layout: "choice",
       onBeforeCheckout,
     });
     await act(async () => release(true));
@@ -224,15 +243,12 @@ describe("<Subscription.Root> when entityId changes (React)", () => {
   });
 
   it("shows a throwing checkout guard as a failed checkout", async () => {
-    await show(billingModel(), {
-      layout: "choice",
+    await show(billingModel({ subscribed: false }), {
       onBeforeCheckout: () => {
         throw new Error("guard broke");
       },
     });
-    const checkout = container.querySelector<HTMLButtonElement>(
-      '[data-part="checkout"]',
-    )!;
+    const checkout = cardButton("Business");
     await act(async () => checkout.click());
     expect(container.textContent).toContain("Checkout failed");
     expect(convex.action).not.toHaveBeenCalled();
@@ -303,52 +319,6 @@ describe("<Subscription.Root> app-plan activation (React)", () => {
     });
     await act(async () => release(true));
     expect(convex.mutation).not.toHaveBeenCalled();
-  });
-});
-
-describe('<Subscription.Root layout="choice"> (React)', () => {
-  it("opens on a cycle it can sell, not on a trial's", async () => {
-    await show(billingModel({ subscribed: false }), {
-      plans: ["trial", "annual"],
-      layout: "choice",
-      defaultCycle: "every-month",
-    });
-    const radios = [
-      ...container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-    ];
-    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
-    expect(radios[0].checked).toBe(true);
-  });
-
-  it("opens on the cycle left to buy when the others are subscribed", async () => {
-    await show(billingModel({ alsoSubscribedTo: "prod_business_m" }), {
-      plans: ["team", "business", "annual"],
-      layout: "choice",
-      intervalSelector: "hidden",
-    });
-    const radios = [
-      ...container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-    ];
-    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
-    expect(radios[0].checked).toBe(true);
-    expect(
-      container.querySelector<HTMLButtonElement>('[data-part="checkout"]')!
-        .disabled,
-    ).toBe(false);
-  });
-
-  it("sells none of several subscribed plans again", async () => {
-    await show(billingModel({ alsoSubscribedTo: "prod_business_m" }), {
-      layout: "choice",
-    });
-    const radios = [
-      ...container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-    ];
-    expect(radios.map((radio) => radio.disabled)).toEqual([true, true]);
-    expect(
-      container.querySelector<HTMLButtonElement>('[data-part="checkout"]')!
-        .disabled,
-    ).toBe(true);
   });
 });
 
@@ -428,14 +398,9 @@ describe("<Subscription.Root> billing gate (React)", () => {
     {
       name: "checkout",
       ready: held,
-      model: billingModel(),
-      props: { layout: "choice", onBeforeCheckout: hold },
-      start: () =>
-        act(async () =>
-          container
-            .querySelector<HTMLButtonElement>('[data-part="checkout"]')!
-            .click(),
-        ),
+      model: billingModel({ subscribed: false }),
+      props: { onBeforeCheckout: hold },
+      start: () => act(async () => cardButton("Business").click()),
       finish: () => act(async () => release!(true)),
     },
     {

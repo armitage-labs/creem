@@ -1,26 +1,29 @@
+<!--
+  @component
+  The cancel button of the card the customer has. Opens the root's
+  confirmation dialog, and renders nothing on other cards, while cancellation
+  is unavailable, or while the change-units flow is open.
+-->
 <script lang="ts">
   import { getSubscriptionItemContext } from "./subscriptionItemContext.js";
+  import { partClass, planCardClasses } from "../../core/planCardClasses.js";
 
   interface Props {
-    /** Button CSS class. */
     class?: string;
     /** Cancel button label override. */
     label?: string;
   }
 
-  let { class: className = "", label = undefined }: Props =
-    $props();
-
+  let { class: className = "", label = undefined }: Props = $props();
   const ctx = getSubscriptionItemContext();
-  const resolvedClass = $derived(
-    ctx.unstyled
-      ? className
-      : `creem-base:button-outline creem-base:w-full ${className}`,
-  );
 </script>
 
-{#if ctx.isActive && ctx.onCancelSubscription}
-  <button type="button" class={resolvedClass} onclick={ctx.onCancelSubscription}>
+{#if ctx.onCancelSubscription && !ctx.editingUnits}
+  <button
+    type="button"
+    class={partClass(ctx.unstyled, planCardClasses.cancel, className)}
+    onclick={ctx.onCancelSubscription}
+  >
     {label ?? ctx.labels.subscription.cancelSubscription}
   </button>
 {/if}

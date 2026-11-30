@@ -1,0 +1,331 @@
+/**
+ * The state of one plan card, shared by the React and Svelte cards.
+ *
+ * Every part of a card (badge, price, call to action, trial caption) reads the
+ * same resolved state, so the default card and a card composed from its parts
+ * show the same thing for the same plan.
+ */
+import type { BillingCurrencyFormatInput, BillingLabels } from "./i18n.js";
+import type { ConnectedProduct } from "./model.js";
+import type {
+  RecurringCycle,
+  ScheduledSubscriptionUpdate,
+  UIPlanEntry,
+} from "./types.js";
+import {
+  formatPriceWithInterval,
+  formatUnitPriceBreakdown,
+  resolveProductIdForPlan,
+  splitPriceLabel,
+} from "./display.js";
+import { resolvePlanTarget, type PlanTarget } from "./planTarget.js";
+
+export type PlanCardInput = {
+  plan: UIPlanEntry;
+  selectedCycle?: RecurringCycle;
+  activePlanId?: string | null;
+  subscriptionProductId?: string | null;
+  subscriptionStatus?: string | null;
+  subscriptionTrialEnd?: string | null;
+  scheduledUpdate?: ScheduledSubscriptionUpdate | null;
+  scheduledEffectiveDate?: string | null;
+  products: ConnectedProduct[];
+  /** The card shows quantity controls for a unit-based plan. */
+  showUnitPicker: boolean;
+  /** A sibling card offers a trial, so this one keeps the caption row too. */
+  reserveTrialCaption: boolean;
+  subscribedUnits?: number | null;
+  isGroupSubscribed: boolean;
+  /** Plan switches are wired, so an app-owned plan offers its activation. */
+  canSwitchPlan: boolean;
+  /** An enterprise plan without a contact URL offers a contact button. */
+  canContactSales: boolean;
+  labels: BillingLabels;
+  formatCurrency?: (input: BillingCurrencyFormatInput) => string;
+  /** Clock for the trial countdown. Defaults to `Date.now()`. */
+  now?: number;
+};
+
+/** The badge a card shows, or `null` for none. */
+export type PlanCardBadge = {
+  kind: "current" | "trial" | "scheduled" | "recommended";
+  /** `faded` for the plan the customer has, `filled` for the others. */
+  tone: "faded" | "filled";
+  label: string;
+};
+
+/** The card's price, split so its amount and interval can be styled apart. */
+export type PlanCardPrice = {
+  /** The amount, or a label such as "Free" or "Custom". */
+  main: string;
+  /** The interval, such as `/mo`. */
+  suffix: string | null;
+  /** Text after the interval. */
+  tail: string | null;
+};
+
+/** What the card's call to action does in its current state. */
+export type PlanCardAction =
+  /** The customer has this plan: cancel and unit changes take over. */
+  | { kind: "none" }
+  /** A pending change switches to this plan at the period end. */
+  | { kind: "scheduled"; label: string }
+  /** Switch the subscription to this plan or to this plan's other cycle. */
+  | { kind: "switch"; productId: string; label: string }
+  /** Activate an app-owned plan, or switch the subscription to one. */
+  | {
+      kind: "app-plan";
+      appPlanId: string;
+      mode: "activate" | "switch";
+      label: string;
+    }
+  /** Contact sales for an enterprise plan. */
+  | { kind: "contact"; href?: string; label: string }
+  /** Start a checkout. */
+  | { kind: "checkout"; productId: string; label: string }
+  /** A paid plan without a Creem product for this cycle. */
+  | { kind: "unconfigured"; label: string };
+
+export type PlanCardState = {
+  productId: string | undefined;
+  planTarget: PlanTarget;
+  isUnitPlan: boolean;
+  /** The customer is subscribed to exactly this product (plan and cycle). */
+  isActiveProduct: boolean;
+  /** The app-owned plan the customer has. */
+  isActiveAppPlan: boolean;
+  /** Another plan, or another cycle of this one, replaces the current subscription. */
+  isSwitchPlan: boolean;
+  isScheduledTarget: boolean;
+  badge: PlanCardBadge | null;
+  price: PlanCardPrice | null;
+  /** The price as one string, for an app that renders it its own way. */
+  priceLabel: string | null;
+  /** The unit price calculation under the price, such as `$10/mo × 3 units`. */
+  priceCaption: string | null;
+  action: PlanCardAction | null;
+  /** Quantity controls for a new checkout. */
+  showUnitCheckoutControls: boolean;
+  /** The change-units flow of the active unit-based plan. */
+  showUnitChange: boolean;
+  /** Keep the action row as tall as a sibling's unit controls. */
+  reserveUnitActionHeight: boolean;
+  /** The trial offer under the call to action, such as "14 days free". */
+  trialCaption: string | null;
+  /** Keep an empty caption row so the cards of a grid stay aligned. */
+  reserveTrialCaption: boolean;
+};
+
+const DAY_MS = 1000 * 60 * 60 * 24;
+
+export const resolvePlanCard = (input: PlanCardInput): PlanCardState => {
+  const { plan, labels } = input;
+  const isUnitPlan = plan.pricingModel === "unit";
+  const productId = resolveProductIdForPlan(plan, input.selectedCycle);
+  const planTarget = resolvePlanTarget(plan, productId);
+
+  const isActiveProduct =
+    input.subscriptionProductId != null &&
+    productId != null &&
+    productId === input.subscriptionProductId;
+  const isTrialing = isActiveProduct && input.subscriptionStatus === "trialing";
+  // Same plan, other billing cycle: offer to switch the interval.
+  const isActivePlanOtherCycle =
+    !isActiveProduct && input.activePlanId === plan.planId && productId != null;
+  const isActiveAppPlan =
+    !isActiveProduct &&
+    planTarget.kind === "app-plan" &&
+    input.activePlanId === plan.planId;
+  // Another plan of the same root while the customer has a subscription.
+  const isSiblingPlan =
+    !isActiveProduct &&
+    !isActivePlanOtherCycle &&
+    input.isGroupSubscribed &&
+    planTarget.kind === "creem-product";
+  const isAppPlanSwitch =
+    !isActiveAppPlan &&
+    planTarget.kind === "app-plan" &&
+    input.isGroupSubscribed;
+  const isAppPlanActivation =
+    !isActiveAppPlan &&
+    planTarget.kind === "app-plan" &&
+    !input.isGroupSubscribed;
+  const scheduled = input.scheduledUpdate;
+  const isScheduledTarget =
+    scheduled?.status === "pending" &&
+    ((scheduled.targetProductId != null &&
+      productId != null &&
+      scheduled.targetProductId === productId) ||
+      (scheduled.targetPlanId != null &&
+        scheduled.targetPlanId === plan.planId));
+
+  const inheritsUnits =
+    isUnitPlan && (isActiveProduct || isSiblingPlan || isActivePlanOtherCycle);
+  const unitPriceBreakdown =
+    inheritsUnits && input.subscribedUnits != null
+      ? formatUnitPriceBreakdown(
+          productId,
+          input.products,
+          input.subscribedUnits,
+          labels,
+          input.formatCurrency,
+        )
+      : null;
+  const priceLabel =
+    plan.category === "free"
+      ? labels.subscription.free
+      : plan.category === "trial"
+        ? labels.subscription.freeTrial
+        : planTarget.kind === "app-plan" || plan.category === "enterprise"
+          ? labels.subscription.custom
+          : (unitPriceBreakdown?.total ??
+            formatPriceWithInterval(
+              productId,
+              input.products,
+              labels,
+              input.formatCurrency,
+            ));
+  const isLabelPrice =
+    plan.category === "free" ||
+    plan.category === "trial" ||
+    planTarget.kind === "app-plan" ||
+    plan.category === "enterprise";
+  const split = isLabelPrice ? null : splitPriceLabel(priceLabel);
+  const price: PlanCardPrice | null = isLabelPrice
+    ? { main: priceLabel ?? "", suffix: null, tail: null }
+    : split
+      ? { main: split.main, suffix: split.suffix, tail: split.tail || null }
+      : null;
+
+  // A catalog-declared Creem trial is offered only before the subscription
+  // exists. Once it does, the live countdown from `trialEnd` takes over.
+  const offersCatalogTrial =
+    !isActiveProduct &&
+    !isActivePlanOtherCycle &&
+    !isSiblingPlan &&
+    !input.isGroupSubscribed &&
+    plan.billingType !== "onetime" &&
+    (plan.trialDays ?? 0) > 0;
+
+  let badge: PlanCardBadge | null = null;
+  if (isActiveProduct || isActiveAppPlan) {
+    if (isTrialing) {
+      const end = input.subscriptionTrialEnd
+        ? new Date(input.subscriptionTrialEnd).getTime()
+        : null;
+      const daysLeft =
+        end == null
+          ? null
+          : Math.max(0, Math.ceil((end - (input.now ?? Date.now())) / DAY_MS));
+      badge = {
+        kind: "trial",
+        tone: "faded",
+        label:
+          daysLeft == null
+            ? labels.subscription.freeTrial
+            : `${labels.subscription.freeTrial}\u2002·\u2002${labels.subscription.trialDaysLeft(daysLeft)}`,
+      };
+    } else {
+      badge = {
+        kind: "current",
+        tone: "faded",
+        label: labels.subscription.currentPlan,
+      };
+    }
+  } else if (isScheduledTarget) {
+    badge = {
+      kind: "scheduled",
+      tone: "filled",
+      label: labels.subscription.scheduledPlan,
+    };
+  } else if (plan.recommended) {
+    badge = {
+      kind: "recommended",
+      tone: "filled",
+      label: labels.subscription.recommended,
+    };
+  }
+
+  const checkoutLabel = isActivePlanOtherCycle
+    ? labels.subscription.switchInterval
+    : isSiblingPlan || isAppPlanSwitch
+      ? labels.subscription.switchPlan
+      : isAppPlanActivation
+        ? plan.category === "trial"
+          ? labels.subscription.startTrial
+          : labels.subscription.getStarted
+        : plan.billingType === "onetime"
+          ? labels.subscription.buyNow
+          : offersCatalogTrial
+            ? labels.subscription.startFreeTrial
+            : labels.subscription.subscribe;
+
+  let action: PlanCardAction | null = null;
+  if (isActiveProduct || isActiveAppPlan) {
+    action = { kind: "none" };
+  } else if (isScheduledTarget) {
+    action = {
+      kind: "scheduled",
+      label: input.scheduledEffectiveDate
+        ? labels.subscription.scheduledPlanWithDate(
+            input.scheduledEffectiveDate,
+          )
+        : labels.subscription.scheduledPlan,
+    };
+  } else if ((isSiblingPlan || isActivePlanOtherCycle) && productId) {
+    action = { kind: "switch", productId, label: checkoutLabel };
+  } else if (planTarget.kind === "app-plan" && input.canSwitchPlan) {
+    action = {
+      kind: "app-plan",
+      appPlanId: planTarget.appPlanId,
+      mode: input.isGroupSubscribed ? "switch" : "activate",
+      label: checkoutLabel,
+    };
+  } else if (plan.category === "enterprise") {
+    action =
+      plan.contactUrl || input.canContactSales
+        ? {
+            kind: "contact",
+            ...(plan.contactUrl ? { href: plan.contactUrl } : {}),
+            label: labels.subscription.contactSales,
+          }
+        : null;
+  } else if (productId) {
+    action = { kind: "checkout", productId, label: checkoutLabel };
+  } else if (plan.category !== "free" && plan.category !== "trial") {
+    action = {
+      kind: "unconfigured",
+      label: labels.subscription.configureCheckout,
+    };
+  }
+
+  return {
+    productId,
+    planTarget,
+    isUnitPlan,
+    isActiveProduct,
+    isActiveAppPlan,
+    isSwitchPlan: isSiblingPlan || isActivePlanOtherCycle,
+    isScheduledTarget,
+    badge,
+    price,
+    priceLabel,
+    priceCaption: unitPriceBreakdown?.calculation ?? null,
+    action,
+    showUnitCheckoutControls:
+      isUnitPlan &&
+      input.showUnitPicker &&
+      !isActiveProduct &&
+      !isSiblingPlan &&
+      !isScheduledTarget,
+    showUnitChange: isActiveProduct && isUnitPlan && input.showUnitPicker,
+    reserveUnitActionHeight:
+      isUnitPlan &&
+      input.showUnitPicker &&
+      (isActiveProduct || isSiblingPlan || isActivePlanOtherCycle),
+    trialCaption: offersCatalogTrial
+      ? labels.subscription.trialDaysFree(plan.trialDays ?? 0)
+      : null,
+    reserveTrialCaption: input.reserveTrialCaption,
+  };
+};

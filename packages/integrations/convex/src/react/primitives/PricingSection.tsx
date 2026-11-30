@@ -13,13 +13,17 @@ import {
   type BillingLabels,
 } from "../../core/i18n.js";
 import type { ConnectedProduct } from "../widgets/types.js";
+import {
+  pricingSectionGridClasses,
+  pricingSectionTrialGridClasses,
+} from "../../core/gridColumns.js";
 
 /**
  * Grid of pricing cards with an optional billing-cycle toggle.
  *
  * This is what `Subscription.Root` renders when you pass it no children, and it
  * takes plain props rather than reading the provider, so you rarely need it
- * directly. For custom cards prefer `unstyled` mode on `Subscription.Root`.
+ * directly. For custom cards compose `Subscription.Item` with its parts.
  */
 export const PricingSection = ({
   plans = [],
@@ -42,6 +46,7 @@ export const PricingSection = ({
   disableSwitch = false,
   disableUnits = false,
   className = "",
+  unstyled = false,
   onCycleChange,
   onCheckout,
   onSwitchPlan,
@@ -71,6 +76,8 @@ export const PricingSection = ({
   disableSwitch?: boolean;
   disableUnits?: boolean;
   className?: string;
+  /** Render the grid, the cycle toggle and every card with only the classes you pass. */
+  unstyled?: boolean;
   onCycleChange?: (cycle: RecurringCycle) => void;
   onCheckout?: (payload: {
     plan: UIPlanEntry;
@@ -113,25 +120,13 @@ export const PricingSection = ({
   );
   const effectiveCycle = selectedCycle ?? availableCycles[0];
   const showToggle = showCycleToggle && availableCycles.length > 1;
-  const gridColumnsClass = (() => {
-    switch (columns) {
-      case 1:
-        return "grid-cols-1";
-      case 2:
-        return "grid-cols-1 sm:grid-cols-2";
-      case 3:
-        return "grid-cols-1 sm:grid-cols-2 md:grid-cols-3";
-      case 4:
-        return "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4";
-      case "auto":
-        if (showUnitPicker || primaryPlans.length <= 2) {
-          return "grid-cols-1 sm:grid-cols-2";
-        }
-        return hasEnterprisePlan
-          ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
-          : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3";
-    }
-  })();
+  const gridClass = unstyled
+    ? ""
+    : pricingSectionGridClasses(columns, {
+        count: primaryPlans.length,
+        showUnitPicker,
+        hasEnterprise: hasEnterprisePlan,
+      });
 
   // Only the section knows whether a sibling plan offers a trial, so it decides
   // whether every card reserves the caption row under its CTA. Each grid is its
@@ -150,11 +145,12 @@ export const PricingSection = ({
           cycleBadges={cycleBadges}
           onValueChange={onCycleChange}
           labels={labels}
-          className="mb-6"
+          unstyled={unstyled}
+          className={unstyled ? "" : "creem-base:mb-6"}
         />
       )}
 
-      <div className={`grid gap-1 ${gridColumnsClass}`}>
+      <div className={gridClass}>
         {primaryPlans.map((plan) => (
           <PricingCard
             key={plan.planId}
@@ -182,12 +178,13 @@ export const PricingSection = ({
             onCancelSubscription={onCancelSubscription}
             labels={labels}
             formatCurrency={formatCurrency}
+            unstyled={unstyled}
           />
         ))}
       </div>
 
       {trialPlans.length > 0 && (
-        <div className="mt-8 grid gap-1">
+        <div className={unstyled ? "" : pricingSectionTrialGridClasses}>
           {trialPlans.map((plan) => (
             <PricingCard
               key={plan.planId}
@@ -215,6 +212,7 @@ export const PricingSection = ({
               onCancelSubscription={onCancelSubscription}
               labels={labels}
               formatCurrency={formatCurrency}
+              unstyled={unstyled}
             />
           ))}
         </div>

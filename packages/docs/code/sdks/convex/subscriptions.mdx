@@ -292,65 +292,37 @@ Export `subscriptions.cancelScheduledUpdate` in your connected API to give users
   updates](https://creem.featurebase.app/p/scheduled-subscription-updates).
 </Note>
 
-## Single-choice layout
-
-`<Subscription.Root layout="choice" />` shows the plans as one single choice
-instead of a grid of cards: a radio list, each option with its title,
-description and price, the recommended plan chosen at first when it's offered,
-and one "Continue to checkout" button for the plan chosen. Use it where a
-person only buys, for example a dialog that upgrades an organization.
-
-It offers only plans with a product for the selected cycle, leaves out free,
-trial and enterprise plans, and shows every plan the entity has an active
-subscription to, at any cycle, as current without choosing it. Its interval
-selector lists only the cycles it can sell, for plans not yet subscribed
-(one-time products included), and it opens on one of them. A subscribed plan
-shows as current only on a cycle it maps to, so on those cycles it is in the
-list with its badge, and on the others it isn't. When every plan is
-subscribed, the selector lists all mapped cycles instead, so each plan still
-shows as current. A purchase always starts a new
-checkout: the list offers no plan switch or cancellation. A root for the
-default entity still shows the scheduled-change banner above the list, with its
-resume or undo action. For a unit-based plan the price shown is per unit, and
-the checkout sends the root's `units`.
-
-The options are Ark UI's radio group, so they carry `data-scope="radio-group"`,
-`data-part` and `data-state="checked"`. With `unstyled`, only your classes
-apply; `PlanChoice` is also exported for a layout of your own, with
-`className`, `itemClassName` and `actionClassName` in React and `class`,
-`itemClass` and `actionClass` in Svelte. The labels are
-`subscription.continueToCheckout` and `subscription.choosePlan` (the radio
-group's accessible name), both optional with English defaults.
-See [`<PlanChoice>`](/code/sdks/convex/reference#%3Cplanchoice%3E) and
-[`<Subscription.Root>`](/code/sdks/convex/reference#%3Csubscription-root%3E) in the
-reference for every prop.
-
 ## Custom card composition
 
-When your design needs its own markup, keep the root and compose the pieces with `unstyled`. The root still owns checkout, switching, cancel, units, and active state:
+The default card is `<Subscription.Item>` rendering its parts. Give the item
+children and it renders those instead, in the same card frame and with the
+same state: list the parts you want, in your order, and put your own markup
+between them. The root still owns checkout, switching, cancel, units, and
+active state.
+
+These are the default card's parts, in its order. A card composed of exactly
+these renders the same markup as the default card:
 
 <Tabs>
   <Tab title="React">
 
 ```tsx title="src/PricingPage.tsx"
-<Subscription.Root unstyled plans={plansOf(billingCatalog, ["basic", "premium"])}>
-  <Subscription.Grid className="grid grid-cols-2 gap-6">
-    <Subscription.Item planId="basic" className="rounded-lg border p-6">
-      <Subscription.ItemBadge />
-      <Subscription.ItemTitle className="text-xl font-semibold" />
+<Subscription.Root plans={plansOf(billingCatalog, ["basic", "premium"])}>
+  <Subscription.Grid>
+    <Subscription.Item planId="basic">
+      <Subscription.ItemHeader>
+        <Subscription.ItemTitle />
+        <Subscription.ItemBadge />
+      </Subscription.ItemHeader>
       <Subscription.ItemPrice />
       <Subscription.ItemPriceCaption />
+      <Subscription.ItemActions>
+        <Subscription.ItemUnitPicker />
+        <Subscription.ItemCTA />
+        <Subscription.ItemCancel />
+        <Subscription.ItemTrialCaption />
+      </Subscription.ItemActions>
       <Subscription.ItemDescription />
-      <Subscription.UnitPicker />
-      <Subscription.ItemCTA />
-      <Subscription.Cancel />
-    </Subscription.Item>
-
-    <Subscription.Item planId="premium" className="rounded-lg border-2 p-6">
-      <Subscription.ItemBadge />
-      <Subscription.ItemTitle className="text-xl font-semibold" />
-      <Subscription.ItemPrice />
-      <Subscription.ItemCTA />
     </Subscription.Item>
   </Subscription.Grid>
 </Subscription.Root>
@@ -360,24 +332,22 @@ When your design needs its own markup, keep the root and compose the pieces with
   <Tab title="Svelte">
 
 ```svelte title="src/routes/+page.svelte"
-<Subscription.Root unstyled plans={plansOf(billingCatalog, ["basic", "premium"])}>
-  <Subscription.Grid class="grid grid-cols-2 gap-6">
-    <Subscription.Item planId="basic" class="rounded-lg border p-6">
-      <Subscription.ItemBadge />
-      <Subscription.ItemTitle class="text-xl font-semibold" />
+<Subscription.Root plans={plansOf(billingCatalog, ["basic", "premium"])}>
+  <Subscription.Grid>
+    <Subscription.Item planId="basic">
+      <Subscription.ItemHeader>
+        <Subscription.ItemTitle />
+        <Subscription.ItemBadge />
+      </Subscription.ItemHeader>
       <Subscription.ItemPrice />
       <Subscription.ItemPriceCaption />
+      <Subscription.ItemActions>
+        <Subscription.ItemUnitPicker />
+        <Subscription.ItemCTA />
+        <Subscription.ItemCancel />
+        <Subscription.ItemTrialCaption />
+      </Subscription.ItemActions>
       <Subscription.ItemDescription />
-      <Subscription.UnitPicker />
-      <Subscription.ItemCTA />
-      <Subscription.Cancel />
-    </Subscription.Item>
-
-    <Subscription.Item planId="premium" class="rounded-lg border-2 p-6">
-      <Subscription.ItemBadge />
-      <Subscription.ItemTitle class="text-xl font-semibold" />
-      <Subscription.ItemPrice />
-      <Subscription.ItemCTA />
     </Subscription.Item>
   </Subscription.Grid>
 </Subscription.Root>
@@ -386,13 +356,54 @@ When your design needs its own markup, keep the root and compose the pieces with
   </Tab>
 </Tabs>
 
+Each part renders only where the card would show it: the badge on the current,
+scheduled or recommended plan, the price caption under an inherited unit
+total, the call to action on cards that check out or switch, the cancel button
+on the subscribed card, the trial caption where a trial is offered. The unit
+picker shows wherever you place it; the default card shows it when the root
+sets `showUnitPicker`.
+
+There are two ways to restyle a card:
+
+- **Override classes.** The library's defaults live in the base cascade layer,
+  so a `class`/`className` you pass to a part wins over them without
+  `tailwind-merge`. `ItemPrice` styles its amount, interval and trailing text
+  apart with `mainClass`, `suffixClass` and `tailClass` (`mainClassName`,
+  `suffixClassName` and `tailClassName` in React); `ItemUnitPicker` takes
+  classes for its row, label and buttons.
+- **Start from scratch.** With `unstyled` on the root, every part (the card
+  frame, the grid, the group and interval selectors) renders only the classes
+  you pass.
+
+```svelte title="A composed card with a custom badge"
+<Subscription.Item planId="premium" class="ring-2 ring-violet-500">
+  <Subscription.ItemHeader>
+    <Subscription.ItemTitle />
+    <Subscription.ItemBadge class="bg-violet-600 text-white">Most popular</Subscription.ItemBadge>
+  </Subscription.ItemHeader>
+  <Subscription.ItemPrice mainClass="text-4xl font-bold" suffixClass="text-violet-600" />
+  <ul class="my-4 space-y-1">
+    <li>Unlimited projects</li>
+    <li>Priority support</li>
+  </ul>
+  <Subscription.ItemActions>
+    <Subscription.ItemCTA checkoutLabel="Go premium" />
+    <Subscription.ItemCancel />
+  </Subscription.ItemActions>
+</Subscription.Item>
+```
+
+To build a part of your own, read the card's state with `useSubscriptionItem()`
+in React or `getSubscriptionItemContext()` in Svelte: its `card` holds the
+resolved badge, split price, call to action and unit and trial rows.
+
 <Warning>
-  Every slot resolves its content from the surrounding `<Subscription.Item>` context. Slots placed
+  Every part resolves its content from the surrounding `<Subscription.Item>` context. Parts placed
   directly inside `<Subscription.Grid>` have no item to read from, so they throw at render time.
   Wrap each card in a `<Subscription.Item planId="…">`.
 </Warning>
 
-In styled mode, the library's defaults live in the base cascade layer, so your `class`/`className` utilities override them without `tailwind-merge`. `<Subscription.Grid>` reads the root's `columns` prop, so a composed layout and the default cards resolve their column count the same way.
+`<Subscription.Grid>` reads the root's `columns` prop, so a composed layout and the default cards resolve their column count the same way.
 
 ## Typed bindings
 

@@ -1,0 +1,315 @@
+// @vitest-environment jsdom
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PricingCard, type PricingCardProps } from "./PricingCard.js";
+import { Subscription } from "../widgets/index.js";
+import {
+  cardProducts,
+  proPlan,
+  seatsPlan,
+} from "../../core/planCard.test.fixtures.js";
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+const render = async (
+  props: Partial<PricingCardProps>,
+  children?: ReactNode,
+) => {
+  await act(async () => {
+    root.render(
+      <PricingCard
+        plan={proPlan}
+        selectedCycle="every-month"
+        products={cardProducts}
+        onCheckout={() => {}}
+        {...props}
+      >
+        {children}
+      </PricingCard>,
+    );
+  });
+  return container.innerHTML;
+};
+
+/** The default parts, listed as an app composes them. */
+const defaultParts = (
+  <>
+    <Subscription.ItemHeader>
+      <Subscription.ItemTitle />
+      <Subscription.ItemBadge />
+    </Subscription.ItemHeader>
+    <Subscription.ItemPrice />
+    <Subscription.ItemPriceCaption />
+    <Subscription.ItemActions>
+      <Subscription.ItemUnitPicker />
+      <Subscription.ItemCTA />
+      <Subscription.ItemCancel />
+      <Subscription.ItemTrialCaption />
+    </Subscription.ItemActions>
+    <Subscription.ItemDescription />
+  </>
+);
+
+// The states each part shows something in.
+const offeringTrial: Partial<PricingCardProps> = {};
+const subscribedSeats: Partial<PricingCardProps> = {
+  plan: seatsPlan,
+  showUnitPicker: true,
+  subscriptionProductId: "prod_seats_m",
+  activePlanId: "seats",
+  isGroupSubscribed: true,
+  subscribedUnits: 3,
+  onUpdateUnits: () => {},
+  onCancelSubscription: () => {},
+};
+const checkingOutSeats: Partial<PricingCardProps> = {
+  plan: seatsPlan,
+  showUnitPicker: true,
+};
+
+describe("<PricingCard> (React)", () => {
+  it.each([
+    ["offering a trial", offeringTrial],
+    ["subscribed with units", subscribedSeats],
+    ["checking out units", checkingOutSeats],
+  ])(
+    "renders the same DOM as a card composed of its default parts, %s",
+    async (_, props) => {
+      const fallback = await render(props);
+      const composed = await render(props, defaultParts);
+      expect(composed).toBe(fallback);
+    },
+  );
+
+  it("shows the default card's content", async () => {
+    await render({});
+    expect(container.querySelector("h3")?.textContent).toBe("Pro");
+    expect(container.textContent).toContain("Recommended");
+    expect(container.textContent).toContain("$30/mo");
+    expect(container.textContent).toContain("Start free trial");
+    expect(container.textContent).toContain("14 days free");
+    expect(container.querySelector("strong")?.textContent).toBe("Basic");
+  });
+
+  it("checks out from the call to action", async () => {
+    const onCheckout = vi.fn();
+    await render({ onCheckout });
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>("button")!.click(),
+    );
+    expect(onCheckout).toHaveBeenCalledWith({
+      plan: proPlan,
+      productId: "prod_pro_m",
+      units: undefined,
+    });
+  });
+
+  it("hides the cancel button while units are being changed", async () => {
+    await render(subscribedSeats);
+    const labels = () =>
+      [...container.querySelectorAll("button")].map(
+        (button) => button.textContent,
+      );
+    expect(labels()).toEqual(["Change units", "Cancel subscription"]);
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((button) => button.textContent === "Change units")!
+        .click(),
+    );
+    // The stepper's buttons have icons, not text.
+    expect(labels()).toEqual(["", "", "Cancel", "Update"]);
+  });
+
+  it("composes parts in another order, with markup of the app's own", async () => {
+    await render(
+      {},
+      <>
+        <Subscription.ItemPrice />
+        <p data-testid="own">Billed monthly</p>
+        <Subscription.ItemTitle />
+        <Subscription.ItemCTA checkoutLabel="Try Pro" />
+      </>,
+    );
+    const frame = container.querySelector("section")!;
+    expect([...frame.children].map((child) => child.tagName)).toEqual([
+      "DIV",
+      "P",
+      "H3",
+      "BUTTON",
+    ]);
+    expect(frame.querySelector("button")?.textContent).toBe("Try Pro");
+    expect(frame.textContent).not.toContain("Recommended");
+  });
+});
+
+/** Every part of the card, the state it renders in, and the element it styles. */
+const parts: {
+  name: string;
+  props: Partial<PricingCardProps>;
+  part: (className: string) => ReactNode;
+  select: (frame: HTMLElement) => Element | null;
+}[] = [
+  {
+    name: "frame",
+    props: offeringTrial,
+    part: () => <Subscription.ItemTitle />,
+    select: (frame) => frame,
+  },
+  {
+    name: "ItemHeader",
+    props: offeringTrial,
+    part: (className) => <Subscription.ItemHeader className={className} />,
+    select: (frame) => frame.firstElementChild,
+  },
+  {
+    name: "ItemTitle",
+    props: offeringTrial,
+    part: (className) => <Subscription.ItemTitle className={className} />,
+    select: (frame) => frame.querySelector("h3"),
+  },
+  {
+    name: "ItemBadge",
+    props: offeringTrial,
+    part: (className) => <Subscription.ItemBadge className={className} />,
+    select: (frame) => frame.querySelector("span"),
+  },
+  {
+    name: "ItemPrice",
+    props: offeringTrial,
+    part: (className) => <Subscription.ItemPrice className={className} />,
+    select: (frame) => frame.firstElementChild,
+  },
+  {
+    name: "ItemPrice amount",
+    props: offeringTrial,
+    part: (className) => <Subscription.ItemPrice mainClassName={className} />,
+    select: (frame) => frame.querySelector("span"),
+  },
+  {
+    name: "ItemPrice interval",
+    props: offeringTrial,
+    part: (className) => <Subscription.ItemPrice suffixClassName={className} />,
+    select: (frame) => frame.querySelectorAll("span")[1] ?? null,
+  },
+  {
+    name: "ItemPriceCaption",
+    props: subscribedSeats,
+    part: (className) => (
+      <Subscription.ItemPriceCaption className={className} />
+    ),
+    select: (frame) => frame.querySelector("p"),
+  },
+  {
+    name: "ItemActions",
+    props: offeringTrial,
+    part: (className) => <Subscription.ItemActions className={className} />,
+    select: (frame) => frame.firstElementChild,
+  },
+  {
+    name: "ItemUnitPicker",
+    props: checkingOutSeats,
+    part: (className) => <Subscription.ItemUnitPicker className={className} />,
+    select: (frame) => frame.firstElementChild,
+  },
+  {
+    name: "ItemUnitPicker row",
+    props: checkingOutSeats,
+    part: (className) => (
+      <Subscription.ItemUnitPicker rowClassName={className} />
+    ),
+    select: (frame) => frame.firstElementChild?.firstElementChild ?? null,
+  },
+  {
+    name: "ItemCTA",
+    props: offeringTrial,
+    part: (className) => <Subscription.ItemCTA className={className} />,
+    select: (frame) => frame.querySelector("button"),
+  },
+  {
+    name: "ItemCancel",
+    props: subscribedSeats,
+    part: (className) => <Subscription.ItemCancel className={className} />,
+    select: (frame) => frame.querySelector("button"),
+  },
+  {
+    name: "ItemTrialCaption",
+    props: offeringTrial,
+    part: (className) => (
+      <Subscription.ItemTrialCaption className={className} />
+    ),
+    select: (frame) => frame.querySelector("p"),
+  },
+  {
+    name: "ItemDescription",
+    props: offeringTrial,
+    part: (className) => <Subscription.ItemDescription className={className} />,
+    select: (frame) => frame.firstElementChild,
+  },
+];
+
+const classesOf = (element: Element | null) => {
+  expect(element).not.toBeNull();
+  return element!.className.split(/\s+/).filter(Boolean);
+};
+
+describe("card parts (React)", () => {
+  it.each(parts)(
+    "$name renders its defaults in the base layer",
+    async ({ props, part, select }) => {
+      await render(props, part(""));
+      const classes = classesOf(select(container.querySelector("section")!));
+      expect(classes.length).toBeGreaterThan(0);
+      for (const token of classes.filter((token) => token !== "creem-prose")) {
+        expect(token).toMatch(/^(\S+:)?creem-base:/);
+      }
+    },
+  );
+
+  it.each(parts)(
+    "$name puts the app's class after its defaults",
+    async ({ name, props, part, select }) => {
+      const frameClass = name === "frame" ? "app-part" : undefined;
+      await render({ ...props, className: frameClass }, part("app-part"));
+      const classes = classesOf(select(container.querySelector("section")!));
+      expect(classes.at(-1)).toBe("app-part");
+      expect(classes.length).toBeGreaterThan(1);
+    },
+  );
+
+  it.each(parts)(
+    "$name keeps only the app's class when unstyled",
+    async ({ name, props, part, select }) => {
+      const frameClass = name === "frame" ? "app-part" : undefined;
+      await render(
+        { ...props, className: frameClass, unstyled: true },
+        part("app-part"),
+      );
+      expect(classesOf(select(container.querySelector("section")!))).toEqual([
+        "app-part",
+      ]);
+    },
+  );
+
+  it("strips the unit picker's number input when unstyled", async () => {
+    await render({ ...checkingOutSeats, unstyled: true }, defaultParts);
+    for (const element of container.querySelectorAll("section *")) {
+      expect(element.getAttribute("class") ?? "").not.toContain("creem-base:");
+    }
+  });
+});

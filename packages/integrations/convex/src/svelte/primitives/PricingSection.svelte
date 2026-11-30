@@ -4,7 +4,7 @@
 
   This is what `Subscription.Root` renders when you pass it no children, and it
   takes plain props rather than reading the provider, so you rarely need it
-  directly. For custom cards prefer `unstyled` mode on `Subscription.Root`.
+  directly. For custom cards compose `Subscription.Item` with its parts.
 -->
 <script lang="ts">
   import IntervalSelector from "./IntervalSelector.svelte";
@@ -22,6 +22,10 @@
   } from "../../core/i18n.js";
   import type { ConnectedProduct } from "../widgets/types.js";
   import { SvelteSet } from "svelte/reactivity";
+  import {
+    pricingSectionGridClasses,
+    pricingSectionTrialGridClasses,
+  } from "../../core/gridColumns.js";
 
   interface Props {
     plans?: UIPlanEntry[];
@@ -44,6 +48,8 @@
     disableSwitch?: boolean;
     disableUnits?: boolean;
     className?: string;
+    /** Render the grid, the cycle toggle and every card with only the classes you pass. */
+    unstyled?: boolean;
     onCycleChange?: (cycle: RecurringCycle) => void;
     onCheckout?: (payload: {
       plan: UIPlanEntry;
@@ -84,6 +90,7 @@
     disableSwitch = false,
     disableUnits = false,
     className = "",
+    unstyled = false,
     onCycleChange,
     onCheckout,
     onSwitchPlan,
@@ -118,25 +125,15 @@
   const reserveTrialCaption = $derived(reservesTrialCaption(primaryPlans));
   const reserveTrialCaptionForTrials = $derived(reservesTrialCaption(trialPlans));
 
-  const gridColumnsClass = $derived.by(() => {
-    switch (columns) {
-      case 1:
-        return "grid-cols-1";
-      case 2:
-        return "grid-cols-1 sm:grid-cols-2";
-      case 3:
-        return "grid-cols-1 sm:grid-cols-2 md:grid-cols-3";
-      case 4:
-        return "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4";
-      case "auto":
-        if (showUnitPicker || primaryPlans.length <= 2) {
-          return "grid-cols-1 sm:grid-cols-2";
-        }
-        return hasEnterprisePlan
-          ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
-          : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3";
-    }
-  });
+  const gridClass = $derived(
+    unstyled
+      ? ""
+      : pricingSectionGridClasses(columns, {
+          count: primaryPlans.length,
+          showUnitPicker,
+          hasEnterprise: hasEnterprisePlan,
+        }),
+  );
 </script>
 
 <section class={className}>
@@ -147,11 +144,12 @@
         {cycleBadges}
         onValueChange={onCycleChange}
         {labels}
-        class="mb-6"
+        {unstyled}
+        class={unstyled ? "" : "creem-base:mb-6"}
       />
   {/if}
 
-  <div class={`grid gap-1 ${gridColumnsClass}`}>
+  <div class={gridClass}>
     {#each primaryPlans as plan (plan.planId)}
       <PricingCard
         {plan}
@@ -178,13 +176,13 @@
         {onCancelSubscription}
         {labels}
         {formatCurrency}
-        className=""
+        {unstyled}
       />
     {/each}
   </div>
 
   {#if trialPlans.length > 0}
-    <div class="mt-8 grid gap-1">
+    <div class={unstyled ? "" : pricingSectionTrialGridClasses}>
       {#each trialPlans as plan (plan.planId)}
         <PricingCard
           {plan}
@@ -211,7 +209,7 @@
           {onCancelSubscription}
           {labels}
           {formatCurrency}
-          className=""
+          {unstyled}
         />
       {/each}
     </div>

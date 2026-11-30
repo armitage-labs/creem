@@ -5,8 +5,6 @@
   import { Portal } from "@ark-ui/svelte/portal";
 
   import PricingSection from "../primitives/PricingSection.svelte";
-  import PlanChoice from "../primitives/PlanChoice.svelte";
-  import { choiceCycles, choiceSells } from "../../core/planChoice.js";
   import {
     createBillingGate,
     expectedEntityArg,
@@ -144,15 +142,11 @@
     updateBehavior?: UpdateBehaviorSetting;
     /** Cancellation behavior for paid-to-app-owned plan switches. */
     appPlanUpdateBehavior?: AppPlanUpdateBehaviorSetting;
-    /** Remove built-in classes from compound subscription pieces. */
-    unstyled?: boolean;
     /**
-     * Default layout without children: `"cards"`, a card and a button per plan,
-     * or `"choice"`, the plans as one single choice with one checkout button
-     * (`PlanChoice`), for a checkout that only buys. `"choice"` offers no plan
-     * switch or cancellation.
+     * Render every part (the cards and their parts, the grid, the group and
+     * interval selectors) with only the classes you pass.
      */
-    layout?: "cards" | "choice";
+    unstyled?: boolean;
     /** Optional checkout guard for this root. Overrides provider guard. */
     onBeforeCheckout?: (intent: CheckoutIntent) => Promise<boolean> | boolean;
     /** Optional paid-plan-change guard for this root. Overrides provider guard. */
@@ -190,7 +184,6 @@
     updateBehavior = undefined,
     appPlanUpdateBehavior = undefined,
     unstyled = false,
-    layout = "cards",
     onBeforeCheckout = undefined,
     onBeforePlanChange = undefined,
     onBeforePlanActivation = undefined,
@@ -431,17 +424,9 @@
       if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
       pendingCheckout.clear();
       const active = model!.activeSubscriptions ?? [];
-      // With the cards, a subscriber's checkout would be a plan switch, so the
-      // intent is dropped; the choice only buys, so it resumes when the
-      // choice would sell that product now (no active subscription to its
-      // tier).
-      if (
-        layout === "choice" && !children
-          ? !choiceSells(visiblePlans, pending.productId, subscribedProductIds)
-          : active.length > 0
-      ) {
-        return;
-      }
+      // A subscriber's checkout would be a plan switch, so the intent is
+      // dropped.
+      if (active.length > 0) return;
       startCheckout(pending.productId, pending.units, pending.expectedEntityId);
     });
   });
@@ -542,20 +527,7 @@
     }),
   );
 
-  // The single choice sells only mapped products, so its cycles (`custom`
-  // included) come from those, and it never opens on an empty cycle.
-  // Every active subscription's product, so the choice never sells a second
-  // subscribed tier again.
-  const subscribedProductIds = $derived(
-    (model?.activeSubscriptions ?? []).map(
-      (subscription) => subscription.productId,
-    ),
-  );
-  const availableCycles = $derived(
-    layout === "choice" && !children
-      ? choiceCycles(visiblePlans, subscribedProductIds)
-      : deriveAvailableCycles(visiblePlans),
-  );
+  const availableCycles = $derived(deriveAvailableCycles(visiblePlans));
 
   const effectiveCycle = $derived(
     resolveEffectiveCycle({
@@ -671,12 +643,6 @@
       model,
       activePlanId,
       activeOrScheduledPlanIds,
-      ...(layout === "choice" && !children
-        ? {
-            cyclesOf: (groupPlans: readonly UIPlanEntry[]) =>
-              choiceCycles(groupPlans, subscribedProductIds),
-          }
-        : {}),
     });
   }
 
@@ -1337,29 +1303,6 @@
 
     {#if children}
       {@render children()}
-    {:else if layout === "choice"}
-      {#if intervalSelector === "auto" && availableCycles.length > 1}
-        <IntervalSelector
-          cycles={availableCycles}
-          value={effectiveCycle}
-          {cycleBadges}
-          onValueChange={(cycle) => contextValue.setCycle(cycle)}
-          {unstyled}
-          labels={resolvedI18n.labels}
-        />
-      {/if}
-      <PlanChoice
-        plans={visiblePlans}
-        selectedCycle={effectiveCycle}
-        products={allProducts}
-        {subscribedProductIds}
-        {units}
-        disableCheckout={!canCheckout}
-        onCheckout={canCheckout ? handlePricingCheckout : undefined}
-        {unstyled}
-        labels={resolvedI18n.labels}
-        formatCurrency={resolvedI18n.formatCurrency}
-      />
     {:else}
       <PricingSection
         plans={visiblePlans}
@@ -1399,6 +1342,7 @@
           : undefined}
         labels={resolvedI18n.labels}
         formatCurrency={resolvedI18n.formatCurrency}
+        {unstyled}
       />
     {/if}
 

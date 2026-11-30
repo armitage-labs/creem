@@ -779,7 +779,7 @@
                       checkoutLabel="Start individual"
                       switchLabel="Switch to individual"
                     />
-                    <Subscription.Cancel class="button-outline mt-2 w-full" />
+                    <Subscription.ItemCancel class="button-outline mt-2 w-full" />
                   </Subscription.Item>
 
                   <Subscription.Item
@@ -813,7 +813,7 @@
                       checkoutLabel="Go premium"
                       switchLabel="Switch to premium"
                     />
-                    <Subscription.Cancel class="button-outline mt-2 w-full" />
+                    <Subscription.ItemCancel class="button-outline mt-2 w-full" />
                   </Subscription.Item>
                 </Subscription.Grid>
               </Subscription.Group>
@@ -845,7 +845,7 @@
                       <Subscription.ItemPriceCaption
                         class="body-m text-foreground-muted"
                       />
-                      <Subscription.UnitPicker
+                      <Subscription.ItemUnitPicker
                         detailed
                         class="flex w-full flex-col gap-2"
                         rowClass="flex w-full items-center justify-between rounded-xl bg-surface-subtle py-2 pl-4 pr-2"
@@ -865,7 +865,7 @@
                       checkoutLabel="Start team plan"
                       switchLabel="Switch team plan"
                     />
-                    <Subscription.Cancel class="button-outline mt-2 w-full" />
+                    <Subscription.ItemCancel class="button-outline mt-2 w-full" />
                   </Subscription.Item>
 
                   <Subscription.Item
@@ -891,7 +891,7 @@
                       <Subscription.ItemPriceCaption
                         class="body-m text-foreground-muted"
                       />
-                      <Subscription.UnitPicker
+                      <Subscription.ItemUnitPicker
                         detailed
                         class="flex w-full flex-col gap-2"
                         rowClass="flex w-full items-center justify-between rounded-xl bg-surface-subtle py-2 pl-4 pr-2"
@@ -911,7 +911,7 @@
                       checkoutLabel="Upgrade team"
                       switchLabel="Switch team plan"
                     />
-                    <Subscription.Cancel class="button-outline mt-2 w-full" />
+                    <Subscription.ItemCancel class="button-outline mt-2 w-full" />
                   </Subscription.Item>
                 </Subscription.Grid>
               </Subscription.Group>

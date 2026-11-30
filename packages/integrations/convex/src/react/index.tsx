@@ -12,8 +12,6 @@ export { CheckoutButton } from "./primitives/CheckoutButton.js";
 export { CustomerPortalButton } from "./primitives/CustomerPortalButton.js";
 export { PricingCard } from "./primitives/PricingCard.js";
 export { PricingSection } from "./primitives/PricingSection.js";
-export { PlanChoice } from "./primitives/PlanChoice.js";
-export type { PlanChoiceProps } from "./primitives/PlanChoice.js";
 export { BillingGate } from "./primitives/BillingGate.js";
 export { ScheduledChangeBanner } from "./primitives/ScheduledChangeBanner.js";
 export { PaymentWarningBanner } from "./primitives/PaymentWarningBanner.js";
@@ -34,7 +32,17 @@ export {
   useCredits,
   useBillingEmail,
 } from "./widgets/index.js";
-export type { BillingEmailContextValue } from "./widgets/index.js";
+export type {
+  BillingEmailContextValue,
+  SubscriptionItemContextValue,
+} from "./widgets/index.js";
+export type { PricingCardProps } from "./primitives/PricingCard.js";
+export type {
+  PlanCardAction,
+  PlanCardBadge,
+  PlanCardPrice,
+  PlanCardState,
+} from "../core/planCard.js";
 export type {
   CheckoutSuccessParams,
   OneTimePaymentStatus,

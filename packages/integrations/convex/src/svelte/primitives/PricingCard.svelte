@@ -1,14 +1,18 @@
 <!--
   @component
-  A single plan card: badge, title, price, description, and action button.
+  A single plan card: the card frame around the `Subscription.Item*` parts.
 
-  Rendered by `PricingSection` and `Subscription.Item`. It takes plain props and
-  calls nothing, so reach for it only when replacing the card entirely rather
-  than composing one.
+  Without children it renders the default parts: header (title and badge),
+  price, unit price breakdown, actions (unit picker, call to action, cancel,
+  trial caption) and description. With children it renders those instead, in
+  the same frame and with the same state, so a composed card is the default
+  card with its parts reordered, left out or joined by markup of your own.
+
+  `Subscription.Item` and `PricingSection` render it. It takes plain props and
+  calls nothing itself.
 -->
 <script lang="ts">
-  import CheckoutButton from "./CheckoutButton.svelte";
-  import NumberInput from "./NumberInput.svelte";
+  import { setContext, type Snippet } from "svelte";
   import type {
     UIPlanEntry,
     RecurringCycle,
@@ -20,14 +24,13 @@
     type BillingLabels,
   } from "../../core/i18n.js";
   import type { ConnectedProduct } from "../widgets/types.js";
+  import { resolvePlanCard } from "../../core/planCard.js";
+  import { partClass, planCardClasses } from "../../core/planCardClasses.js";
   import {
-    resolveProductIdForPlan,
-    formatPriceWithInterval,
-    formatUnitPriceBreakdown,
-    splitPriceLabel,
-  } from "../../core/display.js";
-  import { renderMarkdown } from "../../core/markdown.js";
-  import { resolvePlanTarget } from "../../core/planTarget.js";
+    SUBSCRIPTION_ITEM_CONTEXT_KEY,
+    type SubscriptionItemContextValue,
+  } from "../widgets/subscriptionItemContext.js";
+  import DefaultParts from "../widgets/SubscriptionItemDefault.svelte";
 
   interface Props {
     plan: UIPlanEntry;
@@ -40,6 +43,10 @@
     scheduledEffectiveDate?: string | null;
     products?: ConnectedProduct[];
     units?: number;
+    /**
+     * Show quantity controls on a unit-based plan. A composed card shows them
+     * wherever it places `Subscription.ItemUnitPicker`.
+     */
     showUnitPicker?: boolean;
     /**
      * Reserve the trial caption line even when this plan has no trial, so every
@@ -52,7 +59,10 @@
     disableCheckout?: boolean;
     disableSwitch?: boolean;
     disableUnits?: boolean;
+    /** Class of the card frame. It wins over the defaults. */
     className?: string;
+    /** Render the frame and every part with only the classes you pass. */
+    unstyled?: boolean;
     onCheckout?: (payload: {
       plan: UIPlanEntry;
       productId: string;
@@ -69,6 +79,8 @@
     onCancelSubscription?: () => void;
     labels?: BillingLabels;
     formatCurrency?: (input: BillingCurrencyFormatInput) => string;
+    /** The card's parts, replacing the default ones. */
+    children?: Snippet;
   }
 
   let {
@@ -90,6 +102,7 @@
     disableSwitch = false,
     disableUnits = false,
     className = "",
+    unstyled = false,
     onCheckout,
     onSwitchPlan,
     onUpdateUnits,
@@ -97,359 +110,184 @@
     onCancelSubscription,
     labels = defaultBillingLabels,
     formatCurrency = undefined,
+    children,
   }: Props = $props();
 
-  const isUnitPlan = $derived(plan.pricingModel === "unit");
-  let unitCount = $derived(units ?? 1);
-  let unitAdjustCount = $state(1);
+  // A composed card shows the unit picker wherever it places one.
+  const unitPickerShown = $derived(showUnitPicker || children != null);
+  let checkoutUnits = $derived(units ?? 1);
   let editingUnits = $state(false);
   $effect(() => {
-    unitAdjustCount = subscribedUnits ?? units ?? 1;
+    void subscribedUnits;
+    void units;
     editingUnits = false;
   });
-  const effectiveUnits = $derived(
-    isUnitPlan ? (showUnitPicker ? unitCount : units) : undefined,
-  );
 
-  const productId = $derived(resolveProductIdForPlan(plan, selectedCycle));
-  const planTarget = $derived(resolvePlanTarget(plan, productId));
-  const priceLabel = $derived(
-    formatPriceWithInterval(productId, products, labels, formatCurrency),
-  );
-
-  // Exact match: user is subscribed to THIS specific product (plan + cycle)
-  const isActiveProduct = $derived(
-    subscriptionProductId != null && productId != null && productId === subscriptionProductId,
-  );
-  const isTrialing = $derived(isActiveProduct && subscriptionStatus === "trialing");
-  const trialDaysLeft = $derived.by(() => {
-    if (!isTrialing || !subscriptionTrialEnd) return null;
-    const end = new Date(subscriptionTrialEnd).getTime();
-    const now = Date.now();
-    const days = Math.max(0, Math.ceil((end - now) / (1000 * 60 * 60 * 24)));
-    return days;
-  });
-  // Same plan but different billing cycle — offer to switch interval
-  const isActivePlanOtherCycle = $derived(
-    !isActiveProduct && activePlanId === plan.planId && productId != null,
-  );
-  // App-owned plans are active through the app-plan assignment contract.
-  const isActiveAppPlan = $derived(
-    !isActiveProduct &&
-      planTarget.kind === "app-plan" &&
-      activePlanId === plan.planId,
-  );
-  // Sibling plan in the same <Subscription> group that already has a subscription
-  const isSiblingPlan = $derived(
-    !isActiveProduct &&
-      !isActivePlanOtherCycle &&
-      isGroupSubscribed &&
-      planTarget.kind === "creem-product",
-  );
-  const isAppPlanSwitch = $derived(
-    !isActiveAppPlan &&
-      planTarget.kind === "app-plan" &&
+  const card = $derived(
+    resolvePlanCard({
+      plan,
+      selectedCycle,
+      activePlanId,
+      subscriptionProductId,
+      subscriptionStatus,
+      subscriptionTrialEnd,
+      scheduledUpdate,
+      scheduledEffectiveDate,
+      products,
+      showUnitPicker: unitPickerShown,
+      reserveTrialCaption,
+      subscribedUnits,
       isGroupSubscribed,
+      canSwitchPlan: onSwitchPlan != null,
+      canContactSales: onContactSales != null,
+      labels,
+      formatCurrency,
+    }),
   );
-  const isAppPlanActivation = $derived(
-    !isActiveAppPlan &&
-      planTarget.kind === "app-plan" &&
-      !isGroupSubscribed,
-  );
-  const isScheduledTarget = $derived(
-    scheduledUpdate?.status === "pending" &&
-      ((scheduledUpdate.targetProductId != null &&
-        productId != null &&
-        scheduledUpdate.targetProductId === productId) ||
-        (scheduledUpdate.targetPlanId != null &&
-          scheduledUpdate.targetPlanId === plan.planId)),
-  );
-  const scheduledTargetLabel = $derived(
-    scheduledEffectiveDate
-      ? labels.subscription.scheduledPlanWithDate(scheduledEffectiveDate)
-      : labels.subscription.scheduledPlan,
-  );
-  const showUnitCheckoutControls = $derived(
-    isUnitPlan && showUnitPicker && !isActiveProduct && !isSiblingPlan && !isScheduledTarget,
-  );
-  const reserveUnitActionHeight = $derived(
-    isUnitPlan && showUnitPicker && (isActiveProduct || isSiblingPlan || isActivePlanOtherCycle),
+  const effectiveUnits = $derived(
+    card.isUnitPlan ? (unitPickerShown ? checkoutUnits : units) : undefined,
   );
 
-  const inheritedUnits = $derived(
-    isUnitPlan && (isActiveProduct || isSiblingPlan || isActivePlanOtherCycle)
-      ? subscribedUnits
-      : null,
-  );
-  const unitPriceBreakdown = $derived(
-    inheritedUnits != null
-      ? formatUnitPriceBreakdown(
-          productId,
-          products,
-          inheritedUnits,
-          labels,
-          formatCurrency,
-        )
-      : null,
-  );
-  const unitsChanged = $derived(
-    isActiveProduct && isUnitPlan && subscribedUnits != null && unitAdjustCount !== subscribedUnits,
-  );
-
-  // A catalog-declared Creem trial is offered only before the subscription
-  // exists. Once it does, the live countdown from `trialEnd` takes over.
-  const offersCatalogTrial = $derived(
-    !isActiveProduct &&
-      !isActivePlanOtherCycle &&
-      !isSiblingPlan &&
-      !isGroupSubscribed &&
-      plan.billingType !== "onetime" &&
-      (plan.trialDays ?? 0) > 0,
-  );
-  const checkoutLabel = $derived(
-    isActivePlanOtherCycle
-      ? labels.subscription.switchInterval
-      : isSiblingPlan || isAppPlanSwitch
-        ? labels.subscription.switchPlan
-        : isAppPlanActivation
-          ? plan.category === "trial"
-            ? labels.subscription.startTrial
-            : labels.subscription.getStarted
-        : plan.billingType === "onetime"
-          ? labels.subscription.buyNow
-          : offersCatalogTrial
-            ? labels.subscription.startFreeTrial
-            : labels.subscription.subscribe,
-  );
-  const handleCheckout = (payload: { productId: string }) => {
-    if ((isSiblingPlan || isActivePlanOtherCycle) && onSwitchPlan) {
-      onSwitchPlan({ plan, productId: payload.productId, units: isUnitPlan ? (subscribedUnits ?? effectiveUnits) : effectiveUnits });
-    } else {
-      onCheckout?.({ plan, productId: payload.productId, units: effectiveUnits });
-    }
-  };
-  const handleAppPlanSwitch = () => {
-    if (planTarget.kind !== "app-plan") return;
+  const checkout = (productId: string) =>
+    onCheckout?.({ plan, productId, units: effectiveUnits });
+  const switchTo = (productId: string) =>
     onSwitchPlan?.({
       plan,
-      appPlanId: planTarget.appPlanId,
+      productId,
+      units: card.isUnitPlan ? (subscribedUnits ?? effectiveUnits) : effectiveUnits,
     });
+  const activate = (appPlanId: string) => onSwitchPlan?.({ plan, appPlanId });
+
+  const runAction = $derived.by(() => {
+    const action = card.action;
+    switch (action?.kind) {
+      case "switch":
+        // Without a switch handler the card starts a checkout, as before.
+        return onSwitchPlan
+          ? () => switchTo(action.productId)
+          : () => checkout(action.productId);
+      case "checkout":
+        return () => checkout(action.productId);
+      case "app-plan":
+        return () => activate(action.appPlanId);
+      case "contact":
+        return action.href || !onContactSales
+          ? undefined
+          : () => onContactSales({ plan });
+      default:
+        return undefined;
+    }
+  });
+
+  const itemContext: SubscriptionItemContextValue = {
+    get plan() {
+      return plan;
+    },
+    get card() {
+      return card;
+    },
+    get isActive() {
+      return card.isActiveProduct || card.isActiveAppPlan;
+    },
+    get isSwitchPlan() {
+      return card.isSwitchPlan;
+    },
+    get isScheduledTarget() {
+      return card.isScheduledTarget;
+    },
+    get scheduledEffectiveDate() {
+      return scheduledEffectiveDate;
+    },
+    get isRecommended() {
+      return plan.recommended === true;
+    },
+    get selectedCycle() {
+      return selectedCycle ?? "every-month";
+    },
+    get currentProductId() {
+      return card.productId;
+    },
+    get price() {
+      return card.priceLabel;
+    },
+    get priceCaption() {
+      return card.priceCaption;
+    },
+    get checkoutUnits() {
+      return checkoutUnits;
+    },
+    get subscribedUnits() {
+      return subscribedUnits;
+    },
+    get disableUnits() {
+      return disableUnits;
+    },
+    get disableCheckout() {
+      return disableCheckout;
+    },
+    get disableSwitch() {
+      return disableSwitch;
+    },
+    get unstyled() {
+      return unstyled;
+    },
+    get labels() {
+      return labels;
+    },
+    setCheckoutUnits(next) {
+      if (next > 0) checkoutUnits = next;
+    },
+    get editingUnits() {
+      return editingUnits;
+    },
+    setEditingUnits(next) {
+      editingUnits = next;
+    },
+    get runAction() {
+      return runAction;
+    },
+    // The permission flags gate here too, so a part of your own never offers
+    // an action the default card would disable.
+    get onCheckout() {
+      const action = card.action;
+      return action?.kind === "checkout" && onCheckout && !disableCheckout
+        ? () => checkout(action.productId)
+        : undefined;
+    },
+    get onSwitch() {
+      const action = card.action;
+      if (disableSwitch || !onSwitchPlan) return undefined;
+      if (action?.kind === "switch") return () => switchTo(action.productId);
+      if (action?.kind === "app-plan") return () => activate(action.appPlanId);
+      return undefined;
+    },
+    get onUpdateUnits() {
+      return onUpdateUnits
+        ? (next: number) => onUpdateUnits({ units: next })
+        : undefined;
+    },
+    get onCancelSubscription() {
+      return card.isActiveProduct ? onCancelSubscription : undefined;
+    },
   };
 
-  const splitPrice = $derived(splitPriceLabel(unitPriceBreakdown?.total ?? priceLabel));
+  setContext(SUBSCRIPTION_ITEM_CONTEXT_KEY, itemContext);
 
-  const descriptionHtml = $derived(renderMarkdown(plan.description));
+  const frameClass = $derived(
+    partClass(
+      unstyled,
+      plan.recommended
+        ? `${planCardClasses.frame} ${planCardClasses.frameRecommended}`
+        : planCardClasses.frame,
+      className,
+    ),
+  );
 </script>
 
-<section
-  class={`relative flex flex-col rounded-2xl bg-surface-base p-6 ${
-    plan.recommended ? "border-2 border-primary-border-default" : ""
-  } ${className}`}
->
-  <div class="mb-3 flex h-5 items-center justify-between gap-2">
-    <h3 class="title-s text-foreground-default">
-      {plan.title ?? plan.planId}
-    </h3>
-    {#if isActiveProduct || isActiveAppPlan}
-      <span class="badge-faded-sm">
-        {#if isTrialing}
-          {labels.subscription.freeTrial}{#if trialDaysLeft != null}&ensp;·&ensp;{labels.subscription.trialDaysLeft(trialDaysLeft)}{/if}
-        {:else}
-          {labels.subscription.currentPlan}
-        {/if}
-      </span>
-    {:else if isScheduledTarget}
-      <span class="badge-filled-sm">
-        {labels.subscription.scheduledPlan}
-      </span>
-    {:else if plan.recommended}
-      <span class="badge-filled-sm">
-        {labels.subscription.recommended}
-      </span>
-    {/if}
-  </div>
-
-  <div class="flex items-baseline gap-1">
-    {#if plan.category === "free"}
-      <span class="heading-s text-foreground-default">{labels.subscription.free}</span>
-    {:else if plan.category === "trial"}
-      <span class="heading-s text-foreground-default">{labels.subscription.freeTrial}</span>
-    {:else if planTarget.kind === "app-plan" || plan.category === "enterprise"}
-      <span class="heading-s text-foreground-default">{labels.subscription.custom}</span>
-    {:else if splitPrice}
-      <span class="heading-s text-foreground-default">{splitPrice.main}</span>
-      {#if splitPrice.suffix}
-        <span class="title-s text-foreground-placeholder">{splitPrice.suffix}</span>
-      {/if}
-      {#if splitPrice.tail}
-        <span class="title-s text-foreground-placeholder">{splitPrice.tail}</span>
-      {/if}
-    {/if}
-  </div>
-  {#if unitPriceBreakdown?.calculation}
-    <p class="label-m mt-1 text-foreground-placeholder">
-      {unitPriceBreakdown.calculation}
-    </p>
-  {/if}
-
-
-  <div class={`mb-4 mt-6 flex flex-col ${showUnitCheckoutControls ? "gap-2" : "min-h-8"}`}>
-    {#if showUnitCheckoutControls}
-      <div class="flex w-full items-center justify-between rounded-xl bg-surface-subtle py-2 pl-4 pr-2">
-        <span class="label-m text-foreground-default">{labels.subscription.units}</span>
-        <NumberInput
-          value={unitCount}
-          min={1}
-          compact
-          disabled={disableUnits}
-          decreaseLabel={labels.accessibility.decreaseValue}
-          increaseLabel={labels.accessibility.increaseValue}
-          onValueChange={(next) => {
-            if (next > 0) unitCount = next;
-          }}
-        />
-      </div>
-    {/if}
-
-    <div
-      class={`${showUnitCheckoutControls ? "w-full" : "flex min-h-8 items-start w-full"} ${
-        reserveUnitActionHeight ? "min-h-[4.5rem]" : ""
-      }`}
-    >
-    {#if isActiveProduct && isUnitPlan && showUnitPicker && onUpdateUnits}
-      <div class="flex w-full flex-col gap-2">
-        {#if editingUnits}
-          <div class="flex w-full items-center justify-between rounded-xl bg-surface-subtle py-2 pl-4 pr-2">
-            <span class="label-m text-foreground-default">{labels.subscription.units}</span>
-            <NumberInput
-              value={unitAdjustCount}
-              min={1}
-              compact
-              disabled={disableUnits}
-              decreaseLabel={labels.accessibility.decreaseValue}
-              increaseLabel={labels.accessibility.increaseValue}
-              onValueChange={(next) => {
-                if (next > 0) unitAdjustCount = next;
-              }}
-            />
-          </div>
-          <div class="flex w-full items-center gap-2">
-            <button
-              type="button"
-              class="button-faded h-8 w-full"
-              onclick={() => { unitAdjustCount = subscribedUnits ?? 1; editingUnits = false; }}
-            >
-              {labels.common.cancel}
-            </button>
-            <button
-              type="button"
-              disabled={disableUnits || !unitsChanged}
-              class="button-filled h-8 w-full disabled:cursor-not-allowed disabled:opacity-50"
-              onclick={() => onUpdateUnits?.({ units: unitAdjustCount })}
-            >
-              {labels.subscription.update}
-            </button>
-          </div>
-        {:else}
-          <button type="button" class="button-faded w-full" onclick={() => editingUnits = true}>
-            {labels.subscription.changeUnits}
-          </button>
-          {#if onCancelSubscription}
-            <button type="button" class="button-outline w-full" onclick={onCancelSubscription}>
-              {labels.subscription.cancelSubscription}
-            </button>
-          {/if}
-        {/if}
-      </div>
-    {:else if isActiveProduct && onCancelSubscription}
-      <button type="button" class="button-outline w-full" onclick={onCancelSubscription}>
-        {labels.subscription.cancelSubscription}
-      </button>
-    {:else if isActiveProduct || isActiveAppPlan}
-      <!-- Keep CTA row height but intentionally empty when current plan has no action -->
-    {:else if isScheduledTarget}
-      <button
-        type="button"
-        disabled
-        class="button-faded w-full cursor-not-allowed opacity-70"
-      >
-        {scheduledTargetLabel}
-      </button>
-    {:else if (isSiblingPlan || isActivePlanOtherCycle) && productId}
-      <CheckoutButton
-        {productId}
-        disabled={disableSwitch}
-        onCheckout={handleCheckout}
-        {labels}
-        className={`${plan.recommended ? "button-filled" : "button-faded"} w-full`}
-      >
-        {checkoutLabel}
-      </CheckoutButton>
-    {:else if isAppPlanSwitch && onSwitchPlan}
-      <button
-        type="button"
-        disabled={disableSwitch}
-        class="button-faded w-full disabled:cursor-not-allowed disabled:opacity-50"
-        onclick={handleAppPlanSwitch}
-      >
-        {checkoutLabel}
-      </button>
-    {:else if isAppPlanActivation && onSwitchPlan}
-      <button
-        type="button"
-        disabled={disableSwitch}
-        class="button-faded w-full disabled:cursor-not-allowed disabled:opacity-50"
-        onclick={handleAppPlanSwitch}
-      >
-        {checkoutLabel}
-      </button>
-    {:else if plan.category === "enterprise"}
-      {#if plan.contactUrl}
-        <a
-          href={plan.contactUrl}
-          class="button-outline w-full"
-        >
-          {labels.subscription.contactSales}
-        </a>
-      {:else if onContactSales}
-        <button
-          type="button"
-          class="button-outline w-full"
-          onclick={() => onContactSales?.({ plan })}
-        >
-          {labels.subscription.contactSales}
-        </button>
-      {/if}
-    {:else if productId}
-        <CheckoutButton
-          {productId}
-          disabled={disableCheckout}
-          onCheckout={handleCheckout}
-          {labels}
-          className={`${plan.recommended ? "button-filled" : "button-faded"} w-full`}
-        >
-          {checkoutLabel}
-        </CheckoutButton>
-      {:else if plan.category !== "free" && plan.category !== "trial"}
-        <span class="body-m text-foreground-muted">
-          {labels.subscription.configureCheckout}
-        </span>
-      {/if}
-    </div>
-    {#if offersCatalogTrial}
-      <p class="label-m mt-2 text-foreground-placeholder">
-        {labels.subscription.trialDaysFree(plan.trialDays ?? 0)}
-      </p>
-    {:else if reserveTrialCaption}
-      <!-- Non-breaking space keeps the row height identical to a captioned card. -->
-      <p aria-hidden="true" class="label-m mt-2 text-foreground-placeholder">&nbsp;</p>
-    {/if}
-  </div>
-
-  {#if descriptionHtml}
-    <div class="creem-prose w-full pt-4 body-m text-foreground-default">
-      <!-- eslint-disable-next-line svelte/no-at-html-tags — merchant-authored markdown from Creem -->
-      {@html descriptionHtml}
-    </div>
+<section class={frameClass}>
+  {#if children}
+    {@render children()}
+  {:else}
+    <DefaultParts />
   {/if}
 </section>

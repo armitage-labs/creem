@@ -1,0 +1,79 @@
+<!--
+  Test fixture: a plan card with its default parts, the same parts listed as
+  an app composes them, or one part with a class of the app's own.
+-->
+<script lang="ts">
+  import type { ComponentProps } from "svelte";
+  import PricingCard from "./PricingCard.svelte";
+  import { Subscription } from "../widgets/index.js";
+
+  interface Props {
+    card: Omit<ComponentProps<typeof PricingCard>, "children">;
+    mode: "default" | "composed" | "reordered" | "part";
+    part?: string;
+    partClass?: string;
+  }
+
+  let { card, mode, part = "", partClass = "" }: Props = $props();
+</script>
+
+{#if mode === "default"}
+  <PricingCard {...card} />
+{:else if mode === "composed"}
+  <PricingCard {...card}>
+    <Subscription.ItemHeader>
+      <Subscription.ItemTitle />
+      <Subscription.ItemBadge />
+    </Subscription.ItemHeader>
+    <Subscription.ItemPrice />
+    <Subscription.ItemPriceCaption />
+    <Subscription.ItemActions>
+      <Subscription.ItemUnitPicker />
+      <Subscription.ItemCTA />
+      <Subscription.ItemCancel />
+      <Subscription.ItemTrialCaption />
+    </Subscription.ItemActions>
+    <Subscription.ItemDescription />
+  </PricingCard>
+{:else if mode === "reordered"}
+  <PricingCard {...card}>
+    <Subscription.ItemPrice />
+    <p>Billed monthly</p>
+    <Subscription.ItemTitle />
+    <Subscription.ItemCTA checkoutLabel="Try Pro" />
+  </PricingCard>
+{:else}
+  <PricingCard {...card}>
+    {#if part === "frame"}
+      <Subscription.ItemTitle />
+    {:else if part === "ItemHeader"}
+      <Subscription.ItemHeader class={partClass} />
+    {:else if part === "ItemTitle"}
+      <Subscription.ItemTitle class={partClass} />
+    {:else if part === "ItemBadge"}
+      <Subscription.ItemBadge class={partClass} />
+    {:else if part === "ItemPrice"}
+      <Subscription.ItemPrice class={partClass} />
+    {:else if part === "ItemPrice amount"}
+      <Subscription.ItemPrice mainClass={partClass} />
+    {:else if part === "ItemPrice interval"}
+      <Subscription.ItemPrice suffixClass={partClass} />
+    {:else if part === "ItemPriceCaption"}
+      <Subscription.ItemPriceCaption class={partClass} />
+    {:else if part === "ItemActions"}
+      <Subscription.ItemActions class={partClass} />
+    {:else if part === "ItemUnitPicker"}
+      <Subscription.ItemUnitPicker class={partClass} />
+    {:else if part === "ItemUnitPicker row"}
+      <Subscription.ItemUnitPicker rowClass={partClass} />
+    {:else if part === "ItemCTA"}
+      <Subscription.ItemCTA class={partClass} />
+    {:else if part === "ItemCancel"}
+      <Subscription.ItemCancel class={partClass} />
+    {:else if part === "ItemTrialCaption"}
+      <Subscription.ItemTrialCaption class={partClass} />
+    {:else if part === "ItemDescription"}
+      <Subscription.ItemDescription class={partClass} />
+    {/if}
+  </PricingCard>
+{/if}

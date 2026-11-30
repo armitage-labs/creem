@@ -233,8 +233,8 @@ aren't supported: `Product.Root`, `BillingEmail`, `Credits.Root`,
 `BillingPortal`, `BillingHistory`, `PaymentRecoveryButton`,
 `ScheduledChangeBanner` and a `Subscription.Root` without `entityId` render
 nothing there and make no call, and log one
-console warning each. Its own parts (the cards, the choice, `Subscription.Item`
-and its slots) keep working. Under a root without `entityId`, the nested
+console warning each. Its own parts (the cards, `Subscription.Item` and its
+parts) keep working. Under a root without `entityId`, the nested
 widgets work as before.
 
 When `entityId` changes while an action is under way, nothing reaches another
@@ -318,8 +318,7 @@ Dispatched events: `checkout.completed`, `subscription.active`, `subscription.pa
 
 Auto-resume drops an intent the sign-in has made unnecessary, to keep a sign-in from producing a duplicate purchase:
 
-- `Subscription.Root` with the cards drops it when the entity has any active subscription, because the checkout would be a plan switch.
-- `Subscription.Root layout="choice"` resumes it while the choice would still sell that plan: it drops it when the plan isn't offered, or the entity already subscribes to that tier at any cycle. A subscription to another tier doesn't block it.
+- `Subscription.Root` drops it when the entity has any active subscription, because the checkout would be a plan switch.
 - `Product.Root` drops it when the entity already owns that one-time product, also through a `transition` rule that grants it via another product. That check reads the `Product.Item` children, which register from their own effects: a `Product.Root` that mounts with the billing model already loaded can resume the intent before its items registered, and so check out a product the entity owns.
 
 A root uses the saved intent up when it starts resuming it. If the root is replaced or unmounts before its resumed checkout starts, or while your callback is still pending, nothing is sent, and the person starts the checkout again.

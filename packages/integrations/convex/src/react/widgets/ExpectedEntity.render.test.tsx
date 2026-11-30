@@ -88,10 +88,13 @@ const button = (label: string) =>
     (candidate) => candidate.textContent === label,
   );
 const click = (label: string) => act(async () => button(label)?.click());
-const choiceCheckout = () =>
+// Checks out the Business card.
+const checkout = () =>
   act(async () =>
-    container
-      .querySelector<HTMLButtonElement>('[data-part="checkout"]')!
+    [...container.querySelectorAll<HTMLElement>("section")]
+      .filter((card) => card.querySelector("h3")?.textContent === "Business")
+      .flatMap((card) => [...card.querySelectorAll("button")])
+      .find((candidate) => candidate.textContent === "Subscribe")!
       .click(),
   );
 
@@ -106,8 +109,8 @@ describe("expectedEntityId from a default root (React)", () => {
   );
 
   it("sends the shown entity with a checkout", async () => {
-    await render(billingModel(), rootWith({ layout: "choice" }));
-    await choiceCheckout();
+    await render(billingModel({ subscribed: false }), rootWith());
+    await checkout();
     expect(convex.action).toHaveBeenCalledWith(
       "checkoutsCreate",
       expect.objectContaining({ expectedEntityId: "user_1" }),
@@ -119,14 +122,14 @@ describe("expectedEntityId from a default root (React)", () => {
     const onBeforeCheckout = () =>
       new Promise<boolean>((resolve) => (release = resolve));
     await render(
-      billingModel(),
-      rootWith({ layout: "choice", onBeforeCheckout }),
+      billingModel({ subscribed: false }),
+      rootWith({ onBeforeCheckout }),
     );
-    await choiceCheckout();
+    await checkout();
     // The resolver's default moved to another entity meanwhile.
     await render(
-      billingModel({ entityId: "user_9" }),
-      rootWith({ layout: "choice", onBeforeCheckout }),
+      billingModel({ subscribed: false, entityId: "user_9" }),
+      rootWith({ onBeforeCheckout }),
     );
     await act(async () => release(true));
     expect(convex.action).toHaveBeenCalledWith(
@@ -229,15 +232,14 @@ describe("the known items (React)", () => {
     const onBeforeCheckout = () =>
       new Promise<boolean>((resolve) => (release = resolve));
     await render(
-      billingModel(),
+      billingModel({ subscribed: false }),
       <Subscription.Root
         catalog={billingCatalog}
         plans={["team", "business"]}
-        layout="choice"
         onBeforeCheckout={onBeforeCheckout}
       />,
     );
-    await choiceCheckout();
+    await checkout();
     await render(
       billingModel({ entityId: "org_2" }),
       <Subscription.Root
@@ -373,57 +375,6 @@ describe("the known items (React)", () => {
       "checkoutsCreate",
       expect.objectContaining({ expectedEntityId: "user_1" }),
     );
-  });
-
-  it("resumes a saved choice checkout next to an active subscription", async () => {
-    pendingCheckout.save({ productId: "prod_business_m" });
-    await render(
-      billingModel(),
-      <Subscription.Root
-        catalog={billingCatalog}
-        plans={["team", "business"]}
-        layout="choice"
-      />,
-    );
-    expect(convex.action).toHaveBeenCalledWith(
-      "checkoutsCreate",
-      expect.objectContaining({ productId: "prod_business_m" }),
-    );
-  });
-
-  it("clamps a group change to the cycles the choice can sell", async () => {
-    const onCycleChange = vi.fn();
-    await render(
-      billingModel({ subscribed: false, alsoSubscribedTo: "prod_business_m" }),
-      <Subscription.Root
-        catalog={billingCatalog}
-        groups={[
-          { value: "monthly", label: "Team plans", plans: ["team"] },
-          {
-            value: "annual",
-            label: "Annual plans",
-            plans: ["business", "annual"],
-          },
-        ]}
-        defaultCycle="every-month"
-        onCycleChange={onCycleChange}
-        layout="choice"
-      />,
-    );
-    await act(async () =>
-      [...container.querySelectorAll("label")]
-        .find((label) => label.textContent?.includes("Annual plans"))!
-        .click(),
-    );
-    const radios = [
-      ...container.querySelectorAll<HTMLInputElement>(
-        '[data-scope="radio-group"] input[type="radio"]',
-      ),
-    ];
-    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
-    expect(radios[0].checked).toBe(true);
-    // The controlled cycle follows, not only the cycle the choice derives.
-    expect(onCycleChange).toHaveBeenCalledWith("every-year");
   });
 });
 
@@ -561,7 +512,6 @@ describe("saved intents and credits after the entity changed (React)", () => {
         <Subscription.Root
           catalog={billingCatalog}
           plans={["team", "business"]}
-          layout="choice"
           successUrl="https://app.test/subscription"
         />
       </StrictMode>,
@@ -585,19 +535,6 @@ describe("saved intents and credits after the entity changed (React)", () => {
         .click(),
     );
     expect(convex.action).toHaveBeenCalledTimes(1);
-  });
-
-  it("drops a saved choice checkout of a tier subscribed at another cycle", async () => {
-    pendingCheckout.save({ productId: "prod_pro_y" });
-    await render(
-      billingModel({ subscribed: false, alsoSubscribedTo: "prod_pro_m" }),
-      <Subscription.Root
-        catalog={billingCatalog}
-        plans={["pro", "business"]}
-        layout="choice"
-      />,
-    );
-    expect(convex.action).not.toHaveBeenCalled();
   });
 
   it("refreshes credits for the current entity after an entity-changed refusal", async () => {

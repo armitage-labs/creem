@@ -1,5 +1,11 @@
+<!--
+  @component
+  The plan description, rendered from Markdown.
+-->
 <script lang="ts">
   import { getSubscriptionItemContext } from "./subscriptionItemContext.js";
+  import { partClass, planCardClasses } from "../../core/planCardClasses.js";
+  import { renderMarkdown } from "../../core/markdown.js";
 
   interface Props {
     class?: string;
@@ -7,15 +13,12 @@
 
   let { class: className = "" }: Props = $props();
   const ctx = getSubscriptionItemContext();
-  const resolvedClass = $derived(
-    ctx.unstyled
-      ? className
-      : `creem-base:text-sm creem-base:text-zinc-500 dark:creem-base:text-zinc-400 ${className}`,
-  );
+  const html = $derived(renderMarkdown(ctx.plan.description));
 </script>
 
-{#if ctx.plan.description}
-  <p class={resolvedClass}>
-    {ctx.plan.description}
-  </p>
+{#if html}
+  <div class={partClass(ctx.unstyled, planCardClasses.description, className)}>
+    <!-- eslint-disable-next-line svelte/no-at-html-tags — merchant-authored markdown from Creem, sanitized by renderMarkdown -->
+    {@html html}
+  </div>
 {/if}

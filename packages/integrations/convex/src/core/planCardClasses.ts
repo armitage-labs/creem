@@ -1,0 +1,87 @@
+/**
+ * Default classes of the plan card and its parts, shared by React and Svelte.
+ *
+ * Every class sits in the `creem-base:` variant, so it lands in the base
+ * cascade layer and an app's own class on the same part always wins. With
+ * `unstyled`, a part keeps only the app's class.
+ */
+import type { PlanCardState } from "./planCard.js";
+
+/** The part's default classes followed by the app's, or the app's alone when unstyled. */
+export const partClass = (
+  unstyled: boolean,
+  defaults: string,
+  className: string | undefined,
+): string =>
+  unstyled
+    ? (className ?? "")
+    : className
+      ? `${defaults} ${className}`
+      : defaults;
+
+const CTA_BUTTON =
+  "creem-base:w-full creem-base:disabled:cursor-not-allowed creem-base:disabled:opacity-60";
+
+export const planCardClasses = {
+  frame:
+    "creem-base:relative creem-base:flex creem-base:flex-col creem-base:rounded-2xl creem-base:bg-surface-base creem-base:p-6",
+  frameRecommended:
+    "creem-base:border-2 creem-base:border-primary-border-default",
+  header:
+    "creem-base:mb-3 creem-base:flex creem-base:h-5 creem-base:items-center creem-base:justify-between creem-base:gap-2",
+  title: "creem-base:title-s creem-base:text-foreground-default",
+  badge: {
+    faded: "creem-base:badge-faded-sm",
+    filled: "creem-base:badge-filled-sm",
+  },
+  price: "creem-base:flex creem-base:items-baseline creem-base:gap-1",
+  priceMain: "creem-base:heading-s creem-base:text-foreground-default",
+  priceSuffix: "creem-base:title-s creem-base:text-foreground-placeholder",
+  priceTail: "creem-base:title-s creem-base:text-foreground-placeholder",
+  priceCaption:
+    "creem-base:label-m creem-base:mt-1 creem-base:text-foreground-placeholder",
+  actions:
+    "creem-base:mb-4 creem-base:mt-6 creem-base:flex creem-base:flex-col creem-base:gap-2",
+  cta: {
+    filled: `creem-base:button-filled ${CTA_BUTTON}`,
+    faded: `creem-base:button-faded ${CTA_BUTTON}`,
+    scheduled:
+      "creem-base:button-faded creem-base:w-full creem-base:cursor-not-allowed creem-base:opacity-70",
+    appPlan:
+      "creem-base:button-faded creem-base:w-full creem-base:disabled:cursor-not-allowed creem-base:disabled:opacity-50",
+    contact: "creem-base:button-outline creem-base:w-full",
+    unconfigured: "creem-base:body-m creem-base:text-foreground-muted",
+  },
+  cancel: "creem-base:button-outline creem-base:w-full",
+  trialCaption: "creem-base:label-m creem-base:text-foreground-placeholder",
+  // `creem-prose` styles the Markdown inside the description. It is a plain
+  // class, not a utility, so `unstyled` drops it with the rest.
+  description:
+    "creem-prose creem-base:w-full creem-base:pt-4 creem-base:body-m creem-base:text-foreground-default",
+  unitPicker: {
+    root: "creem-base:flex creem-base:w-full creem-base:flex-col creem-base:gap-2",
+    row: "creem-base:flex creem-base:w-full creem-base:items-center creem-base:justify-between creem-base:rounded-xl creem-base:bg-surface-subtle creem-base:py-2 creem-base:pl-4 creem-base:pr-2",
+    label: "creem-base:label-m creem-base:text-foreground-default",
+    actions:
+      "creem-base:flex creem-base:w-full creem-base:items-center creem-base:gap-2",
+    secondary: "creem-base:button-faded creem-base:h-8 creem-base:w-full",
+    primary:
+      "creem-base:button-filled creem-base:h-8 creem-base:w-full creem-base:disabled:cursor-not-allowed creem-base:disabled:opacity-50",
+  },
+} as const;
+
+/**
+ * Classes of `ItemActions`, the column under the price.
+ *
+ * Its minimum height keeps the call-to-action row, and the trial caption row
+ * under it when `ItemTrialCaption` is placed, as tall on every card of a
+ * grid: an active card without an action, or a switch card next to a
+ * sibling's unit controls, would otherwise end higher than its neighbours and
+ * push the descriptions out of line.
+ */
+export const planCardActionsClass = (
+  state: Pick<PlanCardState, "reserveUnitActionHeight">,
+): string =>
+  state.reserveUnitActionHeight
+    ? `${planCardClasses.actions} creem-base:min-h-[4.5rem] has-[[data-part=trial-caption]]:creem-base:min-h-[calc(5rem+var(--et-type-label-m-line-height-desktop))]`
+    : `${planCardClasses.actions} creem-base:min-h-8 has-[[data-part=trial-caption]]:creem-base:min-h-[calc(2.5rem+var(--et-type-label-m-line-height-desktop))]`;

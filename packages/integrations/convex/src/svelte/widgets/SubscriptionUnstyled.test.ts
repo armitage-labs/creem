@@ -13,16 +13,6 @@ const svelteSelectorSource = [
   readSource("./SubscriptionIntervalSelector.svelte"),
   readSource("../primitives/SegmentGroup.svelte"),
 ].join("\n");
-const svelteItemSlotSource = [
-  readSource("./SubscriptionItemTitle.svelte"),
-  readSource("./SubscriptionItemPrice.svelte"),
-  readSource("./SubscriptionItemPriceCaption.svelte"),
-  readSource("./SubscriptionItemDescription.svelte"),
-  readSource("./SubscriptionItemBadge.svelte"),
-  readSource("./SubscriptionItemCTA.svelte"),
-  readSource("./SubscriptionUnitPicker.svelte"),
-  readSource("./SubscriptionCancel.svelte"),
-].join("\n");
 
 const reactRootSource = readSource("../../react/widgets/SubscriptionRoot.tsx");
 const reactGridSource = readSource("../../react/widgets/SubscriptionGrid.tsx");
@@ -31,9 +21,6 @@ const reactSelectorSource = [
   readSource("../../react/widgets/SubscriptionIntervalSelector.tsx"),
   readSource("../../react/primitives/SegmentGroup.tsx"),
 ].join("\n");
-const reactItemSlotSource = readSource(
-  "../../react/widgets/SubscriptionItemSlots.tsx",
-);
 
 describe("Subscription unstyled mode", () => {
   it("defines a namespaced lower-layer variant for overrideable defaults", () => {
@@ -67,30 +54,8 @@ describe("Subscription unstyled mode", () => {
       "`creem-base:segment-group ${className}`",
     );
   });
-
-  it("lets item slot components render without default Tailwind utilities", () => {
-    expect(svelteItemSlotSource).toContain("ctx.unstyled ? className");
-    expect(svelteItemSlotSource).toContain(
-      "ctx.unstyled ? className : `creem-base:button-filled creem-base:w-full ${className}`",
-    );
-    expect(svelteItemSlotSource).toContain(
-      "ctx.unstyled\n      ? className\n      : `creem-base:flex",
-    );
-    expect(svelteItemSlotSource).toContain(
-      ": `creem-base:button-outline creem-base:w-full ${className}`",
-    );
-
-    expect(reactItemSlotSource).toContain("unstyled ? className");
-    expect(reactItemSlotSource).toMatch(
-      /unstyled\s+\?\s+className\s+:\s+`creem-base:button-filled creem-base:w-full \$\{className\}`/,
-    );
-    expect(reactItemSlotSource).toContain(
-      "ctx.unstyled\n    ? resolvedClassName\n    : `creem-base:flex",
-    );
-    expect(reactItemSlotSource).toContain(
-      ": `creem-base:button-outline creem-base:w-full ${className}`",
-    );
-  });
+  // The card and its parts are covered by behaviour: see
+  // `core/planCardClasses.test.ts` and the `PricingCard` render tests.
 });
 
 describe("Subscription catalog plan mapping", () => {

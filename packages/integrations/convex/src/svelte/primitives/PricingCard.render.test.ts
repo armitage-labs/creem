@@ -1,0 +1,263 @@
+// @vitest-environment jsdom
+import { flushSync, mount, unmount, type ComponentProps } from "svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import PricingCardFixture from "./PricingCard.test.svelte";
+import {
+  cardProducts,
+  proPlan,
+  seatsPlan,
+} from "../../core/planCard.test.fixtures.js";
+
+type Fixture = ComponentProps<typeof PricingCardFixture>;
+type Card = Fixture["card"];
+
+let target: HTMLDivElement | undefined;
+let component: ReturnType<typeof mount> | undefined;
+
+afterEach(async () => {
+  if (component) await unmount(component);
+  component = undefined;
+  target?.remove();
+});
+
+const render = async (
+  card: Partial<Card>,
+  mode: Fixture["mode"],
+  part?: string,
+  partClass?: string,
+) => {
+  if (component) await unmount(component);
+  target?.remove();
+  target = document.createElement("div");
+  document.body.append(target);
+  component = mount(PricingCardFixture, {
+    target,
+    props: {
+      card: {
+        plan: proPlan,
+        selectedCycle: "every-month",
+        products: cardProducts,
+        onCheckout: () => {},
+        ...card,
+      },
+      mode,
+      part,
+      partClass,
+    },
+  });
+  flushSync();
+  // Svelte leaves comment anchors where blocks sit; compare elements only.
+  return target.innerHTML.replace(/<!---->/g, "");
+};
+
+const offeringTrial: Partial<Card> = {};
+const subscribedSeats: Partial<Card> = {
+  plan: seatsPlan,
+  showUnitPicker: true,
+  subscriptionProductId: "prod_seats_m",
+  activePlanId: "seats",
+  isGroupSubscribed: true,
+  subscribedUnits: 3,
+  onUpdateUnits: () => {},
+  onCancelSubscription: () => {},
+};
+const checkingOutSeats: Partial<Card> = {
+  plan: seatsPlan,
+  showUnitPicker: true,
+};
+
+const frame = () => target!.querySelector("section")!;
+
+describe("<PricingCard> (Svelte)", () => {
+  it.each([
+    ["offering a trial", offeringTrial],
+    ["subscribed with units", subscribedSeats],
+    ["checking out units", checkingOutSeats],
+  ])(
+    "renders the same DOM as a card composed of its default parts, %s",
+    async (_, card) => {
+      const fallback = await render(card, "default");
+      const composed = await render(card, "composed");
+      expect(composed).toBe(fallback);
+    },
+  );
+
+  it("shows the default card's content", async () => {
+    await render({}, "default");
+    expect(frame().querySelector("h3")?.textContent?.trim()).toBe("Pro");
+    expect(frame().textContent).toContain("Recommended");
+    expect(frame().textContent?.replace(/\s+/g, "")).toContain("$30/mo");
+    expect(frame().textContent).toContain("Start free trial");
+    expect(frame().textContent).toContain("14 days free");
+    expect(frame().querySelector("strong")?.textContent).toBe("Basic");
+  });
+
+  it("checks out from the call to action", async () => {
+    const onCheckout = vi.fn();
+    await render({ onCheckout }, "default");
+    frame().querySelector("button")!.click();
+    expect(onCheckout).toHaveBeenCalledWith({
+      plan: proPlan,
+      productId: "prod_pro_m",
+      units: undefined,
+    });
+  });
+
+  it("hides the cancel button while units are being changed", async () => {
+    await render(subscribedSeats, "default");
+    const labels = () =>
+      [...frame().querySelectorAll("button")].map((button) =>
+        button.textContent?.trim(),
+      );
+    expect(labels()).toEqual(["Change units", "Cancel subscription"]);
+    [...frame().querySelectorAll("button")]
+      .find((button) => button.textContent?.trim() === "Change units")!
+      .click();
+    flushSync();
+    // The stepper's buttons have icons, not text.
+    expect(labels()).toEqual(["", "", "Cancel", "Update"]);
+  });
+
+  it("composes parts in another order, with markup of the app's own", async () => {
+    await render({}, "reordered");
+    expect([...frame().children].map((child) => child.tagName)).toEqual([
+      "DIV",
+      "P",
+      "H3",
+      "BUTTON",
+    ]);
+    expect(frame().querySelector("button")?.textContent?.trim()).toBe(
+      "Try Pro",
+    );
+    expect(frame().textContent).not.toContain("Recommended");
+  });
+});
+
+const parts: {
+  name: string;
+  card: Partial<Card>;
+  select: (frame: HTMLElement) => Element | null;
+}[] = [
+  { name: "frame", card: offeringTrial, select: (frame) => frame },
+  {
+    name: "ItemHeader",
+    card: offeringTrial,
+    select: (f) => f.firstElementChild,
+  },
+  {
+    name: "ItemTitle",
+    card: offeringTrial,
+    select: (f) => f.querySelector("h3"),
+  },
+  {
+    name: "ItemBadge",
+    card: offeringTrial,
+    select: (f) => f.querySelector("span"),
+  },
+  {
+    name: "ItemPrice",
+    card: offeringTrial,
+    select: (f) => f.firstElementChild,
+  },
+  {
+    name: "ItemPrice amount",
+    card: offeringTrial,
+    select: (f) => f.querySelector("span"),
+  },
+  {
+    name: "ItemPrice interval",
+    card: offeringTrial,
+    select: (f) => f.querySelectorAll("span")[1] ?? null,
+  },
+  {
+    name: "ItemPriceCaption",
+    card: subscribedSeats,
+    select: (f) => f.querySelector("p"),
+  },
+  {
+    name: "ItemActions",
+    card: offeringTrial,
+    select: (f) => f.firstElementChild,
+  },
+  {
+    name: "ItemUnitPicker",
+    card: checkingOutSeats,
+    select: (f) => f.firstElementChild,
+  },
+  {
+    name: "ItemUnitPicker row",
+    card: checkingOutSeats,
+    select: (f) => f.firstElementChild?.firstElementChild ?? null,
+  },
+  {
+    name: "ItemCTA",
+    card: offeringTrial,
+    select: (f) => f.querySelector("button"),
+  },
+  {
+    name: "ItemCancel",
+    card: subscribedSeats,
+    select: (f) => f.querySelector("button"),
+  },
+  {
+    name: "ItemTrialCaption",
+    card: offeringTrial,
+    select: (f) => f.querySelector("p"),
+  },
+  {
+    name: "ItemDescription",
+    card: offeringTrial,
+    select: (f) => f.firstElementChild,
+  },
+];
+
+const classesOf = (element: Element | null) => {
+  expect(element).not.toBeNull();
+  return (element!.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+};
+
+describe("card parts (Svelte)", () => {
+  it.each(parts)(
+    "$name renders its defaults in the base layer",
+    async ({ name, card, select }) => {
+      await render(card, "part", name, "");
+      const classes = classesOf(select(frame()));
+      expect(classes.length).toBeGreaterThan(0);
+      for (const token of classes.filter((token) => token !== "creem-prose")) {
+        expect(token).toMatch(/^(\S+:)?creem-base:/);
+      }
+    },
+  );
+
+  it.each(parts)(
+    "$name puts the app's class after its defaults",
+    async ({ name, card, select }) => {
+      const className = name === "frame" ? "app-part" : undefined;
+      await render({ ...card, className }, "part", name, "app-part");
+      const classes = classesOf(select(frame()));
+      expect(classes.at(-1)).toBe("app-part");
+      expect(classes.length).toBeGreaterThan(1);
+    },
+  );
+
+  it.each(parts)(
+    "$name keeps only the app's class when unstyled",
+    async ({ name, card, select }) => {
+      const className = name === "frame" ? "app-part" : undefined;
+      await render(
+        { ...card, className, unstyled: true },
+        "part",
+        name,
+        "app-part",
+      );
+      expect(classesOf(select(frame()))).toEqual(["app-part"]);
+    },
+  );
+
+  it("strips the unit picker's number input when unstyled", async () => {
+    await render({ ...checkingOutSeats, unstyled: true }, "composed");
+    for (const element of frame().querySelectorAll("*")) {
+      expect(element.getAttribute("class") ?? "").not.toContain("creem-base:");
+    }
+  });
+});

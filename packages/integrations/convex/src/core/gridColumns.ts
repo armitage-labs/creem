@@ -28,3 +28,28 @@ export const subscriptionGridClasses = (columns: PricingColumns): string =>
   `creem-base:grid creem-base:gap-4 ${
     columns === "auto" ? COLUMN_CLASSES[3] : COLUMN_CLASSES[columns]
   }`;
+
+/**
+ * Grid classes for the default pricing cards.
+ *
+ * `"auto"` narrows to two columns when a unit picker is shown or there are two
+ * or fewer plans, and widens to four next to an enterprise plan.
+ */
+export const pricingSectionGridClasses = (
+  columns: PricingColumns,
+  plans: { count: number; showUnitPicker: boolean; hasEnterprise: boolean },
+): string => {
+  const resolved: Exclude<PricingColumns, "auto"> =
+    columns !== "auto"
+      ? columns
+      : plans.showUnitPicker || plans.count <= 2
+        ? 2
+        : plans.hasEnterprise
+          ? 4
+          : 3;
+  return `creem-base:grid creem-base:gap-1 ${COLUMN_CLASSES[resolved]}`;
+};
+
+/** Classes of the grid that holds the trial plans under the paid ones. */
+export const pricingSectionTrialGridClasses =
+  "creem-base:mt-8 creem-base:grid creem-base:gap-1";

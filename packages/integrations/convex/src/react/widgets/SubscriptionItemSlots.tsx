@@ -1,200 +1,297 @@
-import { useState, type PropsWithChildren } from "react";
+import { useState, type ReactNode } from "react";
 import { NumberInput } from "../primitives/NumberInput.js";
 import { useSubscriptionItem } from "./subscriptionItemContext.js";
+import {
+  partClass,
+  planCardActionsClass,
+  planCardClasses,
+} from "../../core/planCardClasses.js";
+import { renderMarkdown } from "../../core/markdown.js";
 
-/**
- * Renders the plan title from item context.
- *
- * Must be used inside a `<Subscription.Item>` with children (styled composition
- * mode).
- */
+/** The card's top row, holding the title and the badge. */
+export const SubscriptionItemHeader = ({
+  className,
+  children,
+}: {
+  className?: string;
+  children?: ReactNode;
+}) => {
+  const { unstyled } = useSubscriptionItem();
+  return (
+    <div className={partClass(unstyled, planCardClasses.header, className)}>
+      {children}
+    </div>
+  );
+};
+
+/** The plan title, from the catalog entry or the synced Creem product. */
 export const SubscriptionItemTitle = ({
-  className = "",
+  className,
 }: {
   className?: string;
 }) => {
   const { plan, unstyled } = useSubscriptionItem();
   return (
-    <h3
-      className={unstyled ? className : `creem-base:font-semibold ${className}`}
-    >
-      {plan.title}
+    <h3 className={partClass(unstyled, planCardClasses.title, className)}>
+      {plan.title ?? plan.planId}
     </h3>
   );
 };
 
 /**
- * Renders the plan price from item context.
+ * The card's badge: the current plan (with the days left of a trial), a
+ * scheduled plan, or a recommended one. Renders nothing for other plans.
  *
- * Must be used inside a `<Subscription.Item>` with children (styled composition
- * mode).
+ * `label` or `children` replace its content and show it on every card; read
+ * the state from `useSubscriptionItem().card.badge`.
+ */
+export const SubscriptionItemBadge = ({
+  label,
+  className,
+  children,
+}: {
+  label?: string;
+  className?: string;
+  children?: ReactNode;
+}) => {
+  const { card, unstyled } = useSubscriptionItem();
+  const text = label ?? card.badge?.label ?? null;
+  if (children == null && text == null) return null;
+  return (
+    <span
+      className={partClass(
+        unstyled,
+        card.badge?.tone === "faded"
+          ? planCardClasses.badge.faded
+          : planCardClasses.badge.filled,
+        className,
+      )}
+    >
+      {children ?? text}
+    </span>
+  );
+};
+
+/**
+ * The plan price for the selected cycle, split into its amount, its interval
+ * and any text after it, so each can be styled on its own.
  */
 export const SubscriptionItemPrice = ({
-  className = "",
+  className,
+  mainClassName,
+  suffixClassName,
+  tailClassName,
 }: {
+  /** Class of the row holding the price. */
   className?: string;
+  /** Class of the amount, such as `$30`, or of a label such as "Free". */
+  mainClassName?: string;
+  /** Class of the interval, such as `/mo`. */
+  suffixClassName?: string;
+  /** Class of the text after the interval. */
+  tailClassName?: string;
 }) => {
-  const { price, unstyled } = useSubscriptionItem();
+  const { card, unstyled } = useSubscriptionItem();
+  const price = card.price;
   if (!price) return null;
   return (
-    <p
-      className={
-        unstyled
-          ? className
-          : `creem-base:text-2xl creem-base:font-bold ${className}`
-      }
-    >
-      {price}
-    </p>
+    <div className={partClass(unstyled, planCardClasses.price, className)}>
+      <span
+        className={partClass(
+          unstyled,
+          planCardClasses.priceMain,
+          mainClassName,
+        )}
+      >
+        {price.main}
+      </span>
+      {price.suffix && (
+        <span
+          className={partClass(
+            unstyled,
+            planCardClasses.priceSuffix,
+            suffixClassName,
+          )}
+        >
+          {price.suffix}
+        </span>
+      )}
+      {price.tail && (
+        <span
+          className={partClass(
+            unstyled,
+            planCardClasses.priceTail,
+            tailClassName,
+          )}
+        >
+          {price.tail}
+        </span>
+      )}
+    </div>
   );
 };
 
 /**
- * Renders the secondary unit-price calculation from item context.
- *
- * Must be used inside a `<Subscription.Item>` with children.
+ * The unit price breakdown under the price of a unit-based plan the customer
+ * has, such as `$10/mo × 3 units`.
  */
 export const SubscriptionItemPriceCaption = ({
-  className = "",
+  className,
 }: {
   className?: string;
 }) => {
-  const { priceCaption, unstyled } = useSubscriptionItem();
-  if (!priceCaption) return null;
+  const { card, unstyled } = useSubscriptionItem();
+  if (!card.priceCaption) return null;
   return (
-    <p
-      className={
-        unstyled
-          ? className
-          : `creem-base:text-sm creem-base:text-foreground-placeholder ${className}`
-      }
-    >
-      {priceCaption}
+    <p className={partClass(unstyled, planCardClasses.priceCaption, className)}>
+      {card.priceCaption}
     </p>
   );
 };
 
 /**
- * Renders the plan description from item context.
- *
- * Must be used inside a `<Subscription.Item>` with children (styled composition
- * mode).
+ * The column under the price holding the unit picker, the call to action, the
+ * cancel button and the trial caption. Its minimum height keeps these rows as
+ * tall on every card of a grid, so the descriptions below line up.
  */
-export const SubscriptionItemDescription = ({
-  className = "",
+export const SubscriptionItemActions = ({
+  className,
+  children,
 }: {
   className?: string;
+  children?: ReactNode;
 }) => {
-  const { plan, unstyled } = useSubscriptionItem();
-  if (!plan.description) return null;
+  const { card, unstyled } = useSubscriptionItem();
   return (
-    <p
-      className={
-        unstyled
-          ? className
-          : `creem-base:text-sm creem-base:text-zinc-500 dark:creem-base:text-zinc-400 ${className}`
-      }
-    >
-      {plan.description}
-    </p>
+    <div className={partClass(unstyled, planCardActionsClass(card), className)}>
+      {children}
+    </div>
   );
 };
 
 /**
- * Renders the plan CTA button from item context.
- *
- * Shows different labels/states based on whether the plan is active, available
- * for checkout, or switchable. Must be used inside a `<Subscription.Item>` with
- * children (styled composition mode).
+ * The card's call to action: checkout, a plan or interval switch, an app-owned
+ * plan's activation, contact sales, or the scheduled plan's disabled button.
+ * Renders nothing on the card the customer has, where `ItemCancel` and
+ * `ItemUnitPicker` take over.
  */
 export const SubscriptionItemCTA = ({
-  className = "",
-  activeLabel,
+  className,
   checkoutLabel,
   switchLabel,
 }: {
+  /** Class of the button or link. */
   className?: string;
-  activeLabel?: string;
+  /** Label of a checkout or an activation, replacing the card's own. */
   checkoutLabel?: string;
+  /** Label of a plan or interval switch, replacing the card's own. */
   switchLabel?: string;
 }) => {
-  const {
-    isActive,
-    isScheduledTarget,
-    scheduledEffectiveDate,
-    onCheckout,
-    onSwitch,
-    unstyled,
-    labels,
-  } = useSubscriptionItem();
-  const activeClassName = unstyled
-    ? className
-    : `creem-base:w-full creem-base:rounded-lg creem-base:bg-zinc-100 creem-base:px-4 creem-base:py-2 creem-base:text-sm creem-base:font-medium creem-base:text-zinc-500 dark:creem-base:bg-zinc-800 dark:creem-base:text-zinc-400 ${className}`;
-  const actionClassName = unstyled
-    ? className
-    : `creem-base:button-filled creem-base:w-full ${className}`;
+  const ctx = useSubscriptionItem();
+  const [pending, setPending] = useState(false);
+  const action = ctx.card.action;
+  const classFor = (defaults: string) =>
+    partClass(ctx.unstyled, defaults, className);
+  // Disabled while in flight, so a second press never opens a second checkout.
+  const run = () => {
+    const runAction = ctx.runAction;
+    if (pending || !runAction) return;
+    setPending(true);
+    void Promise.resolve(runAction()).finally(() => setPending(false));
+  };
 
-  if (isActive) {
-    return (
-      <button type="button" className={activeClassName} disabled>
-        {activeLabel ?? labels.subscription.currentPlan}
-      </button>
-    );
+  switch (action?.kind) {
+    case "scheduled":
+      return (
+        <button
+          type="button"
+          disabled
+          className={classFor(planCardClasses.cta.scheduled)}
+        >
+          {action.label}
+        </button>
+      );
+    case "switch":
+    case "checkout":
+      return (
+        <button
+          type="button"
+          className={classFor(
+            ctx.isRecommended
+              ? planCardClasses.cta.filled
+              : planCardClasses.cta.faded,
+          )}
+          disabled={
+            (action.kind === "switch"
+              ? ctx.disableSwitch
+              : ctx.disableCheckout) || pending
+          }
+          aria-busy={pending}
+          onClick={run}
+        >
+          {action.kind === "switch"
+            ? (switchLabel ?? action.label)
+            : (checkoutLabel ?? action.label)}
+        </button>
+      );
+    case "app-plan":
+      return (
+        <button
+          type="button"
+          className={classFor(planCardClasses.cta.appPlan)}
+          disabled={ctx.disableSwitch}
+          onClick={run}
+        >
+          {action.mode === "switch"
+            ? (switchLabel ?? action.label)
+            : (checkoutLabel ?? action.label)}
+        </button>
+      );
+    case "contact":
+      return action.href ? (
+        <a href={action.href} className={classFor(planCardClasses.cta.contact)}>
+          {action.label}
+        </a>
+      ) : (
+        <button
+          type="button"
+          className={classFor(planCardClasses.cta.contact)}
+          onClick={run}
+        >
+          {action.label}
+        </button>
+      );
+    case "unconfigured":
+      return (
+        <span className={classFor(planCardClasses.cta.unconfigured)}>
+          {action.label}
+        </span>
+      );
+    default:
+      return null;
   }
-
-  if (onSwitch) {
-    return (
-      <button type="button" className={actionClassName} onClick={onSwitch}>
-        {switchLabel ?? labels.subscription.switchPlan}
-      </button>
-    );
-  }
-
-  if (isScheduledTarget) {
-    return (
-      <button type="button" className={activeClassName} disabled>
-        {scheduledEffectiveDate
-          ? labels.subscription.scheduledPlanWithDate(scheduledEffectiveDate)
-          : labels.subscription.scheduledPlan}
-      </button>
-    );
-  }
-
-  if (onCheckout) {
-    return (
-      <button type="button" className={actionClassName} onClick={onCheckout}>
-        {checkoutLabel ?? labels.subscription.getStarted}
-      </button>
-    );
-  }
-
-  return null;
 };
 
 /**
- * Renders the active subscription cancel action from item context.
- *
- * Must be used inside a `<Subscription.Item>` with children.
+ * The cancel button of the card the customer has. Opens the root's
+ * confirmation dialog, and renders nothing on other cards, while cancellation
+ * is unavailable, or while the change-units flow is open.
  */
 export const SubscriptionCancel = ({
-  className = "",
+  className,
   label,
 }: {
   className?: string;
+  /** Cancel button label override. */
   label?: string;
 }) => {
-  const { isActive, onCancelSubscription, unstyled, labels } =
+  const { onCancelSubscription, editingUnits, unstyled, labels } =
     useSubscriptionItem();
-  if (!isActive || !onCancelSubscription) return null;
-
-  const resolvedClassName = unstyled
-    ? className
-    : `creem-base:button-outline creem-base:w-full ${className}`;
-
+  if (!onCancelSubscription || editingUnits) return null;
   return (
     <button
       type="button"
-      className={resolvedClassName}
+      className={partClass(unstyled, planCardClasses.cancel, className)}
       onClick={onCancelSubscription}
     >
       {label ?? labels.subscription.cancelSubscription}
@@ -203,18 +300,20 @@ export const SubscriptionCancel = ({
 };
 
 /**
- * Renders a unit picker for unit-based plans from item context.
+ * Quantity controls of a unit-based plan.
  *
- * Must be used inside a `<Subscription.Item>` with children.
+ * On a card that checks out, it sets the quantity the checkout buys. On the
+ * card the customer has, it opens the change-units flow, and the cancel button
+ * waits while it is open. Renders nothing on other cards.
  */
 export const SubscriptionUnitPicker = ({
   className,
   class: classProp,
-  rowClassName = "",
-  labelClassName = "",
-  actionsClassName = "",
-  secondaryClassName = "",
-  primaryClassName = "",
+  rowClassName,
+  labelClassName,
+  actionsClassName,
+  secondaryClassName,
+  primaryClassName,
   numberInputClassName = "",
   label,
   changeLabel,
@@ -234,174 +333,178 @@ export const SubscriptionUnitPicker = ({
   changeLabel?: string;
   updateLabel?: string;
   cancelLabel?: string;
+  /**
+   * On the card the customer has, also show the subscribed quantity: above
+   * the change button, or alone when unit changes are unavailable.
+   */
   detailed?: boolean;
 }) => {
   const ctx = useSubscriptionItem();
+  const [draftUnits, setDraftUnits] = useState(1);
+  const classes = planCardClasses.unitPicker;
+  const cls = (defaults: string, own: string | undefined) =>
+    partClass(ctx.unstyled, defaults, own);
+  const outerClassName = cls(classes.root, className ?? classProp);
+  const rowClass = cls(classes.row, rowClassName);
+  const labelClass = cls(classes.label, labelClassName);
   const resolvedLabel = label ?? ctx.labels.subscription.units;
-  const resolvedChangeLabel =
-    changeLabel ?? ctx.labels.subscription.changeUnits;
-  const resolvedUpdateLabel = updateLabel ?? ctx.labels.subscription.update;
-  const resolvedCancelLabel = cancelLabel ?? ctx.labels.common.cancel;
-  const [editing, setEditing] = useState(false);
-  const [draftUnits, setDraftUnits] = useState(
-    ctx.subscribedUnits ?? ctx.checkoutUnits,
+  const currentUnits = ctx.subscribedUnits ?? ctx.checkoutUnits;
+
+  const quantityRow = (
+    <div className={rowClass}>
+      <span className={labelClass}>{resolvedLabel}</span>
+      <span>{currentUnits}</span>
+    </div>
   );
-  const isUnitPlan = ctx.plan.pricingModel === "unit";
-  const resolvedClassName = className ?? classProp ?? "";
-  const outerClassName = ctx.unstyled
-    ? resolvedClassName
-    : `creem-base:flex creem-base:w-full creem-base:flex-col creem-base:gap-2 ${resolvedClassName}`;
-  const resolvedRowClassName = ctx.unstyled
-    ? rowClassName
-    : `creem-base:flex creem-base:w-full creem-base:items-center creem-base:justify-between creem-base:rounded-xl creem-base:bg-surface-subtle creem-base:py-2 creem-base:pl-4 creem-base:pr-2 ${rowClassName}`;
-  const resolvedLabelClassName = ctx.unstyled
-    ? labelClassName
-    : `creem-base:label-m creem-base:text-foreground-default ${labelClassName}`;
-  const resolvedActionsClassName = ctx.unstyled
-    ? actionsClassName
-    : `creem-base:flex creem-base:w-full creem-base:items-center creem-base:gap-2 ${actionsClassName}`;
-  const resolvedSecondaryClassName = ctx.unstyled
-    ? secondaryClassName
-    : `creem-base:button-faded creem-base:h-8 creem-base:w-full ${secondaryClassName}`;
-  const resolvedPrimaryClassName = ctx.unstyled
-    ? primaryClassName
-    : `creem-base:button-filled creem-base:h-8 creem-base:w-full creem-base:disabled:cursor-not-allowed creem-base:disabled:opacity-50 ${primaryClassName}`;
+  const stepper = (value: number, onChange: (next: number) => void) => (
+    <div className={rowClass}>
+      <span className={labelClass}>{resolvedLabel}</span>
+      <NumberInput
+        value={value}
+        min={1}
+        compact
+        disabled={ctx.disableUnits}
+        unstyled={ctx.unstyled}
+        className={numberInputClassName}
+        decreaseLabel={ctx.labels.accessibility.decreaseValue}
+        increaseLabel={ctx.labels.accessibility.increaseValue}
+        onValueChange={onChange}
+      />
+    </div>
+  );
 
-  if (!isUnitPlan) return null;
-  if (ctx.isSwitchPlan) return null;
-
-  if (ctx.isActive) {
-    if (!ctx.onUpdateUnits) {
-      return (
-        <div className={outerClassName}>
-          <div className={resolvedRowClassName}>
-            <span className={resolvedLabelClassName}>{resolvedLabel}</span>
-            <span>{ctx.subscribedUnits ?? ctx.checkoutUnits}</span>
-          </div>
-        </div>
-      );
-    }
-
-    if (!editing) {
-      return (
-        <div className={outerClassName}>
-          {detailed && (
-            <div className={resolvedRowClassName}>
-              <span className={resolvedLabelClassName}>{resolvedLabel}</span>
-              <span>{ctx.subscribedUnits ?? ctx.checkoutUnits}</span>
-            </div>
-          )}
-          <button
-            type="button"
-            className={resolvedSecondaryClassName}
-            disabled={ctx.disableUnits}
-            onClick={() => {
-              setDraftUnits(ctx.subscribedUnits ?? ctx.checkoutUnits);
-              setEditing(true);
-            }}
-          >
-            {resolvedChangeLabel}
-          </button>
-        </div>
-      );
-    }
-
-    const unitsChanged =
-      ctx.subscribedUnits != null && draftUnits !== ctx.subscribedUnits;
-
+  if (ctx.card.showUnitCheckoutControls) {
     return (
       <div className={outerClassName}>
-        <div className={resolvedRowClassName}>
-          <span className={resolvedLabelClassName}>{resolvedLabel}</span>
-          <NumberInput
-            value={draftUnits}
-            min={1}
-            compact
-            disabled={ctx.disableUnits}
-            className={numberInputClassName}
-            decreaseLabel={ctx.labels.accessibility.decreaseValue}
-            increaseLabel={ctx.labels.accessibility.increaseValue}
-            onValueChange={(next) => {
-              if (next > 0) setDraftUnits(next);
-            }}
-          />
-        </div>
-        <div className={resolvedActionsClassName}>
-          <button
-            type="button"
-            className={resolvedSecondaryClassName}
-            onClick={() => {
-              setDraftUnits(ctx.subscribedUnits ?? ctx.checkoutUnits);
-              setEditing(false);
-            }}
-          >
-            {resolvedCancelLabel}
-          </button>
-          <button
-            type="button"
-            className={resolvedPrimaryClassName}
-            disabled={ctx.disableUnits || !unitsChanged}
-            onClick={() => ctx.onUpdateUnits?.(draftUnits)}
-          >
-            {resolvedUpdateLabel}
-          </button>
-        </div>
+        {stepper(ctx.checkoutUnits, ctx.setCheckoutUnits)}
       </div>
     );
   }
-
+  if (!ctx.card.showUnitChange) return null;
+  if (!ctx.onUpdateUnits) {
+    return detailed ? (
+      <div className={outerClassName}>{quantityRow}</div>
+    ) : null;
+  }
+  if (!ctx.editingUnits) {
+    return (
+      <div className={outerClassName}>
+        {detailed && quantityRow}
+        <button
+          type="button"
+          className={cls(classes.secondary, secondaryClassName)}
+          disabled={ctx.disableUnits}
+          onClick={() => {
+            setDraftUnits(currentUnits);
+            ctx.setEditingUnits(true);
+          }}
+        >
+          {changeLabel ?? ctx.labels.subscription.changeUnits}
+        </button>
+      </div>
+    );
+  }
+  const unitsChanged =
+    ctx.subscribedUnits != null && draftUnits !== ctx.subscribedUnits;
   return (
     <div className={outerClassName}>
-      <div className={resolvedRowClassName}>
-        <span className={resolvedLabelClassName}>{resolvedLabel}</span>
-        <NumberInput
-          value={ctx.checkoutUnits}
-          min={1}
-          compact
-          disabled={ctx.disableUnits}
-          className={numberInputClassName}
-          decreaseLabel={ctx.labels.accessibility.decreaseValue}
-          increaseLabel={ctx.labels.accessibility.increaseValue}
-          onValueChange={ctx.setCheckoutUnits}
-        />
+      {stepper(draftUnits, (next) => {
+        if (next > 0) setDraftUnits(next);
+      })}
+      <div className={cls(classes.actions, actionsClassName)}>
+        <button
+          type="button"
+          className={cls(classes.secondary, secondaryClassName)}
+          onClick={() => ctx.setEditingUnits(false)}
+        >
+          {cancelLabel ?? ctx.labels.common.cancel}
+        </button>
+        <button
+          type="button"
+          className={cls(classes.primary, primaryClassName)}
+          disabled={ctx.disableUnits || !unitsChanged}
+          onClick={() => void ctx.onUpdateUnits?.(draftUnits)}
+        >
+          {updateLabel ?? ctx.labels.subscription.update}
+        </button>
       </div>
     </div>
   );
 };
 
 /**
- * Renders a badge on a plan card (e.g. "Popular", "Recommended", "Best for
- * teams").
- *
- * Must be used inside a `<Subscription.Item>` with children (styled composition
- * mode).
+ * The trial offer under the call to action, such as "14 days free". On a card
+ * without a trial it keeps an empty row while a sibling card has one, so the
+ * cards of a grid stay aligned.
  */
-export const SubscriptionItemBadge = ({
-  label,
-  className = "",
-  children,
-}: PropsWithChildren<{
-  label?: string;
+export const SubscriptionItemTrialCaption = ({
+  className,
+}: {
   className?: string;
-}>) => {
-  const { isRecommended, isActive, unstyled, labels } = useSubscriptionItem();
-  const text =
-    label ??
-    (isActive
-      ? labels.subscription.current
-      : isRecommended
-        ? labels.subscription.recommended
-        : null);
-  if (!text && !children) return null;
+}) => {
+  const { card, unstyled } = useSubscriptionItem();
+  const resolvedClassName = partClass(
+    unstyled,
+    planCardClasses.trialCaption,
+    className,
+  );
+  // `data-part` lets `ItemActions` reserve this row only where it is placed.
+  if (card.trialCaption) {
+    return (
+      <p data-part="trial-caption" className={resolvedClassName}>
+        {card.trialCaption}
+      </p>
+    );
+  }
+  if (!card.reserveTrialCaption) return null;
+  // A non-breaking space keeps the row height identical to a captioned card.
   return (
-    <span
-      className={
-        unstyled
-          ? className
-          : `creem-base:inline-block creem-base:rounded-full creem-base:bg-blue-100 creem-base:px-2.5 creem-base:py-0.5 creem-base:text-xs creem-base:font-medium creem-base:text-blue-800 dark:creem-base:bg-blue-900/30 dark:creem-base:text-blue-300 ${className}`
-      }
+    <p
+      data-part="trial-caption"
+      aria-hidden="true"
+      className={resolvedClassName}
     >
-      {children ?? text}
-    </span>
+      {" "}
+    </p>
   );
 };
+
+/** The plan description, rendered from Markdown. */
+export const SubscriptionItemDescription = ({
+  className,
+}: {
+  className?: string;
+}) => {
+  const { plan, unstyled } = useSubscriptionItem();
+  const html = renderMarkdown(plan.description);
+  if (!html) return null;
+  return (
+    <div
+      className={partClass(unstyled, planCardClasses.description, className)}
+      // Merchant-authored Markdown from Creem, sanitized by renderMarkdown.
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+};
+
+/**
+ * The default parts of a plan card. A composed card lists the same parts, so
+ * this is also the reference for composing one.
+ */
+export const SubscriptionItemDefault = () => (
+  <>
+    <SubscriptionItemHeader>
+      <SubscriptionItemTitle />
+      <SubscriptionItemBadge />
+    </SubscriptionItemHeader>
+    <SubscriptionItemPrice />
+    <SubscriptionItemPriceCaption />
+    <SubscriptionItemActions>
+      <SubscriptionUnitPicker />
+      <SubscriptionItemCTA />
+      <SubscriptionCancel />
+      <SubscriptionItemTrialCaption />
+    </SubscriptionItemActions>
+    <SubscriptionItemDescription />
+  </>
+);

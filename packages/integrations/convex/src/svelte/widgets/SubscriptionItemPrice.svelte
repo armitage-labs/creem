@@ -1,17 +1,44 @@
+<!--
+  @component
+  The plan price for the selected cycle, split into its amount, its interval
+  and any text after it, so each can be styled on its own.
+-->
 <script lang="ts">
   import { getSubscriptionItemContext } from "./subscriptionItemContext.js";
+  import { partClass, planCardClasses } from "../../core/planCardClasses.js";
 
   interface Props {
+    /** Class of the row holding the price. */
     class?: string;
+    /** Class of the amount, such as `$30`, or of a label such as "Free". */
+    mainClass?: string;
+    /** Class of the interval, such as `/mo`. */
+    suffixClass?: string;
+    /** Class of the text after the interval. */
+    tailClass?: string;
   }
 
-  let { class: className = "" }: Props = $props();
+  let {
+    class: className = "",
+    mainClass = "",
+    suffixClass = "",
+    tailClass = "",
+  }: Props = $props();
   const ctx = getSubscriptionItemContext();
-  const resolvedClass = $derived(
-    ctx.unstyled ? className : `creem-base:text-2xl creem-base:font-bold ${className}`,
-  );
+  const price = $derived(ctx.card.price);
 </script>
 
-{#if ctx.price}
-  <p class={resolvedClass}>{ctx.price}</p>
+<!-- The spans touch, so an unstyled price reads "$30/mo" as in React. -->
+{#if price}
+  <div class={partClass(ctx.unstyled, planCardClasses.price, className)}
+    ><span class={partClass(ctx.unstyled, planCardClasses.priceMain, mainClass)}
+      >{price.main}</span
+    >{#if price.suffix}<span
+        class={partClass(ctx.unstyled, planCardClasses.priceSuffix, suffixClass)}
+        >{price.suffix}</span
+      >{/if}{#if price.tail}<span
+        class={partClass(ctx.unstyled, planCardClasses.priceTail, tailClass)}
+        >{price.tail}</span
+      >{/if}</div
+  >
 {/if}
