@@ -43,6 +43,9 @@ import type {
   PolarProduct,
 } from "./source";
 
+/** A Polar object id, the key of every product this migrator writes. */
+const POLAR_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type ProductBody = CreateProductRequest["createProductRequestEntity"];
 type Feature = NonNullable<ProductBody["features"]>[number];
 type UsagePrice = NonNullable<ProductBody["usagePrices"]>[number];
@@ -1142,7 +1145,16 @@ export function fromPolar(
         narrowed,
         repeating,
       },
-      { keyOf: (id) => keyOfProductId.get(id), plannedKeys, periodOf, productById },
+      {
+        // Only a Polar id marks a product the migrator wrote; any other key is the merchant's.
+        keyOf: (id) => {
+          const key = keyOfProductId.get(id);
+          return key && POLAR_ID.test(key) ? key : undefined;
+        },
+        plannedKeys,
+        periodOf,
+        productById,
+      },
       item.warnings,
     );
     const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
