@@ -22,6 +22,14 @@ import {
   type MigrationReport,
 } from "./report";
 
+/** A discount none of whose products was written: Creem refuses one without products. */
+const noProductWritten: MigrationError = {
+  code: "dependency_failed",
+  message: "None of the discount's products was written.",
+  status: null,
+  hint: "Re-run the migration to retry.",
+};
+
 export interface CheckOptions {
   secrets?: string[];
   /** Pause after each request, against rate limits (as the writer does). */
@@ -1142,12 +1150,7 @@ export async function executeMigration(
             ];
             delete body.appliesToProductExternalIds;
             if (!body.appliesToProducts.length) {
-              fail(item, {
-                code: "dependency_failed",
-                message: "None of the discount's products was written.",
-                status: null,
-                hint: "Re-run the migration to retry.",
-              });
+              fail(item, noProductWritten);
               continue;
             }
             break;
@@ -1155,8 +1158,14 @@ export async function executeMigration(
           if (body.appliesToProductExternalIds) {
             const ids = resolveProducts(body.appliesToProductExternalIds, item);
             delete body.appliesToProductExternalIds;
-            // Without one migrated product written, the stored set stays as it is.
             if (ids.length) body.appliesToProducts = [...(body.appliesToProducts ?? []), ...ids];
+            else if (body.appliesToProducts?.length === 0) {
+              // The plan replaces the stored set with products of which none was
+              // written: the rest of the update belongs to them, so none of it is sent.
+              fail(item, noProductWritten);
+              continue;
+            }
+            // Without one migrated product written, the stored set stays as it is.
             else delete body.appliesToProducts;
           }
           // Only the key is left: nothing to change.
@@ -1173,7 +1182,10 @@ export async function executeMigration(
             const ids = resolveProducts(body.appliesToProductExternalIds, item);
             delete body.appliesToProductExternalIds;
             if (ids.length) body.appliesToProducts = [...(body.appliesToProducts ?? []), ...ids];
-            else delete body.appliesToProducts;
+            else if (body.appliesToProducts?.length === 0) {
+              fail(item, noProductWritten);
+              continue;
+            } else delete body.appliesToProducts;
           }
           if (!Object.keys(body).length) {
             nothingSent(item);
