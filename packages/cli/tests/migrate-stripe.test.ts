@@ -2612,6 +2612,83 @@ describe("creem migrate stripe v2: review round 2, repeating discounts and stale
     },
   );
 
+  it("keeps a redeemed discount's count on the products it fits, and says how to get the new count", async () => {
+    const creem = fakeCreem();
+    // Run 1: the monthly price wins the tie, 12 cycles.
+    await migrate(creem, repeating(12, [ID.productPro]));
+    // The yearly price got the stored 12 cycles too, then a buyer redeemed the discount.
+    const yearly = creem.state.products.find((p) => p.external_id === "eng2012_pro_yearly")!;
+    stored(creem).applies_to_products.push(yearly.id);
+    stored(creem).redeem_count = 1;
+    // Run 2: the yearly pair wins, 1 cycle, which Creem refuses.
+    const { checked, report } = await migrate(
+      creem,
+      repeating(12, [ID.productPro, "prod_extra"], withExtra),
+    );
+    expect(item(checked, ID.couponProOnly, "discount").status).toBe("pending");
+    const discount = item({ report: report! }, ID.couponProOnly, "discount");
+    expect(discount.status).toBe("done");
+    expect(stored(creem).duration_in_months).toBe(12);
+    expect(keysOn(creem)).toEqual([ID.priceProMonthly]);
+    expect(discount.warnings).toContainEqual({
+      code: "discount_count_kept",
+      message: expect.stringMatching(
+        /has been redeemed, so its 12 billing cycles can't change to 1 billing cycle .*create a new discount code/,
+      ),
+    });
+    const narrowed = discount.warnings.find((w) => w.code === "discount_products_narrowed")!;
+    expect(narrowed.message).toContain("it lasts 12 billing cycles");
+    expect(narrowed.message).toContain("eng2012_pro_yearly");
+    expect(narrowed.message).toContain("price_y2");
+  });
+
+  it("writes nothing when Creem refuses the update of a redeemed discount no product fits", async () => {
+    const creem = fakeCreem();
+    // Run 1: the yearly pair wins, 1 cycle; the monthly price joins it in Creem, then it's redeemed.
+    await migrate(creem, repeating(12, [ID.productPro, "prod_extra"], withExtra));
+    const monthly = creem.state.products.find((p) => p.external_id === ID.priceProMonthly)!;
+    stored(creem).applies_to_products.push(monthly.id);
+    stored(creem).redeem_count = 1;
+    // Run 2: on the monthly price only, 12 cycles: nothing fits the stored 1.
+    const docs = repeating(12, [ID.productPro], (d) => {
+      withExtra(d);
+      d.prices.data = d.prices.data.filter((p) => p.id !== ID.priceProYearly);
+    });
+    const { checked } = await migrate(creem, docs);
+    expect(item(checked, ID.couponProOnly, "discount")).toMatchObject({
+      status: "failed",
+      error: { code: "discount_redeemed" },
+    });
+    const before = creem.writes().length;
+    const { report } = await migrate(creem, docs, true);
+    expect(item({ report: report! }, ID.couponProOnly, "discount").status).toBe("failed");
+    expect(
+      creem
+        .writes()
+        .slice(before)
+        .filter((c) => c.path.startsWith("/v1/discounts")),
+    ).toEqual([]);
+    expect(stored(creem).duration_in_months).toBe(1);
+    expect(keysOn(creem)).toHaveLength(3);
+  });
+
+  it("writes the discount on its other products when a new one-time product failed: its one payment doesn't set the count", async () => {
+    const creem = fakeCreem();
+    failWrites(creem, [ID.priceDonation]);
+    const { report } = await migrate(
+      creem,
+      repeating(3, [ID.productPro, ID.productDonation]),
+      true,
+    );
+    const discount = item({ report: report! }, ID.couponProOnly, "discount");
+    expect(discount.status).toBe("done");
+    expect(discount.warnings).toContainEqual({
+      code: "product_not_written",
+      message: expect.stringContaining(ID.priceDonation),
+    });
+    expect(keysOn(creem)).toEqual([ID.priceProMonthly]);
+  });
+
   it("keeps a yearly product the merchant keyed themselves, and warns", async () => {
     const creem = fakeCreem();
     await migrate(creem, repeating(12, [ID.productPro]));

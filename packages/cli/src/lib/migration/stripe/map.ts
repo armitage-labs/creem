@@ -379,6 +379,45 @@ function repeatingCycles(
   return { months, cycles: best?.[0], keep: [...kept], dropped };
 }
 
+/**
+ * A redeemed discount keeps its count in Creem (`discount_redeemed`), so a
+ * planned count that differs gives way to the stored one, on the products it
+ * fits: those whose cycles are that count, and the one-time ones. `undefined`
+ * when no recurring product fits it: the update then fails as before.
+ */
+function storedCount(
+  { months }: Repeating,
+  applies: string[],
+  cycles: number,
+  periodOf: (key: string) => number | undefined,
+): (Repeating & { keep: string[] }) | undefined {
+  const fits = (k: string) => {
+    const period = periodOf(k);
+    return period === 0 || (!!period && cyclesOf(months, period) === cycles);
+  };
+  if (!applies.some((k) => periodOf(k) && fits(k))) return undefined;
+  const dropped = applies.filter((k) => !fits(k));
+  return {
+    months,
+    cycles,
+    keep: applies.filter(fits),
+    dropped: dropped.map((key) => ({ key, why: cycleReason(months, periodOf(key)) })),
+  };
+}
+
+/** Whether `body` changes what a redeemed discount keeps: amount, type, currency and duration. */
+const changesTerms = (d: DiscountEntity, body: Partial<DiscountBody>) =>
+  (["type", "percentage", "amount", "currency", "duration", "durationInMonths"] as const).some(
+    (k) => body[k] !== undefined && body[k] !== d[k],
+  );
+
+/** The `discount_count_kept` warning. */
+const countKept = (id: string, stored: number, planned: number) =>
+  issue(
+    "discount_count_kept",
+    `Creem discount ${id} has been redeemed, so its ${plural(stored, "billing cycle")} can't change to ${plural(planned, "billing cycle")} (\`discount_redeemed\`): it keeps them, on the products they fit. For the new count, create a new discount code in Creem.`,
+  );
+
 /** Why a fixed discount leaves out `keys`: they are in another currency. */
 const currencyWarning = (currency: string, keys: string[]) =>
   issue(
@@ -1079,7 +1118,11 @@ export function fromStripe(
       : undefined;
   /** Products whose period isn't in Creem yet: created, or changed, in this run. */
   const created = new Set(productItems.filter((i) => i.action === "create").map((i) => i.key));
-  const unsettled = (keys: string[]) => keys.filter((k) => created.has(k) || periodChanges.has(k));
+  // A new one-time product never sets the count: without it the discount fits the rest.
+  const unsettled = (keys: string[]) =>
+    keys.filter(
+      (k) => (created.has(k) && periodMonths(planned.get(k)!) !== 0) || periodChanges.has(k),
+    );
   /** Removal-only updates, sent before any product write. */
   const removals: MigrationRequest[] = [];
   const plannedProducts: Planned = {
@@ -1157,7 +1200,8 @@ export function fromStripe(
         stillRedeemable(item);
         continue;
       }
-      const { body, repeating, otherCurrency } = mapped;
+      const { body, otherCurrency } = mapped;
+      let { repeating } = mapped;
       sharing.push([item, body.maxRedemptions ?? Infinity]);
       const found = adoption.match(
         "discount",
@@ -1202,6 +1246,31 @@ export function fromStripe(
             ? issue(w.code, `The coupon has no promotion code; Creem's code is ${existing.code}.`)
             : w,
         );
+      const termsFixed = (existing.redeemCount ?? 0) > 0;
+      const storedCycles = existing.durationInMonths;
+      if (
+        termsFixed &&
+        repeating &&
+        storedCycles != null &&
+        storedCycles !== body.durationInMonths &&
+        !changesTerms(existing, { ...body, durationInMonths: storedCycles })
+      ) {
+        const applies = [
+          ...body.appliesToProductExternalIds!,
+          ...repeating.dropped.map((d) => d.key),
+        ];
+        const fit = storedCount(repeating, applies, storedCycles, (k) =>
+          periodMonths(planned.get(k)!),
+        );
+        if (fit) {
+          item.warnings = item.warnings.filter((w) => w.code !== "discount_products_narrowed");
+          item.warnings.push(countKept(existing.id, storedCycles, body.durationInMonths!));
+          if (fit.dropped.length) item.warnings.push(narrowedWarning(fit));
+          body.durationInMonths = storedCycles;
+          body.appliesToProductExternalIds = fit.keep;
+          repeating = fit;
+        }
+      }
       // The stored products stay, except, on a repeating discount, the migrated ones whose
       // cycles give another count: those this run leaves out, and those it doesn't name
       // (by their planned period, else the stored one). The migrated ones it lacks are added by key.
@@ -1276,7 +1345,8 @@ export function fromStripe(
       // first too (`guardPeriodChanges`, below); naming the set here puts back
       // the ones the new count fits.
       const detached = storedIds.filter((id) => !kept.includes(id));
-      if (detached.length && kept.length)
+      // Not before an update Creem refuses: the products would leave for nothing.
+      if (detached.length && kept.length && !(termsFixed && changesTerms(existing, body)))
         removals.push({
           type: "detach_discount_products",
           key,
