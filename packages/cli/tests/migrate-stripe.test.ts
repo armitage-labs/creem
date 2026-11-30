@@ -1766,7 +1766,8 @@ describe("fromStripe v2: discounts", () => {
       currency: "USD",
       duration: "repeating",
       durationInMonths: 3,
-      appliesToProductExternalIds: [...USD_KEYS].sort(),
+      // A yearly price can't bill 3 months: see "a repeating discount in billing cycles".
+      appliesToProductExternalIds: USD_KEYS.filter((k) => k !== "eng2012_pro_yearly").sort(),
     });
     const warning = item(p, ID.couponFiveOff, "discount").warnings.find(
       (w) => w.code === "discount_currency_mismatch",
@@ -1776,7 +1777,7 @@ describe("fromStripe v2: discounts", () => {
       item(p, ID.couponFiveOff, "discount").warnings.find(
         (w) => w.code === "discount_applies_to_all",
       )?.message,
-    ).toContain(`the ${USD_KEYS.length} migrated products`);
+    ).toContain(`the ${USD_KEYS.length - 1} migrated products`);
   });
 
   it("maps applies_to to the keys of the product's migrated prices, warns about a skipped price, and takes the earlier expiry and the lower limit", async () => {
@@ -1805,9 +1806,6 @@ describe("fromStripe v2: discounts", () => {
       expiryDate: new Date("2027-12-31T00:00:00.000Z"),
     });
     expect(item(p, ID.promoShare, "discount").warnings.map((w) => w.code)).toContain(
-      "shared_redemption_limit",
-    );
-    expect(item(p, ID.promoUsage, "discount").warnings.map((w) => w.code)).not.toContain(
       "shared_redemption_limit",
     );
   });
@@ -1880,7 +1878,7 @@ describe("fromStripe v2: discounts", () => {
     expect(item(p, ID.couponProOnly, "discount").reason?.code).toBe("no_migrated_products");
   });
 
-  it("makes 100% off forever repeating for 1200 months, as Creem asks", async () => {
+  it("makes 100% off forever repeating for 1200 billing cycles, as Creem asks", async () => {
     const docs = stripeDocs();
     docs.coupons.data = [couponLike(docs, ID.couponProOnly, { percent_off: 100 })];
     docs.promotionCodes.data = [];
@@ -2102,5 +2100,325 @@ describe("creem migrate stripe v2", () => {
     await h.run(["--json", ...base, "--yes"]);
     expect(creem.writes().some((c) => c.path === "/v1/discounts")).toBe(true);
     expect(JSON.stringify(creem.calls)).not.toContain(STRIPE_KEY);
+  });
+});
+
+// ---- ENG-2404 review round 1
+
+describe("fromStripe v2: a repeating discount in billing cycles", () => {
+  const month = { interval: "month", interval_count: 1, usage_type: "licensed", meter: null };
+  /** A coupon on eng2012-Pro, repeating for `months`, without promotion codes. */
+  const proCoupon = (docs: ReturnType<typeof stripeDocs>, months: number) => {
+    docs.coupons.data = [
+      couponLike(docs, ID.couponProOnly, { duration: "repeating", duration_in_months: months }),
+    ];
+    docs.promotionCodes.data = [];
+  };
+  const codes = (p: MigrationPlan, key: string) =>
+    item(p, key, "discount").warnings.map((w) => w.code);
+
+  it("counts the months in each product's billing cycles, and leaves out the products whose cycles don't divide them", async () => {
+    const p = await planV2();
+    // 3 months: 3 monthly cycles; a yearly price can't bill 3 months, a one-time price bills once.
+    expect(discountBody(p, ID.couponFiveOff)).toMatchObject({
+      duration: "repeating",
+      durationInMonths: 3,
+      appliesToProductExternalIds: [ID.priceProMonthly, ID.priceUsageBase, ID.priceDonation].sort(),
+    });
+    const narrowed = item(p, ID.couponFiveOff, "discount").warnings.find(
+      (w) => w.code === "discount_products_narrowed",
+    );
+    expect(narrowed?.message).toContain("eng2012_pro_yearly");
+    expect(narrowed?.message).toContain("billing cycles");
+  });
+
+  it("sends the cycles of a yearly price: 24 months are 2 yearly cycles", async () => {
+    const docs = stripeDocs();
+    docs.prices.data = docs.prices.data.filter((p) => p.id !== ID.priceProMonthly);
+    proCoupon(docs, 24);
+    const p = await planV2(emptyCatalog, {}, docs);
+    expect(discountBody(p, ID.couponProOnly)).toMatchObject({
+      duration: "repeating",
+      durationInMonths: 2,
+      appliesToProductExternalIds: ["eng2012_pro_yearly"],
+    });
+    expect(codes(p, ID.couponProOnly)).not.toContain("discount_products_narrowed");
+  });
+
+  it("keeps the largest group of products with one cycle count", async () => {
+    const docs = stripeDocs();
+    docs.prices.data.push(
+      priceLike(docs, ID.priceProYearly, { id: "price_y2", lookup_key: null, unit_amount: 29900 }),
+    );
+    proCoupon(docs, 12);
+    const p = await planV2(emptyCatalog, {}, docs);
+    expect(discountBody(p, ID.couponProOnly)).toMatchObject({
+      durationInMonths: 1,
+      appliesToProductExternalIds: ["eng2012_pro_yearly", "price_y2"],
+    });
+    expect(codes(p, ID.couponProOnly)).toContain("discount_products_narrowed");
+  });
+
+  it("on a tie keeps the monthly products, else the smaller cycle count", async () => {
+    const docs = stripeDocs();
+    proCoupon(docs, 12);
+    const monthly = await planV2(emptyCatalog, {}, docs);
+    expect(discountBody(monthly, ID.couponProOnly)).toMatchObject({
+      durationInMonths: 12,
+      appliesToProductExternalIds: [ID.priceProMonthly],
+    });
+
+    docs.prices.data = docs.prices.data.map((p) =>
+      p.id === ID.priceProMonthly ? { ...p, recurring: { ...month, interval_count: 3 } } : p,
+    );
+    const quarterly = await planV2(emptyCatalog, {}, docs);
+    expect(discountBody(quarterly, ID.couponProOnly)).toMatchObject({
+      durationInMonths: 1,
+      appliesToProductExternalIds: ["eng2012_pro_yearly"],
+    });
+  });
+
+  it("skips a repeating discount none of whose products bills in cycles that divide its months", async () => {
+    const docs = stripeDocs();
+    docs.prices.data = docs.prices.data.filter((p) => p.id !== ID.priceProMonthly);
+    proCoupon(docs, 3);
+    const p = await planV2(emptyCatalog, {}, docs);
+    expect(item(p, ID.couponProOnly, "discount").reason).toMatchObject({
+      code: "duration_unsupported",
+      message: expect.stringContaining("billing cycles"),
+    });
+
+    const weekly = stripeDocs();
+    weekly.coupons.data = [
+      couponLike(weekly, ID.couponProOnly, {
+        duration: "repeating",
+        duration_in_months: 2,
+        applies_to: { products: [ID.productCycles] },
+      }),
+    ];
+    weekly.promotionCodes.data = [];
+    expect(
+      item(await planV2(emptyCatalog, {}, weekly), ID.couponProOnly, "discount").reason?.code,
+    ).toBe("duration_unsupported");
+  });
+});
+
+describe("fromStripe v2: re-running against discounts and groups the CLI wrote", () => {
+  const products = [
+    productJson("prod_m", { name: "eng2012-Pro - Monthly", external_id: ID.priceProMonthly }),
+    productJson("prod_y", { name: "eng2012-Pro - Yearly", external_id: "eng2012_pro_yearly" }),
+    productJson("prod_u", { name: "eng2012-Usage plan", external_id: ID.priceUsageBase }),
+  ];
+
+  it("keeps the stored products Stripe doesn't apply the discount to, with a warning", async () => {
+    const catalog = await catalogOf({
+      products,
+      discounts: [
+        discountJson("disc_u", {
+          code: "ENG2404USAGE",
+          external_id: ID.promoUsage,
+          duration: "repeating",
+          duration_in_months: 6,
+          percentage: 15,
+          applies_to_products: ["prod_u", "prod_y"],
+        }),
+      ],
+    });
+    const p = await planV2(catalog);
+    const kept = item(p, ID.promoUsage, "discount").warnings.find(
+      (w) => w.code === "discount_product_kept",
+    );
+    expect(kept?.message).toContain("eng2012_pro_yearly");
+    expect(kept?.message).not.toContain(ID.priceUsageBase);
+  });
+
+  it("warns that a keyed discount stays redeemable when its promotion code is inactive in Stripe now", async () => {
+    const docs = stripeDocs();
+    const catalog = await catalogOf({
+      discounts: [discountJson("disc_l", { code: "ENG2012LAUNCH", external_id: ID.promoLaunch })],
+    });
+    expect(item(await planV2(catalog, {}, docs), ID.promoLaunch, "discount").action).toBe("update");
+    docs.promotionCodes.data = docs.promotionCodes.data.map((c) =>
+      c.id === ID.promoLaunch ? { ...c, active: false } : c,
+    );
+    expect(item(await planV2(catalog, {}, docs), ID.promoLaunch, "discount")).toMatchObject({
+      action: "skip",
+      creem_id: "disc_l",
+      reason: { code: "inactive" },
+      warnings: [{ code: "orphaned", message: expect.stringContaining("stays active") }],
+    });
+  });
+
+  it("warns that a keyed discount stays redeemable when its Stripe limit is used up", async () => {
+    const docs = stripeDocs();
+    docs.promotionCodes.data = docs.promotionCodes.data.map((c) =>
+      c.id === ID.promoUsage ? { ...c, times_redeemed: 10 } : c,
+    );
+    const catalog = await catalogOf({
+      discounts: [
+        discountJson("disc_u", { code: "ENG2404USAGE", external_id: ID.promoUsage }),
+        discountJson("disc_e", {
+          code: "ENG2404OLD",
+          external_id: ID.promoOld,
+          status: "expired",
+        }),
+      ],
+    });
+    const p = await planV2(catalog, {}, docs);
+    expect(item(p, ID.promoUsage, "discount")).toMatchObject({
+      reason: { code: "discount_used_up" },
+      warnings: [{ code: "orphaned" }],
+    });
+    // An expired Creem discount can't be redeemed: nothing to warn about.
+    expect(item(p, ID.promoOld, "discount").warnings).toEqual([]);
+  });
+
+  it("never sends a redemption limit below what Creem already redeemed", async () => {
+    const docs = stripeDocs();
+    docs.promotionCodes.data = docs.promotionCodes.data.map((c) =>
+      c.id === ID.promoUsage ? { ...c, times_redeemed: 5 } : c,
+    );
+    const catalog = await catalogOf({
+      products,
+      discounts: [
+        discountJson("disc_u", {
+          code: "ENG2404USAGE",
+          external_id: ID.promoUsage,
+          max_redemptions: 10,
+          redeem_count: 8,
+          applies_to_products: ["prod_u"],
+        }),
+      ],
+    });
+    const p = await planV2(catalog, {}, docs);
+    expect(discountBody(p, ID.promoUsage)?.maxRedemptions).toBe(8);
+    expect(item(p, ID.promoUsage, "discount").warnings.map((w) => w.code)).toContain(
+      "discount_redemptions_exhausted",
+    );
+  });
+
+  it("removes a former member that is no longer one of the product's grouped prices, and keeps the merchant's", async () => {
+    const legacy = productJson("prod_l", {
+      name: "eng2012-Pro - Legacy",
+      external_id: ID.priceProLegacy,
+    });
+    const catalog = await catalogOf({
+      products: [...products, legacy, productJson("prod_own", { name: "Own add-on" })],
+      productGroups: [
+        productGroupJson("pgrp_1", {
+          name: "eng2012-Pro",
+          external_id: ID.productPro,
+          products: [
+            { id: "prod_m", external_id: ID.priceProMonthly },
+            { id: "prod_y", external_id: "eng2012_pro_yearly" },
+            { id: "prod_l", external_id: ID.priceProLegacy },
+            { id: "prod_own", external_id: null },
+          ],
+        }),
+      ],
+    });
+    const p = await planV2(catalog, { includeArchived: true });
+    expect(groupBody(p, ID.productPro)?.products).toEqual([
+      { externalId: ID.priceProMonthly },
+      { externalId: "eng2012_pro_yearly" },
+      { id: "prod_own" },
+    ]);
+    const removed = item(p, ID.productPro, "product_group").warnings.find(
+      (w) => w.code === "group_product_removed",
+    );
+    expect(removed?.message).toContain(ID.priceProLegacy);
+    expect(removed?.message).not.toContain("prod_own");
+  });
+
+  it("reports a keyed coupon discount whose coupon has promotion codes now as orphaned", async () => {
+    const catalog = await catalogOf({
+      discounts: [discountJson("disc_c", { code: "GEN123", external_id: ID.couponLaunch })],
+    });
+    const p = await planV2(catalog);
+    expect(item(p, ID.couponLaunch, "discount")).toMatchObject({
+      action: "skip",
+      creem_id: "disc_c",
+      source: { type: "coupon", id: ID.couponLaunch },
+      reason: { code: "coupon_has_promotion_codes" },
+      warnings: [{ code: "orphaned" }],
+    });
+  });
+});
+
+describe("fromStripe v2: review round 1, limits and names", () => {
+  it("warns about a shared coupon limit when the codes' limits add up to more than it, and only then", async () => {
+    // ENG2404USAGE has 10, ENG2404SHARE the coupon's 50: 60 > 50.
+    const p = await planV2();
+    for (const key of [ID.promoUsage, ID.promoShare])
+      expect(item(p, key, "discount").warnings.map((w) => w.code)).toContain(
+        "shared_redemption_limit",
+      );
+    const docs = stripeDocs();
+    docs.promotionCodes.data = docs.promotionCodes.data.map((c) =>
+      c.id === ID.promoShare ? { ...c, max_redemptions: 20 } : c,
+    );
+    const within = await planV2(emptyCatalog, {}, docs);
+    for (const key of [ID.promoUsage, ID.promoShare])
+      expect(item(within, key, "discount").warnings.map((w) => w.code)).not.toContain(
+        "shared_redemption_limit",
+      );
+  });
+
+  it("skips a group whose name is shorter than Creem takes, and still migrates its products", async () => {
+    const docs = stripeDocs();
+    docs.products.data = docs.products.data.map((p) =>
+      p.id === ID.productPro ? { ...p, name: "Pr" } : p,
+    );
+    const p = await planV2(emptyCatalog, {}, docs);
+    expect(item(p, ID.productPro, "product_group")).toMatchObject({
+      action: "skip",
+      reason: { code: "group_name_too_short" },
+    });
+    expect(p.requests.filter((r) => r.key === ID.productPro)).toEqual([]);
+    expect(productBody(p, ID.priceProMonthly)).toBeDefined();
+  });
+});
+
+describe("creem migrate stripe v2: review round 1", () => {
+  it("names Creem's code of an existing codeless discount on a re-run, not as generated", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    try {
+      const docs = stripeDocs();
+      vi.stubGlobal("fetch", stripeFetch(docs).fetcher);
+      const creem = fakeCreem();
+      const h = harness(creem.client, { isTTY: false, confirm: vi.fn(async () => false) });
+      const base = ["--json", "migrate", "stripe", "--stripe-key", STRIPE_KEY, "--yes"];
+      expect((await h.run(base)).code).toBe(0);
+      // Renamed in Stripe, so the second run updates the discount.
+      docs.coupons.data = docs.coupons.data.map((c) =>
+        c.id === ID.couponProOnly ? { ...c, name: "eng2012 Pro only, renamed" } : c,
+      );
+      const second = await h.run(base);
+      expect(second.code, second.stderr).toBe(0);
+      const again = JSON.parse(second.stdout);
+      expect(again.items.find((i: MigrationItem) => i.key === ID.couponProOnly).action).toBe(
+        "update",
+      );
+      const warning = again.items
+        .find((i: MigrationItem) => i.key === ID.couponProOnly)
+        .warnings.find((w: { code: string }) => w.code === "discount_code_generated");
+      expect(warning.message).toMatch(/^The coupon has no promotion code; Creem's code is /);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("plans with the run's shared time", async () => {
+    vi.stubGlobal("fetch", stripeFetch().fetcher);
+    const { stripeSource } = await import("../src/commands/migrate-stripe");
+    const read = await stripeSource.read({
+      context: { secrets: new Set<string>() },
+      options: { stripeKey: STRIPE_KEY, json: true },
+      print: () => {},
+      downloadDir: "",
+    } as unknown as Parameters<typeof stripeSource.read>[0]);
+    const p = read.plan(emptyCatalog, {}, new Date("2027-07-01T00:00:00.000Z"));
+    expect(item(p, ID.promoUsage, "discount").reason?.code).toBe("discount_expired");
   });
 });
