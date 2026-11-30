@@ -1079,7 +1079,11 @@ export async function executeMigration(
           item.creem_id = answer.id;
           if (!item.adopted_from) item.action = actionOf(answer.writeResult.result);
           // The plan could only say Creem generates one; the report names it.
-          if (!request.request.createDiscountRequestEntity.code && answer.code) {
+          if (
+            item.action === "create" &&
+            !request.request.createDiscountRequestEntity.code &&
+            answer.code
+          ) {
             const generated = {
               code: "discount_code_generated",
               message: `Creem generated the code ${answer.code}.`,
