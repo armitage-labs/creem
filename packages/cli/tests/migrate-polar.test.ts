@@ -1019,6 +1019,23 @@ describe("ENG-2405 review: a repeating discount counts billing cycles in Creem",
   const narrowed = (p: MigrationPlan) =>
     item(p, ID.discountFixed).warnings.find((w) => w.code === "discount_products_narrowed");
 
+  it("sends a 100% forever discount as repeating for 1200 billing cycles, as Creem asks", async () => {
+    const docs = docsWith((d) => {
+      const full = d.discounts.items.find((x) => x.id === ID.discountPercentage)!;
+      Object.assign(full, { basis_points: 10000, duration: "forever", duration_in_months: null });
+    });
+    const p = await planWith(docs);
+    const r = request(p, ID.discountPercentage);
+    expect(r?.type === "upsert_discount" && r.request.createDiscountRequestEntity).toMatchObject({
+      percentage: 100,
+      duration: "repeating",
+      durationInMonths: 1200,
+    });
+    expect(item(p, ID.discountPercentage).warnings).toContainEqual(
+      expect.objectContaining({ code: "discount_forever_repeating" }),
+    );
+  });
+
   it("sends 3 months on a monthly product as 3 cycles", async () => {
     const p = await planWith(repeating(3, [ID.productCredits]));
     expect(discountBody(p)).toMatchObject({
@@ -1767,5 +1784,44 @@ describe("ENG-2405 review: a period change waits for every stored repeating disc
     expect(plan.requests.filter((r) => r.type === "detach_discount_products")).toEqual([]);
     expect(checked.report.items.filter((i) => i.status === "failed")).toEqual([]);
     expect(creem.writes()).toHaveLength(writes);
+  });
+});
+
+describe("ENG-2405 review: the discount's own update moves it off its held last product", () => {
+  it("holds the period change, says to run once with --force, and the run after it writes the period (R2)", async () => {
+    const creem = fakeCreem();
+    // Run 1: FIVEOFF lasts 3 months on Y only, billed monthly; A isn't in Polar yet.
+    await migrate(creem, {
+      docs: repeating(3, [Y], (d) => {
+        d.products.items = d.products.items.filter((p) => p.id !== A);
+      }),
+    });
+    expect(keysOn(creem)).toEqual([Y]);
+    expect(storedFiveOff(creem).duration_in_months).toBe(3);
+    // Run 2: Y is billed yearly, and the monthly A is new on the discount: the
+    // tie keeps the monthly A, so the discount's update leaves Y out.
+    const docs = repeating(3, [Y, A], (d) => billedEvery(d, Y, "year"));
+    const held = await migrate(creem, { docs });
+    expect(held.report).toBeUndefined();
+    expect(item(held.checked, Y, "product")).toMatchObject({
+      status: "failed",
+      error: {
+        code: "discount_last_product",
+        hint: expect.stringMatching(/once with `--force`.*then run it again/i),
+      },
+    });
+    expect(item(held.checked, ID.discountFixed).status).toBe("pending");
+    // Once with --force: the discount moves to A, and Y keeps its period.
+    const forced = await migrate(creem, { docs, force: true });
+    expect(item({ report: forced.report! }, ID.discountFixed).status).toBe("done");
+    expect(keysOn(creem)).toEqual([A]);
+    expect(storedFiveOff(creem).duration_in_months).toBe(3);
+    expect(stored(creem, Y).billing_period).toBe("every-month");
+    // The run after it writes Y's new period without --force.
+    const last = await migrate(creem, { docs });
+    expect(last.checked.report.items.filter((i) => i.status === "failed")).toEqual([]);
+    expect(item({ report: last.report! }, Y, "product").status).toBe("done");
+    expect(stored(creem, Y).billing_period).toBe("every-year");
+    expect(keysOn(creem)).toEqual([A]);
   });
 });

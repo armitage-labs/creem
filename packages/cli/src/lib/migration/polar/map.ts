@@ -11,7 +11,7 @@ import type {
   CreateProductRequest,
   UpdateDiscountRequest,
 } from "creem/models/operations";
-import { billing, trialDays } from "../billing";
+import { billing, FULL_DISCOUNT_CYCLES, trialDays } from "../billing";
 import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
 import type { CreemCatalog } from "../catalog";
 import {
@@ -535,6 +535,17 @@ function planDiscount(
     repeating = { months, cycles: counted.cycles, dropped: counted.dropped };
     if (counted.dropped.length)
       item.warnings.push(narrowedWarning(months, counted.cycles, counted.dropped));
+  }
+  if (d.duration === "forever" && body.percentage === 100) {
+    // Creem refuses a 100% discount forever and asks for its longest repeating one.
+    body.duration = "repeating";
+    body.durationInMonths = FULL_DISCOUNT_CYCLES;
+    item.warnings.push(
+      issue(
+        "discount_forever_repeating",
+        `Creem has no 100% discount forever; it becomes repeating for ${FULL_DISCOUNT_CYCLES} billing cycles, as Creem advises.`,
+      ),
+    );
   }
   if (remaining !== undefined) body.maxRedemptions = remaining;
   if (d.ends_at) body.expiryDate = new Date(d.ends_at);
