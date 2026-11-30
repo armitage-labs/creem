@@ -122,9 +122,10 @@ const discountName = (d: DiscountEntity) => `${d.code} (${d.id})`;
  *   update no longer waits for the held product, and the hint says to run once
  *   with `--force` (the discount moves) and then again (the period is written).
  * - A stored 100% discount of Creem's maximum length (`FULL_DISCOUNT_CYCLES`,
- *   which stands for 100% off forever) is left alone: no period change makes
- *   it last longer than at the source. Any other percentage of that length is
- *   guarded like every count.
+ *   which stands for 100% off forever) is left alone while its changing
+ *   products are billed in months or years (1200 cycles are then 100 years or
+ *   more). Any other percentage of that length, and one on products billed in
+ *   days, weeks or once, is guarded like every count.
  * - A discount the plan has no item for (no longer in the source, or made in
  *   Creem) gets one, under a key no other item has, and a skipped one becomes
  *   an update: the run changes it. Discounts and their items are matched by
@@ -154,12 +155,18 @@ export function guardPeriodChanges<
     if (after !== undefined && after !== billingPeriodKey(stored)) changing.set(stored.id, request);
   }
   // 100% off for Creem's maximum length stands for "forever" (100% off forever,
-  // which Creem refuses): no period change makes it looser. Any other discount
-  // of that length is a count like the rest.
+  // which Creem refuses) while every changing product on it is billed in months
+  // or years: 1200 cycles are then 100 years or more, and no period change makes
+  // it looser. Billed in days or weeks, or once, it's a count like the rest.
+  const inMonths = (id: string) => {
+    const stored = productById.get(id);
+    return stored !== undefined && (billingPeriodKey(stored) ?? "").startsWith("month:");
+  };
   const forever = (d: DiscountEntity) =>
     d.type === "percentage" &&
     d.percentage === 100 &&
-    (d.durationInMonths ?? 1) >= FULL_DISCOUNT_CYCLES;
+    (d.durationInMonths ?? 1) >= FULL_DISCOUNT_CYCLES &&
+    (d.appliesToProducts ?? []).filter((id) => changing.has(id)).every(inMonths);
   const holding = catalog.discounts.filter(
     (d) =>
       d.duration === "repeating" &&
