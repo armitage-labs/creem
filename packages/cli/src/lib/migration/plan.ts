@@ -34,7 +34,8 @@ import type { AdoptionProposal, MigrationIssue, MigrationItem, MigrationReport }
  * them, sent before any product write): a product whose billing period gets
  * longer must not carry the stored count meanwhile. A product write that
  * changes such a period names the discount in `dependsOn` and is blocked when
- * that removal isn't written.
+ * that removal isn't written. `guardPeriodChanges` (`period-guard.ts`) plans
+ * these for every period change, from Creem's stored discounts.
  */
 export type MigrationRequest =
   | { type: "upsert_meter"; key: string; request: CreateMeterRequest }

@@ -904,6 +904,8 @@ export async function executeMigration(
   const written = new Set<MigrationItem>();
   /** Discounts whose removal-only update was written, with the products it took off. */
   const detached = new Map<string, string[]>();
+  /** Discounts the plan writes after their removal; for the others, the removal is the change. */
+  const discountWrites = new Set(plan.requests.filter(isDiscountWrite).map((r) => r.key));
   /** A discount that lost products but whose update didn't go through says so. */
   const reportRemovals = () => {
     for (const [key, removed] of detached) {
@@ -926,7 +928,7 @@ export async function executeMigration(
    */
   const nothingSent = (item: MigrationItem) => {
     // Its removal-only update went through: that was the change.
-    if (detached.has(item.key)) {
+    if (item.kind === "discount" && detached.has(item.key)) {
       written.add(item);
       return;
     }
@@ -1035,6 +1037,7 @@ export async function executeMigration(
         );
         await retrying(() => send(client, request, false), sleep, describeRequest(request));
         detached.set(request.key, request.removed);
+        if (!discountWrites.has(request.key)) written.add(item);
         await pause();
         continue;
       }
