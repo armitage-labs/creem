@@ -946,12 +946,23 @@ export function fromStripe(
       const id = adoptedId(k);
       return id && stored.has(id) ? { id } : { externalId: k };
     });
-    for (const p of existing?.products ?? [])
-      if (
-        !(p.externalId && members.includes(p.externalId)) &&
-        !list.some((m) => "id" in m && m.id === p.id)
-      )
-        list.push({ id: p.id });
+    // A stored member keyed by another price of this product that this run read is one
+    // Stripe no longer groups (archived, skipped, one-time): it leaves. Others are the merchant's.
+    const own = new Set((pricesOf.get(product.id) ?? []).map(priceKey));
+    const removed: string[] = [];
+    for (const p of existing?.products ?? []) {
+      if (p.externalId && members.includes(p.externalId)) continue;
+      if (list.some((m) => "id" in m && m.id === p.id)) continue;
+      if (p.externalId && own.has(p.externalId)) removed.push(p.externalId);
+      else list.push({ id: p.id });
+    }
+    if (removed.length)
+      item.warnings.push(
+        issue(
+          "group_product_removed",
+          `Stripe doesn't group ${removed.join(", ")} with this product's prices any more (archived, skipped or one-time), so they leave the group.`,
+        ),
+      );
     const body = { externalId: key, name: product.name, upgradesEnabled: true, products: list };
     groupRequests.push(
       item.adopted_from
