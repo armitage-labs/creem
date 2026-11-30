@@ -24,9 +24,11 @@ import {
 import { FULL_DISCOUNT_CYCLES, billing, trialDays } from "../billing";
 import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
 import {
+  countKept,
   narrowedWarning,
   periodMonths,
   repeatingCycles,
+  storedCount,
   storedProductsKept,
   type Repeating,
 } from "../repeating";
@@ -93,6 +95,8 @@ const fileIdKey = (id: string) => `ls_file_${id}_file_id`;
 /** The metadata keys the writer may resolve `upload:<key>` in; never the merchant's. */
 export const FILE_ID_METADATA = /^ls_file_\d+_file_id$/;
 const LS_VARIANT_KEY = /^ls_variant_\d+$/;
+/** The changes Creem refuses on a redeemed discount (`discount_redeemed`). */
+const TERMS = ["type", "percentage", "amount", "currency", "duration", "duration_in_months"];
 
 const NOT_MIGRATED = [
   issue("out_of_scope", "Customers are not migrated: the migrator reads no customers."),
@@ -1071,7 +1075,8 @@ export function fromLemonSqueezy(
   const unsettledKeys = new Set(
     specs
       .filter(({ item, create }) => {
-        if (item.action === "create") return true;
+        // A new one-time variant never sets the count: without it the discount fits the rest.
+        if (item.action === "create") return periodMonths(create) !== 0;
         const stored = item.action !== "skip" && item.creem_id && productById.get(item.creem_id);
         return !!stored && billingPeriodKey(stored) !== billingPeriodKey(create);
       })
@@ -1119,7 +1124,8 @@ export function fromLemonSqueezy(
       }
       continue;
     }
-    const { body: planned, narrowed, repeating } = mapped;
+    const { body: planned } = mapped;
+    let { narrowed, repeating } = mapped;
     const found = match(
       "discount",
       item.key,
@@ -1208,6 +1214,26 @@ export function fromLemonSqueezy(
       update.durationInMonths = planned.durationInMonths;
       changes.push("duration_in_months");
     }
+    // A redeemed discount keeps its terms (`discount_redeemed`): when the count is
+    // the only one that would change, the stored count stays on the variants it fits.
+    const termsFixed = (existing.redeemCount ?? 0) > 0;
+    const frozen = () => (termsFixed ? changes.filter((c) => TERMS.includes(c)) : []);
+    const storedCycles = existing.durationInMonths;
+    if (repeating && storedCycles != null && frozen().join() === "duration_in_months") {
+      const applies = [...(planned.appliesToProductExternalIds ?? []), ...narrowed];
+      const fit = storedCount(repeating, applies, storedCycles, periodOf);
+      if (fit) {
+        item.warnings = item.warnings.filter((w) => w.code !== "discount_products_narrowed");
+        item.warnings.push(countKept(existing.id, storedCycles, planned.durationInMonths!));
+        if (fit.dropped.length) item.warnings.push(narrowedWarning("Lemon Squeezy", fit));
+        delete update.durationInMonths;
+        changes.splice(changes.indexOf("duration_in_months"), 1);
+        planned.durationInMonths = storedCycles;
+        planned.appliesToProductExternalIds = fit.keep;
+        narrowed = new Set(fit.dropped.map((d) => d.key));
+        repeating = fit;
+      }
+    }
     // Creem refuses a limit below its own redemptions (409). Once both stores
     // together used the LS cap, the limit is what Creem redeemed: no more.
     let maxRedemptions = planned.maxRedemptions ?? null;
@@ -1261,7 +1287,8 @@ export function fromLemonSqueezy(
     const missing = wanted.filter((k) => !storedKeys.has(k));
     const unlisted = [...storedKeys].filter((k) => !wanted.includes(k));
     const detached = storedIds.filter((id) => !kept.includes(id));
-    if (detached.length && kept.length)
+    // Not before an update Creem refuses: the variants would leave for nothing.
+    if (detached.length && kept.length && !frozen().length)
       removals.push({
         type: "detach_discount_products",
         key: item.key,

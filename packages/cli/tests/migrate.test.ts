@@ -686,10 +686,7 @@ describe("executeMigration", () => {
   it("fails a product whose file upload failed, leaves it out of discounts, and goes on", async () => {
     const creem = fakeCreem();
     creem.fail((c) => c.path === "/v1/files", 503, { code: "unavailable", message: "Try later" });
-    // A one-time discount: a repeating one waits for its products and fails with them (ENG-3472).
-    const docs = lemonSqueezyDocs();
-    docs.discounts.data[0].attributes.duration = "once";
-    const { report } = await migrate(creem, { docs });
+    const { report } = await migrate(creem);
     expect(report.items.find((i) => i.key === "ls_file_920001")).toMatchObject({
       status: "failed",
       error: { status: 503 },
@@ -700,7 +697,8 @@ describe("executeMigration", () => {
     });
     expect(creem.state.products.map((p) => p.external_id)).not.toContain("ls_variant_910001");
     const launch = creem.state.discounts.find((d) => d.external_id === "ls_discount_930001")!;
-    expect(launch.applies_to_products).toHaveLength(6);
+    // The 5 variants its 3 months fit (ENG-3472), but the one-time one whose upload failed.
+    expect(launch.applies_to_products).toHaveLength(4);
     expect(report.items.find((i) => i.key === "ls_discount_930001")!.warnings).toContainEqual(
       expect.objectContaining({ code: "product_not_written" }),
     );

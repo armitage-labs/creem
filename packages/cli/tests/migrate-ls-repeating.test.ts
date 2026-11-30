@@ -262,6 +262,56 @@ describe("ENG-3472: a stored Lemon Squeezy discount gets the cycle count", () =>
     expect(storedLaunch(creem).duration_in_months).toBe(3);
   });
 
+  it("keeps a redeemed discount's count on the variants it fits, and says how to get the new count", async () => {
+    const docs = repeating(12, [M1, M2, Y], (d) => billedEvery(d, M2, "year"));
+    const creem = fakeCreem();
+    await migrate(creem, docs);
+    // What an earlier release stored: the months as the count, on every variant; then a buyer redeemed it.
+    Object.assign(storedLaunch(creem), {
+      duration_in_months: 12,
+      applies_to_products: [M1, M2, Y].map((v) => productId(creem, key(v))),
+      redeem_count: 1,
+    });
+    const { checked, report } = await migrate(creem, docs);
+    expect(item(checked, LAUNCH).status).toBe("pending");
+    expect(item({ report: report! }, LAUNCH).status).toBe("done");
+    expect(storedLaunch(creem).duration_in_months).toBe(12);
+    expect(keysOn(creem)).toEqual([key(M1)]);
+    const warnings = item({ report: report! }, LAUNCH).warnings;
+    expect(warnings).toContainEqual({
+      code: "discount_count_kept",
+      message: expect.stringMatching(
+        /has been redeemed, so its 12 billing cycles can't change to 1 billing cycle .*create a new discount code/,
+      ),
+    });
+    expect(narrowed({ report: report! })?.message).toContain("it lasts 12 billing cycles");
+    expect(narrowed({ report: report! })?.message).toContain(
+      `${key(M2)} (12 months are 1 billing cycle of 12 months)`,
+    );
+    expect(narrowed({ report: report! })?.message).toContain(key(Y));
+  });
+
+  it("takes no variant off a redeemed discount whose update Creem refuses, also with --force", async () => {
+    const docs = repeating(3, [Y]);
+    const creem = fakeCreem();
+    await migrate(creem, docs);
+    // 3 cycles, from an earlier release, on the yearly variant and on M1, which 3 cycles fit.
+    Object.assign(storedLaunch(creem), {
+      duration_in_months: 3,
+      applies_to_products: [Y, M1].map((v) => productId(creem, key(v))),
+      redeem_count: 1,
+    });
+    const before = creem.writes().length;
+    const { plan, report } = await migrate(creem, docs, { force: true });
+    expect(plan.requests.find((r) => r.type === "detach_discount_products")).toBeUndefined();
+    expect(item({ report: report! }, LAUNCH)).toMatchObject({
+      status: "failed",
+      error: { code: "discount_redeemed", hint: expect.stringContaining("new discount code") },
+    });
+    expect(creem.writes().slice(before)).toEqual([]);
+    expect(keysOn(creem)).toEqual([key(Y), key(M1)]);
+  });
+
   it("takes a keyed variant the count doesn't fit off a stored discount, before the discount's write", async () => {
     const docs = repeating(12, [M1, M2, Y]);
     const creem = fakeCreem();
@@ -305,6 +355,28 @@ describe("ENG-3472: a stored Lemon Squeezy discount gets the cycle count", () =>
       });
     },
   );
+
+  it("writes the discount on its other variants when a new one-time variant failed: its one payment doesn't set the count", async () => {
+    const creem = fakeCreem();
+    creem.fail(
+      (c) =>
+        c.path.startsWith("/v1/products") &&
+        c.dryRun !== true &&
+        c.method !== "GET" &&
+        c.body?.external_id === key(O),
+      422,
+      { code: "invalid_request", message: "Refused." },
+    );
+    const { report } = await migrate(creem, repeating(3, [M1, O]), { force: true });
+    expect(item({ report: report! }, key(O)).status).toBe("failed");
+    expect(item({ report: report! }, LAUNCH)).toMatchObject({ status: "done" });
+    expect(item({ report: report! }, LAUNCH).warnings).toContainEqual({
+      code: "product_not_written",
+      message: expect.stringContaining(key(O)),
+    });
+    expect(keysOn(creem)).toEqual([key(M1)]);
+    expect(storedLaunch(creem).duration_in_months).toBe(3);
+  });
 
   it("doesn't write the discount when the variant whose period it counts failed to create", async () => {
     const creem = fakeCreem();

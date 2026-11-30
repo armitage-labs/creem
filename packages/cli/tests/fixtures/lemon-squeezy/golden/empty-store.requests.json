@@ -201,10 +201,7 @@
     },
     "dependsOn": [
       "ls_variant_752120",
-      "ls_variant_910001",
-      "ls_variant_910003",
-      "ls_variant_910004",
-      "ls_variant_910007"
+      "ls_variant_910004"
     ]
   },
   {
