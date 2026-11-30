@@ -205,7 +205,7 @@ export function guardPeriodChanges<
 
 /**
  * The plan's item of a stored discount the guard takes products off, found by
- * Creem id (an adoption, a match the plan already made or proposes) or by the
+ * Creem id (an adoption, or a proposal still waiting for its answer) or by the
  * discount's own key. Without one it gets one, under its key, or, unkeyed,
  * under its id when no other item, request or stored object has that key; a
  * skipped one becomes an update, its reason a warning.
@@ -220,7 +220,9 @@ function discountItem(
   const found =
     discounts.find((i) => i.adopted_from === discount.id) ??
     (discount.externalId ? discounts.find((i) => i.key === discount.externalId) : undefined) ??
-    discounts.find((i) => i.creem_id === discount.id);
+    // By Creem id only for an adoption still waiting for its answer: a skipped
+    // source discount can name the merchant's discount it collides with.
+    discounts.find((i) => i.creem_id === discount.id && i.reason?.code === "adoption_unconfirmed");
   if (found && found.action !== "skip") return found;
   const warning = {
     code: "discount_products_removed",

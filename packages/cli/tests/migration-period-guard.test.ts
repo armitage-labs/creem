@@ -379,6 +379,38 @@ describe("guardPeriodChanges", () => {
     ]);
   });
 
+  it("gives the merchant's discount its own item when a skipped source discount only names it", () => {
+    const plan = {
+      requests: [upsert("y")],
+      report: report([
+        productItem("y"),
+        // Skipped because the merchant's unkeyed discount already holds the code.
+        discountItem("polar_x", {
+          action: "skip",
+          status: null,
+          creem_id: "disc_t",
+          reason: { code: "code_taken", message: "Creem discount disc_t has the code SAVE." },
+        }),
+      ]),
+    };
+    const guarded = guardPeriodChanges(
+      plan,
+      catalog([discount("disc_t", null, ["prod_a", "prod_y"])]),
+    );
+    const source = guarded.report.items.find((i) => i.key === "polar_x")!;
+    expect(source).toMatchObject({ action: "skip", reason: { code: "code_taken" } });
+    const own = guarded.report.items.find(
+      (i) => i.kind === "discount" && i.source.type === "creem_discount",
+    );
+    expect(own).toMatchObject({ key: "disc_t", source: { id: "disc_t" } });
+    expect(removals(guarded.requests)).toEqual([
+      expect.objectContaining({
+        key: "disc_t",
+        request: expect.objectContaining({ id: "disc_t" }),
+      }),
+    ]);
+  });
+
   it("takes the product off every stored repeating discount that lists it", () => {
     const products = [product("prod_a", "a"), product("prod_b", "b"), product("prod_y", "y")];
     const plan = {
