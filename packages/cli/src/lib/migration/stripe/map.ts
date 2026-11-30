@@ -1096,6 +1096,17 @@ export function fromStripe(
       const missing = body.appliesToProductExternalIds!.filter((k) => !storedKeys.has(k));
       const { externalId: _key, appliesToProductExternalIds: _keys, ...fields } = body;
       const update: DiscountUpdate = { ...fields };
+      // Creem refuses a limit below its own redemptions (`max_redemptions_below_redeemed`).
+      const redeemed = existing.redeemCount ?? 0;
+      if (body.maxRedemptions !== undefined && redeemed > body.maxRedemptions) {
+        item.warnings.push(
+          issue(
+            "discount_redemptions_exhausted",
+            `Stripe and Creem together used the redemption limit, so the Creem limit becomes its ${redeemed} redemptions so far and the code can't be redeemed again.`,
+          ),
+        );
+        update.maxRedemptions = redeemed;
+      }
       if (missing.length) {
         update.appliesToProducts = storedIds;
         update.appliesToProductExternalIds = missing;
