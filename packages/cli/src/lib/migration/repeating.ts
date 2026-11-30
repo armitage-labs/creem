@@ -68,7 +68,7 @@ export function repeatingCycles(
  * A redeemed discount keeps its count in Creem (`discount_redeemed`), so a
  * planned count that differs gives way to the stored one, on the products it
  * fits: those whose cycles are that count, and the one-time ones. `undefined`
- * when no recurring product fits it: the update then fails as before.
+ * when no product fits it: the update then fails as before.
  */
 export function storedCount(
   { months }: Repeating,
@@ -80,7 +80,7 @@ export function storedCount(
     const period = periodOf(k);
     return period === 0 || (!!period && cyclesOf(months, period) === cycles);
   };
-  if (!applies.some((k) => periodOf(k) && fits(k))) return undefined;
+  if (!applies.some(fits)) return undefined;
   const dropped = applies.filter((k) => !fits(k));
   return {
     months,
