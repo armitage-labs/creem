@@ -797,12 +797,15 @@ const polarMeter = (docs: ReturnType<typeof polarDocs>, id: string) =>
   docs.meters.items.find((m) => m.id === id)!;
 const polarProduct = (docs: ReturnType<typeof polarDocs>, id: string) =>
   docs.products.items.find((p) => p.id === id)!;
-/** Bills a Polar product, and its prices, every `unit`. */
-const billedEvery = (docs: ReturnType<typeof polarDocs>, id: string, unit: string) => {
+/** Bills a Polar product, and its prices, every `count` `unit`s. */
+const billedEvery = (docs: ReturnType<typeof polarDocs>, id: string, unit: string, count = 1) => {
   const product = polarProduct(docs, id);
   product.recurring_interval = unit;
-  product.recurring_interval_count = 1;
-  for (const price of product.prices) price.recurring_interval = unit;
+  product.recurring_interval_count = count;
+  for (const price of product.prices) {
+    price.recurring_interval = unit;
+    (price as Record<string, unknown>).recurring_interval_count = count;
+  }
 };
 
 describe("ENG-2405 review: stored meters", () => {
@@ -1330,51 +1333,51 @@ describe("ENG-2405 review: a repeating discount checks every stored product agai
   });
 });
 
-describe("ENG-2405 review: a repeating discount loses its products before their billing period changes", () => {
-  const A = ID.productCredits;
-  const Y = ID.productPwywRecurring;
-  const O = ID.productLicense;
-  /** FIVEOFF repeating for `months` months on the given Polar products. */
-  const repeating = (
-    months: number,
-    productIds: string[],
-    change?: (d: ReturnType<typeof polarDocs>) => void,
-  ) =>
-    docsWith((d) => {
-      change?.(d);
-      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
-      fiveOff.duration_in_months = months;
-      fiveOff.products = productIds.map((id) => polarProduct(d, id));
-    });
-  const storedFiveOff = (creem: ReturnType<typeof fakeCreem>) =>
-    creem.state.discounts.find((d) => d.external_id === ID.discountFixed)!;
-  const stored = (creem: ReturnType<typeof fakeCreem>, key: string) =>
-    creem.state.products.find((pr) => pr.external_id === key)!;
-  const keysOn = (creem: ReturnType<typeof fakeCreem>) =>
-    storedFiveOff(creem).applies_to_products.map(
-      (id: string) => creem.state.products.find((pr) => pr.id === id)!.external_id,
-    );
-  const isProductWrite = (c: { path: string; body?: Record<string, unknown> }, key: string) =>
-    c.path.startsWith("/v1/products") && c.body?.external_id === key;
-  const isRemoval = (c: { path: string; method: string; body?: Record<string, unknown> }) =>
-    c.path.startsWith("/v1/discounts/") &&
-    c.method === "PATCH" &&
-    Object.keys(c.body ?? {}).join() === "applies_to_products";
-  /** Index of the first real write matching `match`, from `from` on. */
-  const writeAt = (
-    creem: ReturnType<typeof fakeCreem>,
-    match: (c: ReturnType<typeof creem.writes>[number]) => boolean,
-    from = 0,
-  ) => creem.writes().findIndex((c, i) => i >= from && match(c));
-  const failRealWrites = (
-    creem: ReturnType<typeof fakeCreem>,
-    match: (c: ReturnType<typeof creem.writes>[number]) => boolean,
-  ) =>
-    creem.fail((c) => c.dryRun !== true && c.method !== "GET" && match(c), 422, {
-      code: "invalid_request",
-      message: "Refused.",
-    });
+const A = ID.productCredits;
+const Y = ID.productPwywRecurring;
+const O = ID.productLicense;
+/** FIVEOFF repeating for `months` months on the given Polar products. */
+const repeating = (
+  months: number,
+  productIds: string[],
+  change?: (d: ReturnType<typeof polarDocs>) => void,
+) =>
+  docsWith((d) => {
+    change?.(d);
+    const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+    fiveOff.duration_in_months = months;
+    fiveOff.products = productIds.map((id) => polarProduct(d, id));
+  });
+const storedFiveOff = (creem: ReturnType<typeof fakeCreem>) =>
+  creem.state.discounts.find((d) => d.external_id === ID.discountFixed)!;
+const stored = (creem: ReturnType<typeof fakeCreem>, key: string) =>
+  creem.state.products.find((pr) => pr.external_id === key)!;
+const keysOn = (creem: ReturnType<typeof fakeCreem>) =>
+  storedFiveOff(creem).applies_to_products.map(
+    (id: string) => creem.state.products.find((pr) => pr.id === id)?.external_id ?? id,
+  );
+const isProductWrite = (c: { path: string; body?: Record<string, unknown> }, key: string) =>
+  c.path.startsWith("/v1/products") && c.body?.external_id === key;
+const isRemoval = (c: { path: string; method: string; body?: Record<string, unknown> }) =>
+  c.path.startsWith("/v1/discounts/") &&
+  c.method === "PATCH" &&
+  Object.keys(c.body ?? {}).join() === "applies_to_products";
+/** Index of the first real write matching `match`, from `from` on. */
+const writeAt = (
+  creem: ReturnType<typeof fakeCreem>,
+  match: (c: ReturnType<typeof creem.writes>[number]) => boolean,
+  from = 0,
+) => creem.writes().findIndex((c, i) => i >= from && match(c));
+const failRealWrites = (
+  creem: ReturnType<typeof fakeCreem>,
+  match: (c: ReturnType<typeof creem.writes>[number]) => boolean,
+) =>
+  creem.fail((c) => c.dryRun !== true && c.method !== "GET" && match(c), 422, {
+    code: "invalid_request",
+    message: "Refused.",
+  });
 
+describe("ENG-2405 review: a repeating discount loses its products before their billing period changes", () => {
   it("takes a product off before its period gets longer, and writes the discount although an unrelated update of another product failed", async () => {
     const creem = fakeCreem();
     await migrate(creem, { docs: repeating(12, [A, Y]) });
@@ -1494,13 +1497,23 @@ describe("ENG-2405 review: a repeating discount loses its products before their 
   it("doesn't change the period of the discount's only product: Creem refuses a discount without products", async () => {
     const creem = fakeCreem();
     await migrate(creem, { docs: repeating(12, [Y]) });
-    const { checked, report } = await migrate(creem, {
+    const before = creem.writes().length;
+    const { plan, checked, report } = await migrate(creem, {
       docs: repeating(12, [Y], (d) => billedEvery(d, Y, "year")),
       force: true,
     });
+    // No empty removal is planned: the period change is held in the plan.
+    expect(plan.requests.filter((r) => r.type === "detach_discount_products")).toEqual([]);
     expect(item(checked, ID.discountFixed).status).toBe("failed");
-    expect(item(checked, Y, "product").error?.code).toBe("dependency_failed");
+    expect(item(checked, Y, "product")).toMatchObject({
+      status: "failed",
+      error: {
+        code: "discount_last_product",
+        hint: expect.stringContaining(storedFiveOff(creem).id),
+      },
+    });
     expect(item({ report: report! }, Y, "product").status).toBe("failed");
+    expect(creem.writes().slice(before).filter(isRemoval)).toEqual([]);
     expect(stored(creem, Y).billing_period).toBe("every-month");
     expect(storedFiveOff(creem).duration_in_months).toBe(12);
   });
@@ -1541,5 +1554,218 @@ describe("ENG-2405 review: a repeating discount loses its products before their 
       action: "unchanged",
       status: null,
     });
+  });
+});
+
+describe("ENG-2405 review: a period change waits for every stored repeating discount on the product", () => {
+  /** FIVEOFF in Polar is repeating for 12 months on A and Y; Creem stores it at 12 cycles. */
+  const setUp = async (products = [A, Y]) => {
+    const creem = fakeCreem();
+    await migrate(creem, { docs: repeating(12, products) });
+    expect(storedFiveOff(creem)).toMatchObject({ duration: "repeating", duration_in_months: 12 });
+    return creem;
+  };
+  /** The stored product isn't billed monthly any more, yet the 12-cycle discount still lists it. */
+  const loosened = (creem: ReturnType<typeof fakeCreem>, id: string) => {
+    const product = creem.state.products.find((p) => p.id === id)!;
+    const discount = storedFiveOff(creem);
+    return (
+      product.billing_period !== "every-month" &&
+      discount.duration === "repeating" &&
+      discount.duration_in_months === 12 &&
+      discount.applies_to_products.includes(id)
+    );
+  };
+
+  it("S1: takes the product off a stored discount that Polar no longer has before its period changes", async () => {
+    const creem = await setUp();
+    const yId = stored(creem, Y).id;
+    const docs = repeating(12, [A, Y], (d) => billedEvery(d, Y, "year"));
+    docs.discounts.items = docs.discounts.items.filter((x) => x.id !== ID.discountFixed);
+    const before = creem.writes().length;
+    const { plan, report } = await migrate(creem, { docs });
+    expect(request(plan, ID.discountFixed, "detach_discount_products")).toBeDefined();
+    expect(writeAt(creem, isRemoval, before)).toBeLessThan(
+      writeAt(creem, (c) => isProductWrite(c, Y), before),
+    );
+    expect(stored(creem, Y).billing_period).toBe("every-year");
+    expect(keysOn(creem)).toEqual([A]);
+    expect(loosened(creem, yId)).toBe(false);
+    expect(item({ report: report! }, ID.discountFixed, "discount")).toMatchObject({
+      action: "update",
+      status: "done",
+      warnings: expect.arrayContaining([
+        expect.objectContaining({ code: "discount_products_removed" }),
+      ]),
+    });
+  });
+
+  it("S1: takes the product off a stored discount the run skips (used up in Polar)", async () => {
+    const creem = await setUp();
+    const yId = stored(creem, Y).id;
+    const docs = repeating(12, [A, Y], (d) => {
+      billedEvery(d, Y, "year");
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.max_redemptions = 1;
+      fiveOff.redemptions_count = 1;
+    });
+    const { checked, report } = await migrate(creem, { docs });
+    expect(item(checked, ID.discountFixed).reason).toBeNull();
+    expect(item(checked, ID.discountFixed).warnings).toContainEqual(
+      expect.objectContaining({ code: "discount_used_up" }),
+    );
+    expect(item({ report: report! }, Y, "product").status).toBe("done");
+    expect(stored(creem, Y).billing_period).toBe("every-year");
+    expect(keysOn(creem)).toEqual([A]);
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("S3: takes the product off before its period changes when Polar's discount becomes once and its update fails", async () => {
+    const creem = await setUp();
+    const yId = stored(creem, Y).id;
+    failRealWrites(creem, (c) => c.path.startsWith("/v1/discounts") && c.body?.duration === "once");
+    const docs = repeating(12, [A, Y], (d) => billedEvery(d, Y, "year"));
+    const fiveOff = docs.discounts.items.find((x) => x.id === ID.discountFixed)!;
+    fiveOff.duration = "once";
+    fiveOff.duration_in_months = null as unknown as number;
+    const { report } = await migrate(creem, { docs, force: true });
+    expect(item({ report: report! }, ID.discountFixed).status).toBe("failed");
+    expect(stored(creem, Y).billing_period).toBe("every-year");
+    expect(storedFiveOff(creem).duration_in_months).toBe(12);
+    expect(keysOn(creem)).toEqual([A]);
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("S4: takes an adopted product off the stored discount before its period changes", async () => {
+    const creem = await setUp();
+    const y = stored(creem, Y);
+    const yId = y.id;
+    y.external_id = null;
+    failRealWrites(creem, (c) => c.path.startsWith("/v1/discounts") && c.method !== "PATCH");
+    const docs = repeating(12, [A, Y], (d) => billedEvery(d, Y, "year"));
+    const { plan, report } = await migrate(creem, {
+      docs,
+      force: true,
+      adoption: { [`adopt:${Y}`]: yId },
+    });
+    const removal = request(plan, ID.discountFixed, "detach_discount_products");
+    expect(removal).toMatchObject({ removed: [Y] });
+    expect(request(plan, Y, "adopt_product")).toMatchObject({ dependsOn: [ID.discountFixed] });
+    expect(item({ report: report! }, Y, "product").status).toBe("done");
+    expect(creem.state.products.find((p) => p.id === yId)!.billing_period).toBe("every-year");
+    expect(storedFiveOff(creem).applies_to_products).not.toContain(yId);
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("S5a: holds the period change of the only product when Polar's discount can't be migrated any more", async () => {
+    const creem = await setUp([Y]);
+    const yId = stored(creem, Y).id;
+    const docs = repeating(12, [Y], (d) => billedEvery(d, Y, "week", 8));
+    const { checked } = await migrate(creem, { docs });
+    expect(item(checked, ID.discountFixed).reason?.code).toBe("duration_unsupported");
+    expect(item(checked, Y, "product")).toMatchObject({
+      status: "failed",
+      error: { code: "discount_last_product" },
+    });
+    const forced = await migrate(creem, { docs, force: true });
+    expect(item({ report: forced.report! }, Y, "product").status).toBe("failed");
+    expect(stored(creem, Y).billing_period).toBe("every-month");
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("S5b: a period change to weeks waits for the removal, and Creem refusing it holds the change", async () => {
+    const creem = await setUp();
+    const yId = stored(creem, Y).id;
+    creem.fail(isRemoval, 409, {
+      code: "discount_managed_by_stripe",
+      message: "The discount has a Stripe coupon.",
+    });
+    const docs = repeating(12, [A, Y], (d) => billedEvery(d, Y, "week", 8));
+    const { plan, checked, report } = await migrate(creem, { docs, force: true });
+    expect(request(plan, Y, "upsert_product")).toMatchObject({ dependsOn: [ID.discountFixed] });
+    expect(item(checked, Y, "product").error).toMatchObject({
+      code: "dependency_failed",
+      message: expect.stringContaining("its billing period changes"),
+    });
+    expect(item({ report: report! }, Y, "product").status).toBe("failed");
+    expect(stored(creem, Y).billing_period).toBe("every-month");
+    expect(keysOn(creem)).toEqual([A, Y]);
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("keeps the plan's own removal when the period change holds the discount's last product, also with --force", async () => {
+    const creem = await setUp();
+    const yId = stored(creem, Y).id;
+    // Creem refuses the discount's new terms: it has been redeemed.
+    creem.fail(
+      (c) => c.path.startsWith("/v1/discounts") && c.method !== "GET" && !isRemoval(c),
+      409,
+      { code: "discount_redeemed", message: "The discount has been redeemed." },
+    );
+    // Polar: 6 months on Y only, and Y is billed yearly now.
+    const docs = repeating(6, [Y], (d) => billedEvery(d, Y, "year"));
+    const { plan, checked, report } = await migrate(creem, { docs, force: true });
+    expect(request(plan, ID.discountFixed, "detach_discount_products")).toMatchObject({
+      removed: [A],
+    });
+    expect(item(checked, Y, "product")).toMatchObject({
+      status: "failed",
+      error: { code: "discount_last_product" },
+    });
+    expect(item({ report: report! }, ID.discountFixed).status).toBe("failed");
+    // A is off the discount Polar no longer puts it on; Y keeps its period and the discount.
+    expect(keysOn(creem)).toEqual([Y]);
+    expect(stored(creem, Y).billing_period).toBe("every-month");
+    expect(loosened(creem, yId)).toBe(false);
+  });
+
+  it("doesn't write the period change when the removal from an unkeyed discount whose id is another discount's key fails", async () => {
+    const creem = await setUp();
+    const yId = stored(creem, Y).id;
+    // An unkeyed discount whose Creem id is the key of the stored FIVEOFF.
+    creem.state.discounts.push({
+      ...structuredClone(storedFiveOff(creem)),
+      id: ID.discountFixed,
+      external_id: null,
+      code: "OTHER25",
+      name: "Other",
+    });
+    const other = () => creem.state.discounts.find((d) => d.id === ID.discountFixed)!;
+    failRealWrites(creem, (c) => isRemoval(c) && c.path === `/v1/discounts/${ID.discountFixed}`);
+    const docs = repeating(12, [A, Y], (d) => billedEvery(d, Y, "year"));
+    const { report } = await migrate(creem, { docs, force: true });
+    // The first removal went through; the second didn't, so Y's period isn't written.
+    expect(storedFiveOff(creem).applies_to_products).not.toContain(yId);
+    expect(other().applies_to_products).toContain(yId);
+    expect(item({ report: report! }, Y, "product")).toMatchObject({
+      status: "failed",
+      error: {
+        code: "dependency_failed",
+        message: expect.stringContaining("its billing period changes"),
+      },
+    });
+    expect(stored(creem, Y).billing_period).toBe("every-month");
+  });
+
+  it("needs no removal for a period change on a product without a stored repeating discount", async () => {
+    const creem = await setUp([A]);
+    const docs = repeating(12, [A], (d) => billedEvery(d, Y, "year"));
+    const { plan, report } = await migrate(creem, { docs });
+    expect(plan.requests.filter((r) => r.type === "detach_discount_products")).toEqual([]);
+    expect(request(plan, Y, "upsert_product")).not.toHaveProperty("dependsOn");
+    expect(item({ report: report! }, Y, "product").status).toBe("done");
+    expect(stored(creem, Y).billing_period).toBe("every-year");
+  });
+
+  it("sends no removal on an unchanged re-run after a period change", async () => {
+    const creem = await setUp();
+    const docs = repeating(12, [A, Y], (d) => billedEvery(d, Y, "year"));
+    docs.discounts.items = docs.discounts.items.filter((x) => x.id !== ID.discountFixed);
+    await migrate(creem, { docs });
+    const writes = creem.writes().length;
+    const { plan, checked } = await migrate(creem, { docs });
+    expect(plan.requests.filter((r) => r.type === "detach_discount_products")).toEqual([]);
+    expect(checked.report.items.filter((i) => i.status === "failed")).toEqual([]);
+    expect(creem.writes()).toHaveLength(writes);
   });
 });

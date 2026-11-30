@@ -14,6 +14,7 @@ import { isRecord } from "../operation";
 import { FILE_ID_METADATA } from "./lemon-squeezy/map";
 import { UPLOAD_PREFIX, type MigrationPlan, type MigrationRequest } from "./plan";
 import {
+  describeFailed,
   summarize,
   type MigrationAction,
   type MigrationError,
@@ -686,7 +687,7 @@ export async function checkMigration(
     if (!waiting.length || item.status === "failed") continue;
     refuse(item, {
       ...removalFailed(waiting),
-      message: `Creem's check refused taking it off ${discountsNamed(waiting)} first, and its billing period gets longer, so the stored cycle count would no longer fit: the product is not written.`,
+      message: `Creem's check refused taking it off ${discountsNamed(waiting)} first, and its billing period changes, so the stored cycle count would no longer fit: the product is not written.`,
     });
   }
 
@@ -851,7 +852,7 @@ const discountsNamed = (keys: string[]) =>
 function removalFailed(keys: string[]): MigrationError {
   return {
     code: "dependency_failed",
-    message: `It wasn't taken off ${discountsNamed(keys)} first, and its billing period gets longer, so the stored cycle count would no longer fit: the product was not written.`,
+    message: `It wasn't taken off ${discountsNamed(keys)} first, and its billing period changes, so the stored cycle count would no longer fit: the product was not written.`,
     status: null,
     hint: "Fix the discount (see its error), then run the migration again.",
   };
@@ -896,7 +897,7 @@ export async function executeMigration(
   const refused = plan.report.items.filter((i) => i.status === "failed");
   if (refused.length && !options.force)
     throw new Error(
-      `Creem's check refused ${refused.length} item(s) (${refused.map((i) => i.key).join(", ")}), so nothing was written. Fix them, or force the run to write the rest.`,
+      `${describeFailed(refused)}, so nothing was written. Fix them, or force the run to write the rest.`,
     );
   const report: MigrationReport = structuredClone(plan.report);
   report.mode = "run";
@@ -935,6 +936,8 @@ export async function executeMigration(
   const written = new Set<MigrationItem>();
   /** Discounts whose removal-only update was written, with the products it took off. */
   const detached = new Map<string, string[]>();
+  /** Discounts the plan writes after their removal; for the others, the removal is the change. */
+  const discountWrites = new Set(plan.requests.filter(isDiscountWrite).map((r) => r.key));
   /** A discount that lost products but whose update didn't go through says so. */
   const reportRemovals = () => {
     for (const [key, removed] of detached) {
@@ -957,7 +960,7 @@ export async function executeMigration(
    */
   const nothingSent = (item: MigrationItem) => {
     // Its removal-only update went through: that was the change.
-    if (detached.has(item.key)) {
+    if (item.kind === "discount" && detached.has(item.key)) {
       written.add(item);
       return;
     }
@@ -1066,6 +1069,7 @@ export async function executeMigration(
         );
         await retrying(() => send(client, request, false), sleep, describeRequest(request));
         detached.set(request.key, request.removed);
+        if (!discountWrites.has(request.key)) written.add(item);
         await pause();
         continue;
       }
