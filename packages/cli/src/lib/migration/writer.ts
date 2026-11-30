@@ -13,7 +13,6 @@ import { isRecord } from "../operation";
 import { FILE_ID_METADATA } from "./lemon-squeezy/map";
 import { UPLOAD_PREFIX, type MigrationPlan, type MigrationRequest } from "./plan";
 import {
-  describeFailed,
   summarize,
   type MigrationAction,
   type MigrationError,
@@ -258,7 +257,6 @@ async function send(
       return client.productGroups.create({ ...request.request, dryRun });
     case "adopt_discount":
     case "update_discount":
-    case "detach_discount_products":
       return client.discounts.update({ ...request.request, dryRun });
     case "upsert_discount":
       return client.discounts.create({ ...request.request, dryRun });
@@ -307,7 +305,7 @@ function itemFinder(report: MigrationReport) {
           ? "meter"
           : request.type === "upsert_product_group"
             ? "product_group"
-            : request.type.includes("discount")
+            : request.type.endsWith("discount")
               ? "discount"
               : "product";
     const item = items.get(`${kind}:${request.key}`);
@@ -622,61 +620,6 @@ export async function checkMigration(
     });
   }
 
-  // The removal-only discount updates run before any product write, so they
-  // are checked here: the period changes that wait for one can't be written
-  // when Creem refuses it.
-  const refusedRemovals = new Set<string>();
-  for (const request of plan.requests) {
-    if (request.type !== "detach_discount_products") continue;
-    const item = itemOf(request);
-    try {
-      const answer = await retrying(
-        () => sendDryRun(client, request),
-        sleep,
-        `the dry run of ${describeRequest(request)}`,
-      );
-      record(
-        item,
-        { id: answer.id, result: answer.writeResult.result, changes: answer.writeResult.changes },
-        answer.writeResult.warnings,
-        false,
-      );
-    } catch (error) {
-      if (error instanceof DryRunIgnoredError || error instanceof RateLimitWaitError) throw error;
-      if (!isRefusal(statusOf(error)))
-        throw stop(error, `the dry run of ${describeRequest(request)}`);
-      refuse(item, migrationError(error, secrets, about(item)));
-      refusedRemovals.add(request.key);
-    }
-    await pause();
-  }
-  for (const request of products) {
-    if (request.type === "upsert_meter") continue;
-    const waiting = dependenciesIn(request, refusedRemovals);
-    const item = itemOf(request);
-    if (!waiting.length || item.status === "failed") continue;
-    refuse(item, {
-      ...removalFailed(waiting),
-      message: `Creem's check refused taking it off ${discountsNamed(waiting)} first, and its billing period changes, so the stored cycle count would no longer fit: the product is not written.`,
-    });
-  }
-
-  // A discount computed from its products (`dependsOn`) can't be written
-  // without one of them either.
-  const refusedProducts = new Set(
-    report.items.filter((i) => i.kind === "product" && i.status === "failed").map((i) => i.key),
-  );
-  for (const request of plan.requests) {
-    if (!isDiscountWrite(request)) continue;
-    const failed = dependenciesIn(request, refusedProducts);
-    if (!failed.length || itemOf(request).status === "failed") continue;
-    refuse(itemOf(request), {
-      ...blockedBy(failed),
-      message: `Creem's check refused ${productsNamed(failed)}, and the discount's terms were computed from ${failed.length === 1 ? "it" : "them"}, so the discount is not written.`,
-      hint: "Fix the product (see its error), then run the migration again.",
-    });
-  }
-
   // An adopted product gets its key only when its PATCH runs, so a dry run can't
   // find it by key either: it counts as created here.
   created = new Set(
@@ -801,45 +744,6 @@ export async function checkMigration(
   return { ...plan, report };
 }
 
-/** The keys a request's `dependsOn` names that are in `failed`. */
-function dependenciesIn(request: MigrationRequest, failed: Set<string>): string[] {
-  return "dependsOn" in request && request.dependsOn
-    ? request.dependsOn.filter((key) => failed.has(key))
-    : [];
-}
-
-/** A discount write whose `dependsOn` names products. */
-const isDiscountWrite = (request: MigrationRequest) =>
-  request.type === "upsert_discount" ||
-  request.type === "update_discount" ||
-  request.type === "adopt_discount";
-
-const discountsNamed = (keys: string[]) =>
-  `${keys.length === 1 ? "discount" : "discounts"} ${keys.join(", ")}`;
-
-/** The error of a product write whose period change waits for a discount's removal that wasn't written. */
-function removalFailed(keys: string[]): MigrationError {
-  return {
-    code: "dependency_failed",
-    message: `It wasn't taken off ${discountsNamed(keys)} first, and its billing period changes, so the stored cycle count would no longer fit: the product was not written.`,
-    status: null,
-    hint: "Fix the discount (see its error), then run the migration again.",
-  };
-}
-
-const productsNamed = (keys: string[]) =>
-  `${keys.length === 1 ? "its product" : "its products"} ${keys.join(", ")}`;
-
-/** The error of a discount blocked by products that failed or were blocked in the run. */
-function blockedBy(keys: string[]): MigrationError {
-  return {
-    code: "dependency_failed",
-    message: `${keys.length === 1 ? "Its product" : "Its products"} ${keys.join(", ")} ${keys.length === 1 ? "was" : "were"} not written, and the discount's terms were computed from ${keys.length === 1 ? "it" : "them"}, so the discount was not written.`,
-    status: null,
-    hint: "Re-run the migration to retry.",
-  };
-}
-
 /**
  * Sends a checked plan's requests in order and returns the report with each
  * item's outcome. Each catalog write runs with `?dry_run=true` right before it
@@ -847,12 +751,8 @@ function blockedBy(keys: string[]): MigrationError {
  * products, is checked first; a refused dry run fails the item without writing
  * it. A failed item never stops the run: the items that depend on it (a product
  * on its file upload, a group or discount on its products) fail or shrink with
- * the reason, and everything else goes on. A discount whose terms were
- * computed from its products (`dependsOn`) never shrinks: it fails with them.
- * A removal-only discount update runs even for a discount the check refused
- * (with `force`), since it only takes products off; a product write whose
- * period change waits for it is blocked unless it was written. A dry run
- * answered as a real write stops the run (`DryRunIgnoredError`).
+ * the reason, and everything else goes on. A dry run answered as a real write
+ * stops the run (`DryRunIgnoredError`).
  */
 export async function executeMigration(
   client: Creem,
@@ -866,7 +766,7 @@ export async function executeMigration(
   const refused = plan.report.items.filter((i) => i.status === "failed");
   if (refused.length && !options.force)
     throw new Error(
-      `${describeFailed(refused)}, so nothing was written. Fix them, or force the run to write the rest.`,
+      `Creem's check refused ${refused.length} item(s) (${refused.map((i) => i.key).join(", ")}), so nothing was written. Fix them, or force the run to write the rest.`,
     );
   const report: MigrationReport = structuredClone(plan.report);
   report.mode = "run";
@@ -903,21 +803,6 @@ export async function executeMigration(
   };
   /** Items whose write went through, for the report of a run that stops. */
   const written = new Set<MigrationItem>();
-  /** Discounts whose removal-only update was written, with the products it took off. */
-  const detached = new Map<string, string[]>();
-  /** Discounts the plan writes after their removal; for the others, the removal is the change. */
-  const discountWrites = new Set(plan.requests.filter(isDiscountWrite).map((r) => r.key));
-  /** A discount that lost products but whose update didn't go through says so. */
-  const reportRemovals = () => {
-    for (const [key, removed] of detached) {
-      const item = report.items.find((i) => i.kind === "discount" && i.key === key);
-      if (!item || item.status === "done" || written.has(item)) continue;
-      item.warnings.push({
-        code: "discount_products_removed",
-        message: `Taken off the discount in a request of its own before the product writes: ${removed.join(", ")}. The rest of its update was not written.`,
-      });
-    }
-  };
   const sleep = options.sleep ?? defaultSleep;
   const pause = async () => {
     if (options.delayMs) await sleep(options.delayMs);
@@ -928,11 +813,6 @@ export async function executeMigration(
    * says so instead of an update that never happened.
    */
   const nothingSent = (item: MigrationItem) => {
-    // Its removal-only update went through: that was the change.
-    if (item.kind === "discount" && detached.has(item.key)) {
-      written.add(item);
-      return;
-    }
     item.action = "unchanged";
     item.status = null;
     item.changes = [];
@@ -1004,9 +884,7 @@ export async function executeMigration(
   for (const original of plan.requests) {
     const request = structuredClone(original);
     const item = itemOf(request);
-    // A removal only takes products off: it runs for a discount the check refused too.
-    const removal = request.type === "detach_discount_products";
-    if (item.status !== "pending" && !(removal && item.status === "failed")) continue;
+    if (item.status !== "pending") continue;
     options.onProgress?.(item, request);
     try {
       if (request.type === "upload_file") {
@@ -1029,33 +907,6 @@ export async function executeMigration(
         written.add(item);
         await pause();
         continue;
-      }
-      if (request.type === "detach_discount_products") {
-        await retrying(
-          () => sendDryRun(client, request),
-          sleep,
-          `the dry run of ${describeRequest(request)}`,
-        );
-        await retrying(() => send(client, request, false), sleep, describeRequest(request));
-        detached.set(request.key, request.removed);
-        if (!discountWrites.has(request.key)) written.add(item);
-        await pause();
-        continue;
-      }
-      if (isDiscountWrite(request)) {
-        // A discount computed from its products waits until every one of them is written.
-        const failedDependencies = dependenciesIn(request, failedKeys);
-        if (failedDependencies.length) {
-          fail(item, blockedBy(failedDependencies));
-          continue;
-        }
-      } else if ("dependsOn" in request && request.dependsOn) {
-        // A period change waits until the product is off the discounts it would loosen.
-        const waiting = request.dependsOn.filter((key) => !detached.has(key));
-        if (waiting.length) {
-          fail(item, removalFailed(waiting));
-          continue;
-        }
       }
       // Resolve what this run's earlier writes decided.
       switch (request.type) {
@@ -1189,14 +1040,9 @@ export async function executeMigration(
           if (!item.adopted_from) item.action = actionOf(answer.writeResult.result);
           break;
         case "upsert_product_group":
-          item.creem_id = answer.id;
-          if (!item.adopted_from) item.action = actionOf(answer.writeResult.result);
-          break;
         case "upsert_discount":
           item.creem_id = answer.id;
-          // After its removal-only update, the rest may answer unchanged.
-          if (!item.adopted_from && !detached.has(request.key))
-            item.action = actionOf(answer.writeResult.result);
+          if (!item.adopted_from) item.action = actionOf(answer.writeResult.result);
           break;
       }
     } catch (error) {
@@ -1218,14 +1064,11 @@ export async function executeMigration(
                 hint: `Re-run in ${Math.ceil(error.waitMs / 1000)} s: written items are found by their key.`,
               };
         for (const done of report.items) if (written.has(done)) done.status = "done";
-        reportRemovals();
         report.summary = summarize(report.items);
         error.report = report;
         throw error;
       }
-      // A refused removal of a discount the check already refused keeps the check's error.
-      if (removal && item.status === "failed") failedKeys.add(item.key);
-      else fail(item, migrationError(error, secrets, about(item)));
+      fail(item, migrationError(error, secrets, about(item)));
       if (request.type === "adopt_product" || request.type === "adopt_discount")
         item.error!.message = `Adopting ${request.request.id} failed: ${item.error!.message}`;
     }
@@ -1248,7 +1091,6 @@ export async function executeMigration(
   }
   // Only what went through is done; nothing else is reported as sent.
   for (const item of report.items) if (written.has(item)) item.status = "done";
-  reportRemovals();
   report.summary = summarize(report.items);
   return report;
 }

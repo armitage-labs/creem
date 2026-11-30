@@ -629,9 +629,6 @@ function writeDiscount(
       (key: string) => !context.state.products.some((p) => p.external_id === key),
     );
     if (!unresolved) after.applies_to_products = ids;
-    // Like the API (`resolveUpdatedProducts`): an empty product selection is refused.
-    if (!ids.length && !unresolved)
-      throw apiError(400, "validation_error", "Product selection is required.");
   }
   const changes = changesOf(existing, after, DISCOUNT_FIELDS);
   if (!changes.length)
