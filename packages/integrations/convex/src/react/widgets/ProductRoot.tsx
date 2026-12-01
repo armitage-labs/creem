@@ -1,3 +1,4 @@
+import { errorTextClasses } from "../../core/planCardClasses.js";
 import {
   useState,
   useCallback,
@@ -24,7 +25,7 @@ import {
   pendingCheckout,
 } from "../../core/pendingCheckout.js";
 import { resolveBillingI18n } from "../../core/i18n.js";
-import { getConvexErrorMessage } from "../../core/convexError.js";
+import { getBillingErrorMessage } from "../../core/convexError.js";
 import {
   getActiveOwnedProductId,
   getEffectiveOwnedProductIds,
@@ -168,9 +169,10 @@ const ProductRootContent = ({
           });
         } catch (guardError) {
           setError(
-            getConvexErrorMessage(
+            getBillingErrorMessage(
               guardError,
               i18n.labels.product.checkoutFailed,
+              i18n.labels.subscription,
             ),
           );
           return;
@@ -208,9 +210,10 @@ const ProductRootContent = ({
         window.location.href = url;
       } catch (checkoutError) {
         setError(
-          getConvexErrorMessage(
+          getBillingErrorMessage(
             checkoutError,
             i18n.labels.product.checkoutFailed,
+            i18n.labels.subscription,
           ),
         );
       } finally {
@@ -226,6 +229,7 @@ const ProductRootContent = ({
       successUrl,
       resolvedOnBeforeCheckout,
       i18n.labels.product.checkoutFailed,
+      i18n.labels.subscription,
     ],
   );
 
@@ -292,7 +296,11 @@ const ProductRootContent = ({
       <section
         className={`${styleVariant === "pricing" ? "space-y-0" : "space-y-3"} ${className ?? classProp ?? ""}`}
       >
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && (
+          <p role="alert" className={errorTextClasses}>
+            {error}
+          </p>
+        )}
 
         <div
           className={

@@ -388,6 +388,31 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
     );
     expect(target.textContent).not.toContain("Loading billing model");
   });
+
+  it("shows a failed load through the labels and the actionError class", async () => {
+    convex.state.error = new ConvexError({
+      code: "not_allowed",
+      message: "server text",
+    });
+    show(null, {
+      labels: { subscription: { errors: { not_allowed: "Nicht erlaubt" } } },
+      classes: { actionError: "app-error" },
+    });
+    let alert = target.querySelector('[role="alert"]')!;
+    expect(alert.textContent?.trim()).toBe("Nicht erlaubt");
+    const tokens = alert.getAttribute("class")!.split(" ");
+    expect(tokens).toContain("creem-base:bg-error-surface-subtle");
+    expect(tokens.at(-1)).toBe("app-error");
+
+    await unmount(component!);
+    component = undefined;
+    target.remove();
+    convex.state.error = new Error("offline");
+    show(null, { classes: { actionError: "app-error" }, unstyled: true });
+    alert = target.querySelector('[role="alert"]')!;
+    expect(alert.textContent?.trim()).toBe("Billing could not be loaded");
+    expect(alert.getAttribute("class")).toBe("app-error");
+  });
 });
 
 describe("<Subscription.Root> when a permission is revoked (Svelte)", () => {

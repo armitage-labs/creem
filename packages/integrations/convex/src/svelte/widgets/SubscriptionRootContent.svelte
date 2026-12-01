@@ -39,10 +39,7 @@
     isCheckoutIntentFor,
     pendingCheckout,
   } from "../../core/pendingCheckout.js";
-  import {
-    getBillingErrorMessage,
-    getConvexErrorMessage,
-  } from "../../core/convexError.js";
+  import { getBillingErrorMessage } from "../../core/convexError.js";
 
   import type {
     PlanCatalog,
@@ -1283,14 +1280,13 @@
     <!-- React surfaces the same failure by throwing from useQuery. -->
     <div
       role="alert"
-      class={unstyled
-        ? ""
-        : "creem-base:rounded-lg creem-base:border creem-base:border-red-300 creem-base:bg-red-50 creem-base:px-3 creem-base:py-2 creem-base:text-sm creem-base:text-red-700"}
+      class={partClass(unstyled, actionErrorClasses, classes?.actionError)}
     >
-      {getConvexErrorMessage(
+      {getBillingErrorMessage(
         billingModelQuery.error,
         resolvedI18n.labels.subscription.billingModelFailed ??
           "Billing could not be loaded",
+        resolvedI18n.labels.subscription,
       )}
     </div>
   {:else if !model}

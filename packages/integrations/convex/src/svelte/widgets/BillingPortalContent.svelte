@@ -6,7 +6,7 @@
   (customers are created on first checkout) or when `canAccessPortal` is false.
 -->
 <script lang="ts">
-  import { getContext } from "svelte";
+    import { getContext } from "svelte";
   import { useConvexClient, useQuery } from "convex-svelte";
   import CustomerPortalButton from "../primitives/CustomerPortalButton.svelte";
   import type { BillingPermissions, ConnectedBillingModel } from "./types.js";
@@ -18,7 +18,7 @@
   import { resolveBillingI18n } from "../../core/i18n.js";
   import {
     getConvexErrorCode,
-    getConvexErrorMessage,
+    getBillingErrorMessage,
     SHARED_CUSTOMER_ERROR_CODE,
   } from "../../core/convexError.js";
 
@@ -72,7 +72,7 @@
       error =
         getConvexErrorCode(cause) === SHARED_CUSTOMER_ERROR_CODE
           ? i18n.labels.portal.sharedCustomer
-          : getConvexErrorMessage(cause, i18n.labels.portal.failedToOpen);
+          : getBillingErrorMessage(cause, i18n.labels.portal.failedToOpen, i18n.labels.subscription);
     } finally {
       isLoading = false;
     }
@@ -93,6 +93,6 @@
     {/if}
   </CustomerPortalButton>
   {#if error}
-    <p role="alert" class="text-error-foreground-default text-sm">{error}</p>
+    <p role="alert" class="creem-base:text-sm creem-base:text-error-foreground-default">{error}</p>
   {/if}
 {/if}

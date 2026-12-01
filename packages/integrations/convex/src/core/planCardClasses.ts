@@ -126,13 +126,24 @@ export type PlanCardPartClasses = {
   cancel?: string;
   trialCaption?: string;
   description?: string;
-  /** The root's message for a failed action, such as a refused activation. */
+  /**
+   * The root's error message: a failed action, such as a refused activation,
+   * or (in Svelte) a billing model that failed to load.
+   */
   actionError?: string;
 };
 
 /**
- * Default classes of the root's message for a failed action. The error colour
- * roles carry their own dark variant.
+ * Default classes of an error message box, such as the root's message for a
+ * failed action or load. The error colour roles carry their own dark variant.
  */
 export const actionErrorClasses =
   "creem-base:rounded-lg creem-base:border creem-base:border-error-border-subtle creem-base:bg-error-surface-subtle creem-base:px-3 creem-base:py-2 creem-base:text-sm creem-base:text-error-foreground-default";
+
+/**
+ * Default classes of an error line under a widget's action, on the page's own
+ * background: `error-foreground-muted` is the error role that reads as an
+ * error there, in light and dark.
+ */
+export const errorTextClasses =
+  "creem-base:text-sm creem-base:text-error-foreground-muted";

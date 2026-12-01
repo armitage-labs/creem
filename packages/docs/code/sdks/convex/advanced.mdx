@@ -385,7 +385,22 @@ i18n={{
 
 Style the message with the root's `classes={{ actionError: "…" }}`
 (`classNames` in React). Its defaults use the error colour roles, dark mode
-included, and `unstyled` drops them.
+included, and `unstyled` drops them. In Svelte, the message shown when the
+billing model fails to load uses the same defaults and key, and its text comes
+from the same labels, with `billingModelFailed` last; React throws that error
+from `useQuery` to your error boundary instead.
+
+On a page with a sticky header, the message can scroll in under the header.
+Give it a top scroll margin through the same key, for example
+`classes={{ actionError: "scroll-mt-[calc(var(--header-height)+1rem)]" }}`.
+
+`Product.Root`, `BillingPortal`, `PaymentRecoveryButton`, `BillingHistory` and
+`Credits` read the same `errors` and `entityChanged` labels before the error's
+message, then fall back to their own label (`product.checkoutFailed`,
+`portal.failedToOpen`, `billingHistory.loadError`, `credits.loadFailed`).
+Their error messages have `role="alert"` and use the error colour roles too.
+`PaymentRecoveryButton` takes its labels as a prop, so pass the merged labels
+there.
 
 Product names and descriptions are merchant-owned content. Localize them in your catalog or with composition slots.
 

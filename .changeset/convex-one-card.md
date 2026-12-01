@@ -43,6 +43,8 @@ Reorder the parts, leave some out, or put your own markup between them. To recom
 - uses the new `labels.subscription.activateFailed` ("Activation failed") for a failed app-owned plan activation, which used to show `switchFailed`. The three labels are optional;
 - styles the box with the error colour roles, dark mode included, in `creem-base:`. The root's `classes`/`classNames` take an `actionError` key for it, and `unstyled` drops its defaults.
 
+In Svelte, the root's message for a billing model that failed to load uses the same defaults, `actionError` key and labels, with `billingModelFailed` last. `Product.Root`, `BillingPortal`, `PaymentRecoveryButton`, `BillingHistory` and `Credits` read `errors[code]` and `entityChanged` too before falling back to their own label, so an `entity-changed` refusal is translated everywhere. Their error messages have `role="alert"` and use the error colour roles in `creem-base:` instead of a fixed red. `Credits.Error` keeps its class prop, which replaces its defaults as before.
+
 `getBillingErrorMessage` from `@creem_io/convex/core` resolves a message the same way for an app's own UI.
 
 **Behaviour changes for composed cards.** The parts now show exactly what the default card shows:
