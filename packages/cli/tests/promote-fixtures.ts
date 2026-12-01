@@ -47,8 +47,8 @@ import { productJson } from "./migrate-fixtures";
  *
  * Known limits: the `reference_planned` / `reference_not_found` warnings of a
  * usage price whose meter the same run creates are not modelled; neither are
- * a group's chain and cycle conflicts, a discount's products, expiry and
- * `external_id_taken`; the check
+ * a group's chain and cycle conflicts and a discount's `external_id_taken`;
+ * the check
  * runs every write in one rolled-back pass (`checkBatches` only adds pages
  * without items), not per layer; pages are cut by item count, not time;
  * selected groups that hand a product to one another in the same run are not
@@ -126,6 +126,7 @@ export function discountJson(id: string, fields: Json = {}): Json {
     external_id: null,
     status: "active",
     expiry_date: null,
+    applies_to_products: [],
     ...fields,
   };
 }
@@ -224,15 +225,33 @@ const PRODUCT_PATCH_FIELDS = [
   "status",
 ];
 const METER_PATCH_FIELDS = ["name", "event_name", "aggregation", "unit_label", "external_id"];
+/** The planner's `PRODUCT_GROUP_FIELDS` and `DISCOUNT_FIELDS` (promote-planner.ts). */
 const PRODUCT_GROUP_FIELDS = [
   "name",
   "description",
   "upgrades_enabled",
+  "upgrade_behavior",
   "upsells_enabled",
   "is_active",
 ];
 const PRODUCT_GROUP_PATCH_FIELDS = [...PRODUCT_GROUP_FIELDS, "external_id"];
-const DISCOUNT_FIELDS = ["name", "type", "percentage", "amount", "currency", "duration"];
+const DISCOUNT_FIELDS = [
+  "name",
+  "type",
+  "amount",
+  "percentage",
+  "currency",
+  "max_redemptions",
+  "duration",
+  "duration_in_months",
+];
+/** What a discount's write compares: its fields, key, expiry and products. */
+const DISCOUNT_WRITE_FIELDS = [
+  ...DISCOUNT_FIELDS,
+  "external_id",
+  "expiry_date",
+  "applies_to_products",
+];
 
 /** A meter's write fields as promote sends them (`METER_FIELDS`). */
 const METER_FIELDS = [
@@ -834,8 +853,10 @@ export function fakeCatalog(
         });
         continue;
       }
+      const productKeyOf = (productId: string) =>
+        test.products.find((p) => p.id === productId)?.external_id ?? null;
       const blockedBy = ((item.applies_to_products ?? []) as string[]).find((productId) => {
-        const productKey = test.products.find((p) => p.id === productId)?.external_id ?? null;
+        const productKey = productKeyOf(productId);
         return !(
           productKey !== null &&
           (live.products.some((p) => p.external_id === productKey) ||
@@ -854,8 +875,13 @@ export function fakeCatalog(
       }
       const body: Json = { code: item.code };
       if (item.external_id !== null) body.external_id = item.external_id;
-      for (const field of DISCOUNT_FIELDS) if (item[field] !== undefined) body[field] = item[field];
+      for (const field of DISCOUNT_FIELDS)
+        if (item[field] !== undefined && item[field] !== null) body[field] = item[field];
       if (item.expiry_date !== null && !expired) body.expiry_date = item.expiry_date;
+      // Products are sent by key; the write turns them into the live ids.
+      body.applies_to_product_external_ids = ((item.applies_to_products ?? []) as string[]).map(
+        productKeyOf,
+      );
       plans.push({
         kind: "discount",
         testId: item.id,
@@ -903,6 +929,14 @@ export function fakeCatalog(
       p.kind === "discount"
         ? items.find((item) => String(item.code).toLowerCase() === String(body.code).toLowerCase())
         : items.find((item) => item.external_id === body.external_id);
+    if (p.kind === "discount") {
+      body.applies_to_products = (body.applies_to_product_external_ids as string[]).map((key) => {
+        const product = catalog.products.find((x) => x.external_id === key);
+        if (!product) throw apiError(400, "reference_not_found", `No product has the key ${key}.`);
+        return product.id;
+      });
+      delete body.applies_to_product_external_ids;
+    }
     // A product belongs to one group at a time: claiming one another live group holds is refused.
     if (p.kind === "product_group") {
       const held = (body.products as Json[]).find((member) =>
@@ -944,7 +978,7 @@ export function fakeCatalog(
         meter: METER_WRITE_FIELDS,
         product: PRODUCT_WRITE_FIELDS,
         product_group: [...PRODUCT_GROUP_PATCH_FIELDS, "products"],
-        discount: [...DISCOUNT_FIELDS, "external_id"],
+        discount: DISCOUNT_WRITE_FIELDS,
       }[p.kind],
     );
     if (changes.length) Object.assign(existing, after);
