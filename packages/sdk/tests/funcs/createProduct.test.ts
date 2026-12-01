@@ -65,7 +65,7 @@ describe("createProduct", () => {
     };
     
     // When using the SDK instance directly, it returns ProductEntity
-    const result = await creem.products.create({ createProductRequestEntity: productData });
+    const { result } = await creem.products.create({ createProductRequestEntity: productData });
 
     // Test direct SDK method
     expect(result).toHaveProperty("id");
@@ -124,7 +124,7 @@ describe("createProduct", () => {
       billingType: ProductRequestBillingType.Onetime,
     };
 
-    const result = await creem.products.create({ createProductRequestEntity: minimalProduct });
+    const { result } = await creem.products.create({ createProductRequestEntity: minimalProduct });
 
     expect(result).toHaveProperty("id");
     expect(result).toHaveProperty("name", minimalProduct.name);
@@ -145,7 +145,7 @@ describe("createProduct", () => {
       billingPeriod: ProductRequestBillingPeriod.EveryMonth,
     };
 
-    const result = await creem.products.create({ createProductRequestEntity: minimalProduct });
+    const { result } = await creem.products.create({ createProductRequestEntity: minimalProduct });
 
     expect(result).toHaveProperty("id");
     expect(result).toHaveProperty("name", minimalProduct.name);
