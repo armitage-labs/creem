@@ -202,9 +202,9 @@ export const isUnfinished = (item: PromoteItem): boolean =>
 /**
  * A keyed item without a live match that has same-name live items, so its key
  * may have been renamed in test: its write carries the `possible_rename`
- * warning, or its write was refused and the item came back with candidates
- * instead (a renamed group whose live namesake still holds its products
- * answers `409` `product_already_grouped`, with no `write_result`).
+ * warning, or a guard refused its write (`conflict`) and the item came back
+ * with candidates instead (a renamed group whose live namesake still holds its
+ * products answers `409` `product_already_grouped`, with no `write_result`).
  */
 export const isPossibleRename = (item: PromoteItem): boolean =>
   hasRenameWarning(item) || isRefusedRename(item);
@@ -218,11 +218,13 @@ const hasRenameWarning = (item: PromoteItem): boolean =>
       (warning as { code?: unknown }).code === "possible_rename",
   );
 
-/** A possible rename whose write was refused: creating it in live isn't an option. */
+/**
+ * A possible rename whose write a guard refused (`conflict`), so creating it
+ * in live isn't an option. A `failed` write (a `400`, a `5xx`) is an error to
+ * fix, not a rename, candidates or not.
+ */
 export const isRefusedRename = (item: PromoteItem): boolean =>
-  item.liveId == null &&
-  (item.result === "conflict" || item.result === "failed") &&
-  (item.candidates?.length ?? 0) > 0;
+  item.liveId == null && item.result === "conflict" && (item.candidates?.length ?? 0) > 0;
 
 /** The `live_metadata_not_in_test` conflict's live-only keys (Q102); empty for any other item. */
 export function liveOnlyMetadataKeys(item: PromoteItem): string[] {
@@ -241,6 +243,16 @@ const SELECT_KINDS: Record<string, keyof PromoteSelect> = {
   "product-groups": "productGroups",
   discounts: "discounts",
 };
+
+/** A promote item's kind as `--select` spells it (`product-groups`), and as `--kind` does (`product-group`). */
+const SELECT_KIND_OF_ITEM: Record<string, string> = {
+  meter: "meters",
+  product: "products",
+  product_group: "product-groups",
+  discount: "discounts",
+};
+export const selectKindOf = (kind: string): string => SELECT_KIND_OF_ITEM[kind] ?? `${kind}s`;
+export const cliKindOf = (kind: string): string => kind.replace("_", "-");
 
 /** Parses `--select <kind>=all|<id>,<id>` values into promote's `select`. */
 export function parseSelect(values: string[] | undefined): PromoteSelect | undefined {

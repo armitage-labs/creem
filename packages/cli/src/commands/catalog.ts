@@ -8,11 +8,13 @@ import { decode, isRecord } from "../lib/operation";
 import { readData } from "../lib/input";
 import {
   isPossibleRename,
+  cliKindOf,
   isRefusedRename,
   isUnfinished,
   liveOnlyMetadataKeys,
   parseSelect,
   PromoteInterruptedError,
+  selectKindOf,
   runPromote,
   type PromoteItem,
   type PromoteReport,
@@ -150,6 +152,13 @@ function finish(report: PromoteReport): void {
   if (unfinished.some((i) => i.result === "blocked"))
     hints.push(
       "A blocked item waits for an item it names: a product waits for its meter, a product group or discount waits for its products. Give that item a key and promote it too.",
+    );
+  const refusedRenames = unfinished.filter(isRefusedRename);
+  if (refusedRenames.length)
+    hints.push(
+      `${refusedRenames.map((i) => i.testId).join(", ")} may be renamed, and its write is refused: re-pair it with ${[
+        ...new Set(refusedRenames.map((i) => `creem catalog link --kind ${cliKindOf(i.kind)}`)),
+      ].join(" or ")}, or run creem catalog promote in a terminal to decide.`,
     );
   if (unfinished.some((i) => i.error?.code === "changed_since_check"))
     hints.push(
@@ -412,13 +421,16 @@ async function pickRename(session: Session, item: PromoteItem, kind: PairKind): 
   const pick = await context.choose<Pick>(
     `${item.testId} "${test.name}" has no live match, but live has items with its name. Create it, or re-pair it with one of them?`,
     [
-      {
-        // A refused write (a group whose namesake holds its products) can't create it.
-        name: isRefusedRename(item)
-          ? `Keep it as it is: its write is refused (${item.error?.code ?? item.result})`
-          : `Create a new live ${kindLabel(kind)} with the key ${key}`,
-        value: { action: "create" },
-      },
+      // An item whose write a guard refused can't be created: it is kept as it is.
+      isRefusedRename(item)
+        ? {
+            name: `Keep it as it is: its write is refused (${item.error?.code ?? item.result})`,
+            value: { action: "skip" },
+          }
+        : {
+            name: `Create a new live ${kindLabel(kind)} with the key ${key}`,
+            value: { action: "create" },
+          },
       ...candidates.map((candidate, index) => ({
         name: `Re-pair: ${candidateLine(index, candidate)}`,
         value: { action: "pair", liveId: candidate.liveId } as Pick,
@@ -620,19 +632,27 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
     preview = await promote(request, true);
     print(preview);
     const create = new Set<string>((opts.create as string[] | undefined) ?? []);
-    // --create can't create an item whose write is refused: those only re-pair.
-    const renames = preview.items.filter(
-      (i) => isPossibleRename(i) && (isRefusedRename(i) || !create.has(i.testId)),
-    );
+    // --create decides a rename: create the item, or, when its write is refused, leave it as it is.
+    const renames = preview.items.filter((i) => isPossibleRename(i) && !create.has(i.testId));
     if (renames.length) {
       output(preview, null);
       const creatable = renames.filter((i) => !isRefusedRename(i));
+      const refused = renames.filter(isRefusedRename);
+      const ways = [
+        ...(creatable.length
+          ? [
+              `pass ${creatable.map((i) => `--create ${i.testId}`).join(" ")} to create ${creatable.length === 1 ? "it" : "them"} in live`,
+            ]
+          : []),
+        ...refused.map(
+          (i) =>
+            `pass --create ${i.testId} to leave it as it is (its write is refused (${i.error?.code ?? i.result}); add --force to write the others), or leave it out with --select ${selectKindOf(i.kind)}=<other ids>`,
+        ),
+      ];
       throw new CliError(
         `${plural(renames.length, "item")} may be renamed (possible_rename): ${renames.map((i) => i.testId).join(", ")}. --yes never decides that, so nothing was promoted.`,
         4,
-        creatable.length
-          ? `Re-pair each with creem catalog link, run the command in a terminal to decide, or pass ${creatable.map((i) => `--create ${i.testId}`).join(" ")} to create ${creatable.length === 1 ? "it" : "them"} in live.`
-          : "Re-pair each with creem catalog link (its write is refused while live's namesake holds what it claims), or run the command in a terminal to decide.",
+        `Re-pair each with creem catalog link, run the command in a terminal to decide, or ${ways.join("; or ")}.`,
       );
     }
   }
@@ -787,7 +807,7 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       )
       .option(
         "--create <test-id>",
-        "Create this keyed item in live although live has items with its name (possible_rename; repeatable)",
+        "Decide a possible_rename under --yes: create this keyed item in live although live has items with its name, or, when its write is refused, leave it as it is (repeatable)",
         collect,
       )
       .addHelpText(

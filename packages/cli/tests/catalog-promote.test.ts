@@ -1657,9 +1657,154 @@ describe("creem catalog promote: product groups and discounts (ENG-3547)", () =>
     ]);
     expect(result.code).toBe(4);
     expect(json(result.stderr).error.message).toMatch(/may be renamed \(possible_rename\): pg_t1/);
-    expect(json(result.stderr).error.suggestion).toContain("creem catalog link");
-    expect(json(result.stderr).error.suggestion).not.toContain("--create");
+    const suggestion: string = json(result.stderr).error.suggestion;
+    expect(suggestion).toContain("creem catalog link");
+    expect(suggestion).toContain("--create pg_t1 to leave it as it is");
+    expect(suggestion).toContain("its write is refused (product_already_grouped)");
+    expect(suggestion).toContain("--select product-groups=<other ids>");
     expect(fake.realRuns()).toEqual([]);
+  });
+
+  it("--yes --force --create <refused id> leaves the refused group as it is and writes the others", async () => {
+    const fake = fakeCatalog(renamedGroupStore());
+    const result = await cli(fake).run([
+      "catalog",
+      "promote",
+      "--yes",
+      "--force",
+      "--json",
+      "--select",
+      "products=all",
+      "--select",
+      "product-groups=all",
+      "--create",
+      "pg_t1",
+    ]);
+    expect(result.code).toBe(4);
+    expect(json(result.stdout).run.items.map((i: Json) => [i.testId, i.result])).toEqual([
+      ["prod_t1", "updated"],
+      ["pg_t1", "conflict"],
+    ]);
+    expect(fake.stores.live.products[0].name).toBe("Pro Plan");
+    expect(fake.stores.live.productGroups).toHaveLength(1);
+    expect(json(result.stderr).error.message).toContain("1 conflict");
+  });
+
+  it("--yes --create <refused id> without --force: the check holds the others back, as for any refused item", async () => {
+    const fake = fakeCatalog(renamedGroupStore());
+    const result = await cli(fake).run([
+      "catalog",
+      "promote",
+      "--yes",
+      "--json",
+      "--select",
+      "products=all",
+      "--select",
+      "product-groups=all",
+      "--create",
+      "pg_t1",
+    ]);
+    expect(result.code).toBe(4);
+    expect(fake.realRuns()).toHaveLength(1);
+    expect(json(result.stdout).run.items.map((i: Json) => [i.testId, i.result])).toEqual([
+      ["prod_t1", "not_written"],
+      ["pg_t1", "conflict"],
+    ]);
+    expect(fake.stores.live.products[0].name).toBe("Pro");
+    expect(json(result.stderr).error.suggestion).toContain("--force");
+  });
+
+  it("names both ways out when --yes stops on a creatable and a refused rename", async () => {
+    const initial = renamedGroupStore();
+    initial.test.products!.push(
+      sideProduct("test", "prod_t5", { name: "Starter", external_id: "starter-2" }),
+    );
+    initial.live.products!.push(
+      sideProduct("live", "prod_l5", { name: "Starter", external_id: "starter" }),
+    );
+    const fake = fakeCatalog(initial);
+    const result = await cli(fake).run([
+      "catalog",
+      "promote",
+      "--yes",
+      "--json",
+      "--select",
+      "products=prod_t5",
+      "--select",
+      "product-groups=all",
+    ]);
+    expect(result.code).toBe(4);
+    expect(json(result.stderr).error.message).toMatch(/2 items may be renamed.*prod_t5, pg_t1/);
+    const suggestion: string = json(result.stderr).error.suggestion;
+    expect(suggestion).toContain("--create prod_t5 to create it in live");
+    expect(suggestion).toContain("--create pg_t1 to leave it as it is");
+    expect(fake.realRuns()).toEqual([]);
+  });
+
+  it("keeps a refused group as it is in a terminal, and the confirmed run writes the others", async () => {
+    const fake = fakeCatalog(renamedGroupStore());
+    const h = cli(fake, { isTTY: true, choices: [{ action: "skip" }], confirms: [true] });
+    const result = await h.run([
+      "catalog",
+      "promote",
+      "--select",
+      "products=all",
+      "--select",
+      "product-groups=all",
+    ]);
+    expect(h.asked[0]).toContain(
+      "Keep it as it is: its write is refused (product_already_grouped)",
+    );
+    expect(h.asked[1]).toMatch(
+      /confirm: 1 item is refused .* promote the other 1 to LIVE \(1 updated\)\?/,
+    );
+    expect(fake.realRuns()[0].body).toMatchObject({ force: true });
+    expect(fake.stores.live.products[0].name).toBe("Pro Plan");
+    expect(result.code).toBe(4);
+    expect(result.stderr).toContain("creem catalog link --kind product-group");
+  });
+
+  it("names the re-pair after a dry run that ends with a refused rename", async () => {
+    const fake = fakeCatalog(renamedGroupStore());
+    const result = await cli(fake).run([
+      "catalog",
+      "promote",
+      "--dry-run",
+      "--json",
+      "--select",
+      "product-groups=all",
+    ]);
+    expect(result.code).toBe(4);
+    expect(json(result.stderr).error.suggestion).toContain(
+      "re-pair it with creem catalog link --kind product-group, or run creem catalog promote in a terminal to decide",
+    );
+  });
+
+  it("never takes a write refused as failed (a 400) for a rename, candidates or not", async () => {
+    const initial = pairedStore();
+    initial.test.products!.push(
+      sideProduct("test", "prod_t5", { name: "Starter", external_id: "starter-2" }),
+    );
+    initial.live.products!.push(
+      sideProduct("live", "prod_l5", { name: "Starter", external_id: "starter" }),
+    );
+    const fake = fakeCatalog(initial);
+    fake.refuse("prod_t5", 400, "validation_error");
+    const result = await cli(fake).run([
+      "catalog",
+      "promote",
+      "--yes",
+      "--json",
+      "--select",
+      "products=prod_t5",
+    ]);
+    expect(json(result.stdout).preview.items[0]).toMatchObject({
+      result: "failed",
+      liveId: null,
+      candidates: [expect.objectContaining({ liveId: "prod_l5" })],
+    });
+    expect(json(result.stderr).error.message).not.toContain("may be renamed");
+    expect(fake.realRuns()).toHaveLength(1);
   });
 
   it("still offers a product group whose create would just add a second one (the possible_rename warning)", async () => {
@@ -1718,6 +1863,34 @@ describe("creem catalog promote: product groups and discounts (ENG-3547)", () =>
     ]);
     expect(unlinked.code).toBe(0);
     expect(unlinked.stdout).toContain("LIVE pg_l1: updated (key plans cleared)");
+    await run([
+      "catalog",
+      "link",
+      "--kind",
+      "product-group",
+      "--test",
+      "pg_t1",
+      "--live",
+      "pg_l1",
+      "--key",
+      "plans",
+      "--yes",
+    ]);
+    const unlinkedJson = await run([
+      "catalog",
+      "unlink",
+      "--kind",
+      "product-group",
+      "--live",
+      "pg_l1",
+      "--yes",
+      "--json",
+    ]);
+    expect(json(unlinkedJson.stdout)).toEqual({
+      kind: "product_group",
+      previousKey: "plans",
+      live: { id: "pg_l1", result: "updated" },
+    });
     expect(fake.stores.live.productGroups[0].external_id).toBeNull();
   });
 
@@ -1811,6 +1984,62 @@ describe("creem catalog promote: product groups and discounts (ENG-3547)", () =>
       "discounts=all",
     ]);
     expect(json(all.stdout).preview.items.map((i: Json) => i.testId)).toEqual(["disc_t2"]);
+  });
+
+  it("updates a discount or group that differs only in a field promote writes", async () => {
+    const initial = pairedStore();
+    initial.test.discounts = [
+      discountJson("disc_t1", {
+        code: "SAVE10",
+        name: "Save 10",
+        expiry_date: "2999-01-01T00:00:00.000Z",
+        max_redemptions: 5,
+        duration: "repeating",
+        duration_in_months: 3,
+        applies_to_products: ["prod_t1"],
+      }),
+    ];
+    initial.live.discounts = [
+      discountJson("disc_l1", {
+        code: "save10",
+        name: "Save 10",
+        duration: "repeating",
+        duration_in_months: 2,
+      }),
+    ];
+    initial.test.productGroups = [
+      productGroupJson("pg_t1", {
+        name: "Plans",
+        external_id: "plans",
+        upgrade_behavior: "immediate",
+      }),
+    ];
+    initial.live.productGroups = [
+      productGroupJson("pg_l1", { name: "Plans", mode: "live", external_id: "plans" }),
+    ];
+    const fake = fakeCatalog(initial);
+    const result = await cli(fake).run([
+      "catalog",
+      "promote",
+      "--dry-run",
+      "--json",
+      "--select",
+      "product-groups=all",
+      "--select",
+      "discounts=all",
+    ]);
+    const items = json(result.stdout).preview.items;
+    expect(items.map((i: Json) => [i.testId, i.result])).toEqual([
+      ["pg_t1", "updated"],
+      ["disc_t1", "updated"],
+    ]);
+    expect(items[0].writeResult.changes.map((c: Json) => c.path)).toEqual(["upgrade_behavior"]);
+    expect(items[1].writeResult.changes.map((c: Json) => c.path).sort()).toEqual([
+      "applies_to_products",
+      "duration_in_months",
+      "expiry_date",
+      "max_redemptions",
+    ]);
   });
 
   it("asks a key question only for kinds paired by key: never for a discount", () => {
