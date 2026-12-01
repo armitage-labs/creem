@@ -55,7 +55,9 @@
     --et-color-primary-foreground-placeholder: oklch(0.4603 0.2332 266.15);
     --et-color-primary-foreground-placeholder-dark: oklch(0.8795 0.0545 276.1);
     --et-color-primary-foreground-on-filled: oklch(0.9766 0.0096 273.36);
-    --et-color-primary-foreground-on-filled-dark: oklch(0.2393 0.1035 267.86);
+    /* Darker than primary step 0, so the filled badge's text reaches 4.5:1 on
+       its dark fill (scripts/theme-tokens.test.mjs). */
+    --et-color-primary-foreground-on-filled-dark: oklch(0.21 0.1035 267.86);
     --et-color-primary-foreground-on-tonal: oklch(0.5572 0.2221 268.76);
     --et-color-primary-foreground-on-tonal-dark: oklch(0.827 0.0785 274.99);
     --et-color-primary-surface-inverse: oklch(0.2393 0.1035 267.86);

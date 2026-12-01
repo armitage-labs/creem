@@ -217,6 +217,8 @@ export const PALETTE_SEMANTIC_ROLE_OVERRIDES: Partial<
     "foreground.muted": role(ref("primary", 30), ref("primary", 110)),
     "foreground.placeholder": role(ref("primary", 40), ref("primary", 100)),
     "foreground.on-tonal": role(ref("primary", 60), ref("primary", 90)),
+    // utilities.css darkens the dark value to oklch(0.21 0.1035 267.86), off
+    // the palette, so the filled badge's text reaches 4.5:1 on its dark fill.
     "foreground.on-filled": role(ref("primary", 140), ref("primary", 0)),
 
     "surface.inverse": role(ref("primary", 0), ref("primary", 140)),
