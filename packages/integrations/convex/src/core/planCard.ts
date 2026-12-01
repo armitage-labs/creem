@@ -5,7 +5,11 @@
  * same resolved state, so the default card and a card composed from its parts
  * show the same thing for the same plan.
  */
-import type { BillingCurrencyFormatInput, BillingLabels } from "./i18n.js";
+import {
+  defaultBillingLabels,
+  type BillingCurrencyFormatInput,
+  type BillingLabels,
+} from "./i18n.js";
 import type { ConnectedProduct } from "./model.js";
 import type {
   RecurringCycle,
@@ -94,6 +98,48 @@ export type PlanCardAction =
   | { kind: "checkout"; productId: string; label: string }
   /** A paid plan without a Creem product for this cycle. */
   | { kind: "unconfigured"; label: string };
+
+/**
+ * The visible label of a card's call to action, and its accessible name when
+ * that differs. The card's own label is named with the plan's title
+ * (`labels.subscription.actionForPlan`), so a screen reader moving between
+ * the cards' buttons hears which plan each one is for. A label the app passes
+ * (`checkoutLabel`, `switchLabel`) is the whole name, as the app wrote it.
+ */
+export const resolveCtaLabel = ({
+  action,
+  plan,
+  labels,
+  checkoutLabel,
+  switchLabel,
+}: {
+  action: PlanCardAction | null;
+  plan: UIPlanEntry;
+  labels: BillingLabels;
+  checkoutLabel?: string;
+  switchLabel?: string;
+}): { label: string; name: string | undefined } => {
+  if (!action || action.kind === "none") return { label: "", name: undefined };
+  const appLabel =
+    action.kind === "switch" ||
+    (action.kind === "app-plan" && action.mode === "switch")
+      ? switchLabel
+      : action.kind === "checkout" || action.kind === "app-plan"
+        ? checkoutLabel
+        : undefined;
+  if (appLabel !== undefined) return { label: appLabel, name: undefined };
+  // Not a control, so it takes no name of its own.
+  if (action.kind === "unconfigured") {
+    return { label: action.label, name: undefined };
+  }
+  const actionForPlan =
+    labels.subscription.actionForPlan ??
+    defaultBillingLabels.subscription.actionForPlan!;
+  return {
+    label: action.label,
+    name: actionForPlan(action.label, plan.title ?? plan.planId),
+  };
+};
 
 export type PlanCardState = {
   productId: string | undefined;

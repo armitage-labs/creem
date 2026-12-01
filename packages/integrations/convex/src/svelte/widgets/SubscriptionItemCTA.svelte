@@ -8,6 +8,7 @@
 <script lang="ts">
   import { getSubscriptionItemContext } from "./subscriptionItemContext.js";
   import { partClass, planCardClasses } from "../../core/planCardClasses.js";
+  import { resolveCtaLabel } from "../../core/planCard.js";
 
   interface Props {
     /** Class of the button or link. */
@@ -28,20 +29,17 @@
   const action = $derived(ctx.card.action);
   let pending = $state(false);
 
-  const label = $derived.by(() => {
-    switch (action?.kind) {
-      case "checkout":
-        return checkoutLabel ?? action.label;
-      case "switch":
-        return switchLabel ?? action.label;
-      case "app-plan":
-        return action.mode === "switch"
-          ? (switchLabel ?? action.label)
-          : (checkoutLabel ?? action.label);
-      default:
-        return action?.kind === "none" || !action ? "" : action.label;
-    }
-  });
+  const resolved = $derived(
+    resolveCtaLabel({
+      action,
+      plan: ctx.plan,
+      labels: ctx.labels,
+      checkoutLabel,
+      switchLabel,
+    }),
+  );
+  const label = $derived(resolved.label);
+  const name = $derived(resolved.name);
   const buttonClass = (defaults: string) => partClass(ctx.unstyled, defaults, className ?? ctx.classes.cta);
   const toneClass = $derived(
     ctx.isRecommended ? planCardClasses.cta.filled : planCardClasses.cta.faded,
@@ -69,7 +67,7 @@
 </script>
 
 {#if action?.kind === "scheduled"}
-  <button type="button" disabled class={buttonClass(planCardClasses.cta.scheduled)}>
+  <button type="button" disabled class={buttonClass(planCardClasses.cta.scheduled)} aria-label={name}>
     {label}
   </button>
 {:else if action?.kind === "switch" || action?.kind === "checkout"}
@@ -78,6 +76,7 @@
     class={buttonClass(toneClass)}
     disabled={(action.kind === "switch" ? ctx.disableSwitch : ctx.disableCheckout) || pending}
     aria-busy={pending}
+    aria-label={name}
     onclick={runOwnClick}
   >
     {label}
@@ -87,15 +86,16 @@
     type="button"
     class={buttonClass(planCardClasses.cta.appPlan)}
     disabled={ctx.disableSwitch}
+    aria-label={name}
     onclick={() => void run()}
   >
     {label}
   </button>
 {:else if action?.kind === "contact"}
   {#if action.href}
-    <a href={action.href} class={buttonClass(planCardClasses.cta.contact)}>{label}</a>
+    <a href={action.href} class={buttonClass(planCardClasses.cta.contact)} aria-label={name}>{label}</a>
   {:else}
-    <button type="button" class={buttonClass(planCardClasses.cta.contact)} onclick={() => void run()}>
+    <button type="button" class={buttonClass(planCardClasses.cta.contact)} aria-label={name} onclick={() => void run()}>
       {label}
     </button>
   {/if}

@@ -7,6 +7,7 @@ import {
   planCardClasses,
 } from "../../core/planCardClasses.js";
 import { renderMarkdown } from "../../core/markdown.js";
+import { resolveCtaLabel } from "../../core/planCard.js";
 
 /** The card's top row, holding the title and the badge. */
 export const SubscriptionItemHeader = ({
@@ -236,6 +237,14 @@ export const SubscriptionItemCTA = ({
     }
   };
 
+  const { label, name } = resolveCtaLabel({
+    action,
+    plan: ctx.plan,
+    labels: ctx.labels,
+    checkoutLabel,
+    switchLabel,
+  });
+
   switch (action?.kind) {
     case "scheduled":
       return (
@@ -243,8 +252,9 @@ export const SubscriptionItemCTA = ({
           type="button"
           disabled
           className={classFor(planCardClasses.cta.scheduled)}
+          aria-label={name}
         >
-          {action.label}
+          {label}
         </button>
       );
     case "switch":
@@ -263,11 +273,10 @@ export const SubscriptionItemCTA = ({
               : ctx.disableCheckout) || pending
           }
           aria-busy={pending}
+          aria-label={name}
           onClick={() => void run()}
         >
-          {action.kind === "switch"
-            ? (switchLabel ?? action.label)
-            : (checkoutLabel ?? action.label)}
+          {label}
         </button>
       );
     case "app-plan":
@@ -276,31 +285,35 @@ export const SubscriptionItemCTA = ({
           type="button"
           className={classFor(planCardClasses.cta.appPlan)}
           disabled={ctx.disableSwitch}
+          aria-label={name}
           onClick={() => void run()}
         >
-          {action.mode === "switch"
-            ? (switchLabel ?? action.label)
-            : (checkoutLabel ?? action.label)}
+          {label}
         </button>
       );
     case "contact":
       return action.href ? (
-        <a href={action.href} className={classFor(planCardClasses.cta.contact)}>
-          {action.label}
+        <a
+          href={action.href}
+          className={classFor(planCardClasses.cta.contact)}
+          aria-label={name}
+        >
+          {label}
         </a>
       ) : (
         <button
           type="button"
           className={classFor(planCardClasses.cta.contact)}
+          aria-label={name}
           onClick={() => void run()}
         >
-          {action.label}
+          {label}
         </button>
       );
     case "unconfigured":
       return (
         <span className={classFor(planCardClasses.cta.unconfigured)}>
-          {action.label}
+          {label}
         </span>
       );
     default:

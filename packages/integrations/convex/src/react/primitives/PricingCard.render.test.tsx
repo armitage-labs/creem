@@ -306,6 +306,10 @@ describe("<PricingCard> (React)", () => {
       "BUTTON",
     ]);
     expect(frame.querySelector("button")?.textContent).toBe("Try Pro");
+    // The app's label is the button's whole name.
+    expect(frame.querySelector("button")?.hasAttribute("aria-label")).toBe(
+      false,
+    );
     expect(frame.textContent).not.toContain("Recommended");
   });
 });

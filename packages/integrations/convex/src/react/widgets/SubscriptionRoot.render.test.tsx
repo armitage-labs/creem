@@ -147,6 +147,33 @@ const dialogOpen = (label: string) =>
     ?.closest('[data-part="content"]')
     ?.getAttribute("data-state") === "open";
 
+describe("<Subscription.Root> call to action names (React)", () => {
+  it("names each card's call to action with its plan", async () => {
+    await show(billingModel({ subscribed: false }));
+    // The cards: the innermost sections.
+    const cards = [
+      ...container.querySelectorAll<HTMLElement>("section"),
+    ].filter((section) => !section.querySelector("section"));
+    const ctas = cards.map((card) => {
+      const button = [...card.querySelectorAll("button")].find(
+        (candidate) => candidate.textContent?.trim() === "Subscribe",
+      )!;
+      return {
+        title: card.querySelector("h3")!.textContent!.trim(),
+        visible: button.textContent!.trim(),
+        name: button.getAttribute("aria-label") ?? button.textContent!.trim(),
+      };
+    });
+    expect(ctas.length).toBeGreaterThan(1);
+    // The visible label stays; the name adds the plan, so each one differs.
+    for (const cta of ctas) {
+      expect(cta.visible).toBe("Subscribe");
+      expect(cta.name).toBe(`Subscribe, ${cta.title}`);
+    }
+    expect(new Set(ctas.map((cta) => cta.name)).size).toBe(ctas.length);
+  });
+});
+
 describe("a composed default section (React)", () => {
   // jsdom has no `ResizeObserver`, which the interval selector's indicator uses.
   globalThis.ResizeObserver ??= class {
