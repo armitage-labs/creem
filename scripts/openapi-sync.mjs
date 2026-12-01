@@ -138,6 +138,46 @@ export function newPositionalParameters(oldSpec, newSpec) {
   return found;
 }
 
+// ENG-3546: the TypeScript SDK returns `{ headers, result }` from a method whose
+// success response declares headers, and the entity itself otherwise. So the
+// first header on an existing operation changes what the method returns, and
+// removing the last one changes it back. Speakeasy's change report doesn't list
+// response headers ("No SDK-level changes detected" for an added ETag), so the
+// script compares the contracts itself.
+function successHeaders(operation) {
+  const names = new Set();
+  for (const [status, response] of Object.entries(operation?.responses ?? {})) {
+    if (!/^2\d\d$|^2XX$/i.test(status) || !response || response.$ref) continue;
+    for (const name of Object.keys(response.headers ?? {})) names.add(name);
+  }
+  return [...names].sort();
+}
+
+function operationsById(spec) {
+  const result = new Map();
+  for (const [path, item] of Object.entries(spec.paths ?? {})) {
+    for (const [method, operation] of Object.entries(item ?? {})) {
+      if (!HTTP_METHODS.has(method) || !operation?.operationId) continue;
+      result.set(operation.operationId, { endpoint: `${method.toUpperCase()} ${path}`, operation });
+    }
+  }
+  return result;
+}
+
+export function responseHeaderChanges(oldSpec, newSpec) {
+  const before = operationsById(oldSpec);
+  const found = [];
+  for (const [operationId, { endpoint, operation }] of operationsById(newSpec)) {
+    const previous = before.get(operationId);
+    if (!previous) continue;
+    const was = successHeaders(previous.operation);
+    const is = successHeaders(operation);
+    if (!was.length === !is.length) continue;
+    found.push({ operationId, endpoint, wrapped: is.length > 0, headers: is.length ? is : was });
+  }
+  return found;
+}
+
 // No date or run-specific text: a rerun on the same contract must produce the
 // same files, or every daily run would force-push the branch and restart CI.
 export function renderChangeset(level) {
@@ -188,6 +228,7 @@ export function renderBody({
   breaking,
   positional,
   positionalLimit,
+  responseHeaders = [],
   sdkFilesAdded = false,
   sdkFilesRemoved = [],
   methods = [],
@@ -230,6 +271,23 @@ export function renderBody({
       ...positional.map(
         ({ operationId, endpoint, location, name }) =>
           `- \`${operationId}\` (\`${endpoint}\`): new ${location} parameter \`${name}\``,
+      ),
+    );
+  }
+
+  if (responseHeaders.length) {
+    sections.push(
+      "",
+      "## Response headers change what methods return",
+      "",
+      "> [!WARNING]",
+      "> Speakeasy's change report doesn't list response headers, but the TypeScript SDK returns `{ headers, result }` from a method whose success response declares headers, and the entity itself otherwise. Code that reads the entity from these methods breaks, and the SDK's public-exports test fails on the new return types. Update the hand-written callers (CLI, integrations, tests) in this pull request, accept the new return types in `packages/sdk/tests/public-exports.baseline.json`, and decide whether that makes this release major.",
+      "",
+      ...responseHeaders.map(
+        ({ operationId, endpoint, wrapped, headers }) =>
+          `- \`${operationId}\` (\`${endpoint}\`): ${
+            wrapped ? "now returns `{ headers, result }`" : "returns the entity again"
+          } (${codeList(headers)})`,
       ),
     );
   }
@@ -320,10 +378,9 @@ export function main(argv = process.argv.slice(2)) {
   const override = labelLevel((args.labels ?? "").split(",").filter(Boolean));
   const level = override || suggestedLevel;
   const positionalLimit = maxMethodParams(readFileSync(args["gen-yaml"], "utf8"));
-  const positional = newPositionalParameters(
-    JSON.parse(readFileSync(args.old, "utf8")),
-    JSON.parse(readFileSync(args.new, "utf8")),
-  );
+  const oldSpec = JSON.parse(readFileSync(args.old, "utf8"));
+  const newSpec = JSON.parse(readFileSync(args.new, "utf8"));
+  const positional = newPositionalParameters(oldSpec, newSpec);
   writeFileSync(args.changeset, renderChangeset(level));
   writeFileSync(
     args.body,
@@ -333,6 +390,7 @@ export function main(argv = process.argv.slice(2)) {
       breaking: breakingChanges(methods),
       positional,
       positionalLimit,
+      responseHeaders: responseHeaderChanges(oldSpec, newSpec),
       sdkFilesAdded,
       sdkFilesRemoved,
       methods,
