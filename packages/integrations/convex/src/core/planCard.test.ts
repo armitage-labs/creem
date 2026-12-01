@@ -230,6 +230,20 @@ describe("resolveCtaLabel", () => {
     expect(resolve({ labels }).name).toBe("Pro:  SUBSCRIBE");
   });
 
+  it.each(["Unsubscribe from Pro", "Subscribed: Pro"])(
+    "falls back to the default name when the label is only part of a word (%s)",
+    (translated) => {
+      const labels = {
+        ...defaultBillingLabels,
+        subscription: {
+          ...defaultBillingLabels.subscription,
+          actionForPlan: () => translated,
+        },
+      };
+      expect(resolve({ labels }).name).toBe("Subscribe, Pro");
+    },
+  );
+
   it("falls back to the default name when a translation drops the visible label", () => {
     const labels = {
       ...defaultBillingLabels,

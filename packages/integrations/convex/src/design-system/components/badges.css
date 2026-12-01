@@ -48,6 +48,18 @@
 }
 
 /* Precomposed badge classes for direct markup usage, e.g. <span class="badge-filled-sm"> */
+/* The interval selector's discount badge, such as "2 months free": dark
+   primary in both modes. */
+@utility badge-primary-inverse {
+  background-color: var(--et-color-primary-surface-inverse);
+  color: var(--et-color-primary-foreground-on-inverse-primary);
+
+  @variant dark {
+    background-color: var(--et-color-primary-surface-elevated-dark);
+    color: var(--et-color-primary-foreground-default-dark);
+  }
+}
+
 @utility badge-filled-sm {
   @apply badge badge-s badge-primary-filled;
 }

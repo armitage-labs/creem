@@ -13,10 +13,16 @@
   interface Props {
     /** Class of the button or link. */
     class?: string;
-    /** Label of a checkout or an activation, replacing the card's own. */
-    checkoutLabel?: string;
-    /** Label of a plan or interval switch, replacing the card's own. */
-    switchLabel?: string;
+    /**
+     * Label of a checkout or an activation, replacing the card's own. `null`
+     * counts as none.
+     */
+    checkoutLabel?: string | null;
+    /**
+     * Label of a plan or interval switch, replacing the card's own. `null`
+     * counts as none.
+     */
+    switchLabel?: string | null;
   }
 
   let {

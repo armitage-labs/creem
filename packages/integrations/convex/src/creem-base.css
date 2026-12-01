@@ -100,7 +100,7 @@
     }
     &[data-focus-visible] {
       outline: 2px solid var(--et-color-focus-ring);
-      outline-offset: 2px;
+      outline-offset: 0;
     }
     @variant dark {
       &[data-focus-visible] {
@@ -1160,6 +1160,14 @@
       border-color: var(--et-color-primary-border-default-dark);
     }
   }
+  .creem-base\:badge-primary-inverse {
+    background-color: var(--et-color-primary-surface-inverse);
+    color: var(--et-color-primary-foreground-on-inverse-primary);
+    @variant dark {
+      background-color: var(--et-color-primary-surface-elevated-dark);
+      color: var(--et-color-primary-foreground-default-dark);
+    }
+  }
   .creem-base\:bg-error-surface-subtle {
     background-color: var(--et-color-error-surface-subtle);
     @variant dark {
@@ -1177,9 +1185,6 @@
     @variant dark {
       background-color: var(--et-color-surface-subtle-dark);
     }
-  }
-  .creem-base\:bg-blue-950 {
-    background-color: var(--color-blue-950, oklch(28.2% 0.091 267.935));
   }
   .creem-base\:p-6 {
     padding: calc(var(--spacing, 0.25rem) * 6);
@@ -1382,12 +1387,6 @@
       color: var(--et-color-success-foreground-default-dark);
     }
   }
-  .creem-base\:text-blue-100 {
-    color: var(--color-blue-100, oklch(93.2% 0.032 255.585));
-  }
-  .creem-base\:text-zinc-500 {
-    color: var(--color-zinc-500, oklch(55.2% 0.016 285.938));
-  }
   .creem-base\:opacity-70 {
     opacity: 70%;
   }
@@ -1459,27 +1458,6 @@
   .xl\:creem-base\:grid-cols-4 {
     @variant xl {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-  .dark\:creem-base\:bg-blue-900\/70 {
-    @variant dark {
-      background-color: color-mix(
-        in srgb,
-        oklch(37.9% 0.146 265.522) 70%,
-        transparent
-      );
-      @supports (color: color-mix(in lab, red, red)) {
-        background-color: color-mix(
-          in oklab,
-          var(--color-blue-900, oklch(37.9% 0.146 265.522)) 70%,
-          transparent
-        );
-      }
-    }
-  }
-  .dark\:creem-base\:text-blue-100 {
-    @variant dark {
-      color: var(--color-blue-100, oklch(93.2% 0.032 255.585));
     }
   }
 }

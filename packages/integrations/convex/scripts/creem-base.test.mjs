@@ -73,9 +73,13 @@ describe("creem-base.css", () => {
       input,
       { from: join(srcDir, "app.css") },
     );
-    // The default keeps Tailwind's value as a fallback.
-    expect(layerOf(css, ".creem-base\\:bg-blue-950")).toBe("base");
-    expect(css).toContain("var(--color-blue-950, oklch(");
+    expect(layerOf(css, ".creem-base\\:badge-primary-inverse")).toBe("base");
+  });
+
+  // Every default colour is a colour role, so the theme tokens reach it and an
+  // app's palette never does.
+  it("reads no Tailwind palette colour", () => {
+    expect(readFileSync(creemBaseCssPath, "utf8")).not.toMatch(/--color-/);
   });
 
   it.each([
@@ -93,7 +97,7 @@ describe("creem-base.css", () => {
     expect(start, `${name} is defined`).toBeGreaterThan(-1);
     const rule = css.slice(start, css.indexOf("\n  }\n", start));
     expect(rule).toMatch(
-      /&(?::focus-visible|\[data-focus-visible\]) \{\s*outline: 2px solid var\(--et-color-focus-ring\);\s*outline-offset: 2px;/,
+      /&(?::focus-visible|\[data-focus-visible\]) \{\s*outline: 2px solid var\(--et-color-focus-ring\);\s*outline-offset: (?:2px|0);/,
     );
     expect(rule).toContain("outline-color: var(--et-color-focus-ring-dark);");
   });
@@ -117,6 +121,18 @@ describe("creem-base.css", () => {
       /a:focus-visible \{\s*outline: 2px solid var\(--et-color-focus-ring\);/,
     );
     expect(prose).toContain("outline-color: var(--et-color-focus-ring-dark);");
+  });
+
+  it("keeps the segment's focus ring inside the selector's track", () => {
+    const css = readFileSync(creemBaseCssPath, "utf8");
+    const start = css.indexOf("  .creem-base\\:segment-group-item {");
+    const rule = css.slice(start, css.indexOf("\n  }\n", start));
+    // The track's padding is 2 px, so a 2 px ring at no offset stays inside it.
+    expect(rule).toMatch(
+      /\[data-focus-visible\] \{\s*outline: 2px solid [^;]+;\s*outline-offset: 0;/,
+    );
+    const track = css.slice(css.indexOf("  .creem-base\\:segment-group {"));
+    expect(track).toMatch(/^[^}]*padding: 2px;/);
   });
 
   it("takes the app's breakpoints", async () => {

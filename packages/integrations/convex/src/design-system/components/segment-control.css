@@ -128,9 +128,11 @@
     }
   }
 
+  /* No offset: the ring fills the track's 2 px padding, so a track with
+     overflow hidden doesn't clip it. */
   &[data-focus-visible] {
     outline: 2px solid var(--et-color-focus-ring);
-    outline-offset: 2px;
+    outline-offset: 0;
   }
 
   @variant dark {
@@ -282,9 +284,11 @@
     }
   }
 
+  /* No offset: the ring fills the track's 2 px padding, so a track with
+     overflow hidden doesn't clip it. */
   &[data-focus-visible] {
     outline: 2px solid var(--et-color-focus-ring);
-    outline-offset: 2px;
+    outline-offset: 0;
   }
 
   @variant dark {

@@ -141,11 +141,22 @@ export const resolveCtaLabel = ({
   return {
     label: action.label,
     name:
-      typeof name === "string" &&
-      comparable(name).includes(comparable(action.label))
+      typeof name === "string" && containsWords(name, action.label)
         ? name
         : defaultName(action.label, planTitle),
   };
+};
+
+/**
+ * Whether `text` contains `words` as whole words, as speech input matches a
+ * label: "Unsubscribe from Pro" doesn't contain "Subscribe".
+ */
+const containsWords = (text: string, words: string) => {
+  const haystack = ` ${comparable(text).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const needle = comparable(words)
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  return needle !== "" && haystack.includes(` ${needle} `);
 };
 
 /** Text as a screen reader's speech input matches it: case and spacing aside. */

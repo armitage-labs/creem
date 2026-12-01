@@ -48,6 +48,20 @@ const linearSrgbOf = ([lightness, chroma, hue]) => {
   ].map((channel) => Math.min(1, Math.max(0, channel)));
 };
 
+/**
+ * `colour` at `alpha` over `backdrop`, both linear sRGB, blended as a browser
+ * does: in gamma-encoded sRGB.
+ */
+const over = (colour, alpha, backdrop) => {
+  const encode = (c) =>
+    c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+  const decode = (c) =>
+    c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  return colour.map((channel, index) =>
+    decode(alpha * encode(channel) + (1 - alpha) * encode(backdrop[index])),
+  );
+};
+
 /** WCAG 2 contrast ratio of two colours given as linear sRGB. */
 const contrast = (first, second) => {
   const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -123,6 +137,43 @@ describe("public theme tokens", () => {
         );
         expect(ratio, role).toBeGreaterThanOrEqual(3);
       }
+    },
+  );
+
+  // A hovered Markdown link fades, outline included, so its ring is checked
+  // as it shows: blended over the card it sits on.
+  it.each(["", "-dark"])(
+    "keeps a hovered Markdown link's ring at 3:1 on the card (%s)",
+    (mode) => {
+      const prose = readFileSync(
+        new URL("components/prose.css", designSystem),
+        "utf8",
+      );
+      const opacity = Number(prose.match(/a:hover \{\s*opacity: ([\d.]+);/)[1]);
+      const card = linearSrgbOf(oklchOf(`--et-color-surface-base${mode}`));
+      const ring = linearSrgbOf(oklchOf(`--et-color-focus-ring${mode}`));
+      expect(contrast(over(ring, opacity, card), card)).toBeGreaterThanOrEqual(
+        3,
+      );
+    },
+  );
+
+  // The interval selector's discount badge sets 12 px text on its fill.
+  it.each([
+    ["", "primary-surface-inverse", "primary-foreground-on-inverse-primary"],
+    [
+      "-dark",
+      "primary-surface-elevated-dark",
+      "primary-foreground-default-dark",
+    ],
+  ])(
+    "gives the discount badge's text 4.5:1 on its fill (%s)",
+    (_, fill, text) => {
+      const ratio = contrast(
+        linearSrgbOf(oklchOf(`--et-color-${fill}`)),
+        linearSrgbOf(oklchOf(`--et-color-${text}`)),
+      );
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
     },
   );
 
