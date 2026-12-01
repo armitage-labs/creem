@@ -78,6 +78,21 @@ describe("creem-base.css", () => {
     expect(css).toContain("var(--color-blue-950, oklch(");
   });
 
+  it("takes the app's breakpoints", async () => {
+    const input = [
+      '@import "tailwindcss";',
+      '@import "./library.css";',
+      "@theme { --breakpoint-sm: 60rem; }",
+    ].join("\n");
+    const { css } = await postcss([tailwindcss({ base: srcDir })]).process(
+      input,
+      { from: join(srcDir, "app.css") },
+    );
+    expect(css).toMatch(
+      /\.sm\\:creem-base\\:grid-cols-2\s*\{\s*@media \(width >= 60rem\)/,
+    );
+  });
+
   it("puts the defaults below an app's components and utilities", async () => {
     const input = [
       '@import "tailwindcss";',

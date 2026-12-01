@@ -133,12 +133,13 @@ export const PricingCard = ({
   // The quantity a part chose (`setCheckoutUnits`), until the root's `units`
   // change. Without one, the root's `units` apply.
   const [chosenUnits, setChosenUnits] = useState<number | undefined>();
+  // Counts the changes of the root's `units`, so a choice made before one
+  // never counts after it, even when `units` comes back to the same value.
+  const [unitsChange, setUnitsChange] = useState(0);
   // The same choice for a handler that sets a quantity and checks out in one
-  // click, before the state above re-renders. It counts only for the `units`
-  // it was chosen against.
-  const chosenUnitsRef = useRef<{ units: number | undefined; value: number }>(
-    null,
-  );
+  // click, before the state above re-renders. It counts only until the next
+  // change of `units`.
+  const chosenUnitsRef = useRef<{ unitsChange: number; value: number }>(null);
   const checkoutUnits = chosenUnits ?? units ?? 1;
   const [editingUnits, setEditingUnits] = useState(false);
   const [prevUnits, setPrevUnits] = useState(units);
@@ -147,6 +148,7 @@ export const PricingCard = ({
   if (units !== prevUnits) {
     setPrevUnits(units);
     setChosenUnits(undefined);
+    setUnitsChange((count) => count + 1);
   }
   if (subscribedUnits !== prevSubscribedUnits || units !== prevUnits) {
     setPrevSubscribedUnits(subscribedUnits);
@@ -175,13 +177,11 @@ export const PricingCard = ({
   });
   // The checkout buys the quantity the card shows: the picker's, one a part
   // chose, or the root's `units`.
-  // The checkout buys the quantity the card shows: the picker's, one a part
-  // chose, or the root's `units`.
   const effectiveUnits = () => {
     if (!card.isUnitPlan) return undefined;
     const chosen = chosenUnitsRef.current;
     const chosenNow =
-      chosen && chosen.units === units ? chosen.value : undefined;
+      chosen && chosen.unitsChange === unitsChange ? chosen.value : undefined;
     return showUnitPicker ? (chosenNow ?? units ?? 1) : (chosenNow ?? units);
   };
 
@@ -240,7 +240,7 @@ export const PricingCard = ({
     labels,
     setCheckoutUnits: (next) => {
       if (next > 0) {
-        chosenUnitsRef.current = { units, value: next };
+        chosenUnitsRef.current = { unitsChange, value: next };
         setChosenUnits(next);
       }
     },

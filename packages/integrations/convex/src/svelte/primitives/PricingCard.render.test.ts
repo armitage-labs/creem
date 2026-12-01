@@ -88,6 +88,31 @@ describe("<PricingCard> (Svelte)", () => {
   });
 
   it.each([true, false])(
+    "checks out the root's units once they change after a choice, even back to the same value (picker shown: %s)",
+    async (showUnitPicker) => {
+      const onCheckout = vi.fn();
+      await render(
+        { plan: seatsPlan, units: 2, showUnitPicker, onCheckout },
+        "set-units",
+      );
+      const card = component as unknown as {
+        setUnits: (value: number) => void;
+      };
+      frame().querySelector("button")!.click();
+      flushSync();
+      card.setUnits(4);
+      flushSync();
+      card.setUnits(2);
+      flushSync();
+      const buttons = [...frame().querySelectorAll("button")];
+      buttons[buttons.length - 1]!.click();
+      expect(onCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({ units: 2 }),
+      );
+    },
+  );
+
+  it.each([true, false])(
     "checks out a quantity set in the same click (picker shown: %s)",
     async (showUnitPicker) => {
       const onCheckout = vi.fn();
@@ -101,6 +126,52 @@ describe("<PricingCard> (Svelte)", () => {
       );
     },
   );
+
+  it.each([
+    [
+      "throws",
+      () => {
+        throw new Error("Expected test failure: the checkout threw");
+      },
+    ],
+    [
+      "rejects",
+      () =>
+        Promise.reject(new Error("Expected test failure: the checkout failed")),
+    ],
+  ])("frees its call to action when the checkout %s", async (_, onCheckout) => {
+    await render({ onCheckout }, "default");
+    const cta = () => frame().querySelector("button")!;
+    cta().click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+    expect(cta().disabled).toBe(false);
+    expect(cta().getAttribute("aria-busy")).toBe("false");
+  });
+
+  it.each([
+    ["a checkout", {}],
+    [
+      "a paid switch",
+      {
+        isGroupSubscribed: true,
+        subscriptionProductId: "prod_other",
+        activePlanId: "other",
+        onSwitchPlan: () => {},
+      },
+    ],
+  ])("keeps the click of %s to itself", async (_, card) => {
+    const onContainerClick = vi.fn();
+    await render(card, "default");
+    // Svelte handles the click where it mounted, so the container is above.
+    document.body.addEventListener("click", onContainerClick);
+    try {
+      frame().querySelector("button")!.click();
+    } finally {
+      document.body.removeEventListener("click", onContainerClick);
+    }
+    expect(onContainerClick).not.toHaveBeenCalled();
+  });
 
   it("runs no checkout from a custom CTA while checkout isn't allowed", async () => {
     const onCheckout = vi.fn();

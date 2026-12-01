@@ -256,6 +256,29 @@ export const deriveOwnProductIds = (
   return ids;
 };
 
+/**
+ * What a root does with a checkout saved before sign-in, by the cards' rule:
+ * it resumes the checkout when a plan it shows sells the saved product, and
+ * drops it when that plan's card is a switch, because the entity subscribes
+ * to one of the root's plans. A root that shows no plan with the product, such
+ * as one whose group hides it, leaves the intent for a root that shows it.
+ */
+export const resolveSavedCheckout = ({
+  visiblePlans,
+  productId,
+  subscribed,
+}: {
+  visiblePlans: readonly UIPlanEntry[];
+  productId: string;
+  subscribed: boolean;
+}): "resume" | "drop" | "leave" => {
+  const shown = visiblePlans.some((plan) =>
+    Object.values(plan.creemProductIds ?? {}).includes(productId),
+  );
+  if (!shown) return "leave";
+  return subscribed ? "drop" : "resume";
+};
+
 const findPlanIdByProductId = (
   plans: readonly UIPlanEntry[],
   productId: string | null | undefined,

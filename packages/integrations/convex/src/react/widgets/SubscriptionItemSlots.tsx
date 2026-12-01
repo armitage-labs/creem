@@ -223,11 +223,17 @@ export const SubscriptionItemCTA = ({
   const classFor = (defaults: string) =>
     partClass(ctx.unstyled, defaults, className ?? ctx.classes.cta);
   // Disabled while in flight, so a second press never opens a second checkout.
-  const run = () => {
+  // The button frees itself however the action ends, a synchronous throw
+  // included; the failure itself still reaches the app.
+  const run = async () => {
     const runAction = ctx.runAction;
     if (pending || !runAction) return;
     setPending(true);
-    void Promise.resolve(runAction()).finally(() => setPending(false));
+    try {
+      await runAction();
+    } finally {
+      setPending(false);
+    }
   };
 
   switch (action?.kind) {
@@ -257,7 +263,7 @@ export const SubscriptionItemCTA = ({
               : ctx.disableCheckout) || pending
           }
           aria-busy={pending}
-          onClick={run}
+          onClick={() => void run()}
         >
           {action.kind === "switch"
             ? (switchLabel ?? action.label)
@@ -270,7 +276,7 @@ export const SubscriptionItemCTA = ({
           type="button"
           className={classFor(planCardClasses.cta.appPlan)}
           disabled={ctx.disableSwitch}
-          onClick={run}
+          onClick={() => void run()}
         >
           {action.mode === "switch"
             ? (switchLabel ?? action.label)
@@ -286,7 +292,7 @@ export const SubscriptionItemCTA = ({
         <button
           type="button"
           className={classFor(planCardClasses.cta.contact)}
-          onClick={run}
+          onClick={() => void run()}
         >
           {action.label}
         </button>

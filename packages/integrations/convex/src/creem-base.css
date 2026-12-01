@@ -1176,17 +1176,17 @@
     font-size: var(--et-type-heading-s-size-desktop);
     line-height: var(--et-type-heading-s-line-height-desktop);
     letter-spacing: var(--et-type-heading-s-tracking-desktop);
-    @media (width < 40rem) {
+    @variant max-sm {
       font-size: var(--et-type-heading-s-size-mobile);
       line-height: var(--et-type-heading-s-line-height-mobile);
       letter-spacing: var(--et-type-heading-s-tracking-mobile);
     }
-    @media (width >= 40rem) {
+    @variant sm {
       font-size: var(--et-type-heading-s-size-tablet);
       line-height: var(--et-type-heading-s-line-height-tablet);
       letter-spacing: var(--et-type-heading-s-tracking-tablet);
     }
-    @media (width >= 64rem) {
+    @variant lg {
       font-size: var(--et-type-heading-s-size-desktop);
       line-height: var(--et-type-heading-s-line-height-desktop);
       letter-spacing: var(--et-type-heading-s-tracking-desktop);
@@ -1374,37 +1374,37 @@
     }
   }
   .sm\:creem-base\:grid-cols-2 {
-    @media (width >= 40rem) {
+    @variant sm {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   .md\:creem-base\:grid-cols-3 {
-    @media (width >= 48rem) {
+    @variant md {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   .md\:creem-base\:flex-row {
-    @media (width >= 48rem) {
+    @variant md {
       flex-direction: row;
     }
   }
   .md\:creem-base\:items-start {
-    @media (width >= 48rem) {
+    @variant md {
       align-items: flex-start;
     }
   }
   .md\:creem-base\:justify-between {
-    @media (width >= 48rem) {
+    @variant md {
       justify-content: space-between;
     }
   }
   .md\:creem-base\:gap-4 {
-    @media (width >= 48rem) {
+    @variant md {
       gap: calc(var(--spacing, 0.25rem) * 4);
     }
   }
   .xl\:creem-base\:grid-cols-4 {
-    @media (width >= 80rem) {
+    @variant xl {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }

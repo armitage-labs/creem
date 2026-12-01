@@ -80,6 +80,7 @@ import {
   resolveActivePlanId,
   resolveEffectiveCycle,
   resolveMatchedSubscription,
+  resolveSavedCheckout,
   resolveUIPlans,
 } from "../../core/subscriptionModel.js";
 import {
@@ -778,16 +779,14 @@ const SubscriptionRootContent = ({
     // An intent saved for another entity is left for the root that bills it.
     if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
     pendingCheckoutHandled.current = true;
+    const decision = resolveSavedCheckout({
+      visiblePlans,
+      productId: pending.productId,
+      subscribed: ownsActiveSubscription,
+    });
+    if (decision === "leave") return;
     pendingCheckout.clear();
-    const active = model.activeSubscriptions ?? [];
-    // The cards' rule: while the entity has a subscription to one of this
-    // root's plans, another plan of the root is a switch, not a checkout, so
-    // a saved checkout for one of them is dropped. One for a product the root
-    // doesn't offer is dropped while the entity has any subscription.
-    const subscribed = ownProductIds.has(pending.productId)
-      ? ownsActiveSubscription
-      : active.length > 0;
-    if (subscribed) return;
+    if (decision === "drop") return;
     // Deferred so the effect body does not update state synchronously, and
     // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
     // cancel the resume, and the ref guard above already prevents a duplicate.

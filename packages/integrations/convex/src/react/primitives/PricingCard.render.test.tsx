@@ -163,6 +163,52 @@ describe("<PricingCard> (React)", () => {
     expect(onCheckout).toHaveBeenCalledWith(expect.objectContaining({ units }));
   });
 
+  it.each([true, false])(
+    "checks out the root's units once they change after a choice, even back to the same value (picker shown: %s)",
+    async (showUnitPicker) => {
+      const onCheckout = vi.fn();
+      const parts = (
+        <>
+          <SetUnits />
+          <Subscription.ItemCTA />
+        </>
+      );
+      const props = { plan: seatsPlan, showUnitPicker, onCheckout };
+      await render({ ...props, units: 2 }, parts);
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>("button")!.click(),
+      );
+      await render({ ...props, units: 4 }, parts);
+      await render({ ...props, units: 2 }, parts);
+      const buttons = [...container.querySelectorAll("button")];
+      await act(async () => buttons[buttons.length - 1]!.click());
+      expect(onCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({ units: 2 }),
+      );
+    },
+  );
+
+  it.each([
+    [
+      "throws",
+      () => {
+        throw new Error("Expected test failure: the checkout threw");
+      },
+    ],
+    [
+      "rejects",
+      () =>
+        Promise.reject(new Error("Expected test failure: the checkout failed")),
+    ],
+  ])("frees its call to action when the checkout %s", async (_, onCheckout) => {
+    await render({ onCheckout });
+    const cta = () => container.querySelector<HTMLButtonElement>("button")!;
+    await act(async () => cta().click());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(cta().disabled).toBe(false);
+    expect(cta().getAttribute("aria-busy")).toBe("false");
+  });
+
   it("runs no checkout from a custom CTA while checkout isn't allowed", async () => {
     const onCheckout = vi.fn();
     await render({ onCheckout, disableCheckout: true }, <OwnCta />);

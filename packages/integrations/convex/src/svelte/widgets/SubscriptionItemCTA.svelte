@@ -47,13 +47,24 @@
     ctx.isRecommended ? planCardClasses.cta.filled : planCardClasses.cta.faded,
   );
   // Disabled while in flight, so a second press never opens a second checkout.
-  const run = () => {
+  // The button frees itself however the action ends, a synchronous throw
+  // included; the failure itself still reaches the app.
+  const run = async () => {
     const runAction = ctx.runAction;
     if (pending || !runAction) return;
     pending = true;
-    Promise.resolve(runAction()).finally(() => {
+    try {
+      await runAction();
+    } finally {
       pending = false;
-    });
+    }
+  };
+  // A checkout or a paid switch keeps its click to itself, so a clickable
+  // container around the card doesn't act on it too.
+  const runOwnClick = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void run();
   };
 </script>
 
@@ -67,7 +78,7 @@
     class={buttonClass(toneClass)}
     disabled={(action.kind === "switch" ? ctx.disableSwitch : ctx.disableCheckout) || pending}
     aria-busy={pending}
-    onclick={run}
+    onclick={runOwnClick}
   >
     {label}
   </button>
@@ -76,7 +87,7 @@
     type="button"
     class={buttonClass(planCardClasses.cta.appPlan)}
     disabled={ctx.disableSwitch}
-    onclick={run}
+    onclick={() => void run()}
   >
     {label}
   </button>
@@ -84,7 +95,7 @@
   {#if action.href}
     <a href={action.href} class={buttonClass(planCardClasses.cta.contact)}>{label}</a>
   {:else}
-    <button type="button" class={buttonClass(planCardClasses.cta.contact)} onclick={run}>
+    <button type="button" class={buttonClass(planCardClasses.cta.contact)} onclick={() => void run()}>
       {label}
     </button>
   {/if}

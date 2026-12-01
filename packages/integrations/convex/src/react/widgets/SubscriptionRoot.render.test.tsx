@@ -629,6 +629,36 @@ describe("a saved checkout in a named-entity root (React)", () => {
     expect(convex.action).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["leaves it for another root while its group hides the product", "teams"],
+    ["resumes it in the group that shows the product", "business"],
+  ])("%s", async (_, group) => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    await show(billingModel({ subscribed: false }), {
+      entityId: "org_2",
+      plans: undefined,
+      groups: [
+        { value: "teams", label: "Teams", plans: ["team"] },
+        { value: "business", label: "Business", plans: ["business"] },
+      ],
+      group,
+    });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    if (group === "teams") {
+      expect(convex.action).not.toHaveBeenCalled();
+      expect(pendingCheckout.peek()).toEqual({
+        productId: "prod_business_m",
+        entityId: "org_2",
+      });
+    } else {
+      expect(convex.action).toHaveBeenCalledWith(
+        "checkoutsCreate",
+        expect.objectContaining({ productId: "prod_business_m" }),
+      );
+    }
+  });
+
   it("drops it while the entity subscribes to one of this root's plans", async () => {
     convex.action.mockReturnValue(new Promise(() => {}));
     pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });

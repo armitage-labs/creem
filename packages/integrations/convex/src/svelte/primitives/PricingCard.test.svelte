@@ -18,6 +18,13 @@
   }
 
   let { card, mode, part = "", partClass = undefined }: Props = $props();
+
+  // The root's `units`, once a test changes them on the mounted card.
+  let units = $state<{ value: number | undefined }>();
+  export function setUnits(value: number | undefined) {
+    units = { value };
+  }
+  const unitsCard = $derived(units ? { ...card, units: units.value } : card);
 </script>
 
 {#if mode === "default"}
@@ -43,7 +50,7 @@
     <SetUnitsAndBuy />
   </PricingCard>
 {:else if mode === "set-units"}
-  <PricingCard {...card}>
+  <PricingCard {...unitsCard}>
     <SetUnits />
     <Subscription.ItemCTA />
   </PricingCard>
