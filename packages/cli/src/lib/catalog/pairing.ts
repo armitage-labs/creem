@@ -116,7 +116,9 @@ export async function readItem(
   kind: PairKind,
   id: string,
 ): Promise<{ id: string; name: string; externalId: string | null }> {
-  return kind === "product" ? client.products.get({ id }) : client.meters.getMeter({ id });
+  return kind === "product"
+    ? (await client.products.get({ id })).result
+    : (await client.meters.getMeter({ id })).result;
 }
 
 /** `PATCH` of one item's key, or its dry run. */
@@ -128,8 +130,10 @@ async function writeKey(
   dryRun: boolean,
 ): Promise<{ writeResult: { result: string; dryRun: boolean } }> {
   return kind === "product"
-    ? client.products.update({ id, dryRun, updateProductRequestEntity: { externalId } })
-    : client.meters.updateMeter({ id, dryRun, updateMeterApiRequestDto: { externalId } });
+    ? (await client.products.update({ id, dryRun, updateProductRequestEntity: { externalId } }))
+        .result
+    : (await client.meters.updateMeter({ id, dryRun, updateMeterApiRequestDto: { externalId } }))
+        .result;
 }
 
 /** The key `link` proposes for an item pair: the live item's key, else the test item's id. */
@@ -258,12 +262,14 @@ function featureWrite(
     .map((f) => featureEntry(f, f.id === featureId ? key : f.externalId));
   return {
     target,
-    write: (dryRun: boolean) =>
-      client.products.update({
-        id: product.id,
-        dryRun,
-        updateProductRequestEntity: { features },
-      }),
+    write: async (dryRun: boolean) =>
+      (
+        await client.products.update({
+          id: product.id,
+          dryRun,
+          updateProductRequestEntity: { features },
+        })
+      ).result,
   };
 }
 
@@ -315,7 +321,7 @@ export async function readFeatureLink(
   clients: Clients,
   input: { testProductId: string; testFeatureId: string; liveFeatureId?: string | undefined },
 ): Promise<FeatureLink> {
-  const testProduct = await clients.test.products.get({ id: input.testProductId });
+  const testProduct = (await clients.test.products.get({ id: input.testProductId })).result;
   const testFeature = (testProduct.features ?? []).find((f) => f.id === input.testFeatureId);
   if (!testFeature)
     throw new CliError(
@@ -372,7 +378,7 @@ export async function copyLiveMetadata(
   liveId: string,
   keys: readonly string[],
 ): Promise<string[]> {
-  const [test, live] = await Promise.all([
+  const [{ result: test }, { result: live }] = await Promise.all([
     clients.test.products.get({ id: testId }),
     clients.live.products.get({ id: liveId }),
   ]);
@@ -383,12 +389,14 @@ export async function copyLiveMetadata(
   );
   if (!copied.length) return [];
   for (const key of copied) testMetadata[key] = liveMetadata[key];
-  const write = (dryRun: boolean) =>
-    clients.test.products.update({
-      id: testId,
-      dryRun,
-      updateProductRequestEntity: { metadata: testMetadata },
-    });
+  const write = async (dryRun: boolean) =>
+    (
+      await clients.test.products.update({
+        id: testId,
+        dryRun,
+        updateProductRequestEntity: { metadata: testMetadata },
+      })
+    ).result;
   assertDryRun("test", testId, (await write(true)).writeResult);
   try {
     await write(false);
