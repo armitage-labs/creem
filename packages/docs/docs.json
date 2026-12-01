@@ -411,7 +411,8 @@
             "icon": "list-check",
             "pages": [
               "api-reference/endpoint/validate-catalog",
-              "api-reference/endpoint/promote-catalog"
+              "api-reference/endpoint/promote-catalog",
+              "api-reference/endpoint/get-catalog-revision"
             ]
           },
           {
