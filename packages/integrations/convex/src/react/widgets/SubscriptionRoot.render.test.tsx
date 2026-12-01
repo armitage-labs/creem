@@ -10,6 +10,7 @@ import {
   billingApi,
   billingCatalog,
   billingModel,
+  refusedActivations,
   sectionCatalog,
   sectionPlans,
   withoutIds,
@@ -414,6 +415,56 @@ describe("<Subscription.Root> when a permission is revoked (React)", () => {
     await act(async () => button("Confirm update")?.click());
     expect(convex.mutation).not.toHaveBeenCalled();
     expect(dialogOpen("Confirm update")).toBe(false);
+  });
+});
+
+describe("a failed action's message (React)", () => {
+  const activate = async (
+    error: unknown,
+    props: Partial<Parameters<typeof Subscription.Root>[0]> = {},
+  ) => {
+    convex.mutation.mockRejectedValueOnce(error);
+    await show(billingModel({ subscribed: false }), {
+      plans: ["no-card-trial", "business"],
+      ...props,
+    });
+    await act(async () => button("Start trial")!.click());
+    return container.querySelector<HTMLElement>('[role="alert"]');
+  };
+
+  it.each(refusedActivations())(
+    "announces a refused activation: $name",
+    async ({ error, labels, shown }) => {
+      const alert = await activate(error, labels ? { labels } : {});
+      expect(alert?.textContent).toBe(shown);
+    },
+  );
+
+  it("scrolls the message into view", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      await activate(new Error("network down"));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("takes the root's actionError class, and keeps only it when unstyled", async () => {
+    const classNames = { actionError: "app-error" };
+    let alert = await activate(new Error("network down"), { classNames });
+    const classes = alert!.className.split(" ");
+    expect(classes.at(-1)).toBe("app-error");
+    expect(classes[0]).toMatch(/^creem-base:/);
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    alert = await activate(new Error("network down"), {
+      classNames,
+      unstyled: true,
+    });
+    expect(alert!.className).toBe("app-error");
   });
 });
 

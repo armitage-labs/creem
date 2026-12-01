@@ -4,6 +4,7 @@
  * other plans render only where a test lists them: app-owned free and trial
  * plans, a yearly-only plan and a monthly trial with a Creem product.
  */
+import { ConvexError } from "convex/values";
 import { defineBillingCatalog } from "./catalog.js";
 import type { ConnectedBillingApi } from "./connectedApi.js";
 import type { ConnectedBillingModel, ConnectedProduct } from "./model.js";
@@ -222,3 +223,49 @@ export const withoutIds = (html: string) =>
     )
     .replace(/>\s+</g, "><")
     .trim();
+
+/** Failed app-plan activations and the message the root shows for each. */
+export const refusedActivations = () => [
+  {
+    name: "a code without a label shows the server's message",
+    error: new ConvexError({
+      code: "trial_already_used",
+      message: "This trial was already used",
+    }),
+    labels: undefined,
+    shown: "This trial was already used",
+  },
+  {
+    name: "a code with a label shows the label",
+    error: new ConvexError({
+      code: "trial_already_used",
+      message: "This trial was already used",
+    }),
+    labels: {
+      subscription: {
+        errors: { trial_already_used: "Diese Testphase wurde schon genutzt" },
+      },
+    },
+    shown: "Diese Testphase wurde schon genutzt",
+  },
+  {
+    name: "entity-changed shows its label",
+    error: new ConvexError({ code: "entity-changed", message: "server text" }),
+    labels: {
+      subscription: { entityChanged: "Die Organisation hat gewechselt" },
+    },
+    shown: "Die Organisation hat gewechselt",
+  },
+  {
+    name: "entity-changed shows its English default label",
+    error: new ConvexError({ code: "entity-changed", message: "server text" }),
+    labels: undefined,
+    shown: "The billing entity changed, so nothing was sent",
+  },
+  {
+    name: "a failure that isn't a ConvexError shows activateFailed",
+    error: new Error("network down"),
+    labels: undefined,
+    shown: "Activation failed",
+  },
+];

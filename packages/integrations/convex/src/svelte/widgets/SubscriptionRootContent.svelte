@@ -5,7 +5,11 @@
   import { Portal } from "@ark-ui/svelte/portal";
 
   import PricingSection from "../primitives/PricingSection.svelte";
-  import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
+  import {
+    actionErrorClasses,
+    partClass,
+    type PlanCardPartClasses,
+  } from "../../core/planCardClasses.js";
   import {
     pricingSectionLayout,
     reservesTrialCaption,
@@ -35,7 +39,10 @@
     isCheckoutIntentFor,
     pendingCheckout,
   } from "../../core/pendingCheckout.js";
-  import { getConvexErrorMessage } from "../../core/convexError.js";
+  import {
+    getBillingErrorMessage,
+    getConvexErrorMessage,
+  } from "../../core/convexError.js";
 
   import type {
     PlanCatalog,
@@ -293,6 +300,12 @@
   // next render is rejected.
   let actionInFlight = false;
   let actionError = $state<string | null>(null);
+  let actionErrorBox = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (actionError && actionErrorBox) {
+      actionErrorBox.scrollIntoView?.({ block: "nearest" });
+    }
+  });
   let updateDialogOpen = $state(false);
   let pendingUpdate = $state<
     | {
@@ -716,9 +729,10 @@
           ...expectedEntityArg(checkoutExpectedEntityId),
         });
       } catch (error) {
-        actionError = getConvexErrorMessage(
+        actionError = getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.checkoutFailed,
+          resolvedI18n.labels.subscription,
         );
         return;
       }
@@ -757,9 +771,10 @@
       );
       window.location.href = url;
     } catch (error) {
-      actionError = getConvexErrorMessage(
+      actionError = getBillingErrorMessage(
         error,
         resolvedI18n.labels.subscription.checkoutFailed,
+        resolvedI18n.labels.subscription,
       );
     } finally {
       actionInFlight = false;
@@ -793,9 +808,10 @@
           }),
       );
     } catch (err) {
-      actionError = getConvexErrorMessage(
+      actionError = getBillingErrorMessage(
         err,
-        resolvedI18n.labels.subscription.switchFailed,
+        resolvedI18n.labels.subscription.activateFailed ?? "Activation failed",
+        resolvedI18n.labels.subscription,
       );
     }
   };
@@ -925,11 +941,12 @@
           }),
       );
     } catch (error) {
-      actionError = getConvexErrorMessage(
+      actionError = getBillingErrorMessage(
         error,
         update.kind === "plan-switch"
           ? resolvedI18n.labels.subscription.switchFailed
           : resolvedI18n.labels.subscription.unitUpdateFailed,
+        resolvedI18n.labels.subscription,
       );
     } finally {
       actionInFlight = false;
@@ -1130,9 +1147,10 @@
           ),
       );
     } catch (error) {
-      actionError = getConvexErrorMessage(
+      actionError = getBillingErrorMessage(
         error,
         resolvedI18n.labels.subscription.cancelFailed,
+        resolvedI18n.labels.subscription,
       );
     } finally {
       actionInFlight = false;
@@ -1180,9 +1198,10 @@
           ),
       );
     } catch (error) {
-      actionError = getConvexErrorMessage(
+      actionError = getBillingErrorMessage(
         error,
         resolvedI18n.labels.subscription.resumeFailed,
+        resolvedI18n.labels.subscription,
       );
     } finally {
       actionInFlight = false;
@@ -1231,9 +1250,10 @@
           ),
       );
     } catch (error) {
-      actionError = getConvexErrorMessage(
+      actionError = getBillingErrorMessage(
         error,
         resolvedI18n.labels.subscription.resumeFailed,
+        resolvedI18n.labels.subscription,
       );
     } finally {
       actionInFlight = false;
@@ -1249,10 +1269,11 @@
 
 <section class={unstyled ? className : `creem-base:space-y-4 ${className}`}>
   {#if actionError}
+    <!-- Announced, and scrolled into view: the action that failed can be far below. -->
     <div
-      class={unstyled
-        ? ""
-        : "creem-base:rounded-lg creem-base:border creem-base:border-red-300 creem-base:bg-red-50 creem-base:px-3 creem-base:py-2 creem-base:text-sm creem-base:text-red-700"}
+      bind:this={actionErrorBox}
+      role="alert"
+      class={partClass(unstyled, actionErrorClasses, classes?.actionError)}
     >
       {actionError}
     </div>

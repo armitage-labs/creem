@@ -14,7 +14,11 @@ import { Dialog } from "@ark-ui/react/dialog";
 import { Portal } from "@ark-ui/react/portal";
 
 import { PricingSection } from "../primitives/PricingSection.js";
-import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
+import {
+  actionErrorClasses,
+  partClass,
+  type PlanCardPartClasses,
+} from "../../core/planCardClasses.js";
 
 // One object for every root without classNames, so the context stays stable.
 const EMPTY_CLASSES: PlanCardPartClasses = {};
@@ -36,7 +40,7 @@ import {
   isCheckoutIntentFor,
   pendingCheckout,
 } from "../../core/pendingCheckout.js";
-import { getConvexErrorMessage } from "../../core/convexError.js";
+import { getBillingErrorMessage } from "../../core/convexError.js";
 
 import type {
   PlanCatalog,
@@ -273,6 +277,12 @@ const SubscriptionRootContent = ({
   // state, so only a synchronously-updated ref can reject the second one.
   const actionInFlightRef = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const actionErrorBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (actionError) {
+      actionErrorBox.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [actionError]);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [pendingUpdate, setPendingUpdate] = useState<
     | {
@@ -658,9 +668,10 @@ const SubscriptionRootContent = ({
           });
         } catch (error) {
           setActionError(
-            getConvexErrorMessage(
+            getBillingErrorMessage(
               error,
               resolvedI18n.labels.subscription.checkoutFailed,
+              resolvedI18n.labels.subscription,
             ),
           );
           return;
@@ -701,9 +712,10 @@ const SubscriptionRootContent = ({
         window.location.href = url;
       } catch (error) {
         setActionError(
-          getConvexErrorMessage(
+          getBillingErrorMessage(
             error,
             resolvedI18n.labels.subscription.checkoutFailed,
+            resolvedI18n.labels.subscription,
           ),
         );
       } finally {
@@ -719,7 +731,7 @@ const SubscriptionRootContent = ({
       entityId,
       successUrl,
       resolvedOnBeforeCheckout,
-      resolvedI18n.labels.subscription.checkoutFailed,
+      resolvedI18n.labels.subscription,
     ],
   );
 
@@ -781,19 +793,16 @@ const SubscriptionRootContent = ({
         );
       } catch (cause) {
         setActionError(
-          getConvexErrorMessage(
+          getBillingErrorMessage(
             cause,
-            resolvedI18n.labels.subscription.switchFailed,
+            resolvedI18n.labels.subscription.activateFailed ??
+              "Activation failed",
+            resolvedI18n.labels.subscription,
           ),
         );
       }
     },
-    [
-      activateAppPlanRef,
-      billingGate,
-      client,
-      resolvedI18n.labels.subscription.switchFailed,
-    ],
+    [activateAppPlanRef, billingGate, client, resolvedI18n.labels.subscription],
   );
 
   const requestSwitchPlan = useCallback(
@@ -934,11 +943,12 @@ const SubscriptionRootContent = ({
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           update.kind === "plan-switch"
             ? resolvedI18n.labels.subscription.switchFailed
             : resolvedI18n.labels.subscription.unitUpdateFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
@@ -956,8 +966,7 @@ const SubscriptionRootContent = ({
     client,
     billingUiModelRef,
     resolveUpdateBehavior,
-    resolvedI18n.labels.subscription.switchFailed,
-    resolvedI18n.labels.subscription.unitUpdateFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const handleUpdateUnits = useCallback(
@@ -1195,9 +1204,10 @@ const SubscriptionRootContent = ({
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.cancelFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
@@ -1211,7 +1221,7 @@ const SubscriptionRootContent = ({
     client,
     billingUiModelRef,
     ownProductIds,
-    resolvedI18n.labels.subscription.cancelFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const resumeSubscription = useCallback(async () => {
@@ -1253,9 +1263,10 @@ const SubscriptionRootContent = ({
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.resumeFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
@@ -1271,7 +1282,7 @@ const SubscriptionRootContent = ({
     client,
     billingUiModelRef,
     ownProductIds,
-    resolvedI18n.labels.subscription.resumeFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const undoScheduledUpdate = useCallback(async () => {
@@ -1314,9 +1325,10 @@ const SubscriptionRootContent = ({
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.resumeFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
@@ -1331,7 +1343,7 @@ const SubscriptionRootContent = ({
     client,
     entityId,
     matchedSubscription,
-    resolvedI18n.labels.subscription.resumeFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const openCancelDialog = useCallback(() => {
@@ -1450,13 +1462,16 @@ const SubscriptionRootContent = ({
             : `creem-base:space-y-4 ${resolvedClassName}`
         }
       >
+        {/* Announced, and scrolled into view: the action that failed can be far below. */}
         {actionError && (
           <div
-            className={
-              unstyled
-                ? ""
-                : "creem-base:rounded-lg creem-base:border creem-base:border-red-300 creem-base:bg-red-50 creem-base:px-3 creem-base:py-2 creem-base:text-sm creem-base:text-red-700"
-            }
+            ref={actionErrorBox}
+            role="alert"
+            className={partClass(
+              unstyled,
+              actionErrorClasses,
+              classNames?.actionError,
+            )}
           >
             {actionError}
           </div>

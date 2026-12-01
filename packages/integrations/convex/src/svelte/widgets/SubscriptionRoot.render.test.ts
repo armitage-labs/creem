@@ -18,6 +18,7 @@ import {
   billingApi,
   billingCatalog,
   billingModel,
+  refusedActivations,
   sectionCatalog,
   sectionPlans,
   withoutIds,
@@ -432,6 +433,58 @@ describe("<Subscription.Root> when a permission is revoked (Svelte)", () => {
     await settle();
     expect(convex.mutation).not.toHaveBeenCalled();
     expect(dialogOpen("Confirm update")).toBe(false);
+  });
+});
+
+describe("a failed action's message (Svelte)", () => {
+  const activate = async (
+    error: unknown,
+    props: Record<string, unknown> = {},
+  ) => {
+    convex.mutation.mockRejectedValueOnce(error);
+    show(billingModel({ subscribed: false }), {
+      plans: ["no-card-trial", "business"],
+      ...props,
+    });
+    button("Start trial")!.click();
+    await settle();
+    return target.querySelector<HTMLElement>('[role="alert"]');
+  };
+
+  it.each(refusedActivations())(
+    "announces a refused activation: $name",
+    async ({ error, labels, shown }) => {
+      const alert = await activate(error, labels ? { labels } : {});
+      expect(alert?.textContent?.trim()).toBe(shown);
+    },
+  );
+
+  it("scrolls the message into view", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      await activate(new Error("network down"));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("takes the root's actionError class, and keeps only it when unstyled", async () => {
+    const classes = { actionError: "app-error" };
+    let alert = await activate(new Error("network down"), { classes });
+    const tokens = alert!.getAttribute("class")!.split(" ");
+    expect(tokens.at(-1)).toBe("app-error");
+    expect(tokens[0]).toMatch(/^creem-base:/);
+
+    await unmount(component!);
+    component = undefined;
+    target.remove();
+    alert = await activate(new Error("network down"), {
+      classes,
+      unstyled: true,
+    });
+    expect(alert!.getAttribute("class")).toBe("app-error");
   });
 });
 

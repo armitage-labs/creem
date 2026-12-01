@@ -36,6 +36,15 @@ Reorder the parts, leave some out, or put your own markup between them. To recom
 
 **Changing a few classes without composing.** `<Subscription.Root>` takes one object of classes keyed by part and inner element: `classes` in Svelte, `classNames` in React, typed as `PlanCardPartClasses` (from `@creem_io/convex/core`, `/react` or `/svelte`). For example, `{ price: { suffix: "text-violet-600" }, badge: "bg-violet-600 text-white" }`. It reaches every card of the root, the parts of a composed card included. Each class lands after the part's defaults, and `unstyled` strips only the defaults. A part's own class prop for the same element replaces the root's class. Reach for it first to change a few classes; compose the cards to change their structure. `PricingCard` and `PricingSection` take it too.
 
+**A failed action's message.** When a checkout, plan switch or activation, unit update, cancellation or resume fails, `Subscription.Root`:
+
+- shows its message with `role="alert"` and scrolls it into view (`block: "nearest"`), so a phone that scrolled down to the card's button sees it;
+- picks the text from `labels.subscription.errors[code]` for a `ConvexError` with that `code`, then the new `labels.subscription.entityChanged` for an action refused because the billing entity changed, then the error's message, then the action's own label;
+- uses the new `labels.subscription.activateFailed` ("Activation failed") for a failed app-owned plan activation, which used to show `switchFailed`. The three labels are optional;
+- styles the box with the error colour roles, dark mode included, in `creem-base:`. The root's `classes`/`classNames` take an `actionError` key for it, and `unstyled` drops its defaults.
+
+`getBillingErrorMessage` from `@creem_io/convex/core` resolves a message the same way for an app's own UI.
+
 **Behaviour changes for composed cards.** The parts now show exactly what the default card shows:
 
 - A composed `Subscription.Item` renders inside the card frame (rounded surface, padding, a border on a recommended plan). Its `class` styles the frame and wins over those defaults; under `unstyled` the frame keeps only your class, as before.

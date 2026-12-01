@@ -355,6 +355,38 @@ accessibility labels:
 </CreemConvexProvider>
 ```
 
+### Error messages
+
+When an action fails (a checkout, a plan switch or activation, a cancellation),
+`Subscription.Root` shows a message above the cards, announces it to screen
+readers (`role="alert"`) and scrolls it into view. It picks the text in this
+order:
+
+1. `labels.subscription.errors[code]`, for a `ConvexError` whose data has that
+   `code`. Throw such errors from your own Convex functions behind the
+   connected API, and translate them here.
+2. `labels.subscription.entityChanged`, for an action refused because the
+   billing entity changed (code `entity-changed`).
+3. The `ConvexError`'s message.
+4. The action's own label: `checkoutFailed`, `switchFailed`, `activateFailed`,
+   `unitUpdateFailed`, `cancelFailed` or `resumeFailed`.
+
+```tsx
+i18n={{
+  labels: {
+    subscription: {
+      errors: { trial_already_used: "Diese Testphase wurde schon genutzt" },
+      entityChanged: "Die Organisation hat gewechselt, es wurde nichts gesendet",
+      activateFailed: "Aktivierung fehlgeschlagen",
+    },
+  },
+}}
+```
+
+Style the message with the root's `classes={{ actionError: "…" }}`
+(`classNames` in React). Its defaults use the error colour roles, dark mode
+included, and `unstyled` drops them.
+
 Product names and descriptions are merchant-owned content. Localize them in your catalog or with composition slots.
 
 ## Custom billing UI model

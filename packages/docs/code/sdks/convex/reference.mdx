@@ -558,7 +558,8 @@ parts in every card, composed or not, without listing the parts. Its keys are
 `card` (the frame), `header`, `title`, `badge`, `price` (`root`, `main`,
 `suffix`, `tail`), `priceCaption`, `actions`, `unitPicker` (`root`, `row`,
 `label`, `actions`, `secondary`, `primary`, `numberInput`), `cta`, `cancel`,
-`trialCaption` and `description`, typed as `PlanCardPartClasses` (import it
+`trialCaption` and `description`, plus `actionError` for the root's message
+when an action fails, typed as `PlanCardPartClasses` (import it
 from `@creem_io/convex/core`, `/react` or `/svelte`). A class there
 lands after the part's defaults, like a class on the part itself. Where a part
 gets its own class prop for the same element, that prop replaces the root's

@@ -126,4 +126,13 @@ export type PlanCardPartClasses = {
   cancel?: string;
   trialCaption?: string;
   description?: string;
+  /** The root's message for a failed action, such as a refused activation. */
+  actionError?: string;
 };
+
+/**
+ * Default classes of the root's message for a failed action. The error colour
+ * roles carry their own dark variant.
+ */
+export const actionErrorClasses =
+  "creem-base:rounded-lg creem-base:border creem-base:border-error-border-subtle creem-base:bg-error-surface-subtle creem-base:px-3 creem-base:py-2 creem-base:text-sm creem-base:text-error-foreground-default";
