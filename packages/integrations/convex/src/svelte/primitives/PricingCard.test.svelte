@@ -12,7 +12,7 @@
 
   interface Props {
     card: Omit<ComponentProps<typeof PricingCard>, "children">;
-    mode: "default" | "composed" | "reordered" | "part" | "own-cta" | "set-units" | "set-units-and-buy";
+    mode: "default" | "composed" | "reordered" | "part" | "own-cta" | "set-units" | "set-units-and-buy" | "null-label";
     part?: string;
     partClass?: string;
   }
@@ -44,6 +44,11 @@
       <Subscription.ItemTrialCaption />
     </Subscription.ItemActions>
     <Subscription.ItemDescription />
+  </PricingCard>
+{:else if mode === "null-label"}
+  <!-- A JavaScript app passing a missing label as null. -->
+  <PricingCard {...card}>
+    <Subscription.ItemCTA checkoutLabel={null as unknown as string} />
   </PricingCard>
 {:else if mode === "set-units-and-buy"}
   <PricingCard {...card}>

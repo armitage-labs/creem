@@ -241,6 +241,13 @@ describe("<PricingCard> (Svelte)", () => {
     expect(labels()).toEqual(["", "", "Cancel", "Update"]);
   });
 
+  it("treats a null label from the app as none", async () => {
+    await render({}, "null-label");
+    const button = frame().querySelector("button")!;
+    expect(button.textContent?.trim()).toBe("Start free trial");
+    expect(button.getAttribute("aria-label")).toBe("Start free trial, Pro");
+  });
+
   it("composes parts in another order, with markup of the app's own", async () => {
     await render({}, "reordered");
     expect([...frame().children].map((child) => child.tagName)).toEqual([

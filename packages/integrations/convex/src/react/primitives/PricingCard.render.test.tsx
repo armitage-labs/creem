@@ -288,6 +288,17 @@ describe("<PricingCard> (React)", () => {
     expect(labels()).toEqual(["", "", "Cancel", "Update"]);
   });
 
+  it("treats a null label from the app as none", async () => {
+    // A JavaScript app passing a missing label as null.
+    await render(
+      {},
+      <Subscription.ItemCTA checkoutLabel={null as unknown as string} />,
+    );
+    const button = container.querySelector("button")!;
+    expect(button.textContent).toBe("Start free trial");
+    expect(button.getAttribute("aria-label")).toBe("Start free trial, Pro");
+  });
+
   it("composes parts in another order, with markup of the app's own", async () => {
     await render(
       {},

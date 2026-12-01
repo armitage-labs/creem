@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { defaultBillingLabels } from "./i18n.js";
-import { resolvePlanCard, type PlanCardInput } from "./planCard.js";
+import {
+  resolveCtaLabel,
+  resolvePlanCard,
+  type PlanCardInput,
+} from "./planCard.js";
 import {
   cardProducts,
   enterprisePlan,
@@ -167,5 +171,79 @@ describe("resolvePlanCard", () => {
     const state = card({ plan: { ...proPlan, creemProductIds: undefined } });
     expect(state.price).toBeNull();
     expect(state.action).toMatchObject({ kind: "unconfigured" });
+  });
+});
+
+describe("resolveCtaLabel", () => {
+  const checkout = {
+    kind: "checkout",
+    productId: "prod_pro_m",
+    label: "Subscribe",
+  } as const;
+  const plan = { ...proPlan, title: "Pro" };
+  const resolve = (
+    input: Partial<Parameters<typeof resolveCtaLabel>[0]> = {},
+  ) =>
+    resolveCtaLabel({
+      action: checkout,
+      plan,
+      labels: defaultBillingLabels,
+      ...input,
+    });
+
+  it("names the card's own label with the plan", () => {
+    expect(resolve()).toEqual({ label: "Subscribe", name: "Subscribe, Pro" });
+  });
+
+  it("leaves an app's label as the whole name", () => {
+    expect(resolve({ checkoutLabel: "Try Pro" })).toEqual({
+      label: "Try Pro",
+      name: undefined,
+    });
+  });
+
+  it.each([undefined, null])(
+    "treats a %s label from the app as none",
+    (checkoutLabel) => {
+      expect(resolve({ checkoutLabel })).toEqual({
+        label: "Subscribe",
+        name: "Subscribe, Pro",
+      });
+      expect(
+        resolve({
+          action: { kind: "switch", productId: "prod_x", label: "Switch plan" },
+          switchLabel: checkoutLabel,
+        }),
+      ).toEqual({ label: "Switch plan", name: "Switch plan, Pro" });
+    },
+  );
+
+  it("keeps a translated name that contains the visible label", () => {
+    const labels = {
+      ...defaultBillingLabels,
+      subscription: {
+        ...defaultBillingLabels.subscription,
+        actionForPlan: (action: string, planTitle: string) =>
+          `${planTitle}:  ${action.toUpperCase()}`,
+      },
+    };
+    expect(resolve({ labels }).name).toBe("Pro:  SUBSCRIBE");
+  });
+
+  it("falls back to the default name when a translation drops the visible label", () => {
+    const labels = {
+      ...defaultBillingLabels,
+      subscription: {
+        ...defaultBillingLabels.subscription,
+        actionForPlan: (_action: string, planTitle: string) =>
+          `Jetzt ${planTitle} abonnieren`,
+      },
+    };
+    expect(
+      resolve({
+        labels,
+        action: { ...checkout, label: "Jetzt abonnieren" },
+      }).name,
+    ).toBe("Jetzt abonnieren, Pro");
   });
 });

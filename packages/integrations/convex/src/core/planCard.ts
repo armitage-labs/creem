@@ -103,8 +103,11 @@ export type PlanCardAction =
  * The visible label of a card's call to action, and its accessible name when
  * that differs. The card's own label is named with the plan's title
  * (`labels.subscription.actionForPlan`), so a screen reader moving between
- * the cards' buttons hears which plan each one is for. A label the app passes
- * (`checkoutLabel`, `switchLabel`) is the whole name, as the app wrote it.
+ * the cards' buttons hears which plan each one is for. A name that leaves out
+ * the visible label (WCAG 2.5.3, label in name) falls back to the default
+ * wording. A label the app passes (`checkoutLabel`, `switchLabel`) is the
+ * whole name, as the app wrote it; `null`, as from a JavaScript app or a CMS
+ * field, counts as none.
  */
 export const resolveCtaLabel = ({
   action,
@@ -116,8 +119,8 @@ export const resolveCtaLabel = ({
   action: PlanCardAction | null;
   plan: UIPlanEntry;
   labels: BillingLabels;
-  checkoutLabel?: string;
-  switchLabel?: string;
+  checkoutLabel?: string | null;
+  switchLabel?: string | null;
 }): { label: string; name: string | undefined } => {
   if (!action || action.kind === "none") return { label: "", name: undefined };
   const appLabel =
@@ -127,19 +130,27 @@ export const resolveCtaLabel = ({
       : action.kind === "checkout" || action.kind === "app-plan"
         ? checkoutLabel
         : undefined;
-  if (appLabel !== undefined) return { label: appLabel, name: undefined };
+  if (appLabel != null) return { label: appLabel, name: undefined };
   // Not a control, so it takes no name of its own.
   if (action.kind === "unconfigured") {
     return { label: action.label, name: undefined };
   }
-  const actionForPlan =
-    labels.subscription.actionForPlan ??
-    defaultBillingLabels.subscription.actionForPlan!;
+  const planTitle = plan.title ?? plan.planId;
+  const defaultName = defaultBillingLabels.subscription.actionForPlan!;
+  const name = labels.subscription.actionForPlan?.(action.label, planTitle);
   return {
     label: action.label,
-    name: actionForPlan(action.label, plan.title ?? plan.planId),
+    name:
+      typeof name === "string" &&
+      comparable(name).includes(comparable(action.label))
+        ? name
+        : defaultName(action.label, planTitle),
   };
 };
+
+/** Text as a screen reader's speech input matches it: case and spacing aside. */
+const comparable = (text: string) =>
+  text.normalize("NFC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
 
 export type PlanCardState = {
   productId: string | undefined;

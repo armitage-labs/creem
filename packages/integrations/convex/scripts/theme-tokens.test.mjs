@@ -30,8 +30,12 @@ const oklchOf = (token) => {
   return match[1] ? oklchOf(match[1]) : match.slice(2).map(Number);
 };
 
-/** The 8-bit sRGB colour a browser shows for an `oklch()` value. */
-const srgbOf = ([lightness, chroma, hue]) => {
+/**
+ * The linear sRGB channels of an `oklch()` value, clipped to the sRGB gamut
+ * as a browser shows it. Kept at full precision: rounding to 8 bits first can
+ * lift a pair just below a threshold over it.
+ */
+const linearSrgbOf = ([lightness, chroma, hue]) => {
   const a = chroma * Math.cos((hue * Math.PI) / 180);
   const b = chroma * Math.sin((hue * Math.PI) / 180);
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
@@ -41,23 +45,12 @@ const srgbOf = ([lightness, chroma, hue]) => {
     4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ].map((linear) => {
-    const c = Math.min(1, Math.max(0, linear));
-    return Math.round(
-      255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055),
-    );
-  });
+  ].map((channel) => Math.min(1, Math.max(0, channel)));
 };
 
-/** WCAG 2 contrast ratio of two 8-bit sRGB colours. */
+/** WCAG 2 contrast ratio of two colours given as linear sRGB. */
 const contrast = (first, second) => {
-  const luminance = (rgb) => {
-    const [r, g, b] = rgb.map((value) => {
-      const c = value / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
+  const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const [light, dark] = [luminance(first), luminance(second)].sort(
     (x, y) => y - x,
   );
@@ -104,8 +97,8 @@ describe("public theme tokens", () => {
     "gives the filled badge's text 4.5:1 on its fill (%s)",
     (mode) => {
       const ratio = contrast(
-        srgbOf(oklchOf(`--et-color-primary-surface-filled${mode}`)),
-        srgbOf(oklchOf(`--et-color-primary-foreground-on-filled${mode}`)),
+        linearSrgbOf(oklchOf(`--et-color-primary-surface-filled${mode}`)),
+        linearSrgbOf(oklchOf(`--et-color-primary-foreground-on-filled${mode}`)),
       );
       expect(ratio).toBeGreaterThanOrEqual(4.5);
     },
@@ -117,7 +110,7 @@ describe("public theme tokens", () => {
   it.each(["", "-dark"])(
     "gives the focus ring 3:1 on the surfaces and the resting border (%s)",
     (mode) => {
-      const ring = srgbOf(oklchOf(`--et-color-focus-ring${mode}`));
+      const ring = linearSrgbOf(oklchOf(`--et-color-focus-ring${mode}`));
       for (const role of [
         "surface-base",
         "surface-subtle",
@@ -126,7 +119,7 @@ describe("public theme tokens", () => {
       ]) {
         const ratio = contrast(
           ring,
-          srgbOf(oklchOf(`--et-color-${role}${mode}`)),
+          linearSrgbOf(oklchOf(`--et-color-${role}${mode}`)),
         );
         expect(ratio, role).toBeGreaterThanOrEqual(3);
       }

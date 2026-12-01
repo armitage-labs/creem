@@ -98,6 +98,27 @@ describe("creem-base.css", () => {
     expect(rule).toContain("outline-color: var(--et-color-focus-ring-dark);");
   });
 
+  it("follows a class-based dark variant, prose included", async () => {
+    const input = [
+      '@import "tailwindcss";',
+      '@import "./library.css";',
+      "@custom-variant dark (&:where(.dark, .dark *));",
+    ].join("\n");
+    const { css } = await postcss([tailwindcss({ base: srcDir })]).process(
+      input,
+      { from: join(srcDir, "app-class-dark.css") },
+    );
+    // No default reads the OS colour scheme, so a light device shows an
+    // app's dark page in dark colours throughout.
+    expect(css).not.toContain("prefers-color-scheme");
+    const prose = css.slice(css.indexOf(".creem-prose {"));
+    expect(prose).toMatch(/&:where\(\.dark, \.dark \*\) \{\s*blockquote \{/);
+    expect(prose).toMatch(
+      /a:focus-visible \{\s*outline: 2px solid var\(--et-color-focus-ring\);/,
+    );
+    expect(prose).toContain("outline-color: var(--et-color-focus-ring-dark);");
+  });
+
   it("takes the app's breakpoints", async () => {
     const input = [
       '@import "tailwindcss";',
