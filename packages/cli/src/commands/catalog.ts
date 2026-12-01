@@ -8,6 +8,7 @@ import { decode, isRecord } from "../lib/operation";
 import { readData } from "../lib/input";
 import {
   isPossibleRename,
+  isRefusedRename,
   isUnfinished,
   liveOnlyMetadataKeys,
   parseSelect,
@@ -412,7 +413,10 @@ async function pickRename(session: Session, item: PromoteItem, kind: PairKind): 
     `${item.testId} "${test.name}" has no live match, but live has items with its name. Create it, or re-pair it with one of them?`,
     [
       {
-        name: `Create a new live ${kindLabel(kind)} with the key ${key}`,
+        // A refused write (a group whose namesake holds its products) can't create it.
+        name: isRefusedRename(item)
+          ? `Keep it as it is: its write is refused (${item.error?.code ?? item.result})`
+          : `Create a new live ${kindLabel(kind)} with the key ${key}`,
         value: { action: "create" },
       },
       ...candidates.map((candidate, index) => ({
@@ -616,13 +620,19 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
     preview = await promote(request, true);
     print(preview);
     const create = new Set<string>((opts.create as string[] | undefined) ?? []);
-    const renames = preview.items.filter((i) => isPossibleRename(i) && !create.has(i.testId));
+    // --create can't create an item whose write is refused: those only re-pair.
+    const renames = preview.items.filter(
+      (i) => isPossibleRename(i) && (isRefusedRename(i) || !create.has(i.testId)),
+    );
     if (renames.length) {
       output(preview, null);
+      const creatable = renames.filter((i) => !isRefusedRename(i));
       throw new CliError(
         `${plural(renames.length, "item")} may be renamed (possible_rename): ${renames.map((i) => i.testId).join(", ")}. --yes never decides that, so nothing was promoted.`,
         4,
-        `Re-pair each with creem catalog link, run the command in a terminal to decide, or pass ${renames.map((i) => `--create ${i.testId}`).join(" ")} to create ${renames.length === 1 ? "it" : "them"} in live.`,
+        creatable.length
+          ? `Re-pair each with creem catalog link, run the command in a terminal to decide, or pass ${creatable.map((i) => `--create ${i.testId}`).join(" ")} to create ${creatable.length === 1 ? "it" : "them"} in live.`
+          : "Re-pair each with creem catalog link (its write is refused while live's namesake holds what it claims), or run the command in a terminal to decide.",
       );
     }
   }

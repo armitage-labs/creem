@@ -36,8 +36,12 @@ export interface PromoteRequest {
  */
 export const UNFINISHED_RESULTS = ["failed", "conflict", "blocked", "needs_key"] as const;
 
-/** A `not_written` that stays so by design: an archived test item live never had. */
-const SETTLED_NOT_WRITTEN = ["archived_not_in_live"];
+/**
+ * A `not_written` that stays so by design, which promoting again doesn't
+ * change: an archived test item live never had, or an expired test discount
+ * live has no discount with its code for (named by id; `"all"` leaves it out).
+ */
+const SETTLED_NOT_WRITTEN = ["archived_not_in_live", "expired_not_in_live"];
 
 export const emptySummary = (): PromoteSummary => ({
   created: 0,
@@ -195,8 +199,17 @@ export const isUnfinished = (item: PromoteItem): boolean =>
   (UNFINISHED_RESULTS as readonly string[]).includes(item.result) ||
   (item.result === "not_written" && !SETTLED_NOT_WRITTEN.includes(item.error?.code ?? ""));
 
-/** The warning on a keyed item without a live match that has same-name live items. */
+/**
+ * A keyed item without a live match that has same-name live items, so its key
+ * may have been renamed in test: its write carries the `possible_rename`
+ * warning, or its write was refused and the item came back with candidates
+ * instead (a renamed group whose live namesake still holds its products
+ * answers `409` `product_already_grouped`, with no `write_result`).
+ */
 export const isPossibleRename = (item: PromoteItem): boolean =>
+  hasRenameWarning(item) || isRefusedRename(item);
+
+const hasRenameWarning = (item: PromoteItem): boolean =>
   Array.isArray(item.writeResult?.warnings) &&
   item.writeResult.warnings.some(
     (warning: unknown) =>
@@ -204,6 +217,12 @@ export const isPossibleRename = (item: PromoteItem): boolean =>
       warning !== null &&
       (warning as { code?: unknown }).code === "possible_rename",
   );
+
+/** A possible rename whose write was refused: creating it in live isn't an option. */
+export const isRefusedRename = (item: PromoteItem): boolean =>
+  item.liveId == null &&
+  (item.result === "conflict" || item.result === "failed") &&
+  (item.candidates?.length ?? 0) > 0;
 
 /** The `live_metadata_not_in_test` conflict's live-only keys (Q102); empty for any other item. */
 export function liveOnlyMetadataKeys(item: PromoteItem): string[] {
