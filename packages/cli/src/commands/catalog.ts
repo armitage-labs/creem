@@ -14,7 +14,7 @@ import {
   liveOnlyMetadataKeys,
   parseSelect,
   PromoteInterruptedError,
-  selectKindOf,
+  selectWithout,
   runPromote,
   type PromoteItem,
   type PromoteReport,
@@ -126,9 +126,11 @@ function reportLines(report: PromoteReport, interrupted = false): string[] {
 
 /**
  * Exit 4 when an item ends `failed`, `conflict`, `blocked` or `needs_key`, or
- * `not_written` for a reason another run fixes (not `archived_not_in_live`).
+ * `not_written` for a reason another run fixes (not `archived_not_in_live` or
+ * `expired_not_in_live`). `decided`: the merchant already answered the
+ * terminal's questions, so the hints don't send them back to one.
  */
-function finish(report: PromoteReport): void {
+function finish(report: PromoteReport, decided = false): void {
   const unfinished = report.items.filter(isUnfinished);
   if (!unfinished.length) return;
   const counts = ["needs_key", "conflict", "failed", "blocked", "not_written"]
@@ -158,7 +160,7 @@ function finish(report: PromoteReport): void {
     hints.push(
       `${refusedRenames.map((i) => i.testId).join(", ")} may be renamed, and its write is refused: re-pair it with ${[
         ...new Set(refusedRenames.map((i) => `creem catalog link --kind ${cliKindOf(i.kind)}`)),
-      ].join(" or ")}, or run creem catalog promote in a terminal to decide.`,
+      ].join(" or ")}${decided ? "" : ", or run creem catalog promote in a terminal to decide"}.`,
     );
   if (unfinished.some((i) => i.error?.code === "changed_since_check"))
     hints.push(
@@ -313,7 +315,7 @@ async function pickItemKey(session: Session, item: PromoteItem, kind: PairKind):
       value: { action: "pair", liveId: candidate.liveId } as Pick,
     })),
     {
-      name: `No live match: give ${item.testId} a key on test, and promote creates it in live`,
+      name: `No live match: give ${item.testId} a key on test only, so promote plans it as a new live ${kindLabel(kind)}`,
       value: { action: "test-only" },
     },
     { name: "Skip for now", value: { action: "skip" } },
@@ -612,7 +614,7 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
           ? "Every item is unchanged: nothing to promote.\n"
           : "Nothing to promote.\n",
       );
-      finish(preview);
+      finish(preview, true);
       return;
     }
     const counts = WRITTEN_RESULTS.map(
@@ -646,7 +648,7 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
           : []),
         ...refused.map(
           (i) =>
-            `pass --create ${i.testId} to leave it as it is (its write is refused (${i.error?.code ?? i.result}); add --force to write the others), or leave it out with --select ${selectKindOf(i.kind)}=<other ids>`,
+            `pass --create ${i.testId} to leave it as it is, since its write is refused with ${i.error?.code ?? i.result}, and add --force to write the others; or leave it out with ${selectWithout(request.select, i.kind)}`,
         ),
       ];
       throw new CliError(
@@ -661,7 +663,7 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
   const fresh = force ? newlyRefusedLine(preview, run) : null;
   if (fresh && !machine) context.stdout(`${fresh}\n`);
   output(preview, run);
-  finish(run);
+  finish(run, interactive);
 }
 
 const collect = (value: string, previous: string[] = []) => [...previous, value];

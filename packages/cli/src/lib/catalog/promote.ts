@@ -252,6 +252,24 @@ const SELECT_KIND_OF_ITEM: Record<string, string> = {
   discount: "discounts",
 };
 export const selectKindOf = (kind: string): string => SELECT_KIND_OF_ITEM[kind] ?? `${kind}s`;
+
+/**
+ * The `--select` values that promote everything a run took except the
+ * item: a kind left out of a sent `select` isn't promoted, so the other kinds
+ * are named too, as the sent select named them, or as `all` when none was sent.
+ */
+export function selectWithout(select: PromoteSelect | undefined, kind: string): string {
+  const own = selectKindOf(kind);
+  const others = Object.entries(SELECT_KINDS)
+    .filter(([cli]) => cli !== own)
+    .flatMap(([cli, field]) => {
+      if (select === undefined) return [`--select ${cli}=all`];
+      const value = select[field];
+      if (value === undefined || value === null) return [];
+      return [`--select ${cli}=${Array.isArray(value) ? value.join(",") : value}`];
+    });
+  return [...others, `--select ${own}=<other ids>`].join(" ");
+}
 export const cliKindOf = (kind: string): string => kind.replace("_", "-");
 
 /** Parses `--select <kind>=all|<id>,<id>` values into promote's `select`. */

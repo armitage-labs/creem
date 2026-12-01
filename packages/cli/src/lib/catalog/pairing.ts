@@ -15,6 +15,14 @@ import { isRecord } from "../operation";
 export const PAIR_KINDS = ["product", "meter", "product_group"] as const;
 export type PairKind = (typeof PAIR_KINDS)[number];
 
+/** The command that reads an item of a kind; a feature is read through its product. */
+const GET_COMMANDS: Record<PairKind | "feature", string> = {
+  product: "creem products get",
+  meter: "creem meters get",
+  product_group: "creem product-groups get",
+  feature: "creem products get",
+};
+
 /** A promote item's kind when it is paired by key, else null (a discount). */
 export const pairKindOf = (kind: string): PairKind | null =>
   (PAIR_KINDS as readonly string[]).includes(kind) ? (kind as PairKind) : null;
@@ -82,11 +90,12 @@ export class WriteUncertainError extends CliError {
     readonly maybe: string,
     readonly writeError: unknown,
     after: string,
+    kind: LinkReport["kind"] = "product",
   ) {
     super(
       `${maybe}: its write got no clear answer (${describeCause(writeError)}).${after ? ` ${after}` : ""}`,
       describeError(writeError).exitCode,
-      "Check the items in the dashboard (or with creem products get), then run the command again: a write that went through answers unchanged.",
+      `Check the items in the dashboard (or with ${GET_COMMANDS[kind]}), then run the command again: a write that went through answers unchanged.`,
     );
     this.name = "WriteUncertainError";
   }
@@ -199,6 +208,7 @@ async function pairWrites(
         `LIVE ${live.id} may have the key ${key}`,
         cause,
         `${test.label} was not written.`,
+        kind,
       );
     }
   try {
@@ -207,7 +217,7 @@ async function pairWrites(
   } catch (cause) {
     if (!liveWrite) {
       if (!mayHaveWritten(cause)) throw cause;
-      throw new WriteUncertainError(`${test.label} may have the key ${key}`, cause, "");
+      throw new WriteUncertainError(`${test.label} may have the key ${key}`, cause, "", kind);
     }
     throw new LinkPartialError(
       { kind, key, live: liveWrite, test: { id: test.id, result: "failed" } },
