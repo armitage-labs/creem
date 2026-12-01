@@ -111,7 +111,40 @@ const SetUnits = () => {
   );
 };
 
+/** Sets a quantity and checks out in one click. */
+const SetUnitsAndBuy = () => {
+  const { setCheckoutUnits, runAction } = useSubscriptionItem();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setCheckoutUnits(5);
+        void runAction?.();
+      }}
+    >
+      Buy five seats
+    </button>
+  );
+};
+
 describe("<PricingCard> (React)", () => {
+  it.each([true, false])(
+    "checks out a quantity set in the same click (picker shown: %s)",
+    async (showUnitPicker) => {
+      const onCheckout = vi.fn();
+      await render(
+        { plan: seatsPlan, units: 2, showUnitPicker, onCheckout },
+        <SetUnitsAndBuy />,
+      );
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>("button")!.click(),
+      );
+      expect(onCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({ units: 5 }),
+      );
+    },
+  );
+
   it.each([
     ["the quantity a part chose", true, 5],
     ["the root's units without one", false, 2],

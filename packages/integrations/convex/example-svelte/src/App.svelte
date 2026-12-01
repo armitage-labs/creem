@@ -716,6 +716,7 @@
           <div class="mt-12">
             <Subscription.Root
               unstyled
+              showUnitPicker
               groupSelector="external"
               intervalSelector="external"
               groups={[

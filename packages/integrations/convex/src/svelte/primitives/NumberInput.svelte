@@ -79,9 +79,14 @@
     value={value}
     {disabled}
     oninput={(event) => {
-      const parsed = Number((event.currentTarget as HTMLInputElement).value);
+      const input = event.currentTarget as HTMLInputElement;
+      const parsed = Number(input.value);
       if (!Number.isFinite(parsed)) return;
-      setValue(parsed);
+      const next = clamp(parsed);
+      // A clamped value can equal the current one, which re-renders nothing:
+      // show it in the field, as React's controlled input does.
+      if (next !== parsed) input.value = String(next);
+      onValueChange?.(next);
     }}
   />
 

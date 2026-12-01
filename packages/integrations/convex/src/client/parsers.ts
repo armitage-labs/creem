@@ -98,30 +98,26 @@ export const parseGeneratedWebhookEvent = (
     // The SDK reports the malformed body.
     return parseWebhookEventEntity(body);
   }
+  // An event type this SDK doesn't know is the SDK's to read, with `raw` as
+  // sent: only a known event's products are filled.
+  const eventType = asRecord(raw)?.eventType;
+  if (typeof eventType !== "string" || !KNOWN_EVENT_TYPES.has(eventType)) {
+    return parseWebhookEventEntity(body);
+  }
   if (!fillProductDefaults(raw)) return parseWebhookEventEntity(body);
   const result = WebhookEventEntity$inboundSchema.safeParse(raw);
   if (!result.success) {
     throw new SDKValidationError("Invalid webhook payload", result.error, body);
   }
   const event = result.data;
-  // As the SDK does: the open union falls back to the unknown variant, which
-  // is a newer event only when it names an event type this version lacks.
+  // As the SDK does: a known event type that falls back to the open union's
+  // unknown variant failed its own schema.
   if (event.eventType === "UNKNOWN") {
-    const eventType = asRecord(raw)?.eventType;
-    if (typeof eventType !== "string" || eventType === "") {
-      throw new SDKValidationError(
-        "Invalid webhook payload",
-        "it is not an object with an eventType",
-        body,
-      );
-    }
-    if (KNOWN_EVENT_TYPES.has(eventType)) {
-      throw new SDKValidationError(
-        `Invalid "${eventType}" webhook payload`,
-        "the payload doesn't match the schema of its event type",
-        body,
-      );
-    }
+    throw new SDKValidationError(
+      `Invalid "${eventType}" webhook payload`,
+      "the payload doesn't match the schema of its event type",
+      body,
+    );
   }
   return event;
 };

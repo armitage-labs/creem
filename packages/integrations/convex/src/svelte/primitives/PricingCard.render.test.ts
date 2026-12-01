@@ -87,6 +87,21 @@ describe("<PricingCard> (Svelte)", () => {
     expect(onCheckout).toHaveBeenCalledWith(expect.objectContaining({ units }));
   });
 
+  it.each([true, false])(
+    "checks out a quantity set in the same click (picker shown: %s)",
+    async (showUnitPicker) => {
+      const onCheckout = vi.fn();
+      await render(
+        { plan: seatsPlan, units: 2, showUnitPicker, onCheckout },
+        "set-units-and-buy",
+      );
+      frame().querySelector("button")!.click();
+      expect(onCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({ units: 5 }),
+      );
+    },
+  );
+
   it("runs no checkout from a custom CTA while checkout isn't allowed", async () => {
     const onCheckout = vi.fn();
     await render({ onCheckout, disableCheckout: true }, "own-cta");

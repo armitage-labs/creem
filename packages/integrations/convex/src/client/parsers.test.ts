@@ -987,6 +987,16 @@ describe("parseGeneratedWebhookEvent with an old product shape", () => {
     );
   });
 
+  it("leaves an event type it doesn't know to the SDK, raw as sent", () => {
+    const body = recorded().replace(
+      '"eventType":"checkout.completed"',
+      '"eventType":"checkout.reopened"',
+    );
+    const event = parseGeneratedWebhookEvent(body);
+    expect(event.eventType).toBe("UNKNOWN");
+    expect((event as { raw: unknown }).raw).toEqual(JSON.parse(body));
+  });
+
   it("parses a body that needs nothing the way the SDK does", () => {
     const body = JSON.stringify(CHECKOUT_COMPLETED);
     expect(parseGeneratedWebhookEvent(body)).toEqual(

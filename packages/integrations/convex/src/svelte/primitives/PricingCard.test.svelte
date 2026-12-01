@@ -8,10 +8,11 @@
   import { Subscription } from "../widgets/index.js";
   import OwnCta from "./OwnCta.test.svelte";
   import SetUnits from "./SetUnits.test.svelte";
+  import SetUnitsAndBuy from "./SetUnitsAndBuy.test.svelte";
 
   interface Props {
     card: Omit<ComponentProps<typeof PricingCard>, "children">;
-    mode: "default" | "composed" | "reordered" | "part" | "own-cta" | "set-units";
+    mode: "default" | "composed" | "reordered" | "part" | "own-cta" | "set-units" | "set-units-and-buy";
     part?: string;
     partClass?: string;
   }
@@ -36,6 +37,10 @@
       <Subscription.ItemTrialCaption />
     </Subscription.ItemActions>
     <Subscription.ItemDescription />
+  </PricingCard>
+{:else if mode === "set-units-and-buy"}
+  <PricingCard {...card}>
+    <SetUnitsAndBuy />
   </PricingCard>
 {:else if mode === "set-units"}
   <PricingCard {...card}>

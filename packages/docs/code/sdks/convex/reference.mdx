@@ -406,6 +406,8 @@ The widgets' default classes (prefixed `creem-base:`) are defined by
 your `@layer components` rules, your utilities and your unlayered CSS. Your
 `class`/`className`, such as `font-bold`, `text-xl` or `bg-emerald-600`, or a
 component class of your own, therefore overrides them without `tailwind-merge`.
+They are plain CSS, with the default theme values as fallbacks, so the
+stylesheet builds in an app that resets Tailwind's palette or scales.
 
 **`UpdateBehavior`** controls paid subscription updates:
 

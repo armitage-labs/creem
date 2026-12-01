@@ -11,6 +11,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
 import tailwindcss from "@tailwindcss/postcss";
+import * as prettier from "prettier";
 
 const SOURCE_DIRS = ["core", "react", "svelte"];
 const SOURCE_FILE = /\.(ts|tsx|svelte)$/;
@@ -59,51 +60,114 @@ export const collectCreemBaseClasses = (srcDir) =>
     ),
   ].sort();
 
-/**
- * Orders the classes as Tailwind orders their utilities, so two defaults on one
- * element (such as a type style and a text colour) resolve as they did when
- * Tailwind emitted them.
- */
-const inTailwindOrder = async (srcDir, classes) => {
-  const utilities = classes.map((name) => name.replace("creem-base:", ""));
+/** Tailwind's CSS for the utilities, with the package's design system. */
+const compileUtilities = async (srcDir, utilities) => {
   const input = [
     '@import "tailwindcss" source(none);',
     '@import "./design-system/index.css";',
     `@source inline(${JSON.stringify(utilities.join(" "))});`,
   ].join("\n");
-  const { css } = await postcss([tailwindcss({ base: srcDir })]).process(
+  const { root } = await postcss([tailwindcss({ base: srcDir })]).process(
     input,
     { from: join(srcDir, "creem-base.order.css") },
   );
-  const utilitiesStart = css.indexOf("@layer utilities");
-  const position = (utility) => {
-    const index = css.indexOf(`.${escapeClass(utility)}`, utilitiesStart);
-    if (index === -1) throw new Error(`Tailwind emitted no ${utility}`);
-    return index;
-  };
-  return classes
-    .map((name, index) => ({ name, at: position(utilities[index]) }))
-    .sort((a, b) => a.at - b.at)
-    .map(({ name }) => name);
+  return root;
+};
+
+/**
+ * The value each variable has without the app's theme: Tailwind's default
+ * theme value, or a registered property's initial value. The package's own
+ * `--et-*` tokens are defined by its stylesheet and need none.
+ */
+const variableDefaults = (root) => {
+  const defaults = new Map();
+  root.walkAtRules("layer", (layer) => {
+    if (layer.params !== "theme") return;
+    layer.walkDecls(/^--/, (decl) => defaults.set(decl.prop, decl.value));
+  });
+  root.walkAtRules("property", (property) => {
+    property.walkDecls("initial-value", (decl) =>
+      defaults.set(property.params.trim(), decl.value),
+    );
+  });
+  return defaults;
+};
+
+/** Gives each `var()` without a fallback its default, where there is one. */
+const withFallbacks = (value, defaults) =>
+  value.replace(/var\((--[\w-]+)\)/g, (match, name) =>
+    name.startsWith("--et-") || !defaults.has(name)
+      ? match
+      : `var(${name}, ${withFallbacks(defaults.get(name), defaults)})`,
+  );
+
+/**
+ * The rule for one `creem-base:` class: Tailwind's rule for its utility, under
+ * the class's own name, as plain CSS.
+ *
+ * - No `@apply`: an app whose theme drops a palette or a scale still builds.
+ * - Every theme or Tailwind variable gets its default value as a fallback, so
+ *   the class looks the same in such an app.
+ * - The dark media query becomes `@variant dark`, so the app's own dark variant
+ *   (a class or a media query) applies, as it did for the utility.
+ * - A `:has()` condition sits in `:where()`, so the class keeps a single
+ *   class's specificity and an app's later class in the same layer wins.
+ */
+const classRule = (name, utilityRule, defaults) => {
+  const rule = utilityRule.clone({ selector: `.${escapeClass(name)}` });
+  rule.walkAtRules("media", (media) => {
+    if (media.params.replace(/\s/g, "") === "(prefers-color-scheme:dark)") {
+      media.replaceWith(
+        postcss.atRule({ name: "variant", params: "dark", nodes: media.nodes }),
+      );
+    }
+  });
+  rule.walkRules((nested) => {
+    nested.selector = nested.selector.replace(
+      /&:has\((.*)\)$/,
+      "&:where(:has($1))",
+    );
+  });
+  rule.walkDecls((decl) => {
+    decl.value = withFallbacks(decl.value, defaults);
+  });
+  return rule;
 };
 
 export const generateCreemBaseCss = async (srcDir) => {
-  const classes = await inTailwindOrder(
-    srcDir,
-    collectCreemBaseClasses(srcDir),
-  );
-  const rules = classes.map(
-    (name) =>
-      `  .${escapeClass(name)} {\n    @apply ${name.replace("creem-base:", "")};\n  }`,
-  );
-  return [
+  const classes = collectCreemBaseClasses(srcDir);
+  const utilities = classes.map((name) => name.replace("creem-base:", ""));
+  const root = await compileUtilities(srcDir, utilities);
+  const defaults = variableDefaults(root);
+  const utilityRules = new Map();
+  let position = 0;
+  root.walkAtRules("layer", (layer) => {
+    if (layer.params !== "utilities") return;
+    layer.each((node) => {
+      if (node.type === "rule")
+        utilityRules.set(node.selector, { node, at: position++ });
+    });
+  });
+  // In Tailwind's order, so two defaults on one element (such as a type style
+  // and a text colour) resolve as they did when Tailwind emitted them.
+  const ordered = classes
+    .map((name, index) => {
+      const found = utilityRules.get(`.${escapeClass(utilities[index])}`);
+      if (!found) throw new Error(`Tailwind emitted no ${utilities[index]}`);
+      return { name, ...found };
+    })
+    .sort((a, b) => a.at - b.at);
+  const layer = postcss.atRule({ name: "layer", params: "base" });
+  for (const { name, node } of ordered) {
+    layer.append(classRule(name, node, defaults));
+  }
+  const css = [
     "/* Generated by scripts/creem-base.mjs from the package source. Do not edit. */",
     "",
-    "@layer base {",
-    rules.join("\n"),
-    "}",
+    layer.toString(),
     "",
   ].join("\n");
+  return prettier.format(css, { parser: "css" });
 };
 
 const srcDir = fileURLToPath(new URL("../src", import.meta.url));

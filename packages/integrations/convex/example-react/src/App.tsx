@@ -652,6 +652,7 @@ export default function App() {
 
               <div className="mt-12">
                 <Subscription.Root
+                  showUnitPicker
                   groupSelector="external"
                   groups={[
                     {

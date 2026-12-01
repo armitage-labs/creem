@@ -57,6 +57,27 @@ describe("creem-base.css", () => {
     expect(performance.now() - started).toBeLessThan(200);
   });
 
+  it.each([
+    "--color-blue-*: initial; --color-zinc-*: initial;",
+    "--color-*: initial;",
+    // A reset of every namespace also drops the breakpoints, which the
+    // design system's type styles use, so it fails on main already.
+    "--color-*: initial; --radius-*: initial; --text-*: initial; --font-weight-*: initial;",
+  ])("builds in an app whose theme resets %s", async (reset) => {
+    const input = [
+      '@import "tailwindcss";',
+      '@import "./library.css";',
+      `@theme { ${reset} }`,
+    ].join("\n");
+    const { css } = await postcss([tailwindcss({ base: srcDir })]).process(
+      input,
+      { from: join(srcDir, "app.css") },
+    );
+    // The default keeps Tailwind's value as a fallback.
+    expect(layerOf(css, ".creem-base\\:bg-blue-950")).toBe("base");
+    expect(css).toContain("var(--color-blue-950, oklch(");
+  });
+
   it("puts the defaults below an app's components and utilities", async () => {
     const input = [
       '@import "tailwindcss";',
@@ -82,6 +103,9 @@ describe("creem-base.css", () => {
     // class of the app's wins there too. (A sub-layer for the defaults would
     // also put them below Tailwind's preflight, which sits in `base` itself.)
     expect(layerOf(css, ".app-base")).toBe("base");
+    // A `:has()` condition adds no specificity, so an app's later class in
+    // the same layer wins over that default too.
+    expect(css).toMatch(/creem-base\\:min-h-[^{]*\{\s*&:where\(:has\(/);
     expect(css.indexOf(".app-base")).toBeGreaterThan(
       css.indexOf(".creem-base\\:p-6"),
     );

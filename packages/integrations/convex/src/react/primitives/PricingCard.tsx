@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type {
   UIPlanEntry,
   RecurringCycle,
@@ -133,6 +133,12 @@ export const PricingCard = ({
   // The quantity a part chose (`setCheckoutUnits`), until the root's `units`
   // change. Without one, the root's `units` apply.
   const [chosenUnits, setChosenUnits] = useState<number | undefined>();
+  // The same choice for a handler that sets a quantity and checks out in one
+  // click, before the state above re-renders. It counts only for the `units`
+  // it was chosen against.
+  const chosenUnitsRef = useRef<{ units: number | undefined; value: number }>(
+    null,
+  );
   const checkoutUnits = chosenUnits ?? units ?? 1;
   const [editingUnits, setEditingUnits] = useState(false);
   const [prevUnits, setPrevUnits] = useState(units);
@@ -169,21 +175,25 @@ export const PricingCard = ({
   });
   // The checkout buys the quantity the card shows: the picker's, one a part
   // chose, or the root's `units`.
-  const effectiveUnits = card.isUnitPlan
-    ? showUnitPicker
-      ? checkoutUnits
-      : (chosenUnits ?? units)
-    : undefined;
+  // The checkout buys the quantity the card shows: the picker's, one a part
+  // chose, or the root's `units`.
+  const effectiveUnits = () => {
+    if (!card.isUnitPlan) return undefined;
+    const chosen = chosenUnitsRef.current;
+    const chosenNow =
+      chosen && chosen.units === units ? chosen.value : undefined;
+    return showUnitPicker ? (chosenNow ?? units ?? 1) : (chosenNow ?? units);
+  };
 
   const checkout = (productId: string) =>
-    onCheckout?.({ plan, productId, units: effectiveUnits });
+    onCheckout?.({ plan, productId, units: effectiveUnits() });
   const switchTo = (productId: string) =>
     onSwitchPlan?.({
       plan,
       productId,
       units: card.isUnitPlan
-        ? (subscribedUnits ?? effectiveUnits)
-        : effectiveUnits,
+        ? (subscribedUnits ?? effectiveUnits())
+        : effectiveUnits(),
     });
   const activate = (appPlanId: string) => onSwitchPlan?.({ plan, appPlanId });
 
@@ -229,7 +239,10 @@ export const PricingCard = ({
     classes: classNames,
     labels,
     setCheckoutUnits: (next) => {
-      if (next > 0) setChosenUnits(next);
+      if (next > 0) {
+        chosenUnitsRef.current = { units, value: next };
+        setChosenUnits(next);
+      }
     },
     editingUnits,
     setEditingUnits,
