@@ -19,11 +19,6 @@
     color: var(--et-color-foreground-placeholder);
   }
 
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--et-color-border-default);
-  }
-
   &:disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -35,9 +30,16 @@
     &::placeholder {
       color: var(--et-color-foreground-placeholder-dark);
     }
+  }
 
+  &:focus-visible {
+    outline: 2px solid var(--et-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @variant dark {
     &:focus-visible {
-      box-shadow: 0 0 0 2px var(--et-color-border-default-dark);
+      outline-color: var(--et-color-focus-ring-dark);
     }
   }
 }

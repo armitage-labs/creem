@@ -313,8 +313,8 @@ first one that does what you need:
 The cards' colours, typefaces and radii come from CSS variables that
 `@creem_io/convex/styles` defines on `:root`. Set them in your own CSS, after
 the import, and every widget follows. This example makes the primary role
-violet (the recommended card's border and its badge) and sets the typeface of
-titles and prices:
+violet (the recommended card's border, its badge and the keyboard focus ring)
+and sets the typeface of titles and prices:
 
 ```css title="src/app.css"
 @import "tailwindcss";
@@ -324,11 +324,13 @@ titles and prices:
   --et-color-primary-border-default: oklch(60.6% 0.25 292.717);
   --et-color-primary-surface-filled: oklch(54.1% 0.281 293.009);
   --et-color-primary-foreground-on-filled: oklch(100% 0 0);
+  --et-color-focus-ring: oklch(54.1% 0.281 293.009);
 
   /* Dark mode reads its own twin of each colour token. */
   --et-color-primary-border-default-dark: oklch(70.2% 0.183 293.541);
   --et-color-primary-surface-filled-dark: oklch(70.2% 0.183 293.541);
   --et-color-primary-foreground-on-filled-dark: oklch(28.3% 0.141 291.089);
+  --et-color-focus-ring-dark: oklch(81.1% 0.111 293.571);
 
   --et-typeface-brand: Georgia, serif;
 }
@@ -338,18 +340,22 @@ titles and prices:
   under Tailwind's `dark` variant (yours, if you redefine it). A token you set
   changes light mode only: set its `-dark` twin as well, or dark mode keeps the
   package's colour. Typefaces, weights and radii have no twin.
+- **Focus ring.** Every button, selector and input shows keyboard focus as a
+  2 px outline in `--et-color-focus-ring`, which defaults to the primary role's
+  `foreground-on-tonal`. The defaults reach 3:1 against the surfaces and the
+  resting border in both modes, as WCAG 2.2 asks; keep that when you set it.
 - **Where to set them.** On `:root`, in unlayered CSS as above or in
   `@layer base` after the import. The package defines them in `@layer base`,
   so a rule in that layer before the import loses.
 
 These tokens are public from 0.8.0:
 
-| Family       | Tokens                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Colour roles | `--et-color-<role>` and `--et-color-<role>-dark`. The neutral roles are `surface-base`, `surface-subtle`, `surface-elevated`, `surface-tonal`, `surface-filled`, `surface-inverse`, `surface-backdrop`, `border-subtle`, `border-default`, `foreground-default`, `foreground-muted`, `foreground-placeholder`, `foreground-on-filled`, `foreground-on-tonal`, `foreground-on-inverse-primary` and `foreground-on-inverse-secondary`. The intent roles are the same roles without `surface-backdrop`, prefixed `primary-`, `success-`, `warning-` or `error-`, such as `--et-color-error-surface-base` |
-| Typefaces    | `--et-typeface-brand` for titles, prices and headings; `--et-typeface-plain` for body text, labels and buttons                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Weights      | `--et-font-weight-brand` and `--et-font-weight-plain`, the weight of each typeface                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Radii        | `--et-radius-s` (links), `--et-radius-m` (buttons, inputs, selectors), `--et-radius-l`, `--et-radius-xl` (dialogs) and `--et-radius-full` (badges)                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Family       | Tokens                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Colour roles | `--et-color-<role>` and `--et-color-<role>-dark`. The neutral roles are `surface-base`, `surface-subtle`, `surface-elevated`, `surface-tonal`, `surface-filled`, `surface-inverse`, `surface-backdrop`, `border-subtle`, `border-default`, `foreground-default`, `foreground-muted`, `foreground-placeholder`, `foreground-on-filled`, `foreground-on-tonal`, `foreground-on-inverse-primary` and `foreground-on-inverse-secondary`. The intent roles are the same roles without `surface-backdrop`, prefixed `primary-`, `success-`, `warning-` or `error-`, such as `--et-color-error-surface-base`. `focus-ring` is the keyboard focus ring of every interactive part |
+| Typefaces    | `--et-typeface-brand` for titles, prices and headings; `--et-typeface-plain` for body text, labels and buttons                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Weights      | `--et-font-weight-brand` and `--et-font-weight-plain`, the weight of each typeface                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Radii        | `--et-radius-s` (links), `--et-radius-m` (buttons, inputs, selectors), `--et-radius-l`, `--et-radius-xl` (dialogs) and `--et-radius-full` (badges)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Other `--et-*` variables, such as the size of each type style, are internal and
 can change in any release. The card frame and the unit picker's row use

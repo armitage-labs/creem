@@ -16,15 +16,18 @@ const colors = readFileSync(
   new URL("colors/utilities.css", designSystem),
   "utf8",
 );
-/** The `oklch()` value a colour token is defined with. */
+/**
+ * The `oklch()` value a colour token is defined with, following a token
+ * defined as another one (`var(--et-color-…)`).
+ */
 const oklchOf = (token) => {
   const match = colors.match(
     new RegExp(
-      `${token}:\\s*oklch\\(\\s*([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)\\s*\\)`,
+      `${token}:\\s*(?:var\\(\\s*(--[\\w-]+)\\s*\\)|oklch\\(\\s*([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)\\s*\\))`,
     ),
   );
   if (!match) throw new Error(`${token} is not an oklch() value`);
-  return match.slice(1).map(Number);
+  return match[1] ? oklchOf(match[1]) : match.slice(2).map(Number);
 };
 
 /** The 8-bit sRGB colour a browser shows for an `oklch()` value. */
@@ -81,6 +84,7 @@ const roles = [
 const colourRoles = [
   ...roles,
   "surface-backdrop",
+  "focus-ring",
   ...["primary", "success", "warning", "error"].flatMap((intent) =>
     roles.map((role) => `${intent}-${role}`),
   ),
@@ -104,6 +108,28 @@ describe("public theme tokens", () => {
         srgbOf(oklchOf(`--et-color-primary-foreground-on-filled${mode}`)),
       );
       expect(ratio).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  // WCAG 2.2 (1.4.11, 2.4.7): the focus ring reaches 3:1 against every
+  // surface an interactive part sits on (the card, the unit row and the page,
+  // the selectors' track), and against the resting border it replaces.
+  it.each(["", "-dark"])(
+    "gives the focus ring 3:1 on the surfaces and the resting border (%s)",
+    (mode) => {
+      const ring = srgbOf(oklchOf(`--et-color-focus-ring${mode}`));
+      for (const role of [
+        "surface-base",
+        "surface-subtle",
+        "surface-tonal",
+        "border-default",
+      ]) {
+        const ratio = contrast(
+          ring,
+          srgbOf(oklchOf(`--et-color-${role}${mode}`)),
+        );
+        expect(ratio, role).toBeGreaterThanOrEqual(3);
+      }
     },
   );
 

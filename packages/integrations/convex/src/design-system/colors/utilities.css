@@ -184,6 +184,14 @@
     --et-color-error-foreground-on-inverse-secondary-dark: oklch(
       0.545 0.1913 19.79
     );
+
+    /* The keyboard focus ring of every interactive part. It follows the
+       primary role, and reaches 3:1 on the base, subtle and tonal surfaces in
+       both modes (scripts/theme-tokens.test.mjs). */
+    --et-color-focus-ring: var(--et-color-primary-foreground-on-tonal);
+    --et-color-focus-ring-dark: var(
+      --et-color-primary-foreground-on-tonal-dark
+    );
   }
 }
 

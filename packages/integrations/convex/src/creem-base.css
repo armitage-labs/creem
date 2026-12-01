@@ -58,9 +58,6 @@
     &[data-current]::after {
       background: transparent;
     }
-    &[data-focus-visible] {
-      box-shadow: 0 0 0 2px var(--et-color-border-default);
-    }
     &[data-disabled] {
       cursor: not-allowed;
       opacity: 0.5;
@@ -100,8 +97,14 @@
           );
         }
       }
+    }
+    &[data-focus-visible] {
+      outline: 2px solid var(--et-color-focus-ring);
+      outline-offset: 2px;
+    }
+    @variant dark {
       &[data-focus-visible] {
-        box-shadow: 0 0 0 2px var(--et-color-border-default-dark);
+        outline-color: var(--et-color-focus-ring-dark);
       }
     }
   }
@@ -196,6 +199,15 @@
         }
       }
     }
+    &:focus-visible {
+      outline: 2px solid var(--et-color-focus-ring);
+      outline-offset: 2px;
+    }
+    @variant dark {
+      &:focus-visible {
+        outline-color: var(--et-color-focus-ring-dark);
+      }
+    }
   }
   .creem-base\:button-filled {
     position: relative;
@@ -285,6 +297,15 @@
             transparent
           );
         }
+      }
+    }
+    &:focus-visible {
+      outline: 2px solid var(--et-color-focus-ring);
+      outline-offset: 2px;
+    }
+    @variant dark {
+      &:focus-visible {
+        outline-color: var(--et-color-focus-ring-dark);
       }
     }
   }
@@ -381,6 +402,15 @@
         }
       }
     }
+    &:focus-visible {
+      outline: 2px solid var(--et-color-focus-ring);
+      outline-offset: 2px;
+    }
+    @variant dark {
+      &:focus-visible {
+        outline-color: var(--et-color-focus-ring-dark);
+      }
+    }
   }
   .creem-base\:button-faded {
     position: relative;
@@ -472,6 +502,15 @@
         }
       }
     }
+    &:focus-visible {
+      outline: 2px solid var(--et-color-focus-ring);
+      outline-offset: 2px;
+    }
+    @variant dark {
+      &:focus-visible {
+        outline-color: var(--et-color-focus-ring-dark);
+      }
+    }
   }
   .creem-base\:icon-button-sm {
     position: relative;
@@ -521,10 +560,6 @@
         );
       }
     }
-    &:focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 2px var(--et-color-border-default);
-    }
     &:disabled,
     &[aria-disabled="true"] {
       cursor: not-allowed;
@@ -560,6 +595,15 @@
             transparent
           );
         }
+      }
+    }
+    &:focus-visible {
+      outline: 2px solid var(--et-color-focus-ring);
+      outline-offset: 2px;
+    }
+    @variant dark {
+      &:focus-visible {
+        outline-color: var(--et-color-focus-ring-dark);
       }
     }
     color: var(--et-color-foreground-on-tonal);
@@ -618,10 +662,6 @@
         );
       }
     }
-    &:focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 2px var(--et-color-border-default);
-    }
     &:disabled,
     &[aria-disabled="true"] {
       cursor: not-allowed;
@@ -657,6 +697,15 @@
             transparent
           );
         }
+      }
+    }
+    &:focus-visible {
+      outline: 2px solid var(--et-color-focus-ring);
+      outline-offset: 2px;
+    }
+    @variant dark {
+      &:focus-visible {
+        outline-color: var(--et-color-focus-ring-dark);
       }
     }
     color: var(--et-color-foreground-muted);
@@ -896,10 +945,6 @@
     &::placeholder {
       color: var(--et-color-foreground-placeholder);
     }
-    &:focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 2px var(--et-color-border-default);
-    }
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
@@ -909,8 +954,14 @@
       &::placeholder {
         color: var(--et-color-foreground-placeholder-dark);
       }
+    }
+    &:focus-visible {
+      outline: 2px solid var(--et-color-focus-ring);
+      outline-offset: 2px;
+    }
+    @variant dark {
       &:focus-visible {
-        box-shadow: 0 0 0 2px var(--et-color-border-default-dark);
+        outline-color: var(--et-color-focus-ring-dark);
       }
     }
     border: 1px solid var(--et-color-border-default);
@@ -935,10 +986,6 @@
     &::placeholder {
       color: var(--et-color-foreground-placeholder);
     }
-    &:focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 2px var(--et-color-border-default);
-    }
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
@@ -948,8 +995,14 @@
       &::placeholder {
         color: var(--et-color-foreground-placeholder-dark);
       }
+    }
+    &:focus-visible {
+      outline: 2px solid var(--et-color-focus-ring);
+      outline-offset: 2px;
+    }
+    @variant dark {
       &:focus-visible {
-        box-shadow: 0 0 0 2px var(--et-color-border-default-dark);
+        outline-color: var(--et-color-focus-ring-dark);
       }
     }
     border: none;

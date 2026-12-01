@@ -78,6 +78,26 @@ describe("creem-base.css", () => {
     expect(css).toContain("var(--color-blue-950, oklch(");
   });
 
+  it.each([
+    "segment-group-item",
+    "button-filled",
+    "button-faded",
+    "button-outline",
+    "icon-button-sm",
+    "icon-button-ghost-sm",
+    "input-ghost",
+    "dialog-action-danger",
+  ])("rings %s with the focus ring token when focused", (name) => {
+    const css = readFileSync(creemBaseCssPath, "utf8");
+    const start = css.indexOf(`  .creem-base\\:${name} {`);
+    expect(start, `${name} is defined`).toBeGreaterThan(-1);
+    const rule = css.slice(start, css.indexOf("\n  }\n", start));
+    expect(rule).toMatch(
+      /&(?::focus-visible|\[data-focus-visible\]) \{\s*outline: 2px solid var\(--et-color-focus-ring\);\s*outline-offset: 2px;/,
+    );
+    expect(rule).toContain("outline-color: var(--et-color-focus-ring-dark);");
+  });
+
   it("takes the app's breakpoints", async () => {
     const input = [
       '@import "tailwindcss";',

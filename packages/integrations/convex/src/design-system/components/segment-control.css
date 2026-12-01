@@ -91,10 +91,6 @@
     background: transparent;
   }
 
-  &[data-focus-visible] {
-    box-shadow: 0 0 0 2px var(--et-color-border-default);
-  }
-
   &[data-disabled] {
     cursor: not-allowed;
     opacity: 0.5;
@@ -130,9 +126,16 @@
         transparent
       );
     }
+  }
 
+  &[data-focus-visible] {
+    outline: 2px solid var(--et-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @variant dark {
     &[data-focus-visible] {
-      box-shadow: 0 0 0 2px var(--et-color-border-default-dark);
+      outline-color: var(--et-color-focus-ring-dark);
     }
   }
 }
@@ -242,10 +245,6 @@
     background: transparent;
   }
 
-  &[data-focus-visible] {
-    box-shadow: 0 0 0 2px var(--et-color-border-default);
-  }
-
   &[data-disabled] {
     cursor: not-allowed;
     opacity: 0.5;
@@ -281,9 +280,16 @@
         transparent
       );
     }
+  }
 
+  &[data-focus-visible] {
+    outline: 2px solid var(--et-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @variant dark {
     &[data-focus-visible] {
-      box-shadow: 0 0 0 2px var(--et-color-border-default-dark);
+      outline-color: var(--et-color-focus-ring-dark);
     }
   }
 }
