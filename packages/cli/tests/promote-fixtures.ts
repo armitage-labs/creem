@@ -48,7 +48,9 @@ import { productJson } from "./migrate-fixtures";
  * Known limits: the `reference_planned` / `reference_not_found` warnings of a
  * usage price whose meter the same run creates are not modelled; neither are
  * a group's chain and cycle conflicts and a discount's `external_id_taken`;
- * the check
+ * a product with a file the export flagged (`flagFiles`) is written with one
+ * warning per file here, where the backend fails it (`file_location_invalid`,
+ * `file_missing`); the check
  * runs every write in one rolled-back pass (`checkBatches` only adds pages
  * without items), not per layer; pages are cut by item count, not time;
  * selected groups that hand a product to one another in the same run are not
@@ -245,6 +247,20 @@ const DISCOUNT_FIELDS = [
   "duration",
   "duration_in_months",
 ];
+/** The values `upgrade_behavior` takes (the backend's `SubscriptionUpdateBehavior`); anything else answers `400`. */
+const UPGRADE_BEHAVIORS = ["proration-charge-immediately", "proration-charge", "proration-none"];
+const assertUpgradeBehavior = (body: Json) => {
+  if (
+    body.upgrade_behavior !== undefined &&
+    body.upgrade_behavior !== null &&
+    !UPGRADE_BEHAVIORS.includes(body.upgrade_behavior)
+  )
+    throw apiError(
+      400,
+      "validation_error",
+      `upgrade_behavior must be one of ${UPGRADE_BEHAVIORS.join(", ")}.`,
+    );
+};
 /** What a discount's write compares: its fields, key, expiry and products. */
 const DISCOUNT_WRITE_FIELDS = [
   ...DISCOUNT_FIELDS,
@@ -545,6 +561,7 @@ export function fakeCatalog(
     const items = listOf(catalog, kind);
     const existing = items.find((item) => item.id === id);
     if (!existing) throw apiError(404, "not_found");
+    if (kind === "product_group") assertUpgradeBehavior(body);
     if (
       typeof body.external_id === "string" &&
       body.external_id !== existing.external_id &&
@@ -916,6 +933,7 @@ export function fakeCatalog(
           throw apiError(400, "reference_not_found", `No meter has the key ${meter_external_id}.`);
         return { meter_id: meter.id, ...fields };
       });
+    if (p.kind === "product_group") assertUpgradeBehavior(body);
     // A group's members are sent by their products' keys and stored by id.
     if (p.kind === "product_group")
       body.products = (body.products as Json[]).map(({ external_id }) => {
