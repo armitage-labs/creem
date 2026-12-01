@@ -212,25 +212,36 @@ export function liveOnlyMetadataKeys(item: PromoteItem): string[] {
   return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === "string") : [];
 }
 
+/**
+ * `--select`'s kinds, spelled as the CLI names them (`creem product-groups`),
+ * and the `select` field each one sets.
+ */
+const SELECT_KINDS: Record<string, keyof PromoteSelect> = {
+  meters: "meters",
+  products: "products",
+  "product-groups": "productGroups",
+  discounts: "discounts",
+};
+
 /** Parses `--select <kind>=all|<id>,<id>` values into promote's `select`. */
 export function parseSelect(values: string[] | undefined): PromoteSelect | undefined {
   if (!values?.length) return undefined;
   const select: PromoteSelect = {};
   for (const value of values) {
-    const match = /^(meters|products)=(.+)$/.exec(value);
-    if (!match)
+    const match = /^([a-z-]+)=(.+)$/.exec(value);
+    if (!match || !Object.hasOwn(SELECT_KINDS, match[1]))
       throw new CliError(
         `Invalid --select ${value}.`,
         2,
-        "Use --select meters=all, --select products=all or --select products=<test id>,<test id>.",
+        "Use --select meters=all, --select products=all, --select product-groups=all or --select discounts=all, or a kind with test ids: --select products=<test id>,<test id>.",
       );
-    const kind = match[1] as keyof PromoteSelect;
+    const kind = SELECT_KINDS[match[1]];
     const ids = match[2]
       .split(",")
       .map((id) => id.trim())
       .filter(Boolean);
     if (select[kind] !== undefined)
-      throw new CliError(`--select ${kind} is given twice.`, 2, "Give each kind once.");
+      throw new CliError(`--select ${match[1]} is given twice.`, 2, "Give each kind once.");
     select[kind] = ids.length === 1 && ids[0] === "all" ? "all" : ids;
   }
   return select;

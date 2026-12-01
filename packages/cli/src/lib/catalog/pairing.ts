@@ -6,11 +6,21 @@ import { isRecord } from "../operation";
 /**
  * Pairing a test and a live item by key (ENG-2437, ADR catalog-as-code § 2.6,
  * § 2.10): the same `external_id` on both sides is a pair. There is no pairing
- * endpoint; these are the products' and meters' own `PATCH`es, through the
- * test key on test and the live key on live.
+ * endpoint; these are the products', meters' and product groups' own
+ * `PATCH`es, through the test key on test and the live key on live. Discounts
+ * are matched by their code (ENG-2435), so they are never paired by key.
  */
 
-export type PairKind = "product" | "meter";
+/** The kinds paired by key, as promote's items name them. */
+export const PAIR_KINDS = ["product", "meter", "product_group"] as const;
+export type PairKind = (typeof PAIR_KINDS)[number];
+
+/** A promote item's kind when it is paired by key, else null (a discount). */
+export const pairKindOf = (kind: string): PairKind | null =>
+  (PAIR_KINDS as readonly string[]).includes(kind) ? (kind as PairKind) : null;
+
+/** How a kind reads in a sentence: `product group`, not `product_group`. */
+export const kindLabel = (kind: PairKind): string => kind.replace("_", " ");
 export type Side = "test" | "live";
 export interface Clients {
   test: Creem;
@@ -116,9 +126,14 @@ export async function readItem(
   kind: PairKind,
   id: string,
 ): Promise<{ id: string; name: string; externalId: string | null }> {
-  return kind === "product"
-    ? (await client.products.get({ id })).result
-    : (await client.meters.getMeter({ id })).result;
+  switch (kind) {
+    case "product":
+      return (await client.products.get({ id })).result;
+    case "meter":
+      return (await client.meters.getMeter({ id })).result;
+    case "product_group":
+      return client.productGroups.get({ id });
+  }
 }
 
 /** `PATCH` of one item's key, or its dry run. */
@@ -129,11 +144,23 @@ async function writeKey(
   externalId: string | null,
   dryRun: boolean,
 ): Promise<{ writeResult: { result: string; dryRun: boolean } }> {
-  return kind === "product"
-    ? (await client.products.update({ id, dryRun, updateProductRequestEntity: { externalId } }))
-        .result
-    : (await client.meters.updateMeter({ id, dryRun, updateMeterApiRequestDto: { externalId } }))
-        .result;
+  switch (kind) {
+    case "product":
+      return (
+        await client.products.update({ id, dryRun, updateProductRequestEntity: { externalId } })
+      ).result;
+    case "meter":
+      return (
+        await client.meters.updateMeter({ id, dryRun, updateMeterApiRequestDto: { externalId } })
+      ).result;
+    case "product_group":
+      // Only the key: a group's members and settings stay as they are.
+      return client.productGroups.update({
+        id,
+        dryRun,
+        updateProductGroupRequestEntity: { externalId },
+      });
+  }
 }
 
 /** The key `link` proposes for an item pair: the live item's key, else the test item's id. */

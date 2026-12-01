@@ -19,9 +19,11 @@ import {
 } from "../lib/catalog/promote";
 import {
   copyLiveMetadata,
+  kindLabel,
   LinkPartialError,
   linkFeature,
   linkItem,
+  pairKindOf,
   proposeFeatureKey,
   proposeItemKey,
   readFeatureLink,
@@ -145,7 +147,9 @@ function finish(report: PromoteReport): void {
       "For live_metadata_not_in_test, set the keys on the test product (the terminal flow offers to copy them), or clear them on live.",
     );
   if (unfinished.some((i) => i.result === "blocked"))
-    hints.push("A blocked product waits for its meter: give the meter a key and promote it too.");
+    hints.push(
+      "A blocked item waits for an item it names: a product waits for its meter, a product group or discount waits for its products. Give that item a key and promote it too.",
+    );
   if (unfinished.some((i) => i.error?.code === "changed_since_check"))
     hints.push(
       "An item changed between the check and its write (changed_since_check): promote again; items already written answer `unchanged`.",
@@ -288,9 +292,8 @@ async function attempt(
 }
 
 /** A keyless item: pick a live candidate or none, confirm the key, and write it on both sides. */
-async function pickItemKey(session: Session, item: PromoteItem): Promise<boolean> {
+async function pickItemKey(session: Session, item: PromoteItem, kind: PairKind): Promise<boolean> {
   const { context } = session;
-  const kind = item.kind as PairKind;
   const clients = await clientsOf(session);
   const test = await readItem(clients.test, kind, item.testId);
   const candidates = item.candidates ?? [];
@@ -399,9 +402,8 @@ async function pickFeatureKey(
 }
 
 /** A keyed item without a live match that has same-name live items: create it, or re-pair. */
-async function pickRename(session: Session, item: PromoteItem): Promise<boolean> {
+async function pickRename(session: Session, item: PromoteItem, kind: PairKind): Promise<boolean> {
   const { context } = session;
-  const kind = item.kind as PairKind;
   const clients = await clientsOf(session);
   const test = await readItem(clients.test, kind, item.testId);
   const key = test.externalId ?? item.testId;
@@ -409,7 +411,10 @@ async function pickRename(session: Session, item: PromoteItem): Promise<boolean>
   const pick = await context.choose<Pick>(
     `${item.testId} "${test.name}" has no live match, but live has items with its name. Create it, or re-pair it with one of them?`,
     [
-      { name: `Create a new live ${kind} with the key ${key}`, value: { action: "create" } },
+      {
+        name: `Create a new live ${kindLabel(kind)} with the key ${key}`,
+        value: { action: "create" },
+      },
       ...candidates.map((candidate, index) => ({
         name: `Re-pair: ${candidateLine(index, candidate)}`,
         value: { action: "pair", liveId: candidate.liveId } as Pick,
@@ -470,13 +475,15 @@ async function decide(session: Session, preview: PromoteReport): Promise<boolean
   };
   for (const item of preview.items) {
     const keys = liveOnlyMetadataKeys(item);
+    // Only items paired by key get a key question; a discount is matched by its code.
+    const kind = pairKindOf(item.kind);
     const wrote =
       item.result === "needs_key" && item.featureCandidates?.length
         ? await pickFeatureKeys(session, item)
-        : item.result === "needs_key"
-          ? await ask(`key:${item.kind}:${item.testId}`, () => pickItemKey(session, item))
-          : isPossibleRename(item)
-            ? await ask(`rename:${item.kind}:${item.testId}`, () => pickRename(session, item))
+        : item.result === "needs_key" && kind
+          ? await ask(`key:${item.kind}:${item.testId}`, () => pickItemKey(session, item, kind))
+          : isPossibleRename(item) && kind
+            ? await ask(`rename:${item.kind}:${item.testId}`, () => pickRename(session, item, kind))
             : keys.length
               ? await ask(
                   `metadata:${item.testId}:${keys.join(",")}`,
@@ -629,6 +636,10 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
 
 const collect = (value: string, previous: string[] = []) => [...previous, value];
 
+/** `--kind` as the CLI spells it (`product-group`, like `creem product-groups`), as promote's items name it. */
+const cliKind = (kind: string): PairKind | "feature" =>
+  kind === "product-group" ? "product_group" : (kind as PairKind | "feature");
+
 /** Wraps a pairing write so a half-done pair still prints what was written. */
 async function reportLink(
   context: CliContext,
@@ -665,7 +676,7 @@ async function linkCommand(command: Command, context: CliContext): Promise<void>
   // --key is a secret elsewhere (a license key); here it's an external_id the merchant reads back.
   if (typeof opts.key === "string") context.secrets.delete(opts.key);
   const machine = outputFormat(command) !== "table";
-  const kind: "product" | "meter" | "feature" = opts.kind;
+  const kind = cliKind(opts.kind);
   const terminal = requireAnswerable(context, machine, opts);
   if (opts.key === undefined && !terminal)
     throw new CliError(
@@ -728,7 +739,7 @@ async function unlinkCommand(command: Command, context: CliContext): Promise<voi
   const opts = command.optsWithGlobals();
   const machine = outputFormat(command) !== "table";
   requireAnswerable(context, machine, opts);
-  const kind: PairKind = opts.kind;
+  const kind = cliKind(opts.kind) as PairKind;
   const live = await context.clientFor("live", { timeout: opts.timeout });
   const item = await readItem(live, kind, opts.live);
   if (
@@ -757,11 +768,11 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
   if (promote) {
     promote
       .description(
-        "Promote the test catalog (meters and products) to live, paired by key: a dry run first, every page",
+        "Promote the test catalog (meters, products, product groups and discounts) to live, paired by key (discounts by code): a dry run first, every page",
       )
       .option(
         "--select <kind=all|ids>",
-        "What to promote: meters=all, products=<test id>,<test id> (repeatable; default: everything)",
+        "What to promote: meters=, products=, product-groups= or discounts=, each all or <test id>,<test id> (repeatable; default: everything)",
         collect,
       )
       .option(
@@ -786,7 +797,7 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       )
       .addOption(
         new Option("--kind <kind>", "What to pair")
-          .choices(["product", "meter", "feature"])
+          .choices(["product", "meter", "product-group", "feature"])
           .makeOptionMandatory(),
       )
       .requiredOption("--test <id>", "The test item (for a feature: the test feature's id)")
@@ -803,7 +814,7 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       .description("Break a pair by clearing the live item's key")
       .addOption(
         new Option("--kind <kind>", "What to unpair")
-          .choices(["product", "meter"])
+          .choices(["product", "meter", "product-group"])
           .makeOptionMandatory(),
       )
       .requiredOption("--live <id>", "The live item")
