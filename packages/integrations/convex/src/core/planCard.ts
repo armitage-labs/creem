@@ -5,11 +5,7 @@
  * same resolved state, so the default card and a card composed from its parts
  * show the same thing for the same plan.
  */
-import {
-  defaultBillingLabels,
-  type BillingCurrencyFormatInput,
-  type BillingLabels,
-} from "./i18n.js";
+import type { BillingCurrencyFormatInput, BillingLabels } from "./i18n.js";
 import type { ConnectedProduct } from "./model.js";
 import type {
   RecurringCycle,
@@ -101,24 +97,21 @@ export type PlanCardAction =
 
 /**
  * The visible label of a card's call to action, and its accessible name when
- * that differs. The card's own label is named with the plan's title
- * (`labels.subscription.actionForPlan`), so a screen reader moving between
- * the cards' buttons hears which plan each one is for. A name that leaves out
- * the visible label (WCAG 2.5.3, label in name) falls back to the default
- * wording. A label the app passes (`checkoutLabel`, `switchLabel`) is the
- * whole name, as the app wrote it; `null`, as from a JavaScript app or a CMS
- * field, counts as none.
+ * that differs. The card's own label is named "<label>, <plan title>", so a
+ * screen reader moving between the cards' buttons hears which plan each one is
+ * for, and the name starts with the visible label (WCAG 2.5.3). A label the
+ * app passes (`checkoutLabel`, `switchLabel`) is the whole name, as the app
+ * wrote it, so it also sets other wording; `null`, as from a JavaScript app or
+ * a CMS field, counts as none.
  */
 export const resolveCtaLabel = ({
   action,
   plan,
-  labels,
   checkoutLabel,
   switchLabel,
 }: {
   action: PlanCardAction | null;
   plan: UIPlanEntry;
-  labels: BillingLabels;
   checkoutLabel?: string | null;
   switchLabel?: string | null;
 }): { label: string; name: string | undefined } => {
@@ -135,33 +128,11 @@ export const resolveCtaLabel = ({
   if (action.kind === "unconfigured") {
     return { label: action.label, name: undefined };
   }
-  const planTitle = plan.title ?? plan.planId;
-  const defaultName = defaultBillingLabels.subscription.actionForPlan!;
-  const name = labels.subscription.actionForPlan?.(action.label, planTitle);
   return {
     label: action.label,
-    name:
-      typeof name === "string" && containsWords(name, action.label)
-        ? name
-        : defaultName(action.label, planTitle),
+    name: `${action.label}, ${plan.title ?? plan.planId}`,
   };
 };
-
-/**
- * Whether `text` contains `words` as whole words, as speech input matches a
- * label: "Unsubscribe from Pro" doesn't contain "Subscribe".
- */
-const containsWords = (text: string, words: string) => {
-  const haystack = ` ${comparable(text).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
-  const needle = comparable(words)
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-  return needle !== "" && haystack.includes(` ${needle} `);
-};
-
-/** Text as a screen reader's speech input matches it: case and spacing aside. */
-const comparable = (text: string) =>
-  text.normalize("NFC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
 
 export type PlanCardState = {
   productId: string | undefined;

@@ -141,12 +141,6 @@ export type BillingLabels = {
      */
     activateFailed?: string;
     /**
-     * The accessible name of a card's call to action: its label and the
-     * plan's title, so a screen reader tells the cards' buttons apart. It must
-     * contain the visible label (WCAG 2.5.3). Optional, as above.
-     */
-    actionForPlan?: (action: string, plan: string) => string;
-    /**
      * Shown when an action is refused because the billing entity changed
      * (`ConvexError` code `entity-changed`). Optional, as above.
      */
@@ -381,7 +375,6 @@ export const defaultBillingLabels: BillingLabels = {
     cancelFailed: "Cancel failed",
     resumeFailed: "Resume failed",
     activateFailed: "Activation failed",
-    actionForPlan: (action, plan) => `${action}, ${plan}`,
     entityChanged: BILLING_SCOPE_CHANGED_MESSAGE,
     dialogs: {
       cancelTitle: "Cancel subscription?",

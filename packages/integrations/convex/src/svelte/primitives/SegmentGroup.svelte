@@ -73,7 +73,7 @@
               <span
                 class={unstyled
                   ? ""
-                  : "creem-base:ml-2 creem-base:rounded-full creem-base:px-2 creem-base:py-0.5 creem-base:text-xs creem-base:font-medium creem-base:badge-primary-inverse"}
+                  : "creem-base:ml-2 creem-base:radius-full creem-base:px-2 creem-base:py-0.5 creem-base:text-xs creem-base:font-medium creem-base:badge-primary-inverse"}
               >
                 {item.badge}
               </span>

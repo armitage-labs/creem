@@ -1125,14 +1125,14 @@
       );
     }
   }
+  .creem-base\:radius-full {
+    border-radius: var(--et-radius-full);
+  }
   .creem-base\:radius-m {
     border-radius: var(--et-radius-m);
   }
   .creem-base\:rounded-2xl {
     border-radius: var(--radius-2xl, 1rem);
-  }
-  .creem-base\:rounded-full {
-    border-radius: calc(infinity * 1px);
   }
   .creem-base\:rounded-lg {
     border-radius: var(--radius-lg, 0.5rem);

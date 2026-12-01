@@ -1533,13 +1533,7 @@ const SubscriptionRootContent = ({
         )}
 
         {!model ? (
-          <p
-            className={
-              unstyled
-                ? ""
-                : "creem-base:text-sm creem-base:text-foreground-muted"
-            }
-          >
+          <p className={unstyled ? "" : "creem-base:text-sm"}>
             {resolvedI18n.labels.subscription.loadingBillingModel}
           </p>
         ) : (

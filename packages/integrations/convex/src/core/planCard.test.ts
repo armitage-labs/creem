@@ -183,15 +183,9 @@ describe("resolveCtaLabel", () => {
   const plan = { ...proPlan, title: "Pro" };
   const resolve = (
     input: Partial<Parameters<typeof resolveCtaLabel>[0]> = {},
-  ) =>
-    resolveCtaLabel({
-      action: checkout,
-      plan,
-      labels: defaultBillingLabels,
-      ...input,
-    });
+  ) => resolveCtaLabel({ action: checkout, plan, ...input });
 
-  it("names the card's own label with the plan", () => {
+  it("names the card's own label with the plan, label first", () => {
     expect(resolve()).toEqual({ label: "Subscribe", name: "Subscribe, Pro" });
   });
 
@@ -217,47 +211,4 @@ describe("resolveCtaLabel", () => {
       ).toEqual({ label: "Switch plan", name: "Switch plan, Pro" });
     },
   );
-
-  it("keeps a translated name that contains the visible label", () => {
-    const labels = {
-      ...defaultBillingLabels,
-      subscription: {
-        ...defaultBillingLabels.subscription,
-        actionForPlan: (action: string, planTitle: string) =>
-          `${planTitle}:  ${action.toUpperCase()}`,
-      },
-    };
-    expect(resolve({ labels }).name).toBe("Pro:  SUBSCRIBE");
-  });
-
-  it.each(["Unsubscribe from Pro", "Subscribed: Pro"])(
-    "falls back to the default name when the label is only part of a word (%s)",
-    (translated) => {
-      const labels = {
-        ...defaultBillingLabels,
-        subscription: {
-          ...defaultBillingLabels.subscription,
-          actionForPlan: () => translated,
-        },
-      };
-      expect(resolve({ labels }).name).toBe("Subscribe, Pro");
-    },
-  );
-
-  it("falls back to the default name when a translation drops the visible label", () => {
-    const labels = {
-      ...defaultBillingLabels,
-      subscription: {
-        ...defaultBillingLabels.subscription,
-        actionForPlan: (_action: string, planTitle: string) =>
-          `Jetzt ${planTitle} abonnieren`,
-      },
-    };
-    expect(
-      resolve({
-        labels,
-        action: { ...checkout, label: "Jetzt abonnieren" },
-      }).name,
-    ).toBe("Jetzt abonnieren, Pro");
-  });
 });

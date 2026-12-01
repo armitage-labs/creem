@@ -31,8 +31,10 @@
       text-underline-offset: 2px;
     }
 
+    /* Hover thickens the underline rather than fading the text, so a link
+       keeps its contrast, also in a quote. */
     a:hover {
-      opacity: 0.8;
+      text-decoration-thickness: 2px;
     }
 
     a:focus-visible {

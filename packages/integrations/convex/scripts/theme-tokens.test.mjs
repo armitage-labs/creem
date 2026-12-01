@@ -140,20 +140,29 @@ describe("public theme tokens", () => {
     },
   );
 
-  // A hovered Markdown link fades, outline included, so its ring is checked
-  // as it shows: blended over the card it sits on.
+  // A hovered Markdown link shows as its hover rule leaves it: at its
+  // opacity, if the rule sets one, blended over the card. Its focus ring keeps
+  // 3:1 there, and its text 4.5:1 in a quote, the faintest text it sits in.
   it.each(["", "-dark"])(
-    "keeps a hovered Markdown link's ring at 3:1 on the card (%s)",
+    "keeps a hovered Markdown link legible on the card (%s)",
     (mode) => {
       const prose = readFileSync(
         new URL("components/prose.css", designSystem),
         "utf8",
       );
-      const opacity = Number(prose.match(/a:hover \{\s*opacity: ([\d.]+);/)[1]);
+      const hover = prose.match(/a:hover \{([^}]*)\}/)[1];
+      const opacity = Number(hover.match(/opacity: ([\d.]+);/)?.[1] ?? 1);
+      expect(prose).toMatch(
+        /blockquote \{[^}]*color: var\(--et-color-foreground-muted\);/,
+      );
       const card = linearSrgbOf(oklchOf(`--et-color-surface-base${mode}`));
       const ring = linearSrgbOf(oklchOf(`--et-color-focus-ring${mode}`));
+      const quote = linearSrgbOf(oklchOf(`--et-color-foreground-muted${mode}`));
       expect(contrast(over(ring, opacity, card), card)).toBeGreaterThanOrEqual(
         3,
+      );
+      expect(contrast(over(quote, opacity, card), card)).toBeGreaterThanOrEqual(
+        4.5,
       );
     },
   );

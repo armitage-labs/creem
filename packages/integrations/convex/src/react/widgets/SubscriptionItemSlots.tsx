@@ -246,7 +246,6 @@ export const SubscriptionItemCTA = ({
   const { label, name } = resolveCtaLabel({
     action,
     plan: ctx.plan,
-    labels: ctx.labels,
     checkoutLabel,
     switchLabel,
   });

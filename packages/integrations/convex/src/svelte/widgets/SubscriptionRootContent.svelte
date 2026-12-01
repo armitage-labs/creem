@@ -1334,7 +1334,7 @@
       )}
     </div>
   {:else if !model}
-    <p class={unstyled ? "" : "creem-base:text-sm creem-base:text-foreground-muted"}>{resolvedI18n.labels.subscription.loadingBillingModel}</p>
+    <p class={unstyled ? "" : "creem-base:text-sm"}>{resolvedI18n.labels.subscription.loadingBillingModel}</p>
   {:else}
     <!-- A purchase-only root offers no resume or undo, so no banner. -->
     {#if ownsActiveSubscription && snapshot && !namesEntity}
