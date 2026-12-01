@@ -101,7 +101,35 @@ const OwnCta = () => {
   );
 };
 
+/** A quantity control of the app's own. */
+const SetUnits = () => {
+  const { setCheckoutUnits } = useSubscriptionItem();
+  return (
+    <button type="button" onClick={() => setCheckoutUnits(5)}>
+      Five seats
+    </button>
+  );
+};
+
 describe("<PricingCard> (React)", () => {
+  it.each([
+    ["the quantity a part chose", true, 5],
+    ["the root's units without one", false, 2],
+  ])("checks out %s while the picker is hidden", async (_, choose, units) => {
+    const onCheckout = vi.fn();
+    await render(
+      { plan: seatsPlan, units: 2, showUnitPicker: false, onCheckout },
+      <>
+        <SetUnits />
+        <Subscription.ItemCTA />
+      </>,
+    );
+    const buttons = () => [...container.querySelectorAll("button")];
+    if (choose) await act(async () => buttons()[0]!.click());
+    await act(async () => buttons()[1]!.click());
+    expect(onCheckout).toHaveBeenCalledWith(expect.objectContaining({ units }));
+  });
+
   it("runs no checkout from a custom CTA while checkout isn't allowed", async () => {
     const onCheckout = vi.fn();
     await render({ onCheckout, disableCheckout: true }, <OwnCta />);
@@ -134,6 +162,13 @@ describe("<PricingCard> (React)", () => {
       expect(composed).toBe(fallback);
     },
   );
+
+  it("renders an empty card for null children, the default parts without any", async () => {
+    await render({}, null);
+    expect(container.querySelector("section")!.children).toHaveLength(0);
+    await render({});
+    expect(container.querySelector("h3")?.textContent).toBe("Pro");
+  });
 
   it("shows the default card's content", async () => {
     await render({});

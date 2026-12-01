@@ -71,6 +71,22 @@ const checkingOutSeats: Partial<Card> = {
 const frame = () => target!.querySelector("section")!;
 
 describe("<PricingCard> (Svelte)", () => {
+  it.each([
+    ["the quantity a part chose", true, 5],
+    ["the root's units without one", false, 2],
+  ])("checks out %s while the picker is hidden", async (_, choose, units) => {
+    const onCheckout = vi.fn();
+    await render(
+      { plan: seatsPlan, units: 2, showUnitPicker: false, onCheckout },
+      "set-units",
+    );
+    const [setUnits, cta] = [...frame().querySelectorAll("button")];
+    if (choose) setUnits.click();
+    flushSync();
+    cta.click();
+    expect(onCheckout).toHaveBeenCalledWith(expect.objectContaining({ units }));
+  });
+
   it("runs no checkout from a custom CTA while checkout isn't allowed", async () => {
     const onCheckout = vi.fn();
     await render({ onCheckout, disableCheckout: true }, "own-cta");

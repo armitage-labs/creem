@@ -52,6 +52,16 @@
     disableCheckout?: boolean;
     disableSwitch?: boolean;
     disableUnits?: boolean;
+    /**
+     * The subscription can be switched (`subscriptions.update`). Defaults to
+     * having `onSwitchPlan`.
+     */
+    canSwitchPlan?: boolean;
+    /**
+     * An app-owned plan can be activated (`plans.activate`). Defaults to having
+     * `onSwitchPlan`.
+     */
+    canActivatePlan?: boolean;
     className?: string;
     /** Render the grid, the cycle toggle and every card with only the classes you pass. */
     unstyled?: boolean;
@@ -104,6 +114,8 @@
     disableCheckout = false,
     disableSwitch = false,
     disableUnits = false,
+    canSwitchPlan = undefined,
+    canActivatePlan = undefined,
     className = "",
     unstyled = false,
     classes = undefined,
@@ -176,6 +188,8 @@
       {disableCheckout}
       {disableSwitch}
       {disableUnits}
+      {canSwitchPlan}
+      {canActivatePlan}
       {onCheckout}
       {onSwitchPlan}
       {onUpdateUnits}

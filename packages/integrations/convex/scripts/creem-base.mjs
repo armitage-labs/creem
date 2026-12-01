@@ -16,8 +16,26 @@ const SOURCE_DIRS = ["core", "react", "svelte"];
 const SOURCE_FILE = /\.(ts|tsx|svelte)$/;
 const TEST_FILE = /\.test(-d)?\.|\.test\.svelte$/;
 // A class with `creem-base:` among its variants, e.g. `creem-base:p-6`,
-// `sm:creem-base:grid-cols-2` or `has-[[data-part=x]]:creem-base:min-h-8`.
-const TOKEN = /(?:[\w-]+:|has-\[[^\s"'`]*?\]\]:)*creem-base:[^\s"'`{}]+/g;
+// `sm:creem-base:grid-cols-2` or `has-[[data-part=x]]:creem-base:min-h-8`:
+// everything between the delimiters around a `creem-base:` with at least one
+// character after it. A single scan, so its time stays linear.
+const MARKER = "creem-base:";
+const DELIMITER = /[\s"'`{}]/;
+
+/** Every class with `creem-base:` among its variants in `text`. */
+export const findCreemBaseClasses = (text) => {
+  const classes = [];
+  let at = text.indexOf(MARKER);
+  while (at !== -1) {
+    let start = at;
+    while (start > 0 && !DELIMITER.test(text[start - 1])) start -= 1;
+    let end = at + MARKER.length;
+    while (end < text.length && !DELIMITER.test(text[end])) end += 1;
+    if (end > at + MARKER.length) classes.push(text.slice(start, end));
+    at = text.indexOf(MARKER, end);
+  }
+  return classes;
+};
 
 const sourceFiles = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -36,7 +54,7 @@ export const collectCreemBaseClasses = (srcDir) =>
   [
     ...new Set(
       SOURCE_DIRS.flatMap((dir) => sourceFiles(join(srcDir, dir))).flatMap(
-        (file) => readFileSync(file, "utf8").match(TOKEN) ?? [],
+        (file) => findCreemBaseClasses(readFileSync(file, "utf8")),
       ),
     ),
   ].sort();

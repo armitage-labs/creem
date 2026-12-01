@@ -548,6 +548,29 @@ describe("a failed action's message (Svelte)", () => {
     );
   });
 
+  it("announces and scrolls to a second identical failure again", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      // A throwing guard sets the message without clearing it first.
+      show(billingModel({ subscribed: false }), {
+        plans: ["no-card-trial", "business"],
+        onBeforePlanActivation: () => Promise.reject(new Error("guard broke")),
+      });
+      button("Start trial")!.click();
+      await settle();
+      const first = target.querySelector('[role="alert"]');
+      button("Start trial")!.click();
+      await settle();
+      const second = target.querySelector('[role="alert"]');
+      expect(second?.textContent?.trim()).toBe("Activation failed");
+      expect(second).not.toBe(first);
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it("scrolls the message into view", async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
@@ -591,6 +614,42 @@ describe("a saved checkout in a named-entity root (Svelte)", () => {
     );
   });
 
+  it("judges it against an explicit item's plan after sign-in", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    convex.state.model = billingModel({
+      subscribed: false,
+      alsoSubscribedTo: "prod_pro_m",
+    });
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(SubscriptionSection, {
+      target,
+      props: {
+        mode: "single-item",
+        rootProps: { catalog: billingCatalog, entityId: "org_2" },
+      },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+    await settle();
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+  });
+
+  it("refuses it while checkout isn't allowed", async () => {
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    show(billingModel({ subscribed: false }), {
+      entityId: "org_2",
+      permissions: { canCheckout: false },
+    });
+    await settle();
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
   it("drops it while the entity subscribes to one of this root's plans", async () => {
     convex.action.mockReturnValue(new Promise(() => {}));
     pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
@@ -615,6 +674,29 @@ describe("card actions without their handler (Svelte)", () => {
     expect(target.textContent).not.toContain("Subscribe");
     expect(convex.action).not.toHaveBeenCalled();
     expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("offers a paid switch only with subscriptions.update", () => {
+    const activateOnly = {
+      ...billingApi,
+      subscriptions: { cancel: "subscriptionsCancel" },
+    } as unknown as ConnectedBillingApi;
+    show(billingModel(), {}, activateOnly);
+    expect(button("Switch plan")).toBeUndefined();
+  });
+
+  it("offers an activation only with plans.activate", () => {
+    const updateOnly = {
+      ...billingApi,
+      plans: undefined,
+    } as unknown as ConnectedBillingApi;
+    show(
+      billingModel({ subscribed: false }),
+      { plans: ["no-card-trial", "business"] },
+      updateOnly,
+    );
+    expect(button("Start trial")).toBeUndefined();
+    expect(button("Subscribe")).toBeDefined();
   });
 
   it("offers no switch to a subscriber without the permission", () => {

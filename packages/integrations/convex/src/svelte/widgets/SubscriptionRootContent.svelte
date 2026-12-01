@@ -40,7 +40,11 @@
     isCheckoutIntentFor,
     pendingCheckout,
   } from "../../core/pendingCheckout.js";
-  import { getBillingErrorMessage } from "../../core/convexError.js";
+  import {
+    billingFailure,
+    getBillingErrorMessage,
+    type BillingFailure,
+  } from "../../core/convexError.js";
 
   import type {
     PlanCatalog,
@@ -300,7 +304,12 @@
   // The confirmation dialogs drop their built-in classes when unstyled.
   const dialogClass = (part: keyof typeof confirmDialogClasses) =>
     unstyled ? "" : confirmDialogClasses[part];
-  let actionError = $state<string | null>(null);
+  // Each failure is a new value, also with the same message, so the alert
+  // below is announced and scrolled into view again.
+  let actionError = $state<BillingFailure | null>(null);
+  const setActionError = (message: string | null) => {
+    actionError = message == null ? null : billingFailure(message);
+  };
   let actionErrorBox = $state<HTMLElement | null>(null);
   $effect(() => {
     if (actionError && actionErrorBox) {
@@ -372,6 +381,8 @@
     getDisableSwitch: () => !canChange,
     getDisableUnits: () => !canUpdateUnits,
     getUnstyled: () => unstyled,
+    getCanSwitchPlan: () => updateRef != null,
+    getCanActivatePlan: () => activateAppPlanRef != null,
     getClasses: () => classes ?? {},
     getColumns: () => columns,
     getLabels: () => resolvedI18n.labels,
@@ -742,19 +753,22 @@
           ...expectedEntityArg(checkoutExpectedEntityId),
         });
       } catch (error) {
-        actionError = getBillingErrorMessage(
+        setActionError(getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.checkoutFailed,
           resolvedI18n.labels.subscription,
-        );
+        ));
         return;
       }
       if (!proceed) return;
     }
+    // Checked here, after the guard, so a click, a resumed intent and a guard
+    // that awaited all meet the same permission before anything goes out.
+    if (!canCheckout) return;
     if (actionInFlight) return;
     actionInFlight = true;
     isActionLoading = true;
-    actionError = null;
+    setActionError(null);
     try {
       const { url } = await billingGate.send(
         { startedFor: checkoutEntityId, bills: checkoutEntityId },
@@ -784,11 +798,11 @@
       );
       window.location.href = url;
     } catch (error) {
-      actionError = getBillingErrorMessage(
+      setActionError(getBillingErrorMessage(
         error,
         resolvedI18n.labels.subscription.checkoutFailed,
         resolvedI18n.labels.subscription,
-      );
+      ));
     } finally {
       actionInFlight = false;
       isActionLoading = false;
@@ -809,7 +823,7 @@
     expectedEntityId: string | undefined,
   ) => {
     if (!canChange) return;
-    actionError = null;
+    setActionError(null);
     try {
       if (!activateAppPlanRef) return;
       await billingGate.send(
@@ -821,11 +835,11 @@
           }),
       );
     } catch (err) {
-      actionError = getBillingErrorMessage(
+      setActionError(getBillingErrorMessage(
         err,
         resolvedI18n.labels.subscription.activateFailed ?? "Activation failed",
         resolvedI18n.labels.subscription,
-      );
+      ));
     }
   };
 
@@ -861,13 +875,13 @@
         if (!proceed) return;
       }
     } catch (error) {
-      actionError = getBillingErrorMessage(
+      setActionError(getBillingErrorMessage(
         error,
         appPlanId && !matchedSubscription?.id
           ? (subscriptionLabels.activateFailed ?? "Activation failed")
           : subscriptionLabels.switchFailed,
         subscriptionLabels,
-      );
+      ));
       return;
     }
     // The guards await: act only if the root still has the same scope and
@@ -910,7 +924,7 @@
     const subId = matchedSubscription?.id;
     updateDialogOpen = false;
     pendingUpdate = null;
-    actionError = null;
+    setActionError(null);
     // Claimed immediately before the try so a throw above cannot strand the
     // flag and deadlock every later billing action. No await separates this
     // from the guard above, so no second click can interleave.
@@ -967,13 +981,13 @@
           }),
       );
     } catch (error) {
-      actionError = getBillingErrorMessage(
+      setActionError(getBillingErrorMessage(
         error,
         update.kind === "plan-switch"
           ? resolvedI18n.labels.subscription.switchFailed
           : resolvedI18n.labels.subscription.unitUpdateFailed,
         resolvedI18n.labels.subscription,
-      );
+      ));
     } finally {
       actionInFlight = false;
     }
@@ -1138,7 +1152,7 @@
     actionInFlight = true;
     const subId = matchedSubscription?.id;
     cancelDialogOpen = false;
-    actionError = null;
+    setActionError(null);
     try {
       const scope = dialogScope;
       await billingGate.send(
@@ -1173,11 +1187,11 @@
           ),
       );
     } catch (error) {
-      actionError = getBillingErrorMessage(
+      setActionError(getBillingErrorMessage(
         error,
         resolvedI18n.labels.subscription.cancelFailed,
         resolvedI18n.labels.subscription,
-      );
+      ));
     } finally {
       actionInFlight = false;
     }
@@ -1189,7 +1203,7 @@
     const startedFor = entityId;
     const expectedEntityId = displayedEntityId;
     const subId = matchedSubscription?.id;
-    actionError = null;
+    setActionError(null);
     actionInFlight = true;
     try {
       await billingGate.send(
@@ -1224,11 +1238,11 @@
           ),
       );
     } catch (error) {
-      actionError = getBillingErrorMessage(
+      setActionError(getBillingErrorMessage(
         error,
         resolvedI18n.labels.subscription.resumeFailed,
         resolvedI18n.labels.subscription,
-      );
+      ));
     } finally {
       actionInFlight = false;
     }
@@ -1240,7 +1254,7 @@
     const startedFor = entityId;
     const expectedEntityId = displayedEntityId;
     const subId = matchedSubscription?.id;
-    actionError = null;
+    setActionError(null);
     actionInFlight = true;
     try {
       await billingGate.send(
@@ -1276,11 +1290,11 @@
           ),
       );
     } catch (error) {
-      actionError = getBillingErrorMessage(
+      setActionError(getBillingErrorMessage(
         error,
         resolvedI18n.labels.subscription.resumeFailed,
         resolvedI18n.labels.subscription,
-      );
+      ));
     } finally {
       actionInFlight = false;
     }
@@ -1295,14 +1309,16 @@
 
 <section class={unstyled ? className : `creem-base:space-y-4 ${className}`}>
   {#if actionError}
-    <!-- Announced, and scrolled into view: the action that failed can be far below. -->
-    <div
-      bind:this={actionErrorBox}
-      role="alert"
-      class={partClass(unstyled, actionErrorClasses, classes?.actionError)}
-    >
-      {actionError}
-    </div>
+    {#key actionError.id}
+      <!-- Announced, and scrolled into view: the action that failed can be far below. -->
+      <div
+        bind:this={actionErrorBox}
+        role="alert"
+        class={partClass(unstyled, actionErrorClasses, classes?.actionError)}
+      >
+        {actionError.message}
+      </div>
+    {/key}
   {/if}
 
   {#if !model && billingModelQuery.error}
@@ -1399,6 +1415,8 @@
         onSwitchPlan={(updateRef || activateAppPlanRef) && canChange
           ? requestSwitchPlan
           : undefined}
+        canSwitchPlan={updateRef != null}
+        canActivatePlan={activateAppPlanRef != null}
         onUpdateUnits={updateRef && canUpdateSubscribedUnits
           ? handleUpdateUnits
           : undefined}

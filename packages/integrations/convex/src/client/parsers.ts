@@ -15,6 +15,8 @@ import {
   checkoutEntityFromJSON,
   productEntityFromJSON,
   refundEntityFromJSON,
+  WebhookEventEntity$inboundSchema,
+  WebhookEventType,
 } from "creem/models/components";
 import { parseWebhookEventEntity } from "creem/webhooks";
 import { SDKValidationError } from "creem/models/errors";
@@ -34,14 +36,6 @@ type WebhookLikeEvent = {
   object?: unknown;
 };
 
-/**
- * Gives each expanded product of a webhook event the `external_id` and
- * `metadata` keys, as `null`, where it has neither. creem 2.1's types require
- * both, and Creem resends an event with the body it recorded, which can
- * predate them: without this, a resent event that passed its signature check
- * would fail the parse and never be mirrored. Run it after the signature check,
- * which needs the body as Creem sent it.
- */
 // Where an event's object can hold an expanded product: a subscription event's
 // object, a checkout (and its subscription), and a refund's or dispute's
 // checkout and subscription.
@@ -57,15 +51,16 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
     ? (value as Record<string, unknown>)
     : null;
 
-export const withProductDefaults = (body: string): string => {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(body);
-  } catch {
-    // The parser reports the malformed body.
-    return body;
-  }
-  const object = asRecord(asRecord(raw)?.object);
+/**
+ * Gives each expanded product of a webhook event the `external_id` and
+ * `metadata` keys, as `null`, where it has neither. creem 2.1's types require
+ * both, and Creem resends an event with the body it recorded, which can
+ * predate them: without this, a resent event that passed its signature check
+ * would fail the parse and never be mirrored. Mutates the parsed event and
+ * reports whether it changed anything.
+ */
+export const fillProductDefaults = (event: unknown): boolean => {
+  const object = asRecord(asRecord(event)?.object);
   let changed = false;
   for (const path of EXPANDED_PRODUCT_PATHS) {
     let node: Record<string, unknown> | null = object;
@@ -78,15 +73,58 @@ export const withProductDefaults = (body: string): string => {
       }
     }
   }
-  return changed ? JSON.stringify(raw) : body;
+  return changed;
 };
+
+const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(
+  Object.values(WebhookEventType),
+);
 
 /**
  * Parses a webhook body with the SDK's own rules: an event type the SDK
  * doesn't know comes back as the unknown variant, a malformed payload throws.
+ *
+ * An event whose expanded products predate `external_id` and `metadata` gets
+ * both as `null` first. That event is validated as parsed, with the SDK's
+ * schema, rather than written back to JSON, so every value stays as sent.
  */
-export const parseGeneratedWebhookEvent = (body: string): WebhookEventEntity =>
-  parseWebhookEventEntity(withProductDefaults(body));
+export const parseGeneratedWebhookEvent = (
+  body: string,
+): WebhookEventEntity => {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    // The SDK reports the malformed body.
+    return parseWebhookEventEntity(body);
+  }
+  if (!fillProductDefaults(raw)) return parseWebhookEventEntity(body);
+  const result = WebhookEventEntity$inboundSchema.safeParse(raw);
+  if (!result.success) {
+    throw new SDKValidationError("Invalid webhook payload", result.error, body);
+  }
+  const event = result.data;
+  // As the SDK does: the open union falls back to the unknown variant, which
+  // is a newer event only when it names an event type this version lacks.
+  if (event.eventType === "UNKNOWN") {
+    const eventType = asRecord(raw)?.eventType;
+    if (typeof eventType !== "string" || eventType === "") {
+      throw new SDKValidationError(
+        "Invalid webhook payload",
+        "it is not an object with an eventType",
+        body,
+      );
+    }
+    if (KNOWN_EVENT_TYPES.has(eventType)) {
+      throw new SDKValidationError(
+        `Invalid "${eventType}" webhook payload`,
+        "the payload doesn't match the schema of its event type",
+        body,
+      );
+    }
+  }
+  return event;
+};
 
 const asWebhookLikeEvent = (event: unknown): WebhookLikeEvent =>
   event && typeof event === "object" ? (event as WebhookLikeEvent) : {};

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { inspect } from "node:util";
+import { parseWebhookEventEntity } from "creem/webhooks";
+import { SDKValidationError } from "creem/models/errors";
 import {
   getEventType,
   getEventData,
@@ -10,7 +12,7 @@ import {
   parseProduct,
   parseRefund,
   parseGeneratedWebhookEvent,
-  withProductDefaults,
+  fillProductDefaults,
 } from "./parsers.js";
 
 // ── Real webhook payloads from Creem test mode ──────────────────────
@@ -905,9 +907,9 @@ describe("parse helpers on a malformed object", () => {
   });
 });
 
-describe("withProductDefaults", () => {
+describe("fillProductDefaults", () => {
   it("gives each expanded product of the event without external_id or metadata both as null", () => {
-    const body = JSON.stringify({
+    const event = {
       eventType: "refund.created",
       object: {
         product: { id: "prod_1", object: "product", name: "Pro" },
@@ -917,8 +919,11 @@ describe("withProductDefaults", () => {
           subscription: { product: { id: "prod_4", external_id: "x" } },
         },
       },
-    });
-    const { object } = JSON.parse(withProductDefaults(body));
+    };
+    expect(fillProductDefaults(event)).toBe(true);
+    const { object } = event as unknown as {
+      object: Record<string, Record<string, unknown>>;
+    };
     expect(object.product).toMatchObject({ external_id: null, metadata: null });
     // A key the product has stays as it is.
     expect(object.subscription.product).toEqual({
@@ -930,30 +935,62 @@ describe("withProductDefaults", () => {
       external_id: null,
       metadata: null,
     });
-    expect(object.checkout.subscription.product).toEqual({
-      id: "prod_4",
-      external_id: "x",
-      metadata: null,
-    });
+    expect(
+      (object.checkout.subscription as Record<string, unknown>).product,
+    ).toEqual({ id: "prod_4", external_id: "x", metadata: null });
   });
 
   it("leaves metadata and other objects that look like a product untouched", () => {
-    const body = JSON.stringify({
+    const event = {
       eventType: "checkout.completed",
       object: {
         product: "prod_1",
         metadata: { object: "product", nested: { object: "product" } },
         custom_fields: [{ object: "product" }],
       },
-    });
-    expect(withProductDefaults(body)).toBe(body);
+    };
+    const before = JSON.stringify(event);
+    expect(fillProductDefaults(event)).toBe(false);
+    expect(JSON.stringify(event)).toBe(before);
+  });
+});
+
+describe("parseGeneratedWebhookEvent with an old product shape", () => {
+  // The checkout event as recorded before products carried `external_id` and
+  // `metadata`, with a metadata value JSON can't write back as sent.
+  const recorded = () => {
+    const event = structuredClone(CHECKOUT_COMPLETED) as {
+      object: { product: Record<string, unknown> } & Record<string, unknown>;
+    };
+    delete event.object.product.external_id;
+    delete event.object.product.metadata;
+    return JSON.stringify(event).replace(
+      '"units":1,',
+      '"units":1,"metadata":{"balance":-0},',
+    );
+  };
+
+  it("parses it with every value as sent", () => {
+    const event = parseGeneratedWebhookEvent(recorded());
+    expect(event.eventType).toBe("checkout.completed");
+    const object = (event as { object: Record<string, unknown> }).object;
+    expect(object.product).toMatchObject({ externalId: null, metadata: null });
+    expect(
+      Object.is((object.metadata as { balance: number }).balance, -0),
+    ).toBe(true);
   });
 
-  it("leaves a body without such a product, or not JSON, unchanged", () => {
-    const body = JSON.stringify({
-      object: { product: "prod_1", customer: { object: "customer" } },
-    });
-    expect(withProductDefaults(body)).toBe(body);
-    expect(withProductDefaults("not json")).toBe("not json");
+  it("refuses it when its event type's schema still fails", () => {
+    const broken = recorded().replace('"units":1,', '"units":"one",');
+    expect(() => parseGeneratedWebhookEvent(broken)).toThrow(
+      SDKValidationError,
+    );
+  });
+
+  it("parses a body that needs nothing the way the SDK does", () => {
+    const body = JSON.stringify(CHECKOUT_COMPLETED);
+    expect(parseGeneratedWebhookEvent(body)).toEqual(
+      parseWebhookEventEntity(body),
+    );
   });
 });

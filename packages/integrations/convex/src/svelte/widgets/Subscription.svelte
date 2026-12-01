@@ -104,6 +104,8 @@
     disableCheckout={rootContext.getDisableCheckout()}
     disableSwitch={rootContext.getDisableSwitch()}
     disableUnits={rootContext.getDisableUnits()}
+    canSwitchPlan={rootContext.getCanSwitchPlan()}
+    canActivatePlan={rootContext.getCanActivatePlan()}
     {className}
     unstyled={rootContext.getUnstyled()}
     classes={rootContext.getClasses()}

@@ -10,7 +10,7 @@
     mode,
   }: {
     rootProps: Record<string, unknown>;
-    mode: "default" | "item" | "grid" | "grid-composed";
+    mode: "default" | "item" | "grid" | "grid-composed" | "single-item";
   } = $props();
 </script>
 
@@ -30,7 +30,11 @@
   <Subscription.ItemDescription />
 {/snippet}
 
-{#if mode === "default"}
+{#if mode === "single-item"}
+  <Subscription.Root {...rootProps}>
+    <Subscription.Item planId="business" />
+  </Subscription.Root>
+{:else if mode === "default"}
   <Subscription.Root {...rootProps} />
 {:else if mode === "item"}
   <Subscription.Root {...rootProps}>

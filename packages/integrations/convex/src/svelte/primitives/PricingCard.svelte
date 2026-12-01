@@ -63,6 +63,16 @@
     disableCheckout?: boolean;
     disableSwitch?: boolean;
     disableUnits?: boolean;
+    /**
+     * The subscription can be switched (`subscriptions.update`). Defaults to
+     * having `onSwitchPlan`.
+     */
+    canSwitchPlan?: boolean;
+    /**
+     * An app-owned plan can be activated (`plans.activate`). Defaults to having
+     * `onSwitchPlan`.
+     */
+    canActivatePlan?: boolean;
     /** Class of the card frame. It wins over the defaults. */
     className?: string;
     /** Render the frame and every part with only the classes you pass. */
@@ -110,6 +120,8 @@
     disableCheckout = false,
     disableSwitch = false,
     disableUnits = false,
+    canSwitchPlan = undefined,
+    canActivatePlan = undefined,
     className = undefined,
     unstyled = false,
     classes = {},
@@ -123,7 +135,13 @@
     children,
   }: Props = $props();
 
-  let checkoutUnits = $derived(units ?? 1);
+  // The quantity a part chose (`setCheckoutUnits`), until the root's `units`
+  // change. Without one, the root's `units` apply.
+  let chosenUnits = $derived.by((): number | undefined => {
+    void units;
+    return undefined;
+  });
+  const checkoutUnits = $derived(chosenUnits ?? units ?? 1);
   let editingUnits = $state(false);
   $effect(() => {
     void subscribedUnits;
@@ -146,14 +164,21 @@
       reserveTrialCaption,
       subscribedUnits,
       isGroupSubscribed,
-      canSwitchPlan: onSwitchPlan != null,
+      canSwitchPlan: onSwitchPlan != null && (canSwitchPlan ?? true),
+      canActivatePlan: onSwitchPlan != null && (canActivatePlan ?? true),
       canContactSales: onContactSales != null,
       labels,
       formatCurrency,
     }),
   );
   const effectiveUnits = $derived(
-    card.isUnitPlan ? (showUnitPicker ? checkoutUnits : units) : undefined,
+    // The checkout buys the quantity the card shows: the picker's, one a part
+    // chose, or the root's `units`.
+    card.isUnitPlan
+      ? showUnitPicker
+        ? checkoutUnits
+        : (chosenUnits ?? units)
+      : undefined,
   );
 
   const checkout = (productId: string) =>
@@ -252,7 +277,7 @@
       return labels;
     },
     setCheckoutUnits(next) {
-      if (next > 0) checkoutUnits = next;
+      if (next > 0) chosenUnits = next;
     },
     get editingUnits() {
       return editingUnits;

@@ -47,6 +47,16 @@ export type PricingCardProps = {
   disableCheckout?: boolean;
   disableSwitch?: boolean;
   disableUnits?: boolean;
+  /**
+   * The subscription can be switched (`subscriptions.update`). Defaults to
+   * having `onSwitchPlan`.
+   */
+  canSwitchPlan?: boolean;
+  /**
+   * An app-owned plan can be activated (`plans.activate`). Defaults to having
+   * `onSwitchPlan`.
+   */
+  canActivatePlan?: boolean;
   /** Class of the card frame. It wins over the defaults. */
   className?: string;
   /** Render the frame and every part with only the classes you pass. */
@@ -106,6 +116,8 @@ export const PricingCard = ({
   disableCheckout = false,
   disableSwitch = false,
   disableUnits = false,
+  canSwitchPlan,
+  canActivatePlan,
   className,
   unstyled = false,
   classNames = {},
@@ -118,14 +130,17 @@ export const PricingCard = ({
   formatCurrency,
   children,
 }: PricingCardProps) => {
-  const [checkoutUnits, setCheckoutUnitCount] = useState(units ?? 1);
+  // The quantity a part chose (`setCheckoutUnits`), until the root's `units`
+  // change. Without one, the root's `units` apply.
+  const [chosenUnits, setChosenUnits] = useState<number | undefined>();
+  const checkoutUnits = chosenUnits ?? units ?? 1;
   const [editingUnits, setEditingUnits] = useState(false);
   const [prevUnits, setPrevUnits] = useState(units);
   const [prevSubscribedUnits, setPrevSubscribedUnits] =
     useState(subscribedUnits);
   if (units !== prevUnits) {
     setPrevUnits(units);
-    setCheckoutUnitCount(units ?? 1);
+    setChosenUnits(undefined);
   }
   if (subscribedUnits !== prevSubscribedUnits || units !== prevUnits) {
     setPrevSubscribedUnits(subscribedUnits);
@@ -146,15 +161,18 @@ export const PricingCard = ({
     reserveTrialCaption,
     subscribedUnits,
     isGroupSubscribed,
-    canSwitchPlan: onSwitchPlan != null,
+    canSwitchPlan: onSwitchPlan != null && (canSwitchPlan ?? true),
+    canActivatePlan: onSwitchPlan != null && (canActivatePlan ?? true),
     canContactSales: onContactSales != null,
     labels,
     formatCurrency,
   });
+  // The checkout buys the quantity the card shows: the picker's, one a part
+  // chose, or the root's `units`.
   const effectiveUnits = card.isUnitPlan
     ? showUnitPicker
       ? checkoutUnits
-      : units
+      : (chosenUnits ?? units)
     : undefined;
 
   const checkout = (productId: string) =>
@@ -211,7 +229,7 @@ export const PricingCard = ({
     classes: classNames,
     labels,
     setCheckoutUnits: (next) => {
-      if (next > 0) setCheckoutUnitCount(next);
+      if (next > 0) setChosenUnits(next);
     },
     editingUnits,
     setEditingUnits,
@@ -249,7 +267,9 @@ export const PricingCard = ({
           className ?? classNames.card,
         )}
       >
-        {children ?? <SubscriptionItemDefault />}
+        {/* Only missing children mean the default parts: `null` is an empty
+            card, as an empty snippet is in Svelte. */}
+        {children === undefined ? <SubscriptionItemDefault /> : children}
       </section>
     </SubscriptionItemContext.Provider>
   );

@@ -3,6 +3,7 @@ import {
   useCallback,
   useMemo,
   useEffect,
+  useReducer,
   useRef,
   useContext,
   type ComponentProps,
@@ -41,7 +42,11 @@ import {
   isCheckoutIntentFor,
   pendingCheckout,
 } from "../../core/pendingCheckout.js";
-import { getBillingErrorMessage } from "../../core/convexError.js";
+import {
+  billingFailure,
+  getBillingErrorMessage,
+  type BillingFailure,
+} from "../../core/convexError.js";
 
 import type {
   PlanCatalog,
@@ -280,7 +285,13 @@ const SubscriptionRootContent = ({
   // The confirmation dialogs drop their built-in classes when unstyled.
   const dialogClass = (part: keyof typeof confirmDialogClasses) =>
     unstyled ? "" : confirmDialogClasses[part];
-  const [actionError, setActionError] = useState<string | null>(null);
+  // Each failure is a new value, also with the same message, so the alert
+  // below is announced and scrolled into view again.
+  const [actionError, setActionError] = useReducer(
+    (_: BillingFailure | null, message: string | null) =>
+      message == null ? null : billingFailure(message),
+    null,
+  );
   const actionErrorBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (actionError) {
@@ -429,8 +440,10 @@ const SubscriptionRootContent = ({
   // The switch permission from each commit on, for a handler that awaited a
   // guard: what it captured when clicked may be stale.
   const canChangeRef = useRef(canChange);
+  const canCheckoutRef = useRef(canCheckout);
   useIsomorphicInsertionEffect(() => {
     canChangeRef.current = canChange;
+    canCheckoutRef.current = canCheckout;
   });
   // Every billing mutation and checkout of this root, and of a `Product.Root`
   // inside it, goes through this gate: a call goes out only while the root
@@ -682,6 +695,10 @@ const SubscriptionRootContent = ({
         }
         if (!proceed) return;
       }
+      // Checked here, after the guard, so a click, a resumed intent and a
+      // guard that awaited all meet the same permission before anything goes
+      // out.
+      if (!canCheckoutRef.current) return;
       if (actionInFlightRef.current) return;
       actionInFlightRef.current = true;
       setIsActionLoading(true);
@@ -744,8 +761,19 @@ const SubscriptionRootContent = ({
   // started: under StrictMode the effect runs twice, and a consuming read on the
   // first run would throw the intent away before anything could resume it.
   const pendingCheckoutHandled = useRef(false);
+  // A `Subscription.Item` registers its plan from its own effect, which runs
+  // in the same commit as this root's effects, before its plan is part of
+  // `plans`. So the intent is judged one commit later, against the plans the
+  // items registered: the first effect only asks for that commit.
+  const [resumeCheck, setResumeCheck] = useState(0);
   useEffect(() => {
     if (!model?.user || pendingCheckoutHandled.current) return;
+    if (!pendingCheckout.peek()) return;
+    queueMicrotask(() => setResumeCheck((count) => count + 1));
+  }, [model?.user]);
+  useEffect(() => {
+    if (resumeCheck === 0 || !model?.user) return;
+    if (pendingCheckoutHandled.current) return;
     const pending = pendingCheckout.peek();
     // An intent saved for another entity is left for the root that bills it.
     if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
@@ -771,7 +799,7 @@ const SubscriptionRootContent = ({
       );
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model?.user]);
+  }, [resumeCheck]);
 
   const handlePricingCheckout = useCallback(
     async (payload: {
@@ -1408,6 +1436,8 @@ const SubscriptionRootContent = ({
       disableSwitch: !canChange,
       disableUnits: !canUpdateUnits,
       unstyled,
+      canSwitchPlan: updateRef != null,
+      canActivatePlan: activateAppPlanRef != null,
       classes: classNames ?? EMPTY_CLASSES,
       columns,
       labels: resolvedI18n.labels,
@@ -1490,6 +1520,7 @@ const SubscriptionRootContent = ({
         {/* Announced, and scrolled into view: the action that failed can be far below. */}
         {actionError && (
           <div
+            key={actionError.id}
             ref={actionErrorBox}
             role="alert"
             className={partClass(
@@ -1498,7 +1529,7 @@ const SubscriptionRootContent = ({
               classNames?.actionError,
             )}
           >
-            {actionError}
+            {actionError.message}
           </div>
         )}
 
@@ -1604,6 +1635,8 @@ const SubscriptionRootContent = ({
                     ? requestSwitchPlan
                     : undefined
                 }
+                canSwitchPlan={updateRef != null}
+                canActivatePlan={activateAppPlanRef != null}
                 onUpdateUnits={
                   updateRef && canUpdateSubscribedUnits
                     ? handleUpdateUnits

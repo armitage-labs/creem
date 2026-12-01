@@ -320,7 +320,7 @@ Dispatched events: `checkout.completed`, `subscription.active`, `subscription.pa
 
 Auto-resume drops an intent the sign-in has made unnecessary, to keep a sign-in from producing a duplicate purchase:
 
-- `Subscription.Root` follows its cards: while the entity has an active subscription to one of the root's plans, a checkout for another of them would be a plan switch, so it drops the intent. An intent for one of its plans resumes when the entity's subscriptions are all to other plans. An intent for a product the root doesn't offer is dropped while the entity has any active subscription.
+- `Subscription.Root` follows its cards, once its `Subscription.Item`s have registered their plans: while the entity has an active subscription to one of the root's plans, a checkout for another of them would be a plan switch, so it drops the intent. Subscriptions to plans outside the root don't block an intent for one of its plans. An intent for a product the root doesn't offer is dropped while the entity has any active subscription. A resumed checkout, like a click, goes out only while `permissions.canCheckout` allows it.
 - `Product.Root` drops it when the entity already owns that one-time product, also through a `transition` rule that grants it via another product. That check reads the `Product.Item` children, which register from their own effects: a `Product.Root` that mounts with the billing model already loaded can resume the intent before its items registered, and so check out a product the entity owns.
 
 A root uses the saved intent up when it starts resuming it. If the root is replaced or unmounts before its resumed checkout starts, or while your callback is still pending, nothing is sent, and the person starts the checkout again.

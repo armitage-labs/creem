@@ -37,10 +37,16 @@ export type PlanCardInput = {
   subscribedUnits?: number | null;
   isGroupSubscribed: boolean;
   /**
-   * Plan switches are wired, so a switch card and an app-owned plan offer
-   * their action. Without it they offer none.
+   * The subscription can be switched (`subscriptions.update` and the
+   * permission), so a switch card offers its switch, and an app-owned plan its
+   * switch while the customer has a subscription. Without it they offer none.
    */
   canSwitchPlan: boolean;
+  /**
+   * An app-owned plan can be activated (`plans.activate` and the permission),
+   * so it offers its activation while the customer has no subscription.
+   */
+  canActivatePlan: boolean;
   /** An enterprise plan without a contact URL offers a contact button. */
   canContactSales: boolean;
   labels: BillingLabels;
@@ -284,12 +290,15 @@ export const resolvePlanCard = (input: PlanCardInput): PlanCardState => {
         : null;
   } else if (planTarget.kind === "app-plan") {
     // The app owns the plan: it is activated or switched to, never checked
-    // out, so without a switch handler the card offers nothing.
-    action = input.canSwitchPlan
+    // out, so without the API function for that the card offers nothing.
+    const mode = input.isGroupSubscribed ? "switch" : "activate";
+    const allowed =
+      mode === "switch" ? input.canSwitchPlan : input.canActivatePlan;
+    action = allowed
       ? {
           kind: "app-plan",
           appPlanId: planTarget.appPlanId,
-          mode: input.isGroupSubscribed ? "switch" : "activate",
+          mode,
           label: checkoutLabel,
         }
       : null;

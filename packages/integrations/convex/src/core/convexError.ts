@@ -77,3 +77,17 @@ export const getBillingErrorMessage = (
   }
   return getConvexErrorMessage(error, fallback);
 };
+
+/** A failed action's message, with an identity of its own. */
+export type BillingFailure = { message: string; id: number };
+
+let nextFailureId = 0;
+
+/**
+ * Wraps a failure message in a new identity, so a second identical failure is
+ * still a new one: the message is announced and scrolled into view again.
+ */
+export const billingFailure = (message: string): BillingFailure => ({
+  message,
+  id: (nextFailureId += 1),
+});

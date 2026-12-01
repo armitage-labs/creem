@@ -49,6 +49,8 @@ export const PricingSection = ({
   disableCheckout = false,
   disableSwitch = false,
   disableUnits = false,
+  canSwitchPlan,
+  canActivatePlan,
   className = "",
   unstyled = false,
   classNames,
@@ -81,6 +83,16 @@ export const PricingSection = ({
   disableCheckout?: boolean;
   disableSwitch?: boolean;
   disableUnits?: boolean;
+  /**
+   * The subscription can be switched (`subscriptions.update`). Defaults to
+   * having `onSwitchPlan`.
+   */
+  canSwitchPlan?: boolean;
+  /**
+   * An app-owned plan can be activated (`plans.activate`). Defaults to having
+   * `onSwitchPlan`.
+   */
+  canActivatePlan?: boolean;
   className?: string;
   /** Render the grid, the cycle toggle and every card with only the classes you pass. */
   unstyled?: boolean;
@@ -158,6 +170,8 @@ export const PricingSection = ({
       disableCheckout={disableCheckout}
       disableSwitch={disableSwitch}
       disableUnits={disableUnits}
+      canSwitchPlan={canSwitchPlan}
+      canActivatePlan={canActivatePlan}
       onCheckout={onCheckout}
       onSwitchPlan={onSwitchPlan}
       onUpdateUnits={onUpdateUnits}

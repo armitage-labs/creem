@@ -18,6 +18,7 @@ const card = (input: Partial<PlanCardInput> = {}) =>
     reserveTrialCaption: false,
     isGroupSubscribed: false,
     canSwitchPlan: true,
+    canActivatePlan: true,
     canContactSales: false,
     labels: defaultBillingLabels,
     ...input,
@@ -127,7 +128,20 @@ describe("resolvePlanCard", () => {
       mode: "switch",
       label: "Switch plan",
     });
-    expect(card({ plan: freePlan, canSwitchPlan: false }).action).toBeNull();
+    expect(
+      card({ plan: freePlan, canSwitchPlan: false, canActivatePlan: false })
+        .action,
+    ).toBeNull();
+    // Activation and a switch need their own API function.
+    expect(card({ plan: freePlan, canActivatePlan: false }).action).toBeNull();
+    expect(
+      card({ plan: freePlan, isGroupSubscribed: true, canSwitchPlan: false })
+        .action,
+    ).toBeNull();
+    expect(
+      card({ plan: freePlan, isGroupSubscribed: true, canActivatePlan: false })
+        .action,
+    ).toMatchObject({ kind: "app-plan", mode: "switch" });
     expect(card({ plan: freePlan }).price).toEqual({
       main: "Free",
       suffix: null,

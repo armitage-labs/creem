@@ -44,6 +44,10 @@ export type SubscriptionContextValue = {
   getDisableSwitch: () => boolean;
   getDisableUnits: () => boolean;
   getUnstyled: () => boolean;
+  /** The API can switch the subscription (`subscriptions.update`). */
+  getCanSwitchPlan: () => boolean;
+  /** The API can activate an app-owned plan (`plans.activate`). */
+  getCanActivatePlan: () => boolean;
   /** Classes the root sets on every card's parts. */
   getClasses: () => PlanCardPartClasses;
   /** Preferred pricing column count resolved by the root. */

@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url";
 import postcss from "postcss";
 import tailwindcss from "@tailwindcss/postcss";
 import { describe, expect, it } from "vitest";
-import { creemBaseCssPath, generateCreemBaseCss } from "./creem-base.mjs";
+import {
+  creemBaseCssPath,
+  findCreemBaseClasses,
+  generateCreemBaseCss,
+} from "./creem-base.mjs";
 
 const srcDir = fileURLToPath(new URL("../src", import.meta.url));
 
@@ -33,12 +37,33 @@ describe("creem-base.css", () => {
     );
   });
 
+  it("finds every creem-base: class between delimiters", () => {
+    expect(
+      findCreemBaseClasses(
+        '"creem-base:p-6 sm:creem-base:grid-cols-2" `creem-base:` ' +
+          "has-[[data-part=x]]:creem-base:min-h-8}",
+      ),
+    ).toEqual([
+      "creem-base:p-6",
+      "sm:creem-base:grid-cols-2",
+      "has-[[data-part=x]]:creem-base:min-h-8",
+    ]);
+  });
+
+  it("scans adversarial input in linear time", () => {
+    const input = "has-[" + "]]:has-[".repeat(50000) + "creem-base:x";
+    const started = performance.now();
+    expect(findCreemBaseClasses(input)).toEqual([input]);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it("puts the defaults below an app's components and utilities", async () => {
     const input = [
       '@import "tailwindcss";',
       '@import "./library.css";',
       '@source inline("p-2");',
       "@layer components { .app-card { padding: 2px; } }",
+      "@layer base { .app-base { padding: 3px; } }",
     ].join("\n");
     const { css } = await postcss([tailwindcss({ base: srcDir })]).process(
       input,
@@ -53,5 +78,12 @@ describe("creem-base.css", () => {
     expect(layerOf(css, ".creem-prose")).toBe("base");
     expect(layerOf(css, ".app-card")).toBe("components");
     expect(layerOf(css, ".p-2")).toBe("utilities");
+    // An app's own base rule follows the defaults in the same layer, so a
+    // class of the app's wins there too. (A sub-layer for the defaults would
+    // also put them below Tailwind's preflight, which sits in `base` itself.)
+    expect(layerOf(css, ".app-base")).toBe("base");
+    expect(css.indexOf(".app-base")).toBeGreaterThan(
+      css.indexOf(".creem-base\\:p-6"),
+    );
   });
 });

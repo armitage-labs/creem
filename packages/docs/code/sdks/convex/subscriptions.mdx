@@ -410,7 +410,8 @@ the same markup as the default one:
 
 The snippet receives the plan, so a card can differ by plan, for example by
 `plan.planId` or `plan.category`. In it the unit picker follows the root's
-`showUnitPicker`, as in the default section.
+`showUnitPicker`, as in the default section. A snippet (or a
+`renderItem`) that renders nothing gives an empty card frame for that plan.
 
 To lay out the section yourself, give the root children instead: `<Subscription.Grid>`
 lays out its items like the default section's paid grid, and

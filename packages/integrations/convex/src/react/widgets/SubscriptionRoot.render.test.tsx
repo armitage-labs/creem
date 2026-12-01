@@ -269,6 +269,16 @@ describe("a composed default section (React)", () => {
     },
   );
 
+  it("renders an empty card frame where renderItem returns null", async () => {
+    await show(billingModel({ subscribed: false }), {
+      ...section,
+      renderItem: () => null,
+    });
+    const cards = [...container.querySelectorAll("section section section")];
+    expect(cards).toHaveLength(4);
+    for (const card of cards) expect(card.children).toHaveLength(0);
+  });
+
   it("lays out a section composed with Subscription.Grid like the default one", async () => {
     await show(billingModel({ subscribed: false }), section);
     const fallback = html(container.querySelector("section > section"));
@@ -527,6 +537,27 @@ describe("a failed action's message (React)", () => {
     expect(dialogOpen("Confirm switch")).toBe(false);
   });
 
+  it("announces and scrolls to a second identical failure again", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      // A throwing guard sets the message without clearing it first.
+      await show(billingModel({ subscribed: false }), {
+        plans: ["no-card-trial", "business"],
+        onBeforePlanActivation: () => Promise.reject(new Error("guard broke")),
+      });
+      await act(async () => button("Start trial")!.click());
+      const first = container.querySelector('[role="alert"]');
+      await act(async () => button("Start trial")!.click());
+      const second = container.querySelector('[role="alert"]');
+      expect(second?.textContent).toBe("Activation failed");
+      expect(second).not.toBe(first);
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it("scrolls the message into view", async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
@@ -570,6 +601,34 @@ describe("a saved checkout in a named-entity root (React)", () => {
     );
   });
 
+  it("judges it against an explicit item's plan after sign-in", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    await show(
+      billingModel({ subscribed: false, alsoSubscribedTo: "prod_pro_m" }),
+      {
+        entityId: "org_2",
+        plans: undefined,
+        children: <Subscription.Item planId="business" />,
+      },
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+  });
+
+  it("refuses it while checkout isn't allowed", async () => {
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    await show(billingModel({ subscribed: false }), {
+      entityId: "org_2",
+      permissions: { canCheckout: false },
+    });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
   it("drops it while the entity subscribes to one of this root's plans", async () => {
     convex.action.mockReturnValue(new Promise(() => {}));
     pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
@@ -594,6 +653,29 @@ describe("card actions without their handler (React)", () => {
     expect(container.textContent).not.toContain("Subscribe");
     expect(convex.action).not.toHaveBeenCalled();
     expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("offers a paid switch only with subscriptions.update", async () => {
+    const activateOnly = {
+      ...billingApi,
+      subscriptions: { cancel: "subscriptionsCancel" },
+    } as unknown as ConnectedBillingApi;
+    await show(billingModel(), {}, activateOnly);
+    expect(button("Switch plan")).toBeUndefined();
+  });
+
+  it("offers an activation only with plans.activate", async () => {
+    const updateOnly = {
+      ...billingApi,
+      plans: undefined,
+    } as unknown as ConnectedBillingApi;
+    await show(
+      billingModel({ subscribed: false }),
+      { plans: ["no-card-trial", "business"] },
+      updateOnly,
+    );
+    expect(button("Start trial")).toBeUndefined();
+    expect(button("Subscribe")).toBeDefined();
   });
 
   it("offers no switch to a subscriber without the permission", async () => {
