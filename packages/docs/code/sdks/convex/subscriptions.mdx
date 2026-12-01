@@ -292,6 +292,70 @@ Export `subscriptions.cancelScheduledUpdate` in your connected API to give users
   updates](https://creem.featurebase.app/p/scheduled-subscription-updates).
 </Note>
 
+## Restyling the cards
+
+There are four ways to restyle the cards, from lightest to heaviest. Use the
+first one that does what you need:
+
+1. **[Theme tokens](#theme-tokens).** For colour, type and radius, set the
+   package's tokens in your own CSS. Every card, dialog, selector and message
+   follows, and the markup stays the default.
+2. **[Root classes](#changing-a-few-classes).** Set classes on the parts of
+   every card with the root's `classes`/`classNames`, without composing.
+3. **[Part classes, CSS or composition](#custom-card-composition).** Pass a
+   class to a part, which wins over its default, override the part in your
+   CSS, or compose the cards to change their structure.
+4. **[`unstyled`](#custom-card-composition).** Every part renders only the classes
+   you pass, and you style the cards from scratch.
+
+## Theme tokens
+
+The cards' colours, typefaces and radii come from CSS variables that
+`@creem_io/convex/styles` defines on `:root`. Set them in your own CSS, after
+the import, and every widget follows. This example makes the primary role
+violet (the recommended card's border and its badge) and sets the typeface of
+titles and prices:
+
+```css title="src/app.css"
+@import "tailwindcss";
+@import "@creem_io/convex/styles";
+
+:root {
+  --et-color-primary-border-default: oklch(60.6% 0.25 292.717);
+  --et-color-primary-surface-filled: oklch(54.1% 0.281 293.009);
+  --et-color-primary-foreground-on-filled: oklch(100% 0 0);
+
+  /* Dark mode reads its own twin of each colour token. */
+  --et-color-primary-border-default-dark: oklch(70.2% 0.183 293.541);
+  --et-color-primary-surface-filled-dark: oklch(70.2% 0.183 293.541);
+  --et-color-primary-foreground-on-filled-dark: oklch(28.3% 0.141 291.089);
+
+  --et-typeface-brand: Georgia, serif;
+}
+```
+
+- **Dark mode.** Every colour token has a `-dark` twin, which the widgets read
+  under Tailwind's `dark` variant (yours, if you redefine it). A token you set
+  changes light mode only: set its `-dark` twin as well, or dark mode keeps the
+  package's colour. Typefaces, weights and radii have no twin.
+- **Where to set them.** On `:root`, in unlayered CSS as above or in
+  `@layer base` after the import. The package defines them in `@layer base`,
+  so a rule in that layer before the import loses.
+
+These tokens are public from 0.8.0:
+
+| Family       | Tokens                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colour roles | `--et-color-<role>` and `--et-color-<role>-dark`. The neutral roles are `surface-base`, `surface-subtle`, `surface-elevated`, `surface-tonal`, `surface-filled`, `surface-inverse`, `surface-backdrop`, `border-subtle`, `border-default`, `foreground-default`, `foreground-muted`, `foreground-placeholder`, `foreground-on-filled`, `foreground-on-tonal`, `foreground-on-inverse-primary` and `foreground-on-inverse-secondary`. The intent roles are the same roles without `surface-backdrop`, prefixed `primary-`, `success-`, `warning-` or `error-`, such as `--et-color-error-surface-base` |
+| Typefaces    | `--et-typeface-brand` for titles, prices and headings; `--et-typeface-plain` for body text, labels and buttons                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Weights      | `--et-font-weight-brand` and `--et-font-weight-plain`, the weight of each typeface                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Radii        | `--et-radius-s` (links), `--et-radius-m` (buttons, inputs, selectors), `--et-radius-l`, `--et-radius-xl` (dialogs) and `--et-radius-full` (badges)                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+
+Other `--et-*` variables, such as the size of each type style, are internal and
+can change in any release. The card frame and the unit picker's row use
+Tailwind's radius scale (`rounded-2xl`, `rounded-xl`), so your theme's
+`--radius-2xl` and `--radius-xl` apply to them.
+
 ## Changing a few classes
 
 To change how some parts of the cards look, pass their classes to the root.
@@ -444,10 +508,9 @@ on the subscribed card, the trial caption where a trial is offered. The unit
 picker shows while the root sets `showUnitPicker`, in the default card and a
 composed one alike.
 
-There are three ways to restyle a card:
+Tokens and root classes reach a composed card too. Inside it, the two heavier
+[ways to restyle](#restyling-the-cards) work like this:
 
-- **Root classes.** Set classes on the parts of every card with the root's
-  `classes`/`classNames`, as above, without composing.
 - **Override classes.** The library's defaults live in the base cascade layer,
   so a `class`/`className` you pass to a part wins over them without
   `tailwind-merge`. `ItemPrice` styles its amount, interval and trailing text
