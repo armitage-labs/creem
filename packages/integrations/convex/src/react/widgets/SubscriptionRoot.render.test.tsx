@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, type ReactNode } from "react";
+import { ConvexError } from "convex/values";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreemConvexProvider } from "../CreemConvexProvider.js";
 import { Product, Subscription } from "./index.js";
-import type { ConnectedBillingModel } from "./types.js";
+import type { ConnectedBillingApi, ConnectedBillingModel } from "./types.js";
 import { pendingCheckout } from "../../core/pendingCheckout.js";
 import {
   billingApi,
@@ -62,11 +63,12 @@ afterEach(async () => {
 const show = async (
   model: ConnectedBillingModel,
   props: Partial<Parameters<typeof Subscription.Root>[0]> = {},
+  api: ConnectedBillingApi = billingApi,
 ) => {
   convex.state.model = model;
   await act(async () => {
     root.render(
-      <CreemConvexProvider api={billingApi}>
+      <CreemConvexProvider api={api}>
         <Subscription.Root
           catalog={billingCatalog}
           plans={["team", "business"]}
@@ -232,6 +234,41 @@ describe("a composed default section (React)", () => {
     expectRootClasses();
   });
 
+  it.each([true, false])(
+    "renders composed items like default items (showUnitPicker: %s)",
+    async (showUnitPicker) => {
+      const grid = (parts?: ReactNode) => (
+        <>
+          <Subscription.Grid>
+            <Subscription.Item planId="pro">{parts}</Subscription.Item>
+            <Subscription.Item planId="business">{parts}</Subscription.Item>
+            <Subscription.Item planId="enterprise">{parts}</Subscription.Item>
+          </Subscription.Grid>
+          <Subscription.Grid trials>
+            <Subscription.Item planId="trial">{parts}</Subscription.Item>
+          </Subscription.Grid>
+        </>
+      );
+      const props = {
+        catalog: sectionCatalog,
+        plans: undefined,
+        showUnitPicker,
+      };
+      await show(billingModel({ subscribed: false }), {
+        ...props,
+        children: grid(),
+      });
+      const items = html(container);
+      await act(async () => root.unmount());
+      root = createRoot(container);
+      await show(billingModel({ subscribed: false }), {
+        ...props,
+        children: grid(defaultParts),
+      });
+      expect(html(container)).toBe(items);
+    },
+  );
+
   it("lays out a section composed with Subscription.Grid like the default one", async () => {
     await show(billingModel({ subscribed: false }), section);
     const fallback = html(container.querySelector("section > section"));
@@ -263,6 +300,31 @@ describe("a composed default section (React)", () => {
 });
 
 describe("<Subscription.Root unstyled> (React)", () => {
+  const classed = (scope: ParentNode) =>
+    [...scope.querySelectorAll("[class]")].filter(
+      (element) => element.getAttribute("class") !== "",
+    );
+
+  it("renders the scheduled-change banner without built-in classes", async () => {
+    await show(billingModel({ cancelAtPeriodEnd: true }), { unstyled: true });
+    expect(button("Undo cancellation")).toBeDefined();
+    expect(classed(container)).toEqual([]);
+  });
+
+  it.each([
+    ["cancel", "Cancel subscription", "Yes, cancel"],
+    ["switch", "Switch plan", "Confirm switch"],
+  ])(
+    "renders the %s confirmation without built-in classes",
+    async (_, open, confirm) => {
+      await show(billingModel(), { unstyled: true });
+      await act(async () => button(open)!.click());
+      const dialog = button(confirm)!.closest('[data-part="positioner"]')!;
+      expect(classed(dialog)).toEqual([]);
+      expect(dialog.getAttribute("class") ?? "").toBe("");
+    },
+  );
+
   it("renders no built-in class in the grid, the selectors or the cards", async () => {
     // jsdom has no `ResizeObserver`, which the segment group's indicator uses.
     globalThis.ResizeObserver ??= class {
@@ -440,6 +502,31 @@ describe("a failed action's message (React)", () => {
     },
   );
 
+  it("shows a throwing activation guard as a failed activation", async () => {
+    await show(billingModel({ subscribed: false }), {
+      plans: ["no-card-trial", "business"],
+      onBeforePlanActivation: () => Promise.reject(new Error("guard broke")),
+    });
+    await act(async () => button("Start trial")!.click());
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "Activation failed",
+    );
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("shows a throwing plan-change guard through the labels", async () => {
+    await show(billingModel(), {
+      labels: { subscription: { errors: { not_now: "Nicht jetzt" } } },
+      onBeforePlanChange: () =>
+        Promise.reject(new ConvexError({ code: "not_now", message: "x" })),
+    });
+    await act(async () => button("Switch plan")!.click());
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "Nicht jetzt",
+    );
+    expect(dialogOpen("Confirm switch")).toBe(false);
+  });
+
   it("scrolls the message into view", async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
@@ -465,6 +552,55 @@ describe("a failed action's message (React)", () => {
       unstyled: true,
     });
     expect(alert!.className).toBe("app-error");
+  });
+});
+
+describe("a saved checkout in a named-entity root (React)", () => {
+  it("resumes when the entity's subscription is outside this root's plans", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    await show(
+      billingModel({ subscribed: false, alsoSubscribedTo: "prod_pro_m" }),
+      { entityId: "org_2" },
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+  });
+
+  it("drops it while the entity subscribes to one of this root's plans", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    await show(billingModel(), { entityId: "org_2" });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+});
+
+describe("card actions without their handler (React)", () => {
+  const checkoutOnlyApi = {
+    ...billingApi,
+    subscriptions: undefined,
+    plans: undefined,
+  } as unknown as ConnectedBillingApi;
+
+  it("offers no switch to a subscriber when the API can't switch, and sends nothing", async () => {
+    await show(billingModel(), {}, checkoutOnlyApi);
+    expect(container.textContent).toContain("Business");
+    expect(button("Switch plan")).toBeUndefined();
+    expect(container.textContent).not.toContain("Subscribe");
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("offers no switch to a subscriber without the permission", async () => {
+    await show(billingModel(), {
+      permissions: { canChangeSubscription: false },
+    });
+    expect(button("Switch plan")).toBeUndefined();
   });
 });
 

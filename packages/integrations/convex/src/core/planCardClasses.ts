@@ -147,3 +147,37 @@ export const actionErrorClasses =
  */
 export const errorTextClasses =
   "creem-base:text-sm creem-base:text-error-foreground-muted";
+
+/** Default classes of `Subscription.Root`'s cancel and switch confirmations. */
+export const confirmDialogClasses = {
+  backdrop: "creem-base:dialog-backdrop",
+  positioner: "creem-base:dialog-positioner",
+  content: "creem-base:dialog-content",
+  close:
+    "creem-base:icon-button-ghost-sm creem-base:absolute creem-base:right-2 creem-base:top-2",
+  closeIcon: "creem-base:h-4 creem-base:w-4",
+  title: "creem-base:dialog-title",
+  description: "creem-base:dialog-description",
+  actions: "creem-base:dialog-actions",
+  danger: "creem-base:dialog-action-danger",
+  confirm: "creem-base:button-filled creem-base:h-8 creem-base:w-full",
+  dismiss: "creem-base:button-faded creem-base:h-8 creem-base:w-full",
+  change:
+    "creem-base:my-3 creem-base:flex creem-base:flex-col creem-base:gap-1 creem-base:rounded-lg creem-base:bg-surface-subtle creem-base:px-3 creem-base:py-2.5",
+  changeFrom: "creem-base:label-m creem-base:text-foreground-muted",
+  changeTo: "creem-base:label-m creem-base:text-foreground-default",
+  changeMeta: "creem-base:body-s creem-base:text-foreground-placeholder",
+} as const;
+
+/** Default classes of `ScheduledChangeBanner`. */
+export const scheduledBannerClasses = {
+  root: "creem-base:rounded-xl creem-base:bg-surface-base creem-base:p-6",
+  layout:
+    "creem-base:flex creem-base:flex-col creem-base:gap-6 md:creem-base:flex-row md:creem-base:items-start md:creem-base:justify-between md:creem-base:gap-4",
+  text: "creem-base:space-y-2",
+  title: "creem-base:title-s creem-base:text-foreground-default",
+  description: "creem-base:body-m creem-base:text-foreground-muted",
+  detail: "creem-base:label-m creem-base:text-foreground-default",
+  action:
+    "creem-base:button-faded creem-base:h-8 creem-base:shrink-0 creem-base:disabled:cursor-not-allowed creem-base:disabled:opacity-50",
+} as const;

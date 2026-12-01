@@ -401,10 +401,11 @@ Use `unstyled` to style a composed layout from scratch: the card frame, every
 `Subscription.Item*` part, `Subscription.Grid`, `Subscription.GroupSelector`
 and `Subscription.IntervalSelector` then render only the classes you pass.
 
-Styled compound defaults use the package's `creem-base:` Tailwind variant, which
-places library defaults in the base cascade layer. Consumer `class`/`className`
-utilities like `font-bold`, `text-xl`, or `bg-emerald-600` therefore override
-the built-in defaults without `tailwind-merge`.
+The widgets' default classes (prefixed `creem-base:`) are defined by
+`@creem_io/convex/styles` in Tailwind's top-level `base` cascade layer, below
+your `@layer components` rules, your utilities and your unlayered CSS. Your
+`class`/`className`, such as `font-bold`, `text-xl` or `bg-emerald-600`, or a
+component class of your own, therefore overrides them without `tailwind-merge`.
 
 **`UpdateBehavior`** controls paid subscription updates:
 
@@ -549,8 +550,9 @@ these renders the same markup:
 ```
 
 Every part takes `class` (Svelte) or `className` (React). Its default classes
-use the package's `creem-base:` Tailwind variant, which places them in the base
-cascade layer, so your classes override them without `tailwind-merge`. Under
+sit in Tailwind's top-level `base` cascade layer, below your components,
+utilities and unlayered CSS, so your classes override them without
+`tailwind-merge`. Under
 `<Subscription.Root unstyled>` a part renders only your classes.
 
 The root's `classes` (Svelte) or `classNames` (React) set classes on these
@@ -565,19 +567,19 @@ lands after the part's defaults, like a class on the part itself. Where a part
 gets its own class prop for the same element, that prop replaces the root's
 class, also when it is empty.
 
-| Part               | Renders                                                                                                                                                                                                                                             | Extra props                                                                                          |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `ItemHeader`       | The top row holding the title and the badge                                                                                                                                                                                                         | `children`                                                                                           |
-| `ItemTitle`        | The plan title                                                                                                                                                                                                                                      | —                                                                                                    |
-| `ItemBadge`        | "Current plan" (or "Free trial · 3 days left" while trialing), "Scheduled" or "Recommended"; nothing on other plans                                                                                                                                 | `label`, `children`: your content, shown on every card                                               |
-| `ItemPrice`        | The price for the selected cycle as amount, interval and trailing text; `Free`, `Custom` or a unit total where those apply                                                                                                                          | `mainClass`, `suffixClass`, `tailClass` (React: `mainClassName`, `suffixClassName`, `tailClassName`) |
-| `ItemPriceCaption` | The unit price breakdown under an inherited unit total, such as `$10/mo × 3 units`                                                                                                                                                                  | —                                                                                                    |
-| `ItemActions`      | The column holding the unit picker, call to action, cancel button and trial caption; its minimum height keeps these rows as tall on every card of a grid                                                                                            | `children`                                                                                           |
-| `ItemUnitPicker`   | The checkout quantity on a unit-based card that checks out; the change-units flow on the subscribed card. A composed `Subscription.Item` shows it wherever you place it; the default card and the root's item snippet show it with `showUnitPicker` | see below                                                                                            |
-| `ItemCTA`          | Checkout, plan or interval switch, app-owned plan activation, contact sales, or the scheduled plan's disabled button; nothing on the subscribed card                                                                                                | `checkoutLabel` (checkout and activation), `switchLabel` (plan or interval switch)                   |
-| `ItemCancel`       | The subscribed card's cancel button, which opens the root's confirmation dialog; hidden while the change-units flow is open                                                                                                                         | `label`                                                                                              |
-| `ItemTrialCaption` | The trial offer, such as "14 days free"; an empty row while a sibling card offers a trial                                                                                                                                                           | —                                                                                                    |
-| `ItemDescription`  | The plan description, rendered from Markdown (raw HTML shows as text)                                                                                                                                                                               | —                                                                                                    |
+| Part               | Renders                                                                                                                                                                                                                                                | Extra props                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `ItemHeader`       | The top row holding the title and the badge                                                                                                                                                                                                            | `children`                                                                                           |
+| `ItemTitle`        | The plan title                                                                                                                                                                                                                                         | —                                                                                                    |
+| `ItemBadge`        | "Current plan" (or "Free trial · 3 days left" while trialing), "Scheduled" or "Recommended"; nothing on other plans                                                                                                                                    | `label`, `children`: your content, shown on every card                                               |
+| `ItemPrice`        | The price for the selected cycle as amount, interval and trailing text; `Free`, `Custom` or a unit total where those apply                                                                                                                             | `mainClass`, `suffixClass`, `tailClass` (React: `mainClassName`, `suffixClassName`, `tailClassName`) |
+| `ItemPriceCaption` | The unit price breakdown under an inherited unit total, such as `$10/mo × 3 units`                                                                                                                                                                     | —                                                                                                    |
+| `ItemActions`      | The column holding the unit picker, call to action, cancel button and trial caption; its minimum height keeps these rows as tall on every card of a grid                                                                                               | `children`                                                                                           |
+| `ItemUnitPicker`   | The checkout quantity on a unit-based card that checks out; the change-units flow on the subscribed card. It shows while the root sets `showUnitPicker`, in a default and a composed card alike                                                        | see below                                                                                            |
+| `ItemCTA`          | Checkout, plan or interval switch, app-owned plan activation, contact sales, or the scheduled plan's disabled button; nothing on the subscribed card, and no switch or activation while the root can't switch plans (no API function or no permission) | `checkoutLabel` (checkout and activation), `switchLabel` (plan or interval switch)                   |
+| `ItemCancel`       | The subscribed card's cancel button, which opens the root's confirmation dialog; hidden while the change-units flow is open                                                                                                                            | `label`                                                                                              |
+| `ItemTrialCaption` | The trial offer, such as "14 days free"; an empty row while a sibling card offers a trial                                                                                                                                                              | —                                                                                                    |
+| `ItemDescription`  | The plan description, rendered from Markdown (raw HTML shows as text)                                                                                                                                                                                  | —                                                                                                    |
 
 `Subscription.UnitPicker` and `Subscription.Cancel` are deprecated names of
 `ItemUnitPicker` and `ItemCancel`.

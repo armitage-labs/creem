@@ -3,7 +3,6 @@ import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useConvex } from "convex/react";
 import { defaultBillingLabels, type BillingLabels } from "../../core/i18n.js";
 import {
-  getConvexErrorCode,
   getBillingErrorMessage,
   SHARED_CUSTOMER_ERROR_CODE,
 } from "../../core/convexError.js";
@@ -48,13 +47,14 @@ const PaymentRecoveryButtonContent = ({
       window.location.href = result.url;
     } catch (err) {
       setError(
-        getConvexErrorCode(err) === SHARED_CUSTOMER_ERROR_CODE
-          ? labels.portal.sharedCustomer
-          : getBillingErrorMessage(
-              err,
-              labels.portal.failedToOpen,
-              labels.subscription,
-            ),
+        getBillingErrorMessage(
+          err,
+          labels.portal.failedToOpen,
+          labels.subscription,
+          {
+            [SHARED_CUSTOMER_ERROR_CODE]: labels.portal.sharedCustomer,
+          },
+        ),
       );
       setIsLoading(false);
     }

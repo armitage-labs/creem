@@ -906,24 +906,47 @@ describe("parse helpers on a malformed object", () => {
 });
 
 describe("withProductDefaults", () => {
-  it("gives an expanded product without external_id or metadata both as null", () => {
+  it("gives each expanded product of the event without external_id or metadata both as null", () => {
     const body = JSON.stringify({
-      eventType: "subscription.active",
+      eventType: "refund.created",
       object: {
         product: { id: "prod_1", object: "product", name: "Pro" },
-        items: [{ product: { id: "prod_2", object: "product", metadata: {} } }],
+        subscription: { product: { id: "prod_2", metadata: { a: 1 } } },
+        checkout: {
+          product: { id: "prod_3", object: "product" },
+          subscription: { product: { id: "prod_4", external_id: "x" } },
+        },
       },
     });
-    const parsed = JSON.parse(withProductDefaults(body));
-    expect(parsed.object.product).toMatchObject({
+    const { object } = JSON.parse(withProductDefaults(body));
+    expect(object.product).toMatchObject({ external_id: null, metadata: null });
+    // A key the product has stays as it is.
+    expect(object.subscription.product).toEqual({
+      id: "prod_2",
+      metadata: { a: 1 },
+      external_id: null,
+    });
+    expect(object.checkout.product).toMatchObject({
       external_id: null,
       metadata: null,
     });
-    // A key the product has stays as it is.
-    expect(parsed.object.items[0].product).toMatchObject({
-      external_id: null,
-      metadata: {},
+    expect(object.checkout.subscription.product).toEqual({
+      id: "prod_4",
+      external_id: "x",
+      metadata: null,
     });
+  });
+
+  it("leaves metadata and other objects that look like a product untouched", () => {
+    const body = JSON.stringify({
+      eventType: "checkout.completed",
+      object: {
+        product: "prod_1",
+        metadata: { object: "product", nested: { object: "product" } },
+        custom_fields: [{ object: "product" }],
+      },
+    });
+    expect(withProductDefaults(body)).toBe(body);
   });
 
   it("leaves a body without such a product, or not JSON, unchanged", () => {

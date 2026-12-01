@@ -416,7 +416,7 @@ To lay out the section yourself, give the root children instead: `<Subscription.
 lays out its items like the default section's paid grid, and
 `<Subscription.Grid trials>` like its trial grid below. Each grid keeps its own
 trial caption row. A `<Subscription.Item>` with children renders the parts you
-list, and shows its unit picker wherever you place one:
+list:
 
 ```svelte title="Laying out the section yourself"
 <Subscription.Root>
@@ -440,8 +440,8 @@ Each part renders only where the card would show it: the badge on the current,
 scheduled or recommended plan, the price caption under an inherited unit
 total, the call to action on cards that check out or switch, the cancel button
 on the subscribed card, the trial caption where a trial is offered. The unit
-picker shows wherever you place it; the default card shows it when the root
-sets `showUnitPicker`.
+picker shows while the root sets `showUnitPicker`, in the default card and a
+composed one alike.
 
 There are three ways to restyle a card:
 

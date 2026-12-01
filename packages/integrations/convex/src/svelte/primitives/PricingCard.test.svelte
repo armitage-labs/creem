@@ -6,10 +6,11 @@
   import type { ComponentProps } from "svelte";
   import PricingCard from "./PricingCard.svelte";
   import { Subscription } from "../widgets/index.js";
+  import OwnCta from "./OwnCta.test.svelte";
 
   interface Props {
     card: Omit<ComponentProps<typeof PricingCard>, "children">;
-    mode: "default" | "composed" | "reordered" | "part";
+    mode: "default" | "composed" | "reordered" | "part" | "own-cta";
     part?: string;
     partClass?: string;
   }
@@ -34,6 +35,10 @@
       <Subscription.ItemTrialCaption />
     </Subscription.ItemActions>
     <Subscription.ItemDescription />
+  </PricingCard>
+{:else if mode === "own-cta"}
+  <PricingCard {...card}>
+    <OwnCta />
   </PricingCard>
 {:else if mode === "reordered"}
   <PricingCard {...card}>

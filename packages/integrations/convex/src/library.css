@@ -15,12 +15,10 @@
    project root with ../../.                                                 */
 
 @import "./design-system/index.css";
-
-@custom-variant creem-base {
-  @layer base {
-    @slot;
-  }
-}
+/* Every `creem-base:` class the widgets render, in the top-level base layer:
+   below an app's components, utilities and unlayered CSS, so an app's class
+   always wins. Tailwind ignores the `creem-base:` prefix itself. */
+@import "./creem-base.css";
 
 @source "./svelte/**/*.{svelte,ts}";
 @source "./react/**/*.{tsx,ts}";

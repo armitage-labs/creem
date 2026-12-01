@@ -71,6 +71,25 @@ const checkingOutSeats: Partial<Card> = {
 const frame = () => target!.querySelector("section")!;
 
 describe("<PricingCard> (Svelte)", () => {
+  it("runs no checkout from a custom CTA while checkout isn't allowed", async () => {
+    const onCheckout = vi.fn();
+    await render({ onCheckout, disableCheckout: true }, "own-cta");
+    frame().querySelector("button")!.click();
+    expect(onCheckout).not.toHaveBeenCalled();
+  });
+
+  it("offers a switch card nothing without a switch handler", async () => {
+    await render(
+      {
+        isGroupSubscribed: true,
+        subscriptionProductId: "prod_other",
+        activePlanId: "other",
+      },
+      "default",
+    );
+    expect(frame().querySelectorAll("button")).toHaveLength(0);
+  });
+
   it.each([
     ["offering a trial", offeringTrial],
     ["subscribed with units", subscribedSeats],

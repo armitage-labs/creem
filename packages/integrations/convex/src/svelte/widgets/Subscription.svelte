@@ -97,7 +97,7 @@
     scheduledEffectiveDate={rootContext.getScheduledEffectiveDate()}
     products={rootContext.getProducts()}
     units={rootContext.getUnits()}
-    showUnitPicker={rootContext.getShowUnitPicker() || children != null}
+    showUnitPicker={rootContext.getShowUnitPicker()}
     reserveTrialCaption={rootContext.getReserveTrialCaption(plan)}
     subscribedUnits={rootContext.getSubscribedUnits()}
     isGroupSubscribed={rootContext.getIsGroupSubscribed()}

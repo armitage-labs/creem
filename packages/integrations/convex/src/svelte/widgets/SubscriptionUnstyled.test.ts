@@ -23,10 +23,10 @@ const reactSelectorSource = [
 ].join("\n");
 
 describe("Subscription unstyled mode", () => {
-  it("defines a namespaced lower-layer variant for overrideable defaults", () => {
-    expect(librarySource).toContain("@custom-variant creem-base");
-    expect(librarySource).toContain("@layer base");
-    expect(librarySource).toContain("@slot");
+  it("defines the creem-base: defaults in the base layer", () => {
+    // `scripts/creem-base.test.mjs` checks the compiled layer order.
+    expect(librarySource).toContain('@import "./creem-base.css";');
+    expect(librarySource).not.toContain("@custom-variant creem-base");
   });
 
   it("exposes unstyled from Subscription.Root through Svelte and React context", () => {

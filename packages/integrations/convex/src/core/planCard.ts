@@ -36,7 +36,10 @@ export type PlanCardInput = {
   reserveTrialCaption: boolean;
   subscribedUnits?: number | null;
   isGroupSubscribed: boolean;
-  /** Plan switches are wired, so an app-owned plan offers its activation. */
+  /**
+   * Plan switches are wired, so a switch card and an app-owned plan offer
+   * their action. Without it they offer none.
+   */
   canSwitchPlan: boolean;
   /** An enterprise plan without a contact URL offers a contact button. */
   canContactSales: boolean;
@@ -272,15 +275,24 @@ export const resolvePlanCard = (input: PlanCardInput): PlanCardState => {
           )
         : labels.subscription.scheduledPlan,
     };
-  } else if ((isSiblingPlan || isActivePlanOtherCycle) && productId) {
-    action = { kind: "switch", productId, label: checkoutLabel };
-  } else if (planTarget.kind === "app-plan" && input.canSwitchPlan) {
-    action = {
-      kind: "app-plan",
-      appPlanId: planTarget.appPlanId,
-      mode: input.isGroupSubscribed ? "switch" : "activate",
-      label: checkoutLabel,
-    };
+  } else if (isSiblingPlan || isActivePlanOtherCycle) {
+    // A switch replaces the subscription: without a switch handler the card
+    // offers nothing, never a second checkout.
+    action =
+      productId && input.canSwitchPlan
+        ? { kind: "switch", productId, label: checkoutLabel }
+        : null;
+  } else if (planTarget.kind === "app-plan") {
+    // The app owns the plan: it is activated or switched to, never checked
+    // out, so without a switch handler the card offers nothing.
+    action = input.canSwitchPlan
+      ? {
+          kind: "app-plan",
+          appPlanId: planTarget.appPlanId,
+          mode: input.isGroupSubscribed ? "switch" : "activate",
+          label: checkoutLabel,
+        }
+      : null;
   } else if (plan.category === "enterprise") {
     action =
       plan.contactUrl || input.canContactSales

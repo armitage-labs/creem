@@ -48,9 +48,8 @@
     products?: ConnectedProduct[];
     units?: number;
     /**
-     * Show quantity controls on a unit-based plan. `Subscription.Item` sets it
-     * for a composed item, which shows them wherever it places
-     * `Subscription.ItemUnitPicker`.
+     * Show quantity controls on a unit-based plan, for the default parts and
+     * a composed `Subscription.ItemUnitPicker` alike.
      */
     showUnitPicker?: boolean;
     /**
@@ -170,15 +169,21 @@
   const runAction = $derived.by(() => {
     const action = card.action;
     switch (action?.kind) {
+      // Each action runs only through its own handler, and only while its
+      // permission allows it, so no part, a custom one included, can run it
+      // otherwise.
       case "switch":
-        // Without a switch handler the card starts a checkout, as before.
-        return onSwitchPlan
+        return onSwitchPlan && !disableSwitch
           ? () => switchTo(action.productId)
-          : () => checkout(action.productId);
+          : undefined;
       case "checkout":
-        return () => checkout(action.productId);
+        return onCheckout && !disableCheckout
+          ? () => checkout(action.productId)
+          : undefined;
       case "app-plan":
-        return () => activate(action.appPlanId);
+        return onSwitchPlan && !disableSwitch
+          ? () => activate(action.appPlanId)
+          : undefined;
       case "contact":
         return action.href || !onContactSales
           ? undefined

@@ -35,13 +35,28 @@ type WebhookLikeEvent = {
 };
 
 /**
- * Gives every expanded product in a webhook body the `external_id` and
+ * Gives each expanded product of a webhook event the `external_id` and
  * `metadata` keys, as `null`, where it has neither. creem 2.1's types require
  * both, and Creem resends an event with the body it recorded, which can
  * predate them: without this, a resent event that passed its signature check
  * would fail the parse and never be mirrored. Run it after the signature check,
  * which needs the body as Creem sent it.
  */
+// Where an event's object can hold an expanded product: a subscription event's
+// object, a checkout (and its subscription), and a refund's or dispute's
+// checkout and subscription.
+const EXPANDED_PRODUCT_PATHS = [
+  ["product"],
+  ["subscription", "product"],
+  ["checkout", "product"],
+  ["checkout", "subscription", "product"],
+] as const;
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
 export const withProductDefaults = (body: string): string => {
   let raw: unknown;
   try {
@@ -50,25 +65,19 @@ export const withProductDefaults = (body: string): string => {
     // The parser reports the malformed body.
     return body;
   }
+  const object = asRecord(asRecord(raw)?.object);
   let changed = false;
-  const visit = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      value.forEach(visit);
-      return;
-    }
-    if (!value || typeof value !== "object") return;
-    const node = value as Record<string, unknown>;
-    if (node.object === "product") {
-      for (const key of ["external_id", "metadata"]) {
-        if (!(key in node)) {
-          node[key] = null;
-          changed = true;
-        }
+  for (const path of EXPANDED_PRODUCT_PATHS) {
+    let node: Record<string, unknown> | null = object;
+    for (const key of path) node = asRecord(node?.[key]);
+    if (!node) continue;
+    for (const key of ["external_id", "metadata"]) {
+      if (!Object.hasOwn(node, key)) {
+        node[key] = null;
+        changed = true;
       }
     }
-    Object.values(node).forEach(visit);
-  };
-  visit(raw);
+  }
   return changed ? JSON.stringify(raw) : body;
 };
 

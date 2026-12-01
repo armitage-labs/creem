@@ -75,3 +75,44 @@ describe("getBillingErrorMessage", () => {
     );
   });
 });
+
+describe("getBillingErrorMessage lookups", () => {
+  const refused = (code: string) =>
+    new ConvexError({ code, message: "server text" });
+
+  it("reads only the app's own string labels, never inherited ones", () => {
+    expect(
+      getBillingErrorMessage(refused("constructor"), "fallback", {
+        errors: {},
+      }),
+    ).toBe("server text");
+    expect(
+      getBillingErrorMessage(refused("toString"), "fallback", {
+        errors: Object.create({ toString: "inherited" }) as Record<
+          string,
+          string
+        >,
+      }),
+    ).toBe("server text");
+  });
+
+  it("prefers the app's label for a code over the widget's own", () => {
+    const codeLabels = { "shared-customer": "Shared with another account" };
+    expect(
+      getBillingErrorMessage(
+        refused("shared-customer"),
+        "fallback",
+        {},
+        codeLabels,
+      ),
+    ).toBe("Shared with another account");
+    expect(
+      getBillingErrorMessage(
+        refused("shared-customer"),
+        "fallback",
+        { errors: { "shared-customer": "Geteilter Kunde" } },
+        codeLabels,
+      ),
+    ).toBe("Geteilter Kunde");
+  });
+});

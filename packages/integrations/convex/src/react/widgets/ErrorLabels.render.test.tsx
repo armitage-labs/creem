@@ -34,7 +34,10 @@ vi.mock("convex/react", () => ({
 
 const labels = {
   subscription: {
-    errors: { not_allowed: "Nicht erlaubt" },
+    errors: {
+      not_allowed: "Nicht erlaubt",
+      "shared-customer": "Geteiltes Kundenkonto",
+    },
     entityChanged: "Die Organisation hat gewechselt",
   },
 };
@@ -121,7 +124,12 @@ const widgets: {
         <Credits.Error className="credits-error" />
       </Credits.Root>
     ),
-    message: () => container.querySelector(".credits-error")?.textContent,
+    message: () => {
+      const box = container.querySelector('[role="alert"]');
+      // Its class replaces the defaults.
+      expect(box?.className).toBe("credits-error");
+      return box?.textContent;
+    },
   },
 ];
 
@@ -135,6 +143,22 @@ describe("a refused call in every billing widget (React)", () => {
       await render(node);
       await start?.();
       expect(message()).toBe("Nicht erlaubt");
+    },
+  );
+
+  it.each(
+    widgets.filter(({ name }) =>
+      ["BillingPortal", "PaymentRecoveryButton"].includes(name),
+    ),
+  )(
+    "$name lets errors['shared-customer'] replace portal.sharedCustomer",
+    async ({ node, act: start, message }) => {
+      convex.action.mockRejectedValue(
+        new ConvexError({ code: "shared-customer", message: "server text" }),
+      );
+      await render(node);
+      await start?.();
+      expect(message()).toBe("Geteiltes Kundenkonto");
     },
   );
 

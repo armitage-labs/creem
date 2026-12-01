@@ -10,7 +10,7 @@
     mode,
   }: {
     rootProps: Record<string, unknown>;
-    mode: "default" | "item" | "grid";
+    mode: "default" | "item" | "grid" | "grid-composed";
   } = $props();
 </script>
 
@@ -37,6 +37,17 @@
     {#snippet item(_plan: unknown)}
       {@render parts()}
     {/snippet}
+  </Subscription.Root>
+{:else if mode === "grid-composed"}
+  <Subscription.Root {...rootProps}>
+    <Subscription.Grid>
+      <Subscription.Item planId="pro">{@render parts()}</Subscription.Item>
+      <Subscription.Item planId="business">{@render parts()}</Subscription.Item>
+      <Subscription.Item planId="enterprise">{@render parts()}</Subscription.Item>
+    </Subscription.Grid>
+    <Subscription.Grid trials>
+      <Subscription.Item planId="trial">{@render parts()}</Subscription.Item>
+    </Subscription.Grid>
   </Subscription.Root>
 {:else}
   <Subscription.Root {...rootProps}>

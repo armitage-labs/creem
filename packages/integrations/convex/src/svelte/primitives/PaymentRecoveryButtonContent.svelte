@@ -12,7 +12,6 @@
     type BillingLabels,
   } from "../../core/i18n.js";
   import {
-    getConvexErrorCode,
     getBillingErrorMessage,
     SHARED_CUSTOMER_ERROR_CODE,
   } from "../../core/convexError.js";
@@ -58,9 +57,9 @@
       window.location.href = result.url;
     } catch (err) {
       error =
-        getConvexErrorCode(err) === SHARED_CUSTOMER_ERROR_CODE
-          ? labels.portal.sharedCustomer
-          : getBillingErrorMessage(err, labels.portal.failedToOpen, labels.subscription);
+        getBillingErrorMessage(err, labels.portal.failedToOpen, labels.subscription, {
+          [SHARED_CUSTOMER_ERROR_CODE]: labels.portal.sharedCustomer,
+        });
       isLoading = false;
     }
   };

@@ -35,7 +35,10 @@ vi.mock("convex-svelte", () => ({
 
 const labels = {
   subscription: {
-    errors: { not_allowed: "Nicht erlaubt" },
+    errors: {
+      not_allowed: "Nicht erlaubt",
+      "shared-customer": "Geteiltes Kundenkonto",
+    },
     entityChanged: "Die Organisation hat gewechselt",
   },
 };
@@ -101,7 +104,12 @@ const widgets: {
   { name: "BillingHistory", message: alertText },
   {
     name: "Credits",
-    message: () => target.querySelector(".credits-error")?.textContent?.trim(),
+    message: () => {
+      const box = target.querySelector('[role="alert"]');
+      // Its class replaces the defaults.
+      expect(box?.getAttribute("class")).toBe("credits-error");
+      return box?.textContent?.trim();
+    },
   },
 ];
 
@@ -115,6 +123,22 @@ describe("a refused call in every billing widget (Svelte)", () => {
       await render(name);
       await start?.();
       expect(message()).toBe("Nicht erlaubt");
+    },
+  );
+
+  it.each(
+    widgets.filter(({ name }) =>
+      ["BillingPortal", "PaymentRecoveryButton"].includes(name),
+    ),
+  )(
+    "$name lets errors['shared-customer'] replace portal.sharedCustomer",
+    async ({ name, start, message }) => {
+      convex.action.mockRejectedValue(
+        new ConvexError({ code: "shared-customer", message: "server text" }),
+      );
+      await render(name);
+      await start?.();
+      expect(message()).toBe("Geteiltes Kundenkonto");
     },
   );
 

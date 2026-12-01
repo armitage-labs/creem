@@ -17,7 +17,6 @@
   } from "../creemConvexContext.js";
   import { resolveBillingI18n } from "../../core/i18n.js";
   import {
-    getConvexErrorCode,
     getBillingErrorMessage,
     SHARED_CUSTOMER_ERROR_CODE,
   } from "../../core/convexError.js";
@@ -70,9 +69,9 @@
       // Without this the rejection is unhandled and the user gets no feedback
       // at all — the button just stops spinning.
       error =
-        getConvexErrorCode(cause) === SHARED_CUSTOMER_ERROR_CODE
-          ? i18n.labels.portal.sharedCustomer
-          : getBillingErrorMessage(cause, i18n.labels.portal.failedToOpen, i18n.labels.subscription);
+        getBillingErrorMessage(cause, i18n.labels.portal.failedToOpen, i18n.labels.subscription, {
+          [SHARED_CUSTOMER_ERROR_CODE]: i18n.labels.portal.sharedCustomer,
+        });
     } finally {
       isLoading = false;
     }

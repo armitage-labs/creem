@@ -3,7 +3,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PricingCard, type PricingCardProps } from "./PricingCard.js";
-import { Subscription } from "../widgets/index.js";
+import { Subscription, useSubscriptionItem } from "../widgets/index.js";
 import {
   cardProducts,
   labelsWithTail,
@@ -85,7 +85,43 @@ const checkingOutSeats: Partial<PricingCardProps> = {
   showUnitPicker: true,
 };
 
+/** A call to action of the app's own, running the card's action. */
+const OwnCta = () => {
+  const { runAction, onCheckout } = useSubscriptionItem();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void runAction?.();
+        void onCheckout?.();
+      }}
+    >
+      Own CTA
+    </button>
+  );
+};
+
 describe("<PricingCard> (React)", () => {
+  it("runs no checkout from a custom CTA while checkout isn't allowed", async () => {
+    const onCheckout = vi.fn();
+    await render({ onCheckout, disableCheckout: true }, <OwnCta />);
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>("button")!.click(),
+    );
+    expect(onCheckout).not.toHaveBeenCalled();
+  });
+
+  it("offers a switch card nothing without a switch handler", async () => {
+    const onCheckout = vi.fn();
+    await render({
+      onCheckout,
+      isGroupSubscribed: true,
+      subscriptionProductId: "prod_other",
+      activePlanId: "other",
+    });
+    expect(container.querySelectorAll("button")).toHaveLength(0);
+  });
+
   it.each([
     ["offering a trial", offeringTrial],
     ["subscribed with units", subscribedSeats],

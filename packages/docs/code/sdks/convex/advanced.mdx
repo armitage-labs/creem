@@ -228,7 +228,9 @@ entity.
 A `Subscription.Root` with `entityId` is **purchase-only**: it starts new
 checkouts for the named entity, and that's all. Plan changes, cancellation,
 resume and unit updates act on the caller's default entity, so it offers none
-of them and shows no scheduled-change banner. Billing widgets nested inside it
+of them and shows no scheduled-change banner. It never starts a second
+subscription to its plans either: while the entity subscribes to one of them,
+the others show no call to action. Billing widgets nested inside it
 aren't supported: `Product.Root`, `BillingEmail`, `Credits.Root`,
 `BillingPortal`, `BillingHistory`, `PaymentRecoveryButton`,
 `ScheduledChangeBanner` and a `Subscription.Root` without `entityId` render
@@ -318,7 +320,7 @@ Dispatched events: `checkout.completed`, `subscription.active`, `subscription.pa
 
 Auto-resume drops an intent the sign-in has made unnecessary, to keep a sign-in from producing a duplicate purchase:
 
-- `Subscription.Root` drops it when the entity has any active subscription, because the checkout would be a plan switch.
+- `Subscription.Root` follows its cards: while the entity has an active subscription to one of the root's plans, a checkout for another of them would be a plan switch, so it drops the intent. An intent for one of its plans resumes when the entity's subscriptions are all to other plans. An intent for a product the root doesn't offer is dropped while the entity has any active subscription.
 - `Product.Root` drops it when the entity already owns that one-time product, also through a `transition` rule that grants it via another product. That check reads the `Product.Item` children, which register from their own effects: a `Product.Root` that mounts with the billing model already loaded can resume the intent before its items registered, and so check out a product the entity owns.
 
 A root uses the saved intent up when it starts resuming it. If the root is replaced or unmounts before its resumed checkout starts, or while your callback is still pending, nothing is sent, and the person starts the checkout again.
@@ -399,6 +401,11 @@ Give it a top scroll margin through the same key, for example
 message, then fall back to their own label (`product.checkoutFailed`,
 `portal.failedToOpen`, `billingHistory.loadError`, `credits.loadFailed`).
 Their error messages have `role="alert"` and use the error colour roles too.
+`BillingPortal` and `PaymentRecoveryButton` show `portal.sharedCustomer` for
+a `shared-customer` refusal unless `errors["shared-customer"]` is set.
+`Credits.Error` is announced the same way; a class you pass replaces its
+defaults. A plan-change or activation guard that throws shows its error in the
+root's message too, with `switchFailed` or `activateFailed` last.
 `PaymentRecoveryButton` takes its labels as a prop, so pass the merged labels
 there.
 

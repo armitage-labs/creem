@@ -7,6 +7,7 @@
   import PricingSection from "../primitives/PricingSection.svelte";
   import {
     actionErrorClasses,
+    confirmDialogClasses,
     partClass,
     type PlanCardPartClasses,
   } from "../../core/planCardClasses.js";
@@ -296,6 +297,9 @@
   // $state: it must update synchronously so a second click landing before the
   // next render is rejected.
   let actionInFlight = false;
+  // The confirmation dialogs drop their built-in classes when unstyled.
+  const dialogClass = (part: keyof typeof confirmDialogClasses) =>
+    unstyled ? "" : confirmDialogClasses[part];
   let actionError = $state<string | null>(null);
   let actionErrorBox = $state<HTMLElement | null>(null);
   $effect(() => {
@@ -375,7 +379,14 @@
     formatCurrency: (input) => resolvedI18n.formatCurrency(input),
     formatDate: (input) => resolvedI18n.formatDate(input),
     checkout: (payload) => handlePricingCheckout(payload),
-    switchPlan: (payload) => requestSwitchPlan(payload),
+    // Only while the API can switch and the permission allows it, as for the
+    // default section: without it, a card offers no switch.
+    get switchPlan() {
+      return (updateRef || activateAppPlanRef) && canChange
+        ? (payload: Parameters<typeof requestSwitchPlan>[0]) =>
+            requestSwitchPlan(payload)
+        : undefined;
+    },
     get updateUnits() {
       return updateRef && canUpdateSubscribedUnits
         ? (payload: { units: number }) => handleUpdateUnits(payload)
@@ -454,9 +465,14 @@
       if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
       pendingCheckout.clear();
       const active = model!.activeSubscriptions ?? [];
-      // A subscriber's checkout would be a plan switch, so the intent is
-      // dropped.
-      if (active.length > 0) return;
+      // The cards' rule: while the entity has a subscription to one of this
+      // root's plans, another plan of the root is a switch, not a checkout, so
+      // a saved checkout for one of them is dropped. One for a product the root
+      // doesn't offer is dropped while the entity has any subscription.
+      const subscribed = ownProductIds.has(pending.productId)
+        ? ownsActiveSubscription
+        : active.length > 0;
+      if (subscribed) return;
       startCheckout(pending.productId, pending.units, pending.expectedEntityId);
     });
   });
@@ -822,24 +838,37 @@
     if (!canChange) return;
     const requestedEntityId = entityId;
     const requestedExpectedEntityId = displayedEntityId;
-    // Consent gate: onBeforePlanChange
-    if (resolvedOnBeforePlanChange) {
-      const proceed = await resolvedOnBeforePlanChange({
-        fromPlanId: activePlanId,
-        toPlanId: payload.plan.planId,
-        productId: payload.productId,
-        appPlanId: payload.appPlanId,
-        units: payload.units,
-      });
-      if (!proceed) return;
-    }
     const appPlanId = payload.appPlanId;
-    // Consent gate: onBeforePlanActivation
-    if (resolvedOnBeforePlanActivation && appPlanId) {
-      const proceed = await resolvedOnBeforePlanActivation({
-        planId: appPlanId,
-      });
-      if (!proceed) return;
+    const subscriptionLabels = resolvedI18n.labels.subscription;
+    // A guard that throws shows its error like the action would.
+    try {
+      // Consent gate: onBeforePlanChange
+      if (resolvedOnBeforePlanChange) {
+        const proceed = await resolvedOnBeforePlanChange({
+          fromPlanId: activePlanId,
+          toPlanId: payload.plan.planId,
+          productId: payload.productId,
+          appPlanId,
+          units: payload.units,
+        });
+        if (!proceed) return;
+      }
+      // Consent gate: onBeforePlanActivation
+      if (resolvedOnBeforePlanActivation && appPlanId) {
+        const proceed = await resolvedOnBeforePlanActivation({
+          planId: appPlanId,
+        });
+        if (!proceed) return;
+      }
+    } catch (error) {
+      actionError = getBillingErrorMessage(
+        error,
+        appPlanId && !matchedSubscription?.id
+          ? (subscriptionLabels.activateFailed ?? "Activation failed")
+          : subscriptionLabels.switchFailed,
+        subscriptionLabels,
+      );
+      return;
     }
     // The guards await: act only if the root still has the same scope and
     // permission once they resolve.
@@ -1306,6 +1335,7 @@
         onResume={resumeRef && canResume ? resumeSubscription : undefined}
         labels={resolvedI18n.labels}
         formatDate={resolvedI18n.formatDate}
+        {unstyled}
       />
     {/if}
 
@@ -1393,18 +1423,20 @@
       }}
     >
       <Portal>
-        <Dialog.Backdrop class="dialog-backdrop" />
-        <Dialog.Positioner class="dialog-positioner">
-          <Dialog.Content class="dialog-content">
+        <Dialog.Backdrop class={dialogClass("backdrop")} />
+        <Dialog.Positioner class={dialogClass("positioner")}>
+          <Dialog.Content class={dialogClass("content")}>
             <Dialog.CloseTrigger
-              class="icon-button-ghost-sm absolute right-2 top-2"
+              class={dialogClass("close")}
               aria-label={resolvedI18n.labels.accessibility.closeDialog}
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
+                width="16"
+                height="16"
                 fill="none"
-                class="h-4 w-4"
+                class={dialogClass("closeIcon")}
               >
                 <path
                   d="M18 6L6 18M6 6L18 18"
@@ -1415,21 +1447,21 @@
                 />
               </svg>
             </Dialog.CloseTrigger>
-            <Dialog.Title class="dialog-title">
+            <Dialog.Title class={dialogClass("title")}>
               {resolvedI18n.labels.subscription.dialogs.cancelTitle}
             </Dialog.Title>
-            <Dialog.Description class="dialog-description">
+            <Dialog.Description class={dialogClass("description")}>
               {cancelDescription}
             </Dialog.Description>
-            <div class="dialog-actions">
+            <div class={dialogClass("actions")}>
               <button
                 type="button"
-                class="dialog-action-danger"
+                class={dialogClass("danger")}
                 onclick={() => confirmCancelSubscription()}
               >
                 {resolvedI18n.labels.subscription.dialogs.confirmCancel}
               </button>
-              <Dialog.CloseTrigger class="button-faded h-8 w-full">
+              <Dialog.CloseTrigger class={dialogClass("dismiss")}>
                 {resolvedI18n.labels.subscription.dialogs.keepSubscription}
               </Dialog.CloseTrigger>
             </div>
@@ -1446,18 +1478,20 @@
       }}
     >
       <Portal>
-        <Dialog.Backdrop class="dialog-backdrop" />
-        <Dialog.Positioner class="dialog-positioner">
-          <Dialog.Content class="dialog-content">
+        <Dialog.Backdrop class={dialogClass("backdrop")} />
+        <Dialog.Positioner class={dialogClass("positioner")}>
+          <Dialog.Content class={dialogClass("content")}>
             <Dialog.CloseTrigger
-              class="icon-button-ghost-sm absolute right-2 top-2"
+              class={dialogClass("close")}
               aria-label={resolvedI18n.labels.accessibility.closeDialog}
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
+                width="16"
+                height="16"
                 fill="none"
-                class="h-4 w-4"
+                class={dialogClass("closeIcon")}
               >
                 <path
                   d="M18 6L6 18M6 6L18 18"
@@ -1468,45 +1502,45 @@
                 />
               </svg>
             </Dialog.CloseTrigger>
-            <Dialog.Title class="dialog-title">
+            <Dialog.Title class={dialogClass("title")}>
               {updateSummary?.title}
             </Dialog.Title>
             {#if updateSummary}
-              <div class="my-3 flex flex-col gap-1 rounded-lg bg-surface-subtle px-3 py-2.5">
-                <span class="label-m text-foreground-muted">
+              <div class={dialogClass("change")}>
+                <span class={dialogClass("changeFrom")}>
                   {updateSummary.currentLabel}
                 </span>
                 {#if updateSummary.currentCaption}
-                  <span class="body-s text-foreground-placeholder">
+                  <span class={dialogClass("changeMeta")}>
                     {updateSummary.currentCaption}
                   </span>
                 {/if}
-                <span class="body-s text-foreground-placeholder">→</span>
-                <span class="label-m text-foreground-default">
+                <span class={dialogClass("changeMeta")}>→</span>
+                <span class={dialogClass("changeTo")}>
                   {updateSummary.newLabel}
                 </span>
                 {#if updateSummary.newCaption}
-                  <span class="body-s text-foreground-placeholder">
+                  <span class={dialogClass("changeMeta")}>
                     {updateSummary.newCaption}
                   </span>
                 {/if}
               </div>
-              <Dialog.Description class="dialog-description">
+              <Dialog.Description class={dialogClass("description")}>
                 {updateSummary.description}
                 {#if updateSummary.dateNote}
                   {` ${updateSummary.dateNote}`}
                 {/if}
               </Dialog.Description>
             {/if}
-            <div class="dialog-actions">
+            <div class={dialogClass("actions")}>
               <button
                 type="button"
-                class="button-filled h-8 w-full"
+                class={dialogClass("confirm")}
                 onclick={() => confirmUpdate()}
               >
                 {updateSummary?.confirmLabel ?? resolvedI18n.labels.common.confirm}
               </button>
-              <Dialog.CloseTrigger class="button-faded h-8 w-full">
+              <Dialog.CloseTrigger class={dialogClass("dismiss")}>
                 {resolvedI18n.labels.common.cancel}
               </Dialog.CloseTrigger>
             </div>

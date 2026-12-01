@@ -32,9 +32,8 @@ export type PricingCardProps = {
   products?: ConnectedProduct[];
   units?: number;
   /**
-   * Show quantity controls on a unit-based plan. `Subscription.Item` sets it
-   * for a composed item, which shows them wherever it places
-   * `Subscription.ItemUnitPicker`.
+   * Show quantity controls on a unit-based plan, for the default parts and
+   * a composed `Subscription.ItemUnitPicker` alike.
    */
   showUnitPicker?: boolean;
   /**
@@ -171,15 +170,22 @@ export const PricingCard = ({
   const activate = (appPlanId: string) => onSwitchPlan?.({ plan, appPlanId });
 
   const action = card.action;
+  // Each action runs only through its own handler, and only while its
+  // permission allows it, so no part, a custom one included, can run it
+  // otherwise.
   const runAction =
     action?.kind === "switch"
-      ? // Without a switch handler the card starts a checkout, as before.
-        () =>
-          onSwitchPlan ? switchTo(action.productId) : checkout(action.productId)
+      ? onSwitchPlan && !disableSwitch
+        ? () => switchTo(action.productId)
+        : undefined
       : action?.kind === "checkout"
-        ? () => checkout(action.productId)
+        ? onCheckout && !disableCheckout
+          ? () => checkout(action.productId)
+          : undefined
         : action?.kind === "app-plan"
-          ? () => activate(action.appPlanId)
+          ? onSwitchPlan && !disableSwitch
+            ? () => activate(action.appPlanId)
+            : undefined
           : action?.kind === "contact" && !action.href && onContactSales
             ? () => onContactSales({ plan })
             : undefined;

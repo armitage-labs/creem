@@ -13,7 +13,7 @@ import {
   CREEM_CONVEX_CONTEXT_KEY,
   type CreemConvexContextValue,
 } from "../creemConvexContext.js";
-import type { ConnectedBillingModel } from "./types.js";
+import type { ConnectedBillingApi, ConnectedBillingModel } from "./types.js";
 import {
   billingApi,
   billingCatalog,
@@ -81,11 +81,12 @@ const setEntityId = (entityId: string | undefined) => setProps({ entityId });
 const show = (
   model: ConnectedBillingModel | null,
   props: Record<string, unknown> = {},
+  api: ConnectedBillingApi = billingApi,
 ) => {
   convex.state.model = model;
   target = document.createElement("div");
   document.body.append(target);
-  const provider: CreemConvexContextValue = { api: billingApi };
+  const provider: CreemConvexContextValue = { api };
   component = mount(SubscriptionRootScope, {
     target,
     props: {
@@ -176,7 +177,7 @@ const dialogOpen = (label: string) =>
 
 describe("a composed default section (Svelte)", () => {
   const showSection = (
-    mode: "default" | "item" | "grid",
+    mode: "default" | "item" | "grid" | "grid-composed",
     showUnitPicker = true,
     extra: Record<string, unknown> = {},
   ) => {
@@ -192,7 +193,9 @@ describe("a composed default section (Svelte)", () => {
           catalog: sectionCatalog,
           showUnitPicker,
           ...extra,
-          ...(mode === "grid" ? {} : { plans: sectionPlans }),
+          ...(mode === "grid" || mode === "grid-composed"
+            ? {}
+            : { plans: sectionPlans }),
         },
       },
       context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
@@ -245,6 +248,15 @@ describe("a composed default section (Svelte)", () => {
     expectRootClasses();
   });
 
+  it.each([true, false])(
+    "renders composed items like default items (showUnitPicker: %s)",
+    async (showUnitPicker) => {
+      const items = html(showSection("grid", showUnitPicker));
+      await remount();
+      expect(html(showSection("grid-composed", showUnitPicker))).toBe(items);
+    },
+  );
+
   it("lays out a section composed with Subscription.Grid like the default one", async () => {
     const section = html(
       showSection("default").querySelector("section > section"),
@@ -260,6 +272,32 @@ describe("a composed default section (Svelte)", () => {
 });
 
 describe("<Subscription.Root unstyled> (Svelte)", () => {
+  const classed = (scope: ParentNode) =>
+    [...scope.querySelectorAll("[class]")].filter(
+      (element) => element.getAttribute("class") !== "",
+    );
+
+  it("renders the scheduled-change banner without built-in classes", () => {
+    show(billingModel({ cancelAtPeriodEnd: true }), { unstyled: true });
+    expect(button("Undo cancellation")).toBeDefined();
+    expect(classed(target)).toEqual([]);
+  });
+
+  it.each([
+    ["cancel", "Cancel subscription", "Yes, cancel"],
+    ["switch", "Switch plan", "Confirm switch"],
+  ])(
+    "renders the %s confirmation without built-in classes",
+    async (_, open, confirm) => {
+      show(billingModel(), { unstyled: true });
+      button(open)!.click();
+      await settle();
+      const dialog = button(confirm)!.closest('[data-part="positioner"]')!;
+      expect(classed(dialog)).toEqual([]);
+      expect(dialog.getAttribute("class") ?? "").toBe("");
+    },
+  );
+
   it("renders no built-in class in the grid, the selectors or the cards", () => {
     // jsdom has no `ResizeObserver`, which the segment group's indicator uses.
     globalThis.ResizeObserver ??= class {
@@ -484,6 +522,32 @@ describe("a failed action's message (Svelte)", () => {
     },
   );
 
+  it("shows a throwing activation guard as a failed activation", async () => {
+    show(billingModel({ subscribed: false }), {
+      plans: ["no-card-trial", "business"],
+      onBeforePlanActivation: () => Promise.reject(new Error("guard broke")),
+    });
+    button("Start trial")!.click();
+    await settle();
+    expect(target.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Activation failed",
+    );
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("shows a throwing plan-change guard through the labels", async () => {
+    show(billingModel(), {
+      labels: { subscription: { errors: { not_now: "Nicht jetzt" } } },
+      onBeforePlanChange: () =>
+        Promise.reject(new ConvexError({ code: "not_now", message: "x" })),
+    });
+    button("Switch plan")!.click();
+    await settle();
+    expect(target.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Nicht jetzt",
+    );
+  });
+
   it("scrolls the message into view", async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
@@ -511,6 +575,84 @@ describe("a failed action's message (Svelte)", () => {
     });
     expect(alert!.getAttribute("class")).toBe("app-error");
   });
+});
+
+describe("a saved checkout in a named-entity root (Svelte)", () => {
+  it("resumes when the entity's subscription is outside this root's plans", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    show(billingModel({ subscribed: false, alsoSubscribedTo: "prod_pro_m" }), {
+      entityId: "org_2",
+    });
+    await settle();
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+  });
+
+  it("drops it while the entity subscribes to one of this root's plans", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    show(billingModel(), { entityId: "org_2" });
+    await settle();
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+});
+
+describe("card actions without their handler (Svelte)", () => {
+  const checkoutOnlyApi = {
+    ...billingApi,
+    subscriptions: undefined,
+    plans: undefined,
+  } as unknown as ConnectedBillingApi;
+
+  it("offers no switch to a subscriber when the API can't switch, and sends nothing", () => {
+    show(billingModel(), {}, checkoutOnlyApi);
+    expect(target.textContent).toContain("Business");
+    expect(button("Switch plan")).toBeUndefined();
+    expect(target.textContent).not.toContain("Subscribe");
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("offers no switch to a subscriber without the permission", () => {
+    show(billingModel(), { permissions: { canChangeSubscription: false } });
+    expect(button("Switch plan")).toBeUndefined();
+  });
+
+  it.each([
+    { name: "the API can't switch", api: checkoutOnlyApi, rootProps: {} },
+    {
+      name: "the permission is off",
+      api: billingApi,
+      rootProps: { permissions: { canChangeSubscription: false } },
+    },
+  ])(
+    "offers no switch from a Subscription.Item when $name",
+    ({ api, rootProps }) => {
+      convex.state.model = billingModel({
+        subscribed: false,
+        alsoSubscribedTo: "prod_pro_m",
+      });
+      target = document.createElement("div");
+      document.body.append(target);
+      const provider: CreemConvexContextValue = { api };
+      component = mount(SubscriptionSection, {
+        target,
+        props: {
+          mode: "grid",
+          rootProps: { catalog: sectionCatalog, ...rootProps },
+        },
+        context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+      });
+      flushSync();
+      // `pro` is subscribed, so `business` would be a switch.
+      expect(target.textContent).toContain("Current plan");
+      expect(button("Switch plan")).toBeUndefined();
+    },
+  );
 });
 
 describe("<Subscription.Root> app-plan activation (Svelte)", () => {
