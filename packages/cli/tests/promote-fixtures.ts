@@ -30,8 +30,14 @@ import { productJson } from "./migrate-fixtures";
  * - product groups (ENG-2435, ENG-3547): paired by `external_id` like the
  *   others, `needs_key` and `possible_rename` with candidates, `blocked` by a
  *   member product that won't reach live, members sent by their products'
- *   keys; discounts matched by `code` (ignoring case), with the
- *   `live_external_id_not_in_test` conflict;
+ *   keys, and the write's `409` `product_already_grouped` when another live
+ *   group holds a member (a refused item keeps its candidates, as the
+ *   backend's report does); discounts matched by `code` (ignoring case), with
+ *   the `live_external_id_not_in_test` conflict, `blocked` by a product of
+ *   `applies_to_products` that won't reach live, and an expired test discount
+ *   (`expiry_date` in the past) left out of `"all"`, `not_written`
+ *   `expired_not_in_live` when named and live lacks its code, else written
+ *   without its expiry (`expiry_not_promoted`);
  * - a product's `usage_prices` sent by the meter's key (`meter_external_id`)
  *   and resolved to the live meter by the upsert, cleared on live when test
  *   has none, compared as a whole; a custom billing period's
@@ -44,7 +50,9 @@ import { productJson } from "./migrate-fixtures";
  * a group's chain and cycle conflicts, a discount's products, expiry and
  * `external_id_taken`; the check
  * runs every write in one rolled-back pass (`checkBatches` only adds pages
- * without items), not per layer; pages are cut by item count, not time.
+ * without items), not per layer; pages are cut by item count, not time;
+ * selected groups that hand a product to one another in the same run are not
+ * modelled either (the first write answers `product_already_grouped`).
  */
 
 type Json = Record<string, any>;
@@ -793,6 +801,24 @@ export function fakeCatalog(
       const liveDiscount = live.discounts.find(
         (d) => String(d.code).toLowerCase() === String(item.code).toLowerCase(),
       );
+      const expired =
+        item.expiry_date !== null && new Date(item.expiry_date).getTime() <= Date.now();
+      if (expired && !liveDiscount) {
+        if (selection.discounts !== "all")
+          plans.push({
+            kind: "discount",
+            testId: item.id,
+            liveId: null,
+            plan: "not_written",
+            error: {
+              status: 409,
+              code: "expired_not_in_live",
+              message:
+                "The test discount has expired, and live has no discount with its code. Promote never creates an expired discount; give it a future expiry in test to promote it.",
+            },
+          });
+        continue;
+      }
       if (item.external_id === null && liveDiscount && liveDiscount.external_id !== null) {
         plans.push({
           kind: "discount",
@@ -808,9 +834,28 @@ export function fakeCatalog(
         });
         continue;
       }
+      const blockedBy = ((item.applies_to_products ?? []) as string[]).find((productId) => {
+        const productKey = test.products.find((p) => p.id === productId)?.external_id ?? null;
+        return !(
+          productKey !== null &&
+          (live.products.some((p) => p.external_id === productKey) ||
+            writtenProducts.has(productId))
+        );
+      });
+      if (blockedBy !== undefined) {
+        plans.push({
+          kind: "discount",
+          testId: item.id,
+          liveId: liveDiscount?.id ?? null,
+          plan: "blocked",
+          blockedBy: { kind: "product", test_id: blockedBy },
+        });
+        continue;
+      }
       const body: Json = { code: item.code };
       if (item.external_id !== null) body.external_id = item.external_id;
       for (const field of DISCOUNT_FIELDS) if (item[field] !== undefined) body[field] = item[field];
+      if (item.expiry_date !== null && !expired) body.expiry_date = item.expiry_date;
       plans.push({
         kind: "discount",
         testId: item.id,
@@ -818,7 +863,15 @@ export function fakeCatalog(
         plan: "write",
         body,
         candidates: [],
-        warnings: [],
+        warnings: expired
+          ? [
+              {
+                code: "expiry_not_promoted",
+                path: "expiry_date",
+                details: { live_expiry_date: liveDiscount?.expiry_date ?? null },
+              },
+            ]
+          : [],
       });
     }
     return plans;
@@ -850,6 +903,22 @@ export function fakeCatalog(
       p.kind === "discount"
         ? items.find((item) => String(item.code).toLowerCase() === String(body.code).toLowerCase())
         : items.find((item) => item.external_id === body.external_id);
+    // A product belongs to one group at a time: claiming one another live group holds is refused.
+    if (p.kind === "product_group") {
+      const held = (body.products as Json[]).find((member) =>
+        catalog.productGroups.some(
+          (group) =>
+            group !== existing &&
+            (group.products as Json[]).some((other) => other.id === member.id),
+        ),
+      );
+      if (held)
+        throw apiError(
+          409,
+          "product_already_grouped",
+          `The product ${held.id} is already in another product group.`,
+        );
+    }
     if (!existing) {
       const created =
         p.kind === "meter"
@@ -908,6 +977,7 @@ export function fakeCatalog(
         ...base,
         result: status === 409 ? "conflict" : "failed",
         error: { status, code: body.code ?? null, message: body.message ?? String(body.code) },
+        ...(p.candidates?.length ? { candidates: p.candidates } : {}),
       };
     }
     const written = outcome.written!;
