@@ -11,8 +11,9 @@ import { productJson } from "./migrate-fixtures";
  * `api.creem.io` the live side. It answers in the API's snake_case shapes:
  *
  * - `GET /v1/products/{id}`, `GET /v1/products/search?external_id=`,
- *   `GET /v1/meters/{id}`;
- * - `PATCH /v1/products/{id}` and `PATCH /v1/meters/{id}`, with `?dry_run=true`
+ *   `GET /v1/meters/{id}`, `GET /v1/product-groups/{id}`;
+ * - `PATCH /v1/products/{id}`, `PATCH /v1/meters/{id}` and
+ *   `PATCH /v1/product-groups/{id}`, with `?dry_run=true`
  *   (a copy of the side, thrown away), `409` `external_id_taken`, and a
  *   product's features replaced per type, a feature left out of its type's set
  *   removed (ADR § 2.9);
@@ -26,6 +27,11 @@ import { productJson } from "./migrate-fixtures";
  *   `changed_since_check`), the check before the first write with
  *   `validation` and `force`, and pages of `pageSize` items with
  *   `next_cursor`, bound to `select` and `dry_run`;
+ * - product groups (ENG-2435, ENG-3547): paired by `external_id` like the
+ *   others, `needs_key` and `possible_rename` with candidates, `blocked` by a
+ *   member product that won't reach live, members sent by their products'
+ *   keys; discounts matched by `code` (ignoring case), with the
+ *   `live_external_id_not_in_test` conflict;
  * - a product's `usage_prices` sent by the meter's key (`meter_external_id`)
  *   and resolved to the live meter by the upsert, cleared on live when test
  *   has none, compared as a whole; a custom billing period's
@@ -34,7 +40,9 @@ import { productJson } from "./migrate-fixtures";
  *   (`flagFiles`).
  *
  * Known limits: the `reference_planned` / `reference_not_found` warnings of a
- * usage price whose meter the same run creates are not modelled; the check
+ * usage price whose meter the same run creates are not modelled; neither are
+ * a group's chain and cycle conflicts, a discount's products, expiry and
+ * `external_id_taken`; the check
  * runs every write in one rolled-back pass (`checkBatches` only adds pages
  * without items), not per layer; pages are cut by item count, not time.
  */
@@ -44,6 +52,8 @@ export type Side = "test" | "live";
 export interface Catalog {
   meters: Json[];
   products: Json[];
+  productGroups: Json[];
+  discounts: Json[];
 }
 export interface CatalogCall {
   side: Side;
@@ -73,6 +83,41 @@ export function meterJson(id: string, fields: Json = {}): Json {
     locked: false,
     created_at: now,
     updated_at: now,
+    ...fields,
+  };
+}
+
+/** A stored product group as the API returns it; `products` are its members, `{ id, external_id }`. */
+export function productGroupJson(id: string, fields: Json = {}): Json {
+  return {
+    id,
+    mode: "test",
+    object: "product_group",
+    name: id,
+    description: null,
+    external_id: null,
+    products: [],
+    upgrades_enabled: false,
+    upgrade_behavior: null,
+    upsells_enabled: false,
+    is_active: true,
+    created_at: now,
+    updated_at: now,
+    ...fields,
+  };
+}
+
+/** A stored discount, with the fields promote reads. */
+export function discountJson(id: string, fields: Json = {}): Json {
+  return {
+    id,
+    code: id.toUpperCase(),
+    name: id,
+    type: "percentage",
+    percentage: 10,
+    external_id: null,
+    status: "active",
+    expiry_date: null,
     ...fields,
   };
 }
@@ -171,6 +216,15 @@ const PRODUCT_PATCH_FIELDS = [
   "status",
 ];
 const METER_PATCH_FIELDS = ["name", "event_name", "aggregation", "unit_label", "external_id"];
+const PRODUCT_GROUP_FIELDS = [
+  "name",
+  "description",
+  "upgrades_enabled",
+  "upsells_enabled",
+  "is_active",
+];
+const PRODUCT_GROUP_PATCH_FIELDS = [...PRODUCT_GROUP_FIELDS, "external_id"];
+const DISCOUNT_FIELDS = ["name", "type", "percentage", "amount", "currency", "duration"];
 
 /** A meter's write fields as promote sends them (`METER_FIELDS`). */
 const METER_FIELDS = [
@@ -232,7 +286,14 @@ const normalizeName = (name: unknown) =>
 const isAlike = (a: Json, b: Json) =>
   a.type === b.type && normalizeName(a.description) === normalizeName(b.description);
 
-type Kind = "meter" | "product";
+type Kind = "meter" | "product" | "product_group" | "discount";
+const listOf = (catalog: Catalog, kind: Kind): Json[] =>
+  ({
+    meter: catalog.meters,
+    product: catalog.products,
+    product_group: catalog.productGroups,
+    discount: catalog.discounts,
+  })[kind];
 interface Plan {
   kind: Kind;
   testId: string;
@@ -249,10 +310,12 @@ interface Plan {
 
 /** `promoteCandidates`: unpaired live items with the same name, ranked. */
 function candidatesFor(kind: Kind, test: Json, live: Json[], heldKeys: Set<string>): Json[] {
-  const differenceFields =
-    kind === "meter"
-      ? ["event_name", "aggregation", "unit_label", "status"]
-      : ["price", "currency", "billing_type", "billing_period", "status"];
+  const differenceFields = {
+    meter: ["event_name", "aggregation", "unit_label", "status"],
+    product: ["price", "currency", "billing_type", "billing_period", "status"],
+    product_group: ["is_active", "upgrades_enabled", "upsells_enabled"],
+    discount: [],
+  }[kind];
   const rank = (item: Json) => [
     kind === "product" && item.billing_type === test.billing_type ? 0 : 1,
     item.status === "active" ? 0 : 1,
@@ -273,7 +336,7 @@ function candidatesFor(kind: Kind, test: Json, live: Json[], heldKeys: Set<strin
       live_id: item.id,
       external_id: item.external_id,
       name: item.name,
-      status: item.status,
+      status: item.status ?? "",
       ...(kind === "product"
         ? {
             price: item.price,
@@ -371,7 +434,16 @@ function pairFeatures(test: Json[], live: Json[] | null) {
 export interface PromoteSelect {
   meters?: "all" | string[];
   products?: "all" | string[];
+  product_groups?: "all" | string[];
+  discounts?: "all" | string[];
 }
+/** `select`'s keys and the kind each selects. */
+const SELECT_KINDS = {
+  meters: "meter",
+  products: "product",
+  product_groups: "product_group",
+  discounts: "discount",
+} as const;
 
 /** How a {@link fakeCatalog} failure answers. */
 export interface FailOptions {
@@ -395,8 +467,20 @@ export function fakeCatalog(
 ) {
   const options: FakeCatalogOptions = { pageSize: 50, checkBatches: 1, ...init };
   const stores: Record<Side, Catalog> = {
-    test: { meters: [], products: [], ...structuredClone(initial.test ?? {}) },
-    live: { meters: [], products: [], ...structuredClone(initial.live ?? {}) },
+    test: {
+      meters: [],
+      products: [],
+      productGroups: [],
+      discounts: [],
+      ...structuredClone(initial.test ?? {}),
+    },
+    live: {
+      meters: [],
+      products: [],
+      productGroups: [],
+      discounts: [],
+      ...structuredClone(initial.live ?? {}),
+    },
   };
   const calls: CatalogCall[] = [];
   let counter = 100;
@@ -426,12 +510,12 @@ export function fakeCatalog(
   const runs = new Map<string, Run>();
 
   const find = (catalog: Catalog, kind: Kind, id: string) =>
-    (kind === "meter" ? catalog.meters : catalog.products).find((item) => item.id === id);
+    listOf(catalog, kind).find((item) => item.id === id);
 
   /** `PATCH /v1/{kind}s/{id}` on one side. */
   const patch = (side: Side, kind: Kind, id: string, body: Json, dryRun: boolean) => {
     const catalog = dryRun ? structuredClone(stores[side]) : stores[side];
-    const items = kind === "meter" ? catalog.meters : catalog.products;
+    const items = listOf(catalog, kind);
     const existing = items.find((item) => item.id === id);
     if (!existing) throw apiError(404, "not_found");
     if (
@@ -446,7 +530,12 @@ export function fakeCatalog(
     for (const [key, value] of Object.entries(body)) if (key !== "features") after[key] = value;
     if (body.features)
       after.features = applyFeatures(existing.features, body.features, () => nextId("feat"));
-    const fields = kind === "meter" ? METER_PATCH_FIELDS : PRODUCT_PATCH_FIELDS;
+    const fields =
+      kind === "meter"
+        ? METER_PATCH_FIELDS
+        : kind === "product_group"
+          ? PRODUCT_GROUP_PATCH_FIELDS
+          : PRODUCT_PATCH_FIELDS;
     const changes = changesOf(existing, after, fields);
     if (changes.length) Object.assign(existing, after);
     return {
@@ -462,8 +551,13 @@ export function fakeCatalog(
 
   /** The planner (`planPromote`) over the stores as they are now. */
   const plan = (select: PromoteSelect | undefined): Plan[] => {
-    const selection = select ?? { meters: "all", products: "all" };
-    const selected = (kind: "meters" | "products", id: string) => {
+    const selection: PromoteSelect = select ?? {
+      meters: "all",
+      products: "all",
+      product_groups: "all",
+      discounts: "all",
+    };
+    const selected = (kind: keyof PromoteSelect, id: string) => {
       const s = selection[kind];
       return s === "all" || (Array.isArray(s) && s.includes(id));
     };
@@ -496,6 +590,7 @@ export function fakeCatalog(
       featureCandidates: [],
     });
     const writtenMeters = new Set<string>();
+    const writtenProducts = new Set<string>();
     for (const item of test.meters.filter((m) => selected("meters", m.id)).sort(byId)) {
       const liveMeter = item.external_id
         ? live.meters.find((m) => m.external_id === item.external_id)
@@ -620,6 +715,7 @@ export function fakeCatalog(
         ? []
         : candidatesFor("product", item, live.products, heldKeys(test.products));
       const flag = flaggedFiles.get(item.id);
+      writtenProducts.add(item.id);
       plans.push({
         kind: "product",
         testId: item.id,
@@ -641,6 +737,90 @@ export function fakeCatalog(
         ],
       });
     }
+    // Product groups: paired by key; members are named by their products' keys,
+    // and a member that won't reach live blocks the group.
+    for (const item of test.productGroups
+      .filter((g) => selected("product_groups", g.id))
+      .sort(byId)) {
+      if (item.external_id === null) {
+        plans.push(needsKey("product_group", item, live.productGroups, test.productGroups));
+        continue;
+      }
+      const liveGroup = live.productGroups.find((g) => g.external_id === item.external_id);
+      const memberKeys: string[] = [];
+      let blockedBy: string | null = null;
+      for (const member of (item.products ?? []) as Json[]) {
+        const productKey = test.products.find((p) => p.id === member.id)?.external_id ?? null;
+        const reachesLive =
+          productKey !== null &&
+          (live.products.some((p) => p.external_id === productKey) ||
+            writtenProducts.has(member.id));
+        if (!reachesLive) {
+          blockedBy = member.id;
+          break;
+        }
+        memberKeys.push(productKey);
+      }
+      if (blockedBy !== null) {
+        plans.push({
+          kind: "product_group",
+          testId: item.id,
+          liveId: liveGroup?.id ?? null,
+          plan: "blocked",
+          blockedBy: { kind: "product", test_id: blockedBy },
+        });
+        continue;
+      }
+      const body: Json = { external_id: item.external_id };
+      for (const field of PRODUCT_GROUP_FIELDS)
+        if (item[field] !== undefined && item[field] !== null) body[field] = item[field];
+      body.products = memberKeys.map((key) => ({ external_id: key }));
+      const candidates = liveGroup
+        ? []
+        : candidatesFor("product_group", item, live.productGroups, heldKeys(test.productGroups));
+      plans.push({
+        kind: "product_group",
+        testId: item.id,
+        liveId: liveGroup?.id ?? null,
+        plan: "write",
+        body,
+        candidates,
+        warnings: candidates.length ? [{ code: "possible_rename", path: "external_id" }] : [],
+      });
+    }
+    // Discounts: matched by code, ignoring case; a key only live has is never cleared.
+    for (const item of test.discounts.filter((d) => selected("discounts", d.id)).sort(byId)) {
+      const liveDiscount = live.discounts.find(
+        (d) => String(d.code).toLowerCase() === String(item.code).toLowerCase(),
+      );
+      if (item.external_id === null && liveDiscount && liveDiscount.external_id !== null) {
+        plans.push({
+          kind: "discount",
+          testId: item.id,
+          liveId: liveDiscount.id,
+          plan: "conflict",
+          error: {
+            status: 409,
+            code: "live_external_id_not_in_test",
+            message: `The live discount with this code has the external_id "${liveDiscount.external_id}", and the test discount has none. Promote never clears a live key.`,
+            details: { external_id: liveDiscount.external_id },
+          },
+        });
+        continue;
+      }
+      const body: Json = { code: item.code };
+      if (item.external_id !== null) body.external_id = item.external_id;
+      for (const field of DISCOUNT_FIELDS) if (item[field] !== undefined) body[field] = item[field];
+      plans.push({
+        kind: "discount",
+        testId: item.id,
+        liveId: liveDiscount?.id ?? null,
+        plan: "write",
+        body,
+        candidates: [],
+        warnings: [],
+      });
+    }
     return plans;
   };
 
@@ -657,13 +837,28 @@ export function fakeCatalog(
           throw apiError(400, "reference_not_found", `No meter has the key ${meter_external_id}.`);
         return { meter_id: meter.id, ...fields };
       });
-    const items = p.kind === "meter" ? catalog.meters : catalog.products;
-    const existing = items.find((item) => item.external_id === body.external_id);
+    // A group's members are sent by their products' keys and stored by id.
+    if (p.kind === "product_group")
+      body.products = (body.products as Json[]).map(({ external_id }) => {
+        const product = catalog.products.find((x) => x.external_id === external_id);
+        if (!product)
+          throw apiError(400, "reference_not_found", `No product has the key ${external_id}.`);
+        return { id: product.id, external_id };
+      });
+    const items = listOf(catalog, p.kind);
+    const existing =
+      p.kind === "discount"
+        ? items.find((item) => String(item.code).toLowerCase() === String(body.code).toLowerCase())
+        : items.find((item) => item.external_id === body.external_id);
     if (!existing) {
       const created =
         p.kind === "meter"
           ? meterJson(nextId("mtr"), { ...body, status: "active" })
-          : sideProduct("live", nextId("prod"), { ...body, features: [] });
+          : p.kind === "product_group"
+            ? productGroupJson(nextId("pg"), { ...body, mode: "live" })
+            : p.kind === "discount"
+              ? discountJson(nextId("disc"), body)
+              : sideProduct("live", nextId("prod"), { ...body, features: [] });
       if (p.kind === "product" && body.features)
         created.features = applyFeatures([], body.features, () => nextId("feat"));
       items.push(created);
@@ -676,7 +871,12 @@ export function fakeCatalog(
     const changes = changesOf(
       existing,
       after,
-      p.kind === "meter" ? METER_WRITE_FIELDS : PRODUCT_WRITE_FIELDS,
+      {
+        meter: METER_WRITE_FIELDS,
+        product: PRODUCT_WRITE_FIELDS,
+        product_group: [...PRODUCT_GROUP_PATCH_FIELDS, "products"],
+        discount: [...DISCOUNT_FIELDS, "external_id"],
+      }[p.kind],
     );
     if (changes.length) Object.assign(existing, after);
     void dryRun;
@@ -738,12 +938,12 @@ export function fakeCatalog(
     });
 
   const promote = (b: Json, dryRun: boolean): Json => {
-    for (const kind of ["meters", "products"] as const) {
+    for (const kind of Object.keys(SELECT_KINDS) as (keyof typeof SELECT_KINDS)[]) {
       const ids = b.select?.[kind];
       if (b.select && b.select[kind] === null) throw apiError(400, "validation_error");
       if (Array.isArray(ids))
         for (const id of ids)
-          if (!find(stores.test, kind === "meters" ? "meter" : "product", id))
+          if (!find(stores.test, SELECT_KINDS[kind], id))
             throw apiError(400, "reference_not_found", `Unknown test ${kind} ${id}`, {
               field: `select.${kind}`,
               key: id,
@@ -911,6 +1111,7 @@ export function fakeCatalog(
     try {
       const productMatch = /^\/v1\/products\/([^/]+)$/.exec(path);
       const meterMatch = /^\/v1\/meters\/([^/]+)$/.exec(path);
+      const groupMatch = /^\/v1\/product-groups\/([^/]+)$/.exec(path);
       if (request.method === "GET" && path === "/v1/products/search") {
         const key = url.searchParams.get("external_id");
         const items = stores[side].products.filter((p) => key === null || p.external_id === key);
@@ -935,6 +1136,13 @@ export function fakeCatalog(
         if (!meter) throw apiError(404, "not_found");
         return Response.json(meter);
       }
+      if (request.method === "GET" && groupMatch) {
+        const group = find(stores[side], "product_group", groupMatch[1]);
+        if (!group) throw apiError(404, "not_found");
+        return Response.json(group);
+      }
+      if (request.method === "PATCH" && groupMatch)
+        return Response.json(patch(side, "product_group", groupMatch[1], body ?? {}, dryRun));
       if (request.method === "PATCH" && productMatch)
         return Response.json(patch(side, "product", productMatch[1], body ?? {}, dryRun));
       if (request.method === "PATCH" && meterMatch)
