@@ -14,7 +14,8 @@ import {
 } from "../lib/migration/stripe/source";
 import type { MigrationSource } from "./migrate";
 
-export const STRIPE_SCOPE = "Billing Meters and products (one per price)";
+export const STRIPE_SCOPE =
+  "Billing Meters, products (one per price), product groups and discounts";
 
 /** `creem migrate stripe`: its flags and how it reads Stripe; the rest is shared. */
 export const stripeSource: MigrationSource = {
@@ -27,7 +28,7 @@ export const stripeSource: MigrationSource = {
     command
       .option(
         "--stripe-key <key>",
-        "Stripe restricted key with read access to Products, Prices and Billing Meters (or STRIPE_API_KEY; stays on this machine)",
+        "Stripe restricted key with read access to Products, Prices, Billing Meters, Coupons and Promotion Codes (or STRIPE_API_KEY; stays on this machine)",
       )
       .option(
         "--include-archived",
@@ -80,19 +81,20 @@ export const stripeSource: MigrationSource = {
     const { account } = objects;
     if (account.id)
       print(chalk.dim(`Stripe account: ${account.name || account.id} (${account.id})`));
-    const plan = (catalog: CreemCatalog, adoption: Record<string, string>) =>
+    const plan = (catalog: CreemCatalog, adoption: Record<string, string>, now: Date) =>
       fromStripe(objects, catalog, {
         adoption,
         includeArchived: Boolean(options.includeArchived),
+        now,
       });
     return {
-      plan: (catalog, adoption) => {
-        if (!options.createNewUnmatched) return plan(catalog, adoption);
+      plan: (catalog, adoption, now) => {
+        if (!options.createNewUnmatched) return plan(catalog, adoption, now);
         // --create-new-unmatched answers `new` only to what --adopt leaves open: bare
         // --adopt first takes each proposal with one candidate, as the shared loop does.
         const answers = { ...adoption };
         for (;;) {
-          const planned = plan(catalog, answers);
+          const planned = plan(catalog, answers, now);
           const open = planned.report.proposals.find(
             (p) => p.decision === "pending" && !(p.id in answers),
           );

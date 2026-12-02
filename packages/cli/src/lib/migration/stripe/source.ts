@@ -20,6 +20,10 @@ export interface StripeObjects {
   /** With `currency_options`, which names the USD and EUR amounts of another currency. */
   prices: Stripe.Price[];
   meters: Stripe.Billing.Meter[];
+  /** With `applies_to`. */
+  coupons: Stripe.Coupon[];
+  /** Active and inactive: a coupon without any is migrated as a discount of its own. */
+  promotionCodes: Stripe.PromotionCode[];
   /** How many webhook endpoints the account has; `null` when the key may not read them. */
   webhookEndpoints: number | null;
 }
@@ -103,8 +107,8 @@ async function readAll<T>(list: AsyncIterable<T>): Promise<T[]> {
 
 /**
  * Reads what the migrator maps: the account, products, prices (active only,
- * unless `includeArchived`), active Billing Meters, and the number of webhook
- * endpoints. A refused key throws Stripe's authentication error, a lost
+ * unless `includeArchived`), active Billing Meters, coupons, promotion codes,
+ * and the number of webhook endpoints. A refused key throws Stripe's authentication error, a lost
  * connection its connection error; any other list that can't be read is a
  * fetch failure, and the run writes nothing. A failure's message names
  * neither `secrets` nor anything shaped like a key.
@@ -146,6 +150,12 @@ export async function fetchStripeCatalog(
   const meters = await list("meters", () =>
     stripe.billing.meters.list({ limit: PAGE_SIZE, status: "active" }),
   );
+  const coupons = await list("coupons", () =>
+    stripe.coupons.list({ limit: PAGE_SIZE, expand: ["data.applies_to"] }),
+  );
+  const promotionCodes = await list("promotion_codes", () =>
+    stripe.promotionCodes.list({ limit: PAGE_SIZE }),
+  );
   let webhookEndpoints: number | null = null;
   try {
     webhookEndpoints = (await readAll(stripe.webhookEndpoints.list({ limit: PAGE_SIZE }))).length;
@@ -153,5 +163,8 @@ export async function fetchStripeCatalog(
     // Reading them is optional: the guide's minimal key may leave them out.
     if (isAuthError(error) || isConnectionError(error)) throw error;
   }
-  return { objects: { account, products, prices, meters, webhookEndpoints }, failures };
+  return {
+    objects: { account, products, prices, meters, coupons, promotionCodes, webhookEndpoints },
+    failures,
+  };
 }

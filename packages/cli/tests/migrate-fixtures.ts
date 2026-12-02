@@ -571,7 +571,8 @@ function writeDiscount(
   if (!existing) {
     const missing = ["name", "type", "duration"].filter((field) => b[field] === undefined);
     if (missing.length) throw apiError(400, "validation_error", `${missing.join(", ")} required`);
-    const code = String(b.code ?? "");
+    // Like the API: a discount without a code gets a generated one.
+    const code = String(b.code ?? `GEN${context.nextId("code").replace(/\D/g, "")}`);
     if (live.some((d) => d.code.toUpperCase() === code.toUpperCase()))
       throw apiError(
         b.external_id ? 409 : 400,
@@ -584,7 +585,7 @@ function writeDiscount(
       object: "discount",
       status: "active",
       name: b.name,
-      code: b.code,
+      code,
       type: b.type,
       ...(b.type === "fixed"
         ? { amount: b.amount, currency: b.currency }
@@ -725,6 +726,7 @@ function writeProductGroup(
       description: b.description ?? null,
       external_id: b.external_id ?? null,
       products: members ?? [],
+      upgrades_enabled: b.upgrades_enabled ?? false,
     });
     state.productGroups.push(group);
     return { status: 201, body: { group, result: "created", changes: [], warnings: [] } };
@@ -732,7 +734,13 @@ function writeProductGroup(
   const after: Json = structuredClone(existing);
   for (const [key, value] of Object.entries(b)) if (key !== "products") after[key] = value;
   if (members) after.products = members;
-  const changes = changesOf(existing, after, ["name", "description", "external_id", "products"]);
+  const changes = changesOf(existing, after, [
+    "name",
+    "description",
+    "external_id",
+    "products",
+    "upgrades_enabled",
+  ]);
   if (!changes.length)
     return { status: 200, body: { group: existing, result: "unchanged", changes, warnings: [] } };
   Object.assign(existing, after);

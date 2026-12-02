@@ -169,7 +169,7 @@ async function askAdoption(context: CliContext, proposal: AdoptionProposal): Pro
     let yes: boolean;
     try {
       yes = await context.confirm(
-        `Adopt Creem ${proposal.kind} ${candidate.creem_id} "${candidate.creem_name}" as ${proposal.key} (${proposal.name})? (${differences})`,
+        `Adopt Creem ${proposal.kind.replace("_", " ")} ${candidate.creem_id} "${candidate.creem_name}" as ${proposal.key} (${proposal.name})? (${differences})`,
       );
     } catch {
       throw new CliError("Migration canceled.");

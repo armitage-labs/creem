@@ -74,8 +74,11 @@ export interface MigrationItem {
   /** The Creem `external_id` the item is matched by. */
   key: string;
   name: string;
-  /** The source object; `product_id` names the source product a variant belongs to. */
-  source: { type: string; id: string; product_id?: string };
+  /**
+   * The source object; `product_id` names the source product a variant belongs
+   * to, `coupon_id` the Stripe coupon a promotion code redeems.
+   */
+  source: { type: string; id: string; product_id?: string; coupon_id?: string };
   action: MigrationAction;
   status: MigrationItemStatus;
   /** The matched or written Creem object. */
@@ -104,15 +107,15 @@ export interface AdoptionCandidate {
 
 /**
  * Existing Creem objects without a key that look like a source object: same
- * kind and the same name ignoring case and spacing (products), or the same
- * code ignoring case (discounts). Never preselected: the run stops until each
+ * kind and the same name ignoring case and spacing (meters, products, product
+ * groups), or the same code ignoring case (discounts). Never preselected: the run stops until each
  * proposal is answered (`accepted` with one candidate, or `declined` to create
  * a new object).
  */
 export interface AdoptionProposal {
   /** `adopt:<key>`. */
   id: string;
-  kind: "meter" | "product" | "discount";
+  kind: "meter" | "product" | "product_group" | "discount";
   /** The key the adopted object gets. */
   key: string;
   /** The source object's name. */
