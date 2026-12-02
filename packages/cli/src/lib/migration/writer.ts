@@ -3,6 +3,7 @@ import type { Creem } from "creem";
 import {
   createMeterApiRequestDtoToJSON,
   createProductRequestEntityToJSON,
+  updateMeterApiRequestDtoToJSON,
   updateProductRequestEntityToJSON,
   type CatalogValidateItemRequestDto,
   type CatalogValidationItemResponseDto,
@@ -240,6 +241,8 @@ const actionOf = (result: string): MigrationAction => ACTIONS[result] ?? "update
 
 interface WriteAnswer {
   id: string;
+  /** A discount's code: the one Creem generated when the request named none. */
+  code?: string;
   writeResult: {
     result: string;
     dryRun: boolean;
@@ -257,6 +260,8 @@ async function send(
   switch (request.type) {
     case "upsert_meter":
       return (await client.meters.createMeter({ ...request.request, dryRun })).result;
+    case "adopt_meter":
+      return (await client.meters.updateMeter({ ...request.request, dryRun })).result;
     case "adopt_product":
     case "update_product":
       return (await client.products.update({ ...request.request, dryRun })).result;
@@ -264,6 +269,8 @@ async function send(
       return (await client.products.create({ ...request.request, dryRun })).result;
     case "upsert_product_group":
       return client.productGroups.create({ ...request.request, dryRun });
+    case "adopt_product_group":
+      return client.productGroups.update({ ...request.request, dryRun });
     case "adopt_discount":
     case "update_discount":
     case "detach_discount_products":
@@ -311,9 +318,9 @@ function itemFinder(report: MigrationReport) {
     const kind =
       request.type === "upload_file"
         ? "file"
-        : request.type === "upsert_meter"
+        : request.type.endsWith("_meter")
           ? "meter"
-          : request.type === "upsert_product_group"
+          : request.type.endsWith("_product_group")
             ? "product_group"
             : request.type.includes("discount")
               ? "discount"
@@ -349,11 +356,26 @@ function withoutPendingUploads<T extends { features?: unknown[] | null | undefin
 
 type ValidatedRequest = Extract<
   MigrationRequest,
-  { type: "upsert_meter" | "adopt_product" | "update_product" | "upsert_product" }
+  {
+    type: "upsert_meter" | "adopt_meter" | "adopt_product" | "update_product" | "upsert_product";
+  }
 >;
+type MeterWrite = Extract<ValidatedRequest, { type: "upsert_meter" | "adopt_meter" }>;
+type ProductWrite = Exclude<ValidatedRequest, MeterWrite>;
+
+const isMeterWrite = (request: ValidatedRequest): request is MeterWrite =>
+  request.type === "upsert_meter" || request.type === "adopt_meter";
+
+/** The body of a product group write. */
+const groupBodyOf = (
+  request: Extract<MigrationRequest, { type: "upsert_product_group" | "adopt_product_group" }>,
+) =>
+  request.type === "upsert_product_group"
+    ? request.request.createProductGroupRequestEntity
+    : request.request.updateProductGroupRequestEntity;
 
 /** The body of a product write. */
-const productBodyOf = (request: Exclude<ValidatedRequest, { type: "upsert_meter" }>) =>
+const productBodyOf = (request: ProductWrite) =>
   request.type === "upsert_product"
     ? request.request.createProductRequestEntity
     : request.request.updateProductRequestEntity;
@@ -362,22 +384,20 @@ const productBodyOf = (request: Exclude<ValidatedRequest, { type: "upsert_meter"
  * The validate batches of a plan's meter and product writes, at most 100 items
  * each. Every product is in a batch with the new meters its usage prices name,
  * so Creem checks the price against the meter (a meter repeats across batches
- * when it must); the meters no usage price names go in the first batch.
+ * when it must); the meters no usage price names go in the first batch. An
+ * adopted meter counts as one of them: it gets the key the price names only in
+ * its own `PATCH`, which validate sends by id.
  */
 function validateBatches(requests: ValidatedRequest[]): ValidatedRequest[][] {
-  const meters = new Map(
-    requests.flatMap((r) => (r.type === "upsert_meter" ? [[r.key, r] as const] : [])),
-  );
-  const named = (request: Exclude<ValidatedRequest, { type: "upsert_meter" }>) => [
+  const meters = new Map(requests.flatMap((r) => (isMeterWrite(r) ? [[r.key, r] as const] : [])));
+  const named = (request: ProductWrite) => [
     ...new Set(
       (productBodyOf(request).usagePrices ?? []).flatMap((u) =>
         u.meterExternalId && meters.has(u.meterExternalId) ? [u.meterExternalId] : [],
       ),
     ),
   ];
-  const products = requests.filter(
-    (r): r is Exclude<ValidatedRequest, { type: "upsert_meter" }> => r.type !== "upsert_meter",
-  );
+  const products = requests.filter((r): r is ProductWrite => !isMeterWrite(r));
   const used = new Set(products.flatMap(named));
   const batches: ValidatedRequest[][] = [];
   let batch = { meters: new Set<string>(), products: [] as ValidatedRequest[] };
@@ -412,6 +432,15 @@ function validateItem(request: ValidatedRequest): {
       item: {
         kind: "meter",
         body: JSON.parse(createMeterApiRequestDtoToJSON(request.request.createMeterApiRequestDto)),
+      },
+      partial: false,
+    };
+  if (request.type === "adopt_meter")
+    return {
+      item: {
+        kind: "meter",
+        id: request.request.id,
+        body: JSON.parse(updateMeterApiRequestDtoToJSON(request.request.updateMeterApiRequestDto)),
       },
       partial: false,
     };
@@ -529,6 +558,7 @@ export async function checkMigration(
   const products = plan.requests.filter(
     (r): r is ValidatedRequest =>
       r.type === "upsert_meter" ||
+      r.type === "adopt_meter" ||
       r.type === "adopt_product" ||
       r.type === "update_product" ||
       r.type === "upsert_product",
@@ -611,7 +641,7 @@ export async function checkMigration(
     report.items.filter((i) => i.kind === "meter" && i.status === "failed").map((i) => i.key),
   );
   for (const request of products) {
-    if (request.type === "upsert_meter") continue;
+    if (isMeterWrite(request)) continue;
     const item = itemOf(request);
     const meters = [
       ...new Set(
@@ -702,7 +732,7 @@ export async function checkMigration(
   // Creem's check refused all of them, since it would then attach to nothing.
   const namedBy = new Map<string, MigrationItem[]>();
   for (const request of products) {
-    if (request.type === "upsert_meter") continue;
+    if (isMeterWrite(request)) continue;
     for (const entry of productBodyOf(request).features ?? []) {
       const feature: unknown = entry;
       if (!isRecord(feature) || feature.type !== "file" || !isRecord(feature.file)) continue;
@@ -737,7 +767,8 @@ export async function checkMigration(
       original.type !== "adopt_discount" &&
       original.type !== "update_discount" &&
       original.type !== "upsert_discount" &&
-      original.type !== "upsert_product_group"
+      original.type !== "upsert_product_group" &&
+      original.type !== "adopt_product_group"
     )
       continue;
     const request = structuredClone(original);
@@ -747,8 +778,8 @@ export async function checkMigration(
     // product exists, whatever its dry run answers now: it is kept (`partial`).
     // Read from the full request, not the preview, which may leave keys out.
     const named =
-      request.type === "upsert_product_group"
-        ? (request.request.createProductGroupRequestEntity.products ?? []).flatMap((p) =>
+      request.type === "upsert_product_group" || request.type === "adopt_product_group"
+        ? (groupBodyOf(request).products ?? []).flatMap((p) =>
             "externalId" in p ? [p.externalId] : [],
           )
         : ((request.type === "upsert_discount"
@@ -756,7 +787,7 @@ export async function checkMigration(
             : request.request.updateDiscountRequestEntity
           ).appliesToProductExternalIds ?? []);
     let partial = named.some((key) => created.has(key));
-    if (request.type !== "upsert_product_group") {
+    if (request.type !== "upsert_product_group" && request.type !== "adopt_product_group") {
       const body =
         request.type === "upsert_discount"
           ? request.request.createDiscountRequestEntity
@@ -1092,8 +1123,9 @@ export async function executeMigration(
           if (!resolveFiles(body, item)) continue;
           break;
         }
-        case "upsert_product_group": {
-          const body = request.request.createProductGroupRequestEntity;
+        case "upsert_product_group":
+        case "adopt_product_group": {
+          const body = groupBodyOf(request);
           // A member by id is the merchant's own, kept as it is. Each product is
           // named once (the API refuses a repeat), whether by id or by key.
           const seen = new Set<string>();
@@ -1210,6 +1242,18 @@ export async function executeMigration(
           // After its removal-only update, the rest may answer unchanged.
           if (!item.adopted_from && !detached.has(request.key))
             item.action = actionOf(answer.writeResult.result);
+          // The plan could only say Creem generates one; the report names it.
+          if (
+            item.action === "create" &&
+            !request.request.createDiscountRequestEntity.code &&
+            answer.code
+          ) {
+            const generated = {
+              code: "discount_code_generated",
+              message: `Creem generated the code ${answer.code}.`,
+            };
+            item.warnings = [...item.warnings.filter((w) => w.code !== generated.code), generated];
+          }
           break;
       }
     } catch (error) {
@@ -1239,7 +1283,11 @@ export async function executeMigration(
       // A refused removal of a discount the check already refused keeps the check's error.
       if (removal && item.status === "failed") failedKeys.add(item.key);
       else fail(item, migrationError(error, secrets, about(item)));
-      if (request.type === "adopt_product" || request.type === "adopt_discount")
+      if (
+        request.type === "adopt_product" ||
+        request.type === "adopt_product_group" ||
+        request.type === "adopt_discount"
+      )
         item.error!.message = `Adopting ${request.request.id} failed: ${item.error!.message}`;
     }
     await pause();

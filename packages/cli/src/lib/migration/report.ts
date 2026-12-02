@@ -74,8 +74,11 @@ export interface MigrationItem {
   /** The Creem `external_id` the item is matched by. */
   key: string;
   name: string;
-  /** The source object; `product_id` names the source product a variant belongs to. */
-  source: { type: string; id: string; product_id?: string };
+  /**
+   * The source object; `product_id` names the source product a variant belongs
+   * to, `coupon_id` the Stripe coupon a promotion code redeems.
+   */
+  source: { type: string; id: string; product_id?: string; coupon_id?: string };
   action: MigrationAction;
   status: MigrationItemStatus;
   /** The matched or written Creem object. */
@@ -104,15 +107,15 @@ export interface AdoptionCandidate {
 
 /**
  * Existing Creem objects without a key that look like a source object: same
- * kind and the same name ignoring case and spacing (products), or the same
- * code ignoring case (discounts). Never preselected: the run stops until each
+ * kind and the same name ignoring case and spacing (meters, products, product
+ * groups), or the same code ignoring case (discounts). Never preselected: the run stops until each
  * proposal is answered (`accepted` with one candidate, or `declined` to create
  * a new object).
  */
 export interface AdoptionProposal {
   /** `adopt:<key>`. */
   id: string;
-  kind: "product" | "discount";
+  kind: "meter" | "product" | "product_group" | "discount";
   /** The key the adopted object gets. */
   key: string;
   /** The source object's name. */
@@ -161,19 +164,27 @@ export interface MigrationSummary {
 const MIGRATOR_HOLDS = new Set(["discount_last_product", "dependency_failed"]);
 
 /**
- * The failed items of a checked plan, for a message: Creem's refusals and the
- * migrator's own holds apart, e.g. "Creem's check refused 1 item(s) (a) and the
- * migrator held 1 item(s) (b)".
+ * The failed items of a checked plan, for a message: Creem's refusals, the
+ * plan's own refusals and the migrator's holds apart, e.g. "Creem's check
+ * refused 1 item(s) (a) and the migrator held 1 item(s) (b)".
  */
 export function describeFailed(items: MigrationItem[]): string {
   const failed = items.filter((i) => i.status === "failed");
   const held = failed.filter((i) => i.error && MIGRATOR_HOLDS.has(i.error.code));
   const refused = failed.filter((i) => !held.includes(i));
+  // Without an HTTP status the plan itself refused the item, not Creem.
+  const byCreem = refused.filter((i) => i.error?.status != null);
+  const byPlan = refused.filter((i) => i.error?.status == null);
   const named = (list: MigrationItem[]) =>
     `${list.length} item(s) (${list.map((i) => i.key).join(", ")})`;
-  if (!refused.length) return `The migrator held ${named(held)}`;
-  if (!held.length) return `Creem's check refused ${named(refused)}`;
-  return `Creem's check refused ${named(refused)} and the migrator held ${named(held)}`;
+  const parts = [
+    byCreem.length ? `Creem's check refused ${named(byCreem)}` : "",
+    byPlan.length ? `the plan can't write ${named(byPlan)}` : "",
+    held.length ? `the migrator held ${named(held)}` : "",
+  ].filter(Boolean);
+  const text =
+    parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function summarize(items: MigrationItem[]): MigrationSummary {
