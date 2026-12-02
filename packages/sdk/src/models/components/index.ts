@@ -73,6 +73,7 @@ export * from "./discountwriteresponseentity.js";
 export * from "./discountwriteresultentity.js";
 export * from "./discountwritewarningentity.js";
 export * from "./disputeentity.js";
+export * from "./endtrialsubscriptionrequestentity.js";
 export * from "./entryinputdto.js";
 export * from "./entrylistresponsedto.js";
 export * from "./entryresponsedto.js";

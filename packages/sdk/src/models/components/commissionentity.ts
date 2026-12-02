@@ -52,6 +52,10 @@ export type CommissionEntity = {
    */
   sale?: string | null | undefined;
   /**
+   * Which tier earned this commission. `1` when this affiliate referred the sale, `2` when this affiliate recruited the one who referred it. A tier 2 commission is paid on a sale this affiliate did not refer, so `sale` points at a transaction attributed to another affiliate.
+   */
+  tier: number;
+  /**
    * Creation date of the commission as a timestamp.
    */
   createdAt: number;
@@ -71,6 +75,7 @@ export const CommissionEntity$inboundSchema: z.ZodType<
   currency: z.string(),
   status: CommissionStatus$inboundSchema,
   sale: z.nullable(z.string()).optional(),
+  tier: z.number(),
   created_at: z.number(),
 }).transform((v) => {
   return remap$(v, {
@@ -87,6 +92,7 @@ export type CommissionEntity$Outbound = {
   currency: string;
   status: string;
   sale?: string | null | undefined;
+  tier: number;
   created_at: number;
 };
 
@@ -104,6 +110,7 @@ export const CommissionEntity$outboundSchema: z.ZodType<
   currency: z.string(),
   status: CommissionStatus$outboundSchema,
   sale: z.nullable(z.string()).optional(),
+  tier: z.number(),
   createdAt: z.number(),
 }).transform((v) => {
   return remap$(v, {
