@@ -403,6 +403,44 @@ describe("fakeCatalog: an item that names a new item the run doesn't write is bl
     ]);
   });
 
+  it("a check that fails unforced keeps an item's own refusal: a renamed group with a new and a held product", async () => {
+    const fake = fakeCatalog({
+      test: {
+        products: [
+          sideProduct("test", "prod_t1", { name: "Pro Plan", external_id: "pro" }),
+          sideProduct("test", "prod_t3", { name: "Seats", external_id: "seats" }),
+        ],
+        productGroups: [
+          productGroupJson("pg_t1", {
+            name: "Plans",
+            external_id: "plans-2",
+            products: [
+              { id: "prod_t1", external_id: "pro" },
+              { id: "prod_t3", external_id: "seats" },
+            ],
+          }),
+        ],
+      },
+      live: {
+        products: [sideProduct("live", "prod_l1", { name: "Pro", external_id: "pro" })],
+        productGroups: [
+          productGroupJson("pg_l1", {
+            name: "Plans",
+            mode: "live",
+            external_id: "plans",
+            products: [{ id: "prod_l1", external_id: "pro" }],
+          }),
+        ],
+      },
+    });
+    const held = await fake.live.catalog.promote({ catalogPromoteRequestDto: {} });
+    expect(held.validation).toMatchObject({ passed: false, written: false });
+    const group = held.items.find((i) => i.testId === "pg_t1")!;
+    expect([group.result, group.error?.code]).toEqual(["conflict", "product_already_grouped"]);
+    expect(group.candidates?.map((c) => c.liveId)).toEqual(["pg_l1"]);
+    expect(held.items.find((i) => i.testId === "prod_t3")!.result).toBe("not_written");
+  });
+
   it("a refused write of a paired product leaves the live product: the items naming it still write", async () => {
     const initial = dependents();
     initial.live.products!.push(

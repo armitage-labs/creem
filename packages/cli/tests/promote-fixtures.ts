@@ -1078,13 +1078,19 @@ export function fakeCatalog(
    * names a new meter or product (no live id) that an earlier item left
    * unwritten: then it is `blocked` by that item, as the backend's
    * `blockingReference` and `recordMeter` report it, in a dry run, a forced
-   * run and a check that failed alike.
+   * run and a check that failed alike. An item `ownFirst` names keeps its own
+   * answer even then: a failed check reports an item's own refusal before what
+   * it names (the backend's `reportCheckFailed`).
    */
-  const inOrder = (plans: Plan[], answer: (p: Plan, index: number) => Json): Json[] => {
+  const inOrder = (
+    plans: Plan[],
+    answer: (p: Plan, index: number) => Json,
+    ownFirst: (p: Plan) => boolean = () => false,
+  ): Json[] => {
     const notWritten = new Set<string>();
     return plans.map((p, index) => {
       const blocker =
-        p.plan === "write"
+        p.plan === "write" && !ownFirst(p)
           ? p.references?.find((r) => notWritten.has(`${r.kind}:${r.testId}`))
           : undefined;
       const item: Json = blocker
@@ -1193,34 +1199,38 @@ export function fakeCatalog(
           passed,
           written,
         };
-        run.items = inOrder(plans, (p, index) => {
-          if (p.plan !== "write" || refusedIds.has(p.testId)) return checked[index];
-          if (!written)
-            return {
-              kind: p.kind,
-              test_id: p.testId,
-              live_id: p.liveId,
-              result: "not_written",
-              error: {
-                status: 409,
-                code: "promote_check_failed",
-                message: "The check failed for another item, and force wasn't sent.",
-              },
-            };
-          if (changedAfterCheck.has(p.testId))
-            return {
-              kind: p.kind,
-              test_id: p.testId,
-              live_id: p.liveId,
-              result: "not_written",
-              error: {
-                status: 409,
-                code: "changed_since_check",
-                message: "Its write isn't the one the run checked; promote again.",
-              },
-            };
-          return runWrites(stores.live, [p], false)[0];
-        });
+        run.items = inOrder(
+          plans,
+          (p, index) => {
+            if (p.plan !== "write" || refusedIds.has(p.testId)) return checked[index];
+            if (!written)
+              return {
+                kind: p.kind,
+                test_id: p.testId,
+                live_id: p.liveId,
+                result: "not_written",
+                error: {
+                  status: 409,
+                  code: "promote_check_failed",
+                  message: "The check failed for another item, and force wasn't sent.",
+                },
+              };
+            if (changedAfterCheck.has(p.testId))
+              return {
+                kind: p.kind,
+                test_id: p.testId,
+                live_id: p.liveId,
+                result: "not_written",
+                error: {
+                  status: 409,
+                  code: "changed_since_check",
+                  message: "Its write isn't the one the run checked; promote again.",
+                },
+              };
+            return runWrites(stores.live, [p], false)[0];
+          },
+          (p) => refusedIds.has(p.testId),
+        );
       }
     }
     const items = run.items.slice(run.offset, run.offset + options.pageSize!).map(editItem);
