@@ -134,6 +134,29 @@ export const resolveCtaLabel = ({
   };
 };
 
+/**
+ * The card frame's state attributes, the supported hooks for styling a card
+ * by state: `data-recommended` on a recommended plan, `data-current` on the
+ * plan the customer has, `data-trial` while that plan is in its trial and
+ * `data-scheduled` on the target of a pending switch. Each is present (with an
+ * empty value) or absent, and they combine.
+ */
+export const planCardStateAttributes = (
+  plan: UIPlanEntry,
+  card: PlanCardState,
+): Record<
+  "data-recommended" | "data-current" | "data-trial" | "data-scheduled",
+  "" | undefined
+> => {
+  const flag = (on: boolean) => (on ? "" : undefined);
+  return {
+    "data-recommended": flag(plan.recommended === true),
+    "data-current": flag(card.isActiveProduct || card.isActiveAppPlan),
+    "data-trial": flag(card.badge?.kind === "trial"),
+    "data-scheduled": flag(card.isScheduledTarget),
+  };
+};
+
 export type PlanCardState = {
   productId: string | undefined;
   planTarget: PlanTarget;

@@ -192,6 +192,8 @@
     --et-color-focus-ring-dark: var(
       --et-color-primary-foreground-on-tonal-dark
     );
+    /* The ring's width, the same in both modes. */
+    --et-focus-ring-width: 2px;
   }
 }
 

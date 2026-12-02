@@ -10,7 +10,10 @@ import {
   type BillingLabels,
 } from "../../core/i18n.js";
 import type { ConnectedProduct } from "../widgets/types.js";
-import { resolvePlanCard } from "../../core/planCard.js";
+import {
+  planCardStateAttributes,
+  resolvePlanCard,
+} from "../../core/planCard.js";
 import {
   partClass,
   planCardClasses,
@@ -279,6 +282,7 @@ export const PricingCard = ({
             : planCardClasses.frame,
           className ?? classNames.card,
         )}
+        {...planCardStateAttributes(plan, card)}
       >
         {/* Only missing children mean the default parts: `null` is an empty
             card, as an empty snippet is in Svelte. */}

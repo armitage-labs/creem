@@ -97,7 +97,7 @@ describe("creem-base.css", () => {
     expect(start, `${name} is defined`).toBeGreaterThan(-1);
     const rule = css.slice(start, css.indexOf("\n  }\n", start));
     expect(rule).toMatch(
-      /&(?::focus-visible|\[data-focus-visible\]) \{\s*outline: 2px solid var\(--et-color-focus-ring\);\s*outline-offset: (?:2px|0);/,
+      /&(?::focus-visible|\[data-focus-visible\]) \{\s*outline: var\(--et-focus-ring-width\) solid var\(--et-color-focus-ring\);\s*outline-offset: (?:2px|0);/,
     );
     expect(rule).toContain("outline-color: var(--et-color-focus-ring-dark);");
   });
@@ -118,7 +118,7 @@ describe("creem-base.css", () => {
     const prose = css.slice(css.indexOf(".creem-prose {"));
     expect(prose).toMatch(/&:where\(\.dark, \.dark \*\) \{\s*blockquote \{/);
     expect(prose).toMatch(
-      /a:focus-visible \{\s*outline: 2px solid var\(--et-color-focus-ring\);/,
+      /a:focus-visible \{\s*outline: var\(--et-focus-ring-width\) solid var\(--et-color-focus-ring\);/,
     );
     expect(prose).toContain("outline-color: var(--et-color-focus-ring-dark);");
   });
@@ -129,10 +129,28 @@ describe("creem-base.css", () => {
     const rule = css.slice(start, css.indexOf("\n  }\n", start));
     // The track's padding is 2 px, so a 2 px ring at no offset stays inside it.
     expect(rule).toMatch(
-      /\[data-focus-visible\] \{\s*outline: 2px solid [^;]+;\s*outline-offset: 0;/,
+      /\[data-focus-visible\] \{\s*outline: var\(--et-focus-ring-width\) solid [^;]+;\s*outline-offset: 0;/,
     );
     const track = css.slice(css.indexOf("  .creem-base\\:segment-group {"));
     expect(track).toMatch(/^[^}]*padding: 2px;/);
+  });
+
+  // Every ring the package draws takes its width from the token, so an app
+  // that sets --et-focus-ring-width changes them all.
+  it("draws every focus ring at the width token", () => {
+    const sources = [
+      readFileSync(creemBaseCssPath, "utf8"),
+      readFileSync(join(srcDir, "design-system/components/prose.css"), "utf8"),
+    ];
+    for (const css of sources) {
+      const outlines = [...css.matchAll(/\boutline:\s*([^;]+);/g)]
+        .map((match) => match[1].trim())
+        .filter((value) => value !== "none");
+      expect(outlines.length).toBeGreaterThan(0);
+      for (const value of outlines) {
+        expect(value).toMatch(/^var\(--et-focus-ring-width\) solid /);
+      }
+    }
   });
 
   it("takes the app's breakpoints", async () => {

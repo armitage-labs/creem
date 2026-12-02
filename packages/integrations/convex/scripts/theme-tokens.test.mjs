@@ -201,4 +201,8 @@ describe("public theme tokens", () => {
       expect(defined).toContain(token);
     }
   });
+
+  it("defines the focus ring's width, 2 px by default", () => {
+    expect(colors).toMatch(/--et-focus-ring-width:\s*2px;/);
+  });
 });

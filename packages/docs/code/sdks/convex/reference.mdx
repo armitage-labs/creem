@@ -417,7 +417,8 @@ neutral `surface-*`, `border-*` and `foreground-*` roles; the same roles,
 except `surface-backdrop`, prefixed `primary-`, `success-`, `warning-` and
 `error-`; and `focus-ring`),
 `--et-typeface-brand`, `--et-typeface-plain`, `--et-font-weight-brand`,
-`--et-font-weight-plain` and `--et-radius-s`, `-m`, `-l`, `-xl` and `-full`.
+`--et-font-weight-plain`, `--et-radius-s`, `-m`, `-l`, `-xl` and `-full`, and
+`--et-focus-ring-width` (2 px).
 Set them on `:root` after the import. Dark mode reads the `-dark` twins, so set
 both to change a colour in both modes. Other `--et-*` variables are internal.
 See [Theme tokens](/code/sdks/convex/subscriptions#theme-tokens) for the role
@@ -582,6 +583,27 @@ from `@creem_io/convex/core`, `/react` or `/svelte`). A class there
 lands after the part's defaults, like a class on the part itself. Where a part
 gets its own class prop for the same element, that prop replaces the root's
 class, also when it is empty.
+
+The card frame carries its state as data attributes, the supported way to style
+a card by state rather than selecting the package's own class names, which can
+change between versions. Each is present (empty) or absent, they combine, and
+they stay under `unstyled`:
+
+- `data-recommended`: the plan is recommended.
+- `data-current`: the customer has this plan.
+- `data-trial`: the customer's plan is in its trial.
+- `data-scheduled`: a pending switch moves to this plan.
+
+```css
+/* A thicker outline on the recommended card, in your own CSS */
+[data-recommended] {
+  outline: 2px solid var(--et-color-primary-border-default);
+}
+```
+
+With Tailwind, use `data-recommended:` and the like on the root's
+`classes.card` (`classNames.card` in React), such as
+`data-recommended:ring-2 data-current:opacity-90`.
 
 | Part               | Renders                                                                                                                                                                                                                                                | Extra props                                                                                                                                                                                                                                                                                                                                       |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

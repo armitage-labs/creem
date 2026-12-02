@@ -33,7 +33,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--et-color-focus-ring);
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
     outline-offset: 2px;
   }
 

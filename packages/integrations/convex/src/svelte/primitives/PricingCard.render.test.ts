@@ -248,6 +248,54 @@ describe("<PricingCard> (Svelte)", () => {
     expect(button.getAttribute("aria-label")).toBe("Start free trial, Pro");
   });
 
+  it.each([
+    ["a plain card", { plan: seatsPlan }, []],
+    ["the recommended plan", {}, ["data-recommended"]],
+    [
+      "the recommended plan, unstyled",
+      { unstyled: true },
+      ["data-recommended"],
+    ],
+    [
+      "the plan the customer has",
+      { subscriptionProductId: "prod_pro_m" },
+      ["data-recommended", "data-current"],
+    ],
+    [
+      "the plan the customer has, in its trial",
+      {
+        subscriptionProductId: "prod_pro_m",
+        subscriptionStatus: "trialing",
+        subscriptionTrialEnd: "2099-01-04T00:00:00.000Z",
+      },
+      ["data-recommended", "data-current", "data-trial"],
+    ],
+    [
+      "a pending switch's target",
+      {
+        plan: seatsPlan,
+        isGroupSubscribed: true,
+        scheduledUpdate: {
+          status: "pending",
+          targetProductId: "prod_seats_m",
+        } as Card["scheduledUpdate"],
+      },
+      ["data-scheduled"],
+    ],
+  ] as [string, Partial<Card>, string[]][])(
+    "marks the card frame's state: %s",
+    async (_, props, expected) => {
+      await render(props, "default");
+      const states = [
+        "data-recommended",
+        "data-current",
+        "data-trial",
+        "data-scheduled",
+      ].filter((name) => frame().hasAttribute(name));
+      expect(states).toEqual(expected);
+    },
+  );
+
   it("composes parts in another order, with markup of the app's own", async () => {
     await render({}, "reordered");
     expect([...frame().children].map((child) => child.tagName)).toEqual([

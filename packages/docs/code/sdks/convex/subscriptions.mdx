@@ -361,8 +361,8 @@ and sets the typeface of titles and prices:
   you set changes light mode only: set its `-dark` twin as well, or dark mode
   keeps the package's colour. Typefaces, weights and radii have no twin.
 - **Focus ring.** Every button, selector, input and link shows keyboard focus as a
-  2 px outline in `--et-color-focus-ring`, which defaults to the primary role's
-  `foreground-on-tonal`. The defaults reach 3:1 against the surfaces and the
+  `--et-focus-ring-width` (2 px) outline in `--et-color-focus-ring`, which
+  defaults to the primary role's `foreground-on-tonal`. The defaults reach 3:1 against the surfaces and the
   resting border in both modes, as WCAG 2.2 asks; keep that when you set it.
 - **Where to set them.** On `:root`, in unlayered CSS as above or in
   `@layer base` after the import. The package defines them in `@layer base`,
@@ -376,6 +376,7 @@ These tokens are public from 0.8.0:
 | Typefaces    | `--et-typeface-brand` for titles, prices and headings; `--et-typeface-plain` for body text, labels and buttons                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Weights      | `--et-font-weight-brand` for titles, prices and headings; `--et-font-weight-plain` for body text, labels and buttons. The plan badges (current plan, trial, scheduled, recommended) and the interval discount badge, inputs and `link-inline` links keep weight 500, and bold Markdown 600; Markdown links take the surrounding text's weight                                                                                                                                                                                                                                                                                                                            |
 | Radii        | `--et-radius-s` (links), `--et-radius-m` (buttons, icon buttons, inputs, and the selectors' segments and moving indicator), `--et-radius-xl` (dialogs) and `--et-radius-full` (badges); no part uses `--et-radius-l` yet. The selectors' track keeps a 10 px radius                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Focus ring   | `--et-focus-ring-width`, the width of every focus ring, 2 px by default. Its colour is the `focus-ring` colour role. The selectors' segments draw their ring in the track's 2 px padding, so a wider ring can be clipped where you clip the track                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 Other `--et-*` variables, such as the size of each type style, are internal and
 can change in any release. The card frame and the unit picker's row use

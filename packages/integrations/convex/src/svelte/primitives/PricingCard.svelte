@@ -24,7 +24,10 @@
     type BillingLabels,
   } from "../../core/i18n.js";
   import type { ConnectedProduct } from "../widgets/types.js";
-  import { resolvePlanCard } from "../../core/planCard.js";
+  import {
+    planCardStateAttributes,
+    resolvePlanCard,
+  } from "../../core/planCard.js";
   import {
     partClass,
     planCardClasses,
@@ -326,7 +329,7 @@
   );
 </script>
 
-<section class={frameClass}>
+<section class={frameClass} {...planCardStateAttributes(plan, card)}>
   {#if children}
     {@render children()}
   {:else}
