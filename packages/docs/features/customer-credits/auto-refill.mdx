@@ -1,9 +1,153 @@
 ---
 title: "Auto-refill"
-description: "Keep metered customers running when their prepaid credits run out. Creem tells you and the customer once per exhaustion, and can re-purchase the credit top-up the customer opted into with their saved payment method."
+description: "Refill a customer's credits automatically when their balance runs low: charge their card on file from your app, or let Creem re-purchase a top-up for prepaid usage."
 ---
 
-## What is Auto-refill?
+There are two ways to refill credits automatically:
+
+- **Auto top-ups.** When a customer's balance drops below a threshold you set, their card on file is charged and credits are added. Set the threshold on the product in the dashboard and Creem does it for you, or trigger each top-up from your app with one API call. Most stores want this one.
+- **Automatic refill for prepaid usage.** When usage that Creem settles for you through a prepaid usage price runs a bucket dry, Creem re-purchases the top-up the customer opted into.
+
+## Auto top-ups
+
+Auto top-ups use [Card-on-file Charges](/features/card-on-file-charges). The customer buys credits once through a normal checkout, their card is saved, and it is charged again whenever their balance drops below your threshold.
+
+### Requirements
+
+- **Card-on-file charges enabled for your store.** Contact [support@creem.io](mailto:support@creem.io) to turn it on.
+- **A credits product with Auto top-ups switched on.** A one-time product with a fixed price that delivers credits. Switch on **Auto top-ups** in its Pricing section, or send `top_ups_enabled: true` through the API.
+- **A first purchase by the customer.** They pay for that product through a Creem checkout with a card. The checkout shows a one-line notice above the Pay button, and paying saves the card for your store.
+
+<Warning>
+  The card must have been saved by paying for an Auto top-ups product. Cards saved by a subscription
+  checkout can't be charged yet. See [when you can charge a
+  customer](/features/card-on-file-charges#when-can-you-charge-a-customer).
+</Warning>
+
+### Set up auto top-ups in the dashboard
+
+<Steps>
+  <Step title="Switch on Auto top-ups">
+    Open **Products**, create or edit your credits product, and switch on **Auto top-ups** in the
+    Pricing section. This saves the customer's card when they pay.
+
+    <Frame>
+      <img
+        src="/images/card-on-file-charges/dashboard-auto-top-ups-switch.png"
+        alt="The Auto top-ups switch in the Pricing section of the product form"
+      />
+    </Frame>
+
+  </Step>
+  <Step title="Set the threshold in the credits delivery">
+    In the **Delivery** section, open the product's wallet credits (or AI generation credits) and
+    switch on **Enable auto top ups**. Then set:
+
+    - **Auto top up when credits go below**: the balance that triggers a top-up.
+    - **Top up to this many credits**: the balance the customer is topped up to.
+
+    <Frame>
+      <img
+        src="/images/card-on-file-charges/dashboard-auto-top-up-threshold.png"
+        alt="Wallet credits delivery with Enable auto top ups on: top up when credits go below 50, top up to 500 credits"
+      />
+    </Frame>
+
+  </Step>
+  <Step title="Creem tops up automatically">
+    When a debit takes a customer's balance below the threshold, Creem charges their saved card and
+    adds the credits. You receive `checkout.completed` and `credits.granted`, as for any top-up.
+    One drop below the threshold triggers one top-up. If it is declined, Creem doesn't try again
+    until credits reach the account another way.
+  </Step>
+</Steps>
+
+### Or trigger top-ups from your app
+
+If you'd rather decide the amount and timing yourself, leave the threshold off and charge the card
+from your app.
+
+<Steps>
+  <Step title="Check the balance">
+    After each debit, read the customer's balance with [Get
+    balance](/features/customer-credits/accounts#checking-balance).
+  </Step>
+  <Step title="Charge the card below your threshold">
+    When the balance is below your threshold, call [Charge a
+    customer](/api-reference/charge-customer) with the amount to charge and the credits to grant.
+    Use an `Idempotency-Key` tied to this refill, so two requests for the same low balance never
+    charge twice.
+  </Step>
+  <Step title="Credits arrive when the charge is paid">
+    On a `201`, the order is paid and the credits are already in the customer's account. You also
+    receive `checkout.completed` and `credits.granted`.
+  </Step>
+</Steps>
+
+<CodeGroup>
+
+```typescript TypeScript
+const THRESHOLD = 100n;
+const TOP_UP_CREDITS = "2000";
+
+async function topUpIfLow(
+  customerId: string,
+  accountId: string,
+  balance: bigint,
+  refillId: string,
+) {
+  if (balance >= THRESHOLD) return;
+
+  const response = await fetch(`https://api.creem.io/v1/customers/${customerId}/charge`, {
+    method: "POST",
+    headers: {
+      "x-api-key": process.env.CREEM_API_KEY!,
+      "Content-Type": "application/json",
+      // One key per refill: a retry returns the same charge instead of charging again.
+      "Idempotency-Key": `auto_topup_${refillId}`,
+    },
+    body: JSON.stringify({
+      product_id: "prod_credits_topup",
+      currency: "USD",
+      amount: 2000, // $20.00 before tax
+      credits: { amount: TOP_UP_CREDITS, account_id: accountId },
+    }),
+  });
+
+  const charge = await response.json();
+  if (response.status === 402) {
+    // Not charged: show the customer a checkout so they can top up by hand.
+  }
+}
+```
+
+```bash API
+curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: auto_topup_refill_0001" \
+  -d '{
+    "product_id": "prod_credits_topup",
+    "currency": "USD",
+    "amount": 2000,
+    "credits": { "amount": "2000", "account_id": "cca_7kXmR2pQ9vN" }
+  }'
+```
+
+</CodeGroup>
+
+### When a top-up fails
+
+| Response                                                                         | What to do                                                                                            |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `402` with `card_declined`                                                       | Nothing was charged. Let the customer top up through a checkout, or try again later.                  |
+| `422` with `reattempt_limit`                                                     | The card declined too often recently. Wait before trying again.                                       |
+| `402` or `422` with `card_do_not_retry`, `card_unavailable` or `consent_revoked` | The card can't be charged any more. Send the customer a new checkout to save a card.                  |
+| `202`                                                                            | Still processing. The credits arrive when it settles; don't send a second charge for the same refill. |
+
+Creem never retries a declined charge on its own. Limits per charge, per customer per month and per store per day apply; see [Limits and declines](/features/card-on-file-charges#limits-and-declines).
+
+## Automatic refill for prepaid usage
 
 When you bill usage against [Customer Credits](/features/customer-credits/introduction) with a prepaid usage price, a customer's bucket eventually runs dry. Auto-refill is what happens next:
 
@@ -19,14 +163,14 @@ Both parts are built for a usage flow where thousands of events can arrive betwe
   `insufficient_balance`, so your own code decides what to do.
 </Note>
 
-## Requirements
+### Prepaid usage requirements
 
 - **A credit top-up product.** A product with a `customerCredits` feature that grants credits into the bucket your usage price debits. This is the product Creem re-purchases. Its price at the time of the refill is what the customer pays, so re-pricing it applies to future refills automatically.
 - **A prepaid usage price on the customer's plan** that debits the same bucket.
 - **A previous checkout by the customer** on your store. The refill is charged to the payment method saved during that checkout, and the customer's tax location comes from their most recent checkout as well. Without both, Creem does not attempt a charge.
 - **The customer's consent**, described below. Auto-refill is opt-in per customer and per bucket, and never charges anyone who has not agreed to it.
 
-## Exhaustion Notices
+### Exhaustion Notices
 
 An exhaustion is an _episode_: the stretch between two grants into a bucket. Within one episode the customer gets one email and you get one `customer_credits.exhausted` webhook, no matter how many settlements are refused. Any credit that reaches the bucket, whether a top-up purchase, a subscription renewal, an auto-refill, or a grant through the API, ends the episode. If the bucket runs dry again after that, you are notified again.
 
@@ -34,7 +178,7 @@ The webhook carries the bucket, the unit label, and `shortfall_minor_units`, the
 
 See the payload in the [webhook reference](/code/webhooks).
 
-## Consent and Guardrails
+### Consent and Guardrails
 
 Consent belongs to the customer. It names the credit top-up product to re-purchase and the limits the customer accepts, and the customer can revoke it at any time. Revoking keeps the configured limits, so opting back in does not reset them.
 
@@ -62,7 +206,7 @@ A refill that would break a guardrail is skipped and nothing is charged. The exh
   auto-refill to your customers today, contact [support@creem.io](mailto:support@creem.io).
 </Info>
 
-## How a Refill Is Charged
+### How a Refill Is Charged
 
 A refill is a purchase, not a bare card charge, so it appears in your dashboard, reports, and payouts like any other order.
 
@@ -74,7 +218,7 @@ A refill is a purchase, not a bare card charge, so it appears in your dashboard,
 
 Platform fees on a refill are the same as on a checkout payment of the same amount.
 
-## What You Receive
+### What You Receive
 
 | Event                        | When                                                                                                                  |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -84,7 +228,7 @@ Platform fees on a refill are the same as on a checkout payment of the same amou
 
 See the [webhook reference](/code/webhooks) for the payloads.
 
-## When a Refill Fails
+### When a Refill Fails
 
 | Outcome                                        | What happens                                                                                                                                              |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -98,6 +242,9 @@ In every case the customer can still buy credits through a normal checkout, and 
 ## Related Features
 
 <CardGroup cols={2}>
+  <Card title="Card-on-file Charges" icon="credit-card" href="/features/card-on-file-charges">
+    Charge a customer's saved card for top-ups, any amount you choose
+  </Card>
   <Card title="Usage-based Billing" icon="gauge" href="/features/usage-based-billing">
     Meters, event ingestion, and prepaid usage prices that settle against credits
   </Card>
