@@ -6,11 +6,29 @@ import { isRecord } from "../operation";
 /**
  * Pairing a test and a live item by key (ENG-2437, ADR catalog-as-code § 2.6,
  * § 2.10): the same `external_id` on both sides is a pair. There is no pairing
- * endpoint; these are the products' and meters' own `PATCH`es, through the
- * test key on test and the live key on live.
+ * endpoint; these are the products', meters' and product groups' own
+ * `PATCH`es, through the test key on test and the live key on live. Discounts
+ * are matched by their code (ENG-2435), so they are never paired by key.
  */
 
-export type PairKind = "product" | "meter";
+/** The kinds paired by key, as promote's items name them. */
+export const PAIR_KINDS = ["product", "meter", "product_group"] as const;
+export type PairKind = (typeof PAIR_KINDS)[number];
+
+/** The command that reads an item of a kind; a feature is read through its product. */
+const GET_COMMANDS: Record<PairKind | "feature", string> = {
+  product: "creem products get",
+  meter: "creem meters get",
+  product_group: "creem product-groups get",
+  feature: "creem products get",
+};
+
+/** A promote item's kind when it is paired by key, else null (a discount). */
+export const pairKindOf = (kind: string): PairKind | null =>
+  (PAIR_KINDS as readonly string[]).includes(kind) ? (kind as PairKind) : null;
+
+/** How a kind reads in a sentence: `product group`, not `product_group`. */
+export const kindLabel = (kind: PairKind): string => kind.replace("_", " ");
 export type Side = "test" | "live";
 export interface Clients {
   test: Creem;
@@ -72,11 +90,12 @@ export class WriteUncertainError extends CliError {
     readonly maybe: string,
     readonly writeError: unknown,
     after: string,
+    kind: LinkReport["kind"] = "product",
   ) {
     super(
       `${maybe}: its write got no clear answer (${describeCause(writeError)}).${after ? ` ${after}` : ""}`,
       describeError(writeError).exitCode,
-      "Check the items in the dashboard (or with creem products get), then run the command again: a write that went through answers unchanged.",
+      `Check the items in the dashboard (or with ${GET_COMMANDS[kind]}), then run the command again: a write that went through answers unchanged.`,
     );
     this.name = "WriteUncertainError";
   }
@@ -111,12 +130,44 @@ function assertDryRun(side: Side, id: string, writeResult: { dryRun: boolean }):
     );
 }
 
-export async function readItem(
-  client: Creem,
-  kind: PairKind,
-  id: string,
-): Promise<{ id: string; name: string; externalId: string | null }> {
-  return kind === "product" ? client.products.get({ id }) : client.meters.getMeter({ id });
+/** An item as pairing reads it; a product group carries its members. */
+export interface ReadItem {
+  id: string;
+  name: string;
+  externalId: string | null;
+  products?: { id: string; externalId: string | null }[];
+}
+
+export async function readItem(client: Creem, kind: PairKind, id: string): Promise<ReadItem> {
+  switch (kind) {
+    case "product":
+      return (await client.products.get({ id })).result;
+    case "meter":
+      return (await client.meters.getMeter({ id })).result;
+    case "product_group":
+      return client.productGroups.get({ id });
+  }
+}
+
+/**
+ * The live groups among `candidates` that hold a product of the test group's
+ * members, matched by the products' keys (ENG-3551): promote can't create the
+ * test group while one does (`409` `product_already_grouped`).
+ */
+export async function liveGroupsHolding(
+  live: Creem,
+  members: readonly { externalId: string | null }[],
+  candidates: readonly string[],
+): Promise<string[]> {
+  const keys = new Set(members.map((m) => m.externalId).filter((key) => key !== null));
+  if (!keys.size) return [];
+  const holders: string[] = [];
+  for (const id of candidates) {
+    const group = await live.productGroups.get({ id });
+    if (group.products.some((p) => p.externalId !== null && keys.has(p.externalId)))
+      holders.push(id);
+  }
+  return holders;
 }
 
 /** `PATCH` of one item's key, or its dry run. */
@@ -127,9 +178,23 @@ async function writeKey(
   externalId: string | null,
   dryRun: boolean,
 ): Promise<{ writeResult: { result: string; dryRun: boolean } }> {
-  return kind === "product"
-    ? client.products.update({ id, dryRun, updateProductRequestEntity: { externalId } })
-    : client.meters.updateMeter({ id, dryRun, updateMeterApiRequestDto: { externalId } });
+  switch (kind) {
+    case "product":
+      return (
+        await client.products.update({ id, dryRun, updateProductRequestEntity: { externalId } })
+      ).result;
+    case "meter":
+      return (
+        await client.meters.updateMeter({ id, dryRun, updateMeterApiRequestDto: { externalId } })
+      ).result;
+    case "product_group":
+      // Only the key: a group's members and settings stay as they are.
+      return client.productGroups.update({
+        id,
+        dryRun,
+        updateProductGroupRequestEntity: { externalId },
+      });
+  }
 }
 
 /** The key `link` proposes for an item pair: the live item's key, else the test item's id. */
@@ -168,6 +233,7 @@ async function pairWrites(
         `LIVE ${live.id} may have the key ${key}`,
         cause,
         `${test.label} was not written.`,
+        kind,
       );
     }
   try {
@@ -176,7 +242,7 @@ async function pairWrites(
   } catch (cause) {
     if (!liveWrite) {
       if (!mayHaveWritten(cause)) throw cause;
-      throw new WriteUncertainError(`${test.label} may have the key ${key}`, cause, "");
+      throw new WriteUncertainError(`${test.label} may have the key ${key}`, cause, "", kind);
     }
     throw new LinkPartialError(
       { kind, key, live: liveWrite, test: { id: test.id, result: "failed" } },
@@ -258,12 +324,14 @@ function featureWrite(
     .map((f) => featureEntry(f, f.id === featureId ? key : f.externalId));
   return {
     target,
-    write: (dryRun: boolean) =>
-      client.products.update({
-        id: product.id,
-        dryRun,
-        updateProductRequestEntity: { features },
-      }),
+    write: async (dryRun: boolean) =>
+      (
+        await client.products.update({
+          id: product.id,
+          dryRun,
+          updateProductRequestEntity: { features },
+        })
+      ).result,
   };
 }
 
@@ -315,7 +383,7 @@ export async function readFeatureLink(
   clients: Clients,
   input: { testProductId: string; testFeatureId: string; liveFeatureId?: string | undefined },
 ): Promise<FeatureLink> {
-  const testProduct = await clients.test.products.get({ id: input.testProductId });
+  const testProduct = (await clients.test.products.get({ id: input.testProductId })).result;
   const testFeature = (testProduct.features ?? []).find((f) => f.id === input.testFeatureId);
   if (!testFeature)
     throw new CliError(
@@ -372,7 +440,7 @@ export async function copyLiveMetadata(
   liveId: string,
   keys: readonly string[],
 ): Promise<string[]> {
-  const [test, live] = await Promise.all([
+  const [{ result: test }, { result: live }] = await Promise.all([
     clients.test.products.get({ id: testId }),
     clients.live.products.get({ id: liveId }),
   ]);
@@ -383,12 +451,14 @@ export async function copyLiveMetadata(
   );
   if (!copied.length) return [];
   for (const key of copied) testMetadata[key] = liveMetadata[key];
-  const write = (dryRun: boolean) =>
-    clients.test.products.update({
-      id: testId,
-      dryRun,
-      updateProductRequestEntity: { metadata: testMetadata },
-    });
+  const write = async (dryRun: boolean) =>
+    (
+      await clients.test.products.update({
+        id: testId,
+        dryRun,
+        updateProductRequestEntity: { metadata: testMetadata },
+      })
+    ).result;
   assertDryRun("test", testId, (await write(true)).writeResult);
   try {
     await write(false);

@@ -18,6 +18,7 @@ import { tool$affiliatesList } from "./tools/affiliatesList.js";
 import { tool$affiliatesListCommissions } from "./tools/affiliatesListCommissions.js";
 import { tool$affiliatesListInvites } from "./tools/affiliatesListInvites.js";
 import { tool$affiliatesRetrieve } from "./tools/affiliatesRetrieve.js";
+import { tool$catalogGetRevision } from "./tools/catalogGetRevision.js";
 import { tool$catalogPromote } from "./tools/catalogPromote.js";
 import { tool$catalogValidate } from "./tools/catalogValidate.js";
 import { tool$checkoutsCreate } from "./tools/checkoutsCreate.js";
@@ -116,7 +117,7 @@ export function createMCPServer(deps: {
 }) {
   const server = new McpServer({
     name: "Creem",
-    version: "2.1.0",
+    version: "2.2.0",
   });
 
   const client = new CreemCore({
@@ -236,6 +237,7 @@ export function createMCPServer(deps: {
   tool(tool$webhooksAcknowledgeEvent);
   tool(tool$filesCreateUpload);
   tool(tool$filesConfirmUpload);
+  tool(tool$catalogGetRevision);
   tool(tool$catalogValidate);
   tool(tool$catalogPromote);
 

@@ -1,0 +1,145 @@
+{
+  "object": "list",
+  "url": "/v1/promotion_codes",
+  "has_more": false,
+  "data": [
+    {
+      "id": "promo_1UhRRoAXmbOrRaLZBqeHsB9z",
+      "object": "promotion_code",
+      "active": true,
+      "code": "ENG2404FIRST",
+      "created": 1796033076,
+      "customer": null,
+      "customer_account": null,
+      "expires_at": null,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {},
+      "promotion": {
+        "coupon": "LOMWiU1L",
+        "type": "coupon"
+      },
+      "restrictions": {
+        "first_time_transaction": true,
+        "minimum_amount": null,
+        "minimum_amount_currency": null
+      },
+      "times_redeemed": 0
+    },
+    {
+      "id": "promo_1UhRRnAXmbOrRaLZoPTrMuQ2",
+      "object": "promotion_code",
+      "active": false,
+      "code": "ENG2404OLD",
+      "created": 1796033075,
+      "customer": null,
+      "customer_account": null,
+      "expires_at": 1830211200,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {},
+      "promotion": {
+        "coupon": "xzpO0pPG",
+        "type": "coupon"
+      },
+      "restrictions": {
+        "first_time_transaction": false,
+        "minimum_amount": null,
+        "minimum_amount_currency": null
+      },
+      "times_redeemed": 0
+    },
+    {
+      "id": "promo_1UhRRnAXmbOrRaLZxKfATda3",
+      "object": "promotion_code",
+      "active": true,
+      "code": "ENG2404SHARE",
+      "created": 1796033075,
+      "customer": null,
+      "customer_account": null,
+      "expires_at": 1830211200,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {},
+      "promotion": {
+        "coupon": "xzpO0pPG",
+        "type": "coupon"
+      },
+      "restrictions": {
+        "first_time_transaction": false,
+        "minimum_amount": null,
+        "minimum_amount_currency": null
+      },
+      "times_redeemed": 0
+    },
+    {
+      "id": "promo_1UhRRnAXmbOrRaLZwdbBeHBZ",
+      "object": "promotion_code",
+      "active": true,
+      "code": "ENG2404USAGE",
+      "created": 1796033075,
+      "customer": null,
+      "customer_account": null,
+      "expires_at": 1814313600,
+      "livemode": false,
+      "max_redemptions": 10,
+      "metadata": {},
+      "promotion": {
+        "coupon": "xzpO0pPG",
+        "type": "coupon"
+      },
+      "restrictions": {
+        "first_time_transaction": false,
+        "minimum_amount": null,
+        "minimum_amount_currency": null
+      },
+      "times_redeemed": 0
+    },
+    {
+      "id": "promo_1UgNnYAXmbOrRaLZfiGMo5kj",
+      "object": "promotion_code",
+      "active": true,
+      "code": "ENG2012FRIENDS",
+      "created": 1795780720,
+      "customer": null,
+      "customer_account": null,
+      "expires_at": null,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {},
+      "promotion": {
+        "coupon": "nuTIfEb5",
+        "type": "coupon"
+      },
+      "restrictions": {
+        "first_time_transaction": false,
+        "minimum_amount": null,
+        "minimum_amount_currency": null
+      },
+      "times_redeemed": 0
+    },
+    {
+      "id": "promo_1UgNnXAXmbOrRaLZSYA9GNL1",
+      "object": "promotion_code",
+      "active": true,
+      "code": "ENG2012LAUNCH",
+      "created": 1795780719,
+      "customer": null,
+      "customer_account": null,
+      "expires_at": null,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {},
+      "promotion": {
+        "coupon": "nuTIfEb5",
+        "type": "coupon"
+      },
+      "restrictions": {
+        "first_time_transaction": false,
+        "minimum_amount": null,
+        "minimum_amount_currency": null
+      },
+      "times_redeemed": 0
+    }
+  ]
+}
