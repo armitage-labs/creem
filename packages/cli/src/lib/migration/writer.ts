@@ -247,7 +247,7 @@ async function send(
 ): Promise<WriteAnswer> {
   switch (request.type) {
     case "upsert_meter":
-      return client.meters.createMeter({ ...request.request, dryRun });
+      return (await client.meters.createMeter({ ...request.request, dryRun })).result;
     case "adopt_product":
     case "update_product":
       return (await client.products.update({ ...request.request, dryRun })).result;
