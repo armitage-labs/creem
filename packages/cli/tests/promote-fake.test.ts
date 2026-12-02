@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { fakeCatalog, featureJson, meterJson, sideProduct, type Catalog } from "./promote-fixtures";
+import {
+  discountJson,
+  fakeCatalog,
+  featureJson,
+  meterJson,
+  productGroupJson,
+  sideProduct,
+  type Catalog,
+} from "./promote-fixtures";
 
 /**
  * The two-sided store behind the `creem catalog` tests answers as the API
@@ -317,5 +325,153 @@ describe("fakeCatalog models promote and the pairing writes", () => {
       "feat_c",
       "feat_a",
     ]);
+  });
+});
+
+describe("fakeCatalog: an item that names a new item the run doesn't write is blocked by it (ENG-3551)", () => {
+  /**
+   * A new test product (seats, no live match) that a group and a discount
+   * name, and a new meter (events) that a product prices: the backend's
+   * `blockingReference`.
+   */
+  const dependents = (): { test: Partial<Catalog>; live: Partial<Catalog> } => ({
+    test: {
+      meters: [meterJson("mtr_t2", { external_id: "events", name: "Events" })],
+      products: [
+        sideProduct("test", "prod_t1", { name: "Pro Plan", external_id: "pro" }),
+        sideProduct("test", "prod_t3", { name: "Seats", external_id: "seats" }),
+        sideProduct("test", "prod_t4", {
+          name: "Usage",
+          external_id: "usage",
+          usage_prices: [{ meter_id: "mtr_t2", unit_price: 5 }],
+        }),
+      ],
+      productGroups: [
+        productGroupJson("pg_t1", {
+          name: "Plans",
+          external_id: "plans",
+          products: [{ id: "prod_t3", external_id: "seats" }],
+        }),
+      ],
+      discounts: [discountJson("disc_t1", { code: "SEATS", applies_to_products: ["prod_t3"] })],
+    },
+    live: { products: [sideProduct("live", "prod_l1", { name: "Pro", external_id: "pro" })] },
+  });
+
+  const results = (items: { testId: string; result: string; blockedBy?: unknown }[]) =>
+    items.map((i) => [i.testId, i.result, i.blockedBy ?? null]);
+
+  it("a refused member product blocks its group and its discount, in the dry run and the forced run", async () => {
+    const fake = fakeCatalog(dependents());
+    fake.refuse("prod_t3", 409, "guard_refused");
+    fake.refuse("mtr_t2", 409, "guard_refused");
+    const expected = [
+      ["mtr_t2", "conflict", null],
+      ["prod_t1", "updated", null],
+      ["prod_t3", "conflict", null],
+      ["prod_t4", "blocked", { kind: "meter", testId: "mtr_t2" }],
+      ["pg_t1", "blocked", { kind: "product", testId: "prod_t3" }],
+      ["disc_t1", "blocked", { kind: "product", testId: "prod_t3" }],
+    ];
+    const preview = await fake.live.catalog.promote({
+      dryRun: true,
+      catalogPromoteRequestDto: {},
+    });
+    expect(results(preview.items)).toEqual(expected);
+    // No write_result and no error: the backend's reportBlocked.
+    expect(preview.items[4].writeResult).toBeUndefined();
+    expect(preview.items[4].error).toBeUndefined();
+    expect(preview.summary).toMatchObject({ conflict: 2, blocked: 3, failed: 0 });
+    const forced = await fake.live.catalog.promote({ catalogPromoteRequestDto: { force: true } });
+    expect(results(forced.items)).toEqual(expected);
+    expect(fake.stores.live.productGroups).toEqual([]);
+    expect(fake.stores.live.discounts).toEqual([]);
+  });
+
+  it("a check that fails unforced blocks the items naming a new product it didn't write, as reportCheckFailed does", async () => {
+    const fake = fakeCatalog(dependents());
+    fake.refuse("mtr_t2", 409, "guard_refused");
+    const held = await fake.live.catalog.promote({ catalogPromoteRequestDto: {} });
+    expect(held.validation).toMatchObject({ passed: false, written: false });
+    expect(results(held.items)).toEqual([
+      ["mtr_t2", "conflict", null],
+      ["prod_t1", "not_written", null],
+      ["prod_t3", "not_written", null],
+      ["prod_t4", "blocked", { kind: "meter", testId: "mtr_t2" }],
+      ["pg_t1", "blocked", { kind: "product", testId: "prod_t3" }],
+      ["disc_t1", "blocked", { kind: "product", testId: "prod_t3" }],
+    ]);
+  });
+
+  it("a check that fails unforced keeps an item's own refusal: a renamed group with a new and a held product", async () => {
+    const fake = fakeCatalog({
+      test: {
+        products: [
+          sideProduct("test", "prod_t1", { name: "Pro Plan", external_id: "pro" }),
+          sideProduct("test", "prod_t3", { name: "Seats", external_id: "seats" }),
+        ],
+        productGroups: [
+          productGroupJson("pg_t1", {
+            name: "Plans",
+            external_id: "plans-2",
+            products: [
+              { id: "prod_t1", external_id: "pro" },
+              { id: "prod_t3", external_id: "seats" },
+            ],
+          }),
+        ],
+      },
+      live: {
+        products: [sideProduct("live", "prod_l1", { name: "Pro", external_id: "pro" })],
+        productGroups: [
+          productGroupJson("pg_l1", {
+            name: "Plans",
+            mode: "live",
+            external_id: "plans",
+            products: [{ id: "prod_l1", external_id: "pro" }],
+          }),
+        ],
+      },
+    });
+    const held = await fake.live.catalog.promote({ catalogPromoteRequestDto: {} });
+    expect(held.validation).toMatchObject({ passed: false, written: false });
+    const group = held.items.find((i) => i.testId === "pg_t1")!;
+    expect([group.result, group.error?.code]).toEqual(["conflict", "product_already_grouped"]);
+    expect(group.candidates?.map((c) => c.liveId)).toEqual(["pg_l1"]);
+    expect(held.items.find((i) => i.testId === "prod_t3")!.result).toBe("not_written");
+  });
+
+  it("a refused write of a paired product leaves the live product: the items naming it still write", async () => {
+    const initial = dependents();
+    initial.live.products!.push(
+      sideProduct("live", "prod_l3", { name: "Seats", external_id: "seats" }),
+    );
+    initial.test.products![1].name = "Seats Plus";
+    const fake = fakeCatalog(initial);
+    fake.refuse("prod_t3", 409, "guard_refused");
+    const preview = await fake.live.catalog.promote({
+      dryRun: true,
+      catalogPromoteRequestDto: { select: { products: "all", productGroups: "all" } },
+    });
+    expect(results(preview.items).filter(([id]) => id === "prod_t3" || id === "pg_t1")).toEqual([
+      ["prod_t3", "conflict", null],
+      ["pg_t1", "created", null],
+    ]);
+  });
+
+  it("refuses only a create when asked to: once paired, the same item writes", async () => {
+    const fake = fakeCatalog({
+      test: { meters: [meterJson("mtr_t1", { external_id: "api-calls-2", name: "API calls" })] },
+      live: { meters: [meterJson("mtr_l1", { external_id: "api-calls", name: "API calls" })] },
+    });
+    fake.refuse("mtr_t1", 409, "duplicate_name", "duplicate_name", { createOnly: true });
+    const before = await fake.live.catalog.promote({ dryRun: true, catalogPromoteRequestDto: {} });
+    expect(before.items[0]).toMatchObject({
+      result: "conflict",
+      error: { code: "duplicate_name" },
+    });
+    fake.stores.live.meters[0].external_id = "api-calls-2";
+    const after = await fake.live.catalog.promote({ dryRun: true, catalogPromoteRequestDto: {} });
+    expect(after.items[0]).toMatchObject({ liveId: "mtr_l1", result: "updated" });
   });
 });
