@@ -1,5 +1,18 @@
 # @creem_io/cli
 
+## 0.14.0
+
+### Minor Changes
+
+- 608f47a: `creem catalog revision` prints the store's catalog revision. Product and meter writes (`products create`, `update` and `archive`, `meters create`, `update`, `archive` and `unarchive`) take `--if-match`. The CLI moves to the SDK's new `{ headers, result }` answers of these methods; its commands, flags and JSON output don't change.
+- 608f47a: `creem catalog promote` covers product groups and discounts, as the API does since it promotes them. `--select` takes `product-groups=` and `discounts=` next to `meters=` and `products=`. In a terminal, a keyless product group is paired through the groups' own writes (it was read as a meter before), and so is a `possible_rename`, including one whose write a guard refused (a `conflict` with candidates, such as a product group's `product_already_grouped`). `--yes` stops on a possible rename until `--create <id>` decides it: create the item, or leave a refused one as it is. This applies to every kind: a meter or product whose create a guard refuses with a `409` and that has same-name live items now stops `--yes` and `--yes --force` before the real run too. `--yes --force` used to write the other items (`--yes` alone wrote nothing, as the check refused the item); pass `--create <id>` to keep that behaviour. With `--json`, such a stop answers `"run": null`. `creem catalog link` and `unlink` take `--kind product-group`. Discounts are matched by their code, so they never need a key; a live discount's key that its test discount lacks is a `live_external_id_not_in_test` conflict. An expired test discount live has no code for (`not_written` `expired_not_in_live`) no longer makes the exit code 4.
+
+### Patch Changes
+
+- 6d1c97e: `creem catalog promote`'s advice can always be followed. When `--yes` stops on possible renames, the hint gives one way past all of them: `--create` for each, or a `--select` that leaves every one of them out and names no other (it replaces a `--select` you sent, and what names an item it leaves out stays `blocked`; there is none when a kind would list more than the 1,000 ids Creem takes). Either way adds `--force`, unless it is set, when another refused item stays in the run; after `--data` it gives the `--data` to send instead (`"force": true`, or the select), since `--data` takes no `--select` or `--force`. After `--yes --create <refused id>`, the hint no longer sends you to a terminal to decide. A `403` for a missing `discounts:write` (or `meters:write`) names the `--select` of the kinds the key covers. In a terminal, a refused rename asks "Keep it as it is, or re-pair it", and the test key is asked for only when you pick a re-pair; a keyless product group whose same-name live group holds its products no longer offers to be created as a new live group, and its choices show even when the live key can't read live's groups. A group or discount blocked by a product whose write is refused says to fix that write first.
+- Updated dependencies [608f47a]
+  - creem@2.3.0
+
 ## 0.13.0
 
 ### Minor Changes
