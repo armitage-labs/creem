@@ -18,7 +18,7 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs}\" packages/sdk/openapi.json",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs}\" packages/sdk/openapi.json",
-    "gen:sdk": "prettier --write packages/sdk/openapi.json && cd packages/sdk && speakeasy run --skip-compile && cp openapi.json ../docs/api-reference/openapi.json",
+    "gen:sdk": "prettier --write packages/sdk/openapi.json && cd packages/sdk && speakeasy run --skip-compile && pnpm run build && cp openapi.json ../docs/api-reference/openapi.json",
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/sync-sdk-version.mjs && pnpm install --lockfile-only",
     "release": "pnpm check:package-metadata && pnpm check:repository-contracts && pnpm check:sdk-version && pnpm check:package-artifacts && changeset publish",

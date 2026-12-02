@@ -61,10 +61,6 @@ typescript:
     publishConfig:
       access: public
       provenance: true
-    repository:
-      directory: packages/sdk
-      type: git
-      url: https://github.com/armitage-labs/creem.git
   additionalScripts:
     check:package: publint --strict --pack pnpm && attw --pack .
     test: vitest run
