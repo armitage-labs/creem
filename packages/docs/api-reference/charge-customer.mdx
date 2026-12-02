@@ -1,9 +1,9 @@
 ---
 title: "Charge a customer"
 description: "Charge a customer's saved card an amount you set, for a product with Auto top-ups switched on."
+api: "POST https://api.creem.io/v1/customers/{customer_id}/charge"
+authMethod: "none"
 ---
-
-`POST https://api.creem.io/v1/customers/{customer_id}/charge`
 
 Charges the card a customer saved at checkout, plus tax. Creem opens an order for the product, charges the card and answers with the result. See [Card-on-file Charges](/features/card-on-file-charges) for how a card gets saved.
 
@@ -14,7 +14,7 @@ Charges the card a customer saved at checkout, plus tax. Creem opens an order fo
   the request is refused and nothing is charged.
 </Note>
 
-<CodeGroup>
+<RequestExample>
 
 ```typescript TypeScript
 const response = await fetch("https://api.creem.io/v1/customers/cust_123/charge", {
@@ -47,7 +47,7 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
   }'
 ```
 
-</CodeGroup>
+</RequestExample>
 
 ## Authorization
 
@@ -103,6 +103,8 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
 
 ## Response
 
+<ResponseExample>
+
 ```json 201 Charged
 {
   "id": "7c0f6a52-3d1e-4b8a-9f2c-1e5d8a4b6c30",
@@ -123,6 +125,8 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
   "resolved_at": "2026-12-02T14:30:02.000Z"
 }
 ```
+
+</ResponseExample>
 
 <ResponseField name="id" type="string">
   The charge ID.
