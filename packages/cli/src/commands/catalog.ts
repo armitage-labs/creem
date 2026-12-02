@@ -8,10 +8,13 @@ import { decode, isRecord } from "../lib/operation";
 import { readData } from "../lib/input";
 import {
   isPossibleRename,
+  cliKindOf,
+  isRefusedRename,
   isUnfinished,
   liveOnlyMetadataKeys,
   parseSelect,
   PromoteInterruptedError,
+  selectWithout,
   runPromote,
   type PromoteItem,
   type PromoteReport,
@@ -19,9 +22,11 @@ import {
 } from "../lib/catalog/promote";
 import {
   copyLiveMetadata,
+  kindLabel,
   LinkPartialError,
   linkFeature,
   linkItem,
+  pairKindOf,
   proposeFeatureKey,
   proposeItemKey,
   readFeatureLink,
@@ -121,9 +126,11 @@ function reportLines(report: PromoteReport, interrupted = false): string[] {
 
 /**
  * Exit 4 when an item ends `failed`, `conflict`, `blocked` or `needs_key`, or
- * `not_written` for a reason another run fixes (not `archived_not_in_live`).
+ * `not_written` for a reason another run fixes (not `archived_not_in_live` or
+ * `expired_not_in_live`). `decided`: the merchant already answered the
+ * terminal's questions, so the hints don't send them back to one.
  */
-function finish(report: PromoteReport): void {
+function finish(report: PromoteReport, decided = false): void {
   const unfinished = report.items.filter(isUnfinished);
   if (!unfinished.length) return;
   const counts = ["needs_key", "conflict", "failed", "blocked", "not_written"]
@@ -145,7 +152,16 @@ function finish(report: PromoteReport): void {
       "For live_metadata_not_in_test, set the keys on the test product (the terminal flow offers to copy them), or clear them on live.",
     );
   if (unfinished.some((i) => i.result === "blocked"))
-    hints.push("A blocked product waits for its meter: give the meter a key and promote it too.");
+    hints.push(
+      "A blocked item waits for an item it names: a product waits for its meter, a product group or discount waits for its products. Give that item a key and promote it too.",
+    );
+  const refusedRenames = unfinished.filter(isRefusedRename);
+  if (refusedRenames.length)
+    hints.push(
+      `${refusedRenames.map((i) => i.testId).join(", ")} may be renamed, and its write is refused: re-pair it with ${[
+        ...new Set(refusedRenames.map((i) => `creem catalog link --kind ${cliKindOf(i.kind)}`)),
+      ].join(" or ")}${decided ? "" : ", or run creem catalog promote in a terminal to decide"}.`,
+    );
   if (unfinished.some((i) => i.error?.code === "changed_since_check"))
     hints.push(
       "An item changed between the check and its write (changed_since_check): promote again; items already written answer `unchanged`.",
@@ -288,9 +304,8 @@ async function attempt(
 }
 
 /** A keyless item: pick a live candidate or none, confirm the key, and write it on both sides. */
-async function pickItemKey(session: Session, item: PromoteItem): Promise<boolean> {
+async function pickItemKey(session: Session, item: PromoteItem, kind: PairKind): Promise<boolean> {
   const { context } = session;
-  const kind = item.kind as PairKind;
   const clients = await clientsOf(session);
   const test = await readItem(clients.test, kind, item.testId);
   const candidates = item.candidates ?? [];
@@ -300,7 +315,7 @@ async function pickItemKey(session: Session, item: PromoteItem): Promise<boolean
       value: { action: "pair", liveId: candidate.liveId } as Pick,
     })),
     {
-      name: `No live match: give ${item.testId} a key on test, and promote creates it in live`,
+      name: `No live match: give ${item.testId} a key on test only, so promote plans it as a new live ${kindLabel(kind)}`,
       value: { action: "test-only" },
     },
     { name: "Skip for now", value: { action: "skip" } },
@@ -399,9 +414,8 @@ async function pickFeatureKey(
 }
 
 /** A keyed item without a live match that has same-name live items: create it, or re-pair. */
-async function pickRename(session: Session, item: PromoteItem): Promise<boolean> {
+async function pickRename(session: Session, item: PromoteItem, kind: PairKind): Promise<boolean> {
   const { context } = session;
-  const kind = item.kind as PairKind;
   const clients = await clientsOf(session);
   const test = await readItem(clients.test, kind, item.testId);
   const key = test.externalId ?? item.testId;
@@ -409,7 +423,16 @@ async function pickRename(session: Session, item: PromoteItem): Promise<boolean>
   const pick = await context.choose<Pick>(
     `${item.testId} "${test.name}" has no live match, but live has items with its name. Create it, or re-pair it with one of them?`,
     [
-      { name: `Create a new live ${kind} with the key ${key}`, value: { action: "create" } },
+      // An item whose write a guard refused can't be created: it is kept as it is.
+      isRefusedRename(item)
+        ? {
+            name: `Keep it as it is: its write is refused (${item.error?.code ?? item.result})`,
+            value: { action: "skip" },
+          }
+        : {
+            name: `Create a new live ${kindLabel(kind)} with the key ${key}`,
+            value: { action: "create" },
+          },
       ...candidates.map((candidate, index) => ({
         name: `Re-pair: ${candidateLine(index, candidate)}`,
         value: { action: "pair", liveId: candidate.liveId } as Pick,
@@ -470,13 +493,15 @@ async function decide(session: Session, preview: PromoteReport): Promise<boolean
   };
   for (const item of preview.items) {
     const keys = liveOnlyMetadataKeys(item);
+    // Only items paired by key get a key question; a discount is matched by its code.
+    const kind = pairKindOf(item.kind);
     const wrote =
       item.result === "needs_key" && item.featureCandidates?.length
         ? await pickFeatureKeys(session, item)
-        : item.result === "needs_key"
-          ? await ask(`key:${item.kind}:${item.testId}`, () => pickItemKey(session, item))
-          : isPossibleRename(item)
-            ? await ask(`rename:${item.kind}:${item.testId}`, () => pickRename(session, item))
+        : item.result === "needs_key" && kind
+          ? await ask(`key:${item.kind}:${item.testId}`, () => pickItemKey(session, item, kind))
+          : isPossibleRename(item) && kind
+            ? await ask(`rename:${item.kind}:${item.testId}`, () => pickRename(session, item, kind))
             : keys.length
               ? await ask(
                   `metadata:${item.testId}:${keys.join(",")}`,
@@ -589,7 +614,7 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
           ? "Every item is unchanged: nothing to promote.\n"
           : "Nothing to promote.\n",
       );
-      finish(preview);
+      finish(preview, true);
       return;
     }
     const counts = WRITTEN_RESULTS.map(
@@ -609,13 +634,27 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
     preview = await promote(request, true);
     print(preview);
     const create = new Set<string>((opts.create as string[] | undefined) ?? []);
+    // --create decides a rename: create the item, or, when its write is refused, leave it as it is.
     const renames = preview.items.filter((i) => isPossibleRename(i) && !create.has(i.testId));
     if (renames.length) {
       output(preview, null);
+      const creatable = renames.filter((i) => !isRefusedRename(i));
+      const refused = renames.filter(isRefusedRename);
+      const ways = [
+        ...(creatable.length
+          ? [
+              `pass ${creatable.map((i) => `--create ${i.testId}`).join(" ")} to create ${creatable.length === 1 ? "it" : "them"} in live`,
+            ]
+          : []),
+        ...refused.map(
+          (i) =>
+            `pass --create ${i.testId} to leave it as it is, since its write is refused with ${i.error?.code ?? i.result}, and add --force to write the others; or leave it out with ${selectWithout(request.select, i.kind)}`,
+        ),
+      ];
       throw new CliError(
         `${plural(renames.length, "item")} may be renamed (possible_rename): ${renames.map((i) => i.testId).join(", ")}. --yes never decides that, so nothing was promoted.`,
         4,
-        `Re-pair each with creem catalog link, run the command in a terminal to decide, or pass ${renames.map((i) => `--create ${i.testId}`).join(" ")} to create ${renames.length === 1 ? "it" : "them"} in live.`,
+        `Re-pair each with creem catalog link, run the command in a terminal to decide, or ${ways.join("; or ")}.`,
       );
     }
   }
@@ -624,10 +663,14 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
   const fresh = force ? newlyRefusedLine(preview, run) : null;
   if (fresh && !machine) context.stdout(`${fresh}\n`);
   output(preview, run);
-  finish(run);
+  finish(run, interactive);
 }
 
 const collect = (value: string, previous: string[] = []) => [...previous, value];
+
+/** `--kind` as the CLI spells it (`product-group`, like `creem product-groups`), as promote's items name it. */
+const cliKind = (kind: string): PairKind | "feature" =>
+  kind === "product-group" ? "product_group" : (kind as PairKind | "feature");
 
 /** Wraps a pairing write so a half-done pair still prints what was written. */
 async function reportLink(
@@ -665,7 +708,7 @@ async function linkCommand(command: Command, context: CliContext): Promise<void>
   // --key is a secret elsewhere (a license key); here it's an external_id the merchant reads back.
   if (typeof opts.key === "string") context.secrets.delete(opts.key);
   const machine = outputFormat(command) !== "table";
-  const kind: "product" | "meter" | "feature" = opts.kind;
+  const kind = cliKind(opts.kind);
   const terminal = requireAnswerable(context, machine, opts);
   if (opts.key === undefined && !terminal)
     throw new CliError(
@@ -728,7 +771,7 @@ async function unlinkCommand(command: Command, context: CliContext): Promise<voi
   const opts = command.optsWithGlobals();
   const machine = outputFormat(command) !== "table";
   requireAnswerable(context, machine, opts);
-  const kind: PairKind = opts.kind;
+  const kind = cliKind(opts.kind) as PairKind;
   const live = await context.clientFor("live", { timeout: opts.timeout });
   const item = await readItem(live, kind, opts.live);
   if (
@@ -757,16 +800,16 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
   if (promote) {
     promote
       .description(
-        "Promote the test catalog (meters and products) to live, paired by key: a dry run first, every page",
+        "Promote the test catalog (meters, products, product groups and discounts) to live, paired by key (discounts by code): a dry run first, every page",
       )
       .option(
         "--select <kind=all|ids>",
-        "What to promote: meters=all, products=<test id>,<test id> (repeatable; default: everything)",
+        "What to promote: meters=, products=, product-groups= or discounts=, each all or <test id>,<test id> (repeatable; default: everything)",
         collect,
       )
       .option(
         "--create <test-id>",
-        "Create this keyed item in live although live has items with its name (possible_rename; repeatable)",
+        "Decide a possible_rename under --yes: create this keyed item in live although live has items with its name, or, when its write is refused, leave it as it is (repeatable)",
         collect,
       )
       .addHelpText(
@@ -786,7 +829,7 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       )
       .addOption(
         new Option("--kind <kind>", "What to pair")
-          .choices(["product", "meter", "feature"])
+          .choices(["product", "meter", "product-group", "feature"])
           .makeOptionMandatory(),
       )
       .requiredOption("--test <id>", "The test item (for a feature: the test feature's id)")
@@ -803,7 +846,7 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       .description("Break a pair by clearing the live item's key")
       .addOption(
         new Option("--kind <kind>", "What to unpair")
-          .choices(["product", "meter"])
+          .choices(["product", "meter", "product-group"])
           .makeOptionMandatory(),
       )
       .requiredOption("--live <id>", "The live item")

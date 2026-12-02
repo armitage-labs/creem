@@ -36,8 +36,12 @@ export interface PromoteRequest {
  */
 export const UNFINISHED_RESULTS = ["failed", "conflict", "blocked", "needs_key"] as const;
 
-/** A `not_written` that stays so by design: an archived test item live never had. */
-const SETTLED_NOT_WRITTEN = ["archived_not_in_live"];
+/**
+ * A `not_written` that stays so by design, which promoting again doesn't
+ * change: an archived test item live never had, or an expired test discount
+ * live has no discount with its code for (named by id; `"all"` leaves it out).
+ */
+const SETTLED_NOT_WRITTEN = ["archived_not_in_live", "expired_not_in_live"];
 
 export const emptySummary = (): PromoteSummary => ({
   created: 0,
@@ -195,8 +199,17 @@ export const isUnfinished = (item: PromoteItem): boolean =>
   (UNFINISHED_RESULTS as readonly string[]).includes(item.result) ||
   (item.result === "not_written" && !SETTLED_NOT_WRITTEN.includes(item.error?.code ?? ""));
 
-/** The warning on a keyed item without a live match that has same-name live items. */
+/**
+ * A keyed item without a live match that has same-name live items, so its key
+ * may have been renamed in test: its write carries the `possible_rename`
+ * warning, or a guard refused its write (`conflict`) and the item came back
+ * with candidates instead (a renamed group whose live namesake still holds its
+ * products answers `409` `product_already_grouped`, with no `write_result`).
+ */
 export const isPossibleRename = (item: PromoteItem): boolean =>
+  hasRenameWarning(item) || isRefusedRename(item);
+
+const hasRenameWarning = (item: PromoteItem): boolean =>
   Array.isArray(item.writeResult?.warnings) &&
   item.writeResult.warnings.some(
     (warning: unknown) =>
@@ -205,6 +218,14 @@ export const isPossibleRename = (item: PromoteItem): boolean =>
       (warning as { code?: unknown }).code === "possible_rename",
   );
 
+/**
+ * A possible rename whose write a guard refused (`conflict`), so creating it
+ * in live isn't an option. A `failed` write (a `400`, a `5xx`) is an error to
+ * fix, not a rename, candidates or not.
+ */
+export const isRefusedRename = (item: PromoteItem): boolean =>
+  item.liveId == null && item.result === "conflict" && (item.candidates?.length ?? 0) > 0;
+
 /** The `live_metadata_not_in_test` conflict's live-only keys (Q102); empty for any other item. */
 export function liveOnlyMetadataKeys(item: PromoteItem): string[] {
   if (item.result !== "conflict" || item.error?.code !== "live_metadata_not_in_test") return [];
@@ -212,25 +233,64 @@ export function liveOnlyMetadataKeys(item: PromoteItem): string[] {
   return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === "string") : [];
 }
 
+/**
+ * `--select`'s kinds, spelled as the CLI names them (`creem product-groups`),
+ * and the `select` field each one sets.
+ */
+const SELECT_KINDS: Record<string, keyof PromoteSelect> = {
+  meters: "meters",
+  products: "products",
+  "product-groups": "productGroups",
+  discounts: "discounts",
+};
+
+/** A promote item's kind as `--select` spells it (`product-groups`), and as `--kind` does (`product-group`). */
+const SELECT_KIND_OF_ITEM: Record<string, string> = {
+  meter: "meters",
+  product: "products",
+  product_group: "product-groups",
+  discount: "discounts",
+};
+export const selectKindOf = (kind: string): string => SELECT_KIND_OF_ITEM[kind] ?? `${kind}s`;
+
+/**
+ * The `--select` values that promote everything a run took except the
+ * item: a kind left out of a sent `select` isn't promoted, so the other kinds
+ * are named too, as the sent select named them, or as `all` when none was sent.
+ */
+export function selectWithout(select: PromoteSelect | undefined, kind: string): string {
+  const own = selectKindOf(kind);
+  const others = Object.entries(SELECT_KINDS)
+    .filter(([cli]) => cli !== own)
+    .flatMap(([cli, field]) => {
+      if (select === undefined) return [`--select ${cli}=all`];
+      const value = select[field];
+      if (value === undefined || value === null) return [];
+      return [`--select ${cli}=${Array.isArray(value) ? value.join(",") : value}`];
+    });
+  return [...others, `--select ${own}=<other ids>`].join(" ");
+}
+export const cliKindOf = (kind: string): string => kind.replace("_", "-");
+
 /** Parses `--select <kind>=all|<id>,<id>` values into promote's `select`. */
 export function parseSelect(values: string[] | undefined): PromoteSelect | undefined {
   if (!values?.length) return undefined;
   const select: PromoteSelect = {};
   for (const value of values) {
-    const match = /^(meters|products)=(.+)$/.exec(value);
-    if (!match)
+    const match = /^([a-z-]+)=(.+)$/.exec(value);
+    if (!match || !Object.hasOwn(SELECT_KINDS, match[1]))
       throw new CliError(
         `Invalid --select ${value}.`,
         2,
-        "Use --select meters=all, --select products=all or --select products=<test id>,<test id>.",
+        "Use --select meters=all, --select products=all, --select product-groups=all or --select discounts=all, or a kind with test ids: --select products=<test id>,<test id>.",
       );
-    const kind = match[1] as keyof PromoteSelect;
+    const kind = SELECT_KINDS[match[1]];
     const ids = match[2]
       .split(",")
       .map((id) => id.trim())
       .filter(Boolean);
     if (select[kind] !== undefined)
-      throw new CliError(`--select ${kind} is given twice.`, 2, "Give each kind once.");
+      throw new CliError(`--select ${match[1]} is given twice.`, 2, "Give each kind once.");
     select[kind] = ids.length === 1 && ids[0] === "all" ? "all" : ids;
   }
   return select;
