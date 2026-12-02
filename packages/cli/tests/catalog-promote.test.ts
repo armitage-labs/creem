@@ -2536,6 +2536,38 @@ describe("creem catalog promote, interactive: refused renames and key questions 
     expect(result.code).toBe(4);
   });
 
+  it("still offers every choice for a keyless group when the live key can't read live's groups (products:write without read)", async () => {
+    const initial = pairedStore();
+    initial.test.productGroups = [
+      productGroupJson("pg_t1", {
+        name: "Plans",
+        products: [{ id: "prod_t1", external_id: "pro" }],
+      }),
+    ];
+    initial.live.productGroups = [
+      productGroupJson("pg_l1", {
+        name: "Plans",
+        mode: "live",
+        products: [{ id: "prod_l1", external_id: "pro" }],
+      }),
+    ];
+    const fake = fakeCatalog(initial);
+    fake.fail(
+      (call) =>
+        call.side === "live" && call.method === "GET" && call.path === "/v1/product-groups/pg_l1",
+      403,
+      { status: 403, error: "Forbidden", message: ["Missing scope: products:read"] },
+    );
+    const h = cli(fake, { isTTY: true, choices: [{ action: "skip" }] });
+    const result = await h.run(["catalog", "promote", "--select", "product-groups=all"]);
+    expect(h.asked[0]).toMatch(/^choose: pg_t1 "Plans" needs a key/);
+    expect(h.asked[0]).toContain("Skip for now");
+    expect(h.asked[0]).toContain(
+      "No live match: give pg_t1 a key on test only. Promote plans it as a new live product group, unless a live group already holds its products: then the next dry run refuses it and asks again",
+    );
+    expect(result.code).toBe(4);
+  });
+
   it("keeps the test-only label of a keyless group whose namesake holds none of its products", async () => {
     const initial = pairedStore();
     initial.test.productGroups = [

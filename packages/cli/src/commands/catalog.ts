@@ -330,13 +330,14 @@ async function pickItemKey(session: Session, item: PromoteItem, kind: PairKind):
   const test = await readItem(clients.test, kind, item.testId);
   const candidates = item.candidates ?? [];
   // A same-name live group that holds its products refuses the new group's create (product_already_grouped).
-  const holders =
+  // Only a label: a key that can't read live's groups (products:write without read) gets the hedged one.
+  const holders: string[] | null =
     kind === "product_group"
       ? await liveGroupsHolding(
           clients.live,
           test.products ?? [],
           candidates.map((c) => c.liveId),
-        )
+        ).catch(() => null)
       : [];
   const choices: Choice<Pick>[] = [
     ...candidates.map((candidate, index) => ({
@@ -344,9 +345,12 @@ async function pickItemKey(session: Session, item: PromoteItem, kind: PairKind):
       value: { action: "pair", liveId: candidate.liveId } as Pick,
     })),
     {
-      name: holders.length
-        ? `No live match: give ${item.testId} a key on test only. Promote can't create it while ${holders.join(", ")} ${holders.length === 1 ? "holds" : "hold"} its products: the next dry run refuses it and asks again`
-        : `No live match: give ${item.testId} a key on test only, so promote plans it as a new live ${kindLabel(kind)}`,
+      name:
+        holders === null
+          ? `No live match: give ${item.testId} a key on test only. Promote plans it as a new live ${kindLabel(kind)}, unless a live group already holds its products: then the next dry run refuses it and asks again`
+          : holders.length
+            ? `No live match: give ${item.testId} a key on test only. Promote can't create it while ${holders.join(", ")} ${holders.length === 1 ? "holds" : "hold"} its products: the next dry run refuses it and asks again`
+            : `No live match: give ${item.testId} a key on test only, so promote plans it as a new live ${kindLabel(kind)}`,
       value: { action: "test-only" },
     },
     { name: "Skip for now", value: { action: "skip" } },
