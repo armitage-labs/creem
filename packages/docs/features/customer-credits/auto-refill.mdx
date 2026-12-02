@@ -5,17 +5,17 @@ description: "Refill a customer's credits automatically when their balance runs 
 
 There are two ways to refill credits automatically:
 
-- **Auto top-ups from your app.** Your app watches the balance and, below a threshold you choose, charges the customer's card on file with one API call. You pick the threshold, the amount and the number of credits. Most stores want this one.
+- **Auto top-ups.** When a customer's balance drops below a threshold you set, their card on file is charged and credits are added. Set the threshold on the product in the dashboard and Creem does it for you, or trigger each top-up from your app with one API call. Most stores want this one.
 - **Automatic refill for prepaid usage.** When usage that Creem settles for you through a prepaid usage price runs a bucket dry, Creem re-purchases the top-up the customer opted into.
 
-## Auto top-ups from your app
+## Auto top-ups
 
-Auto top-ups use [Card-on-file Charges](/features/card-on-file-charges). The customer buys credits once through a normal checkout, their card is saved, and your app charges it again whenever their balance drops below your threshold.
+Auto top-ups use [Card-on-file Charges](/features/card-on-file-charges). The customer buys credits once through a normal checkout, their card is saved, and it is charged again whenever their balance drops below your threshold.
 
 ### Requirements
 
 - **Card-on-file charges enabled for your store.** Contact [support@creem.io](mailto:support@creem.io) to turn it on.
-- **A credits product with Auto top-ups switched on.** A one-time product with a fixed price that delivers credits. Switch on **Auto top-ups** in its credits delivery, or send `top_ups_enabled: true` through the API.
+- **A credits product with Auto top-ups switched on.** A one-time product with a fixed price that delivers credits. Switch on **Auto top-ups** in its Pricing section, or send `top_ups_enabled: true` through the API.
 - **A first purchase by the customer.** They pay for that product through a Creem checkout with a card. The checkout shows a one-line notice above the Pay button, and paying saves the card for your store.
 
 <Warning>
@@ -24,7 +24,48 @@ Auto top-ups use [Card-on-file Charges](/features/card-on-file-charges). The cus
   customer](/features/card-on-file-charges#when-can-you-charge-a-customer).
 </Warning>
 
-### Top up when the balance runs low
+### Set up auto top-ups in the dashboard
+
+<Steps>
+  <Step title="Switch on Auto top-ups">
+    Open **Products**, create or edit your credits product, and switch on **Auto top-ups** in the
+    Pricing section. This saves the customer's card when they pay.
+
+    <Frame>
+      <img
+        src="/images/card-on-file-charges/dashboard-auto-top-ups-switch.png"
+        alt="The Auto top-ups switch in the Pricing section of the product form"
+      />
+    </Frame>
+
+  </Step>
+  <Step title="Set the threshold in the credits delivery">
+    In the **Delivery** section, open the product's wallet credits (or AI generation credits) and
+    switch on **Enable auto top ups**. Then set:
+
+    - **Auto top up when credits go below**: the balance that triggers a top-up.
+    - **Top up to this many credits**: the balance the customer is topped up to.
+
+    <Frame>
+      <img
+        src="/images/card-on-file-charges/dashboard-auto-top-up-threshold.png"
+        alt="Wallet credits delivery with Enable auto top ups on: top up when credits go below 50, top up to 500 credits"
+      />
+    </Frame>
+
+  </Step>
+  <Step title="Creem tops up automatically">
+    When a debit takes a customer's balance below the threshold, Creem charges their saved card and
+    adds the credits. You receive `checkout.completed` and `credits.granted`, as for any top-up.
+    One drop below the threshold triggers one top-up. If it is declined, Creem doesn't try again
+    until credits reach the account another way.
+  </Step>
+</Steps>
+
+### Or trigger top-ups from your app
+
+If you'd rather decide the amount and timing yourself, leave the threshold off and charge the card
+from your app.
 
 <Steps>
   <Step title="Check the balance">

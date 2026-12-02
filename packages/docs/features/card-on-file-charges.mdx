@@ -10,9 +10,13 @@ Card-on-file charges let you charge a customer again on the card they already pa
 You decide when to charge and how much. Use it to top up a credit balance when it runs low, to sell an extra pack from inside your app, or to charge for a one-off add-on.
 
 <CardGroup cols={2}>
-  <Card title="Auto top-ups" icon="arrows-rotate">
-    Watch a customer's credit balance in your app and refill it automatically when it drops below a
-    threshold you choose.
+  <Card
+    title="Auto top-ups"
+    icon="arrows-rotate"
+    href="/features/customer-credits/auto-refill#auto-top-ups"
+  >
+    Refill a customer's credits when their balance drops below a threshold you set in the dashboard,
+    or trigger each top-up from your app.
   </Card>
   <Card title="One-click purchases" icon="hand-pointer">
     Let a customer buy more credits or an add-on with one click, without typing their card details
@@ -55,8 +59,14 @@ sequenceDiagram
 <Steps>
   <Step title="Switch on Auto top-ups for a product">
     In the dashboard, open **Products**, create or edit a one-time product with a fixed price, and
-    switch on **Auto top-ups**. On a product that delivers credits, the switch sits in the credits
-    delivery. Otherwise it sits in the Pricing section.
+    switch on **Auto top-ups** in the Pricing section.
+
+    <Frame>
+      <img
+        src="/images/card-on-file-charges/dashboard-auto-top-ups-switch.png"
+        alt="The Auto top-ups switch in the Pricing section of the product form"
+      />
+    </Frame>
 
     Through the API, send `top_ups_enabled: true` when you create or update the product.
 
