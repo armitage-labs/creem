@@ -42,7 +42,16 @@ describe("request objects (ENG-2487)", () => {
     expectTypeOf<"products" | "subscriptions" | "webhooks">().toExtend<Resources<Creem>>();
     expectTypeOf<"create" | "update" | "search">().toExtend<Methods<Creem["products"]>>();
 
-    expectTypeOf<PositionalMethods<Creem>>().toEqualTypeOf<never>();
+    // The one exception: GET /v1/catalog/revision has no parameters, and Speakeasy
+    // generates no request object for an operation without any, under either
+    // `methodArguments` setting. So the method takes only the options. Should the
+    // endpoint ever get a parameter, it becomes `getRevision(request, options?)`,
+    // which breaks every call; the public-exports check fails on that signature
+    // change, so the release level is then decided on purpose.
+    expectTypeOf<PositionalMethods<Creem>>().toEqualTypeOf<"catalog.getRevision">();
+    expectTypeOf<Parameters<Creem["catalog"]["getRevision"]>>().toEqualTypeOf<
+      [options?: RequestOptions]
+    >();
   });
 
   it("the check names a method that still takes positional arguments", () => {

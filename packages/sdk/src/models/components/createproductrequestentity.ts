@@ -177,9 +177,13 @@ export type CreateProductRequestEntity = {
    */
   customField?: Array<CustomFieldRequestEntity> | undefined;
   /**
-   * Enable abandoned cart recovery for this product
+   * Enable abandoned cart recovery for this product. Defaults to `false` when creating; when an `external_id` names an existing product, an omitted value leaves the setting unchanged.
    */
   abandonedCartRecoveryEnabled?: boolean | undefined;
+  /**
+   * Turn on the cancel reason email: a customer who cancels a subscription to this product is emailed asking why, and replies go to your store email. Subscription products only. Defaults to `false` when creating; when an `external_id` names an existing product, an omitted value leaves the setting unchanged.
+   */
+  cancelReasonEmailEnabled?: boolean | undefined;
   /**
    * Metered charges billed on top of the base price, one per meter. Recurring products only. When an `external_id` names an existing product, the array is the complete set: a usage price matches a stored one by `id`, else by its meter (`meter_id` or `meter_external_id`); when `id` and the meter disagree, `id` wins and the usage price moves to the other meter, which is refused while subscriptions use it. A stored usage price the array leaves out is removed.
    */
@@ -280,6 +284,7 @@ export const CreateProductRequestEntity$inboundSchema: z.ZodType<
   custom_fields: z.array(CustomFieldRequestEntity$inboundSchema).optional(),
   custom_field: z.array(CustomFieldRequestEntity$inboundSchema).optional(),
   abandoned_cart_recovery_enabled: z.boolean().optional(),
+  cancel_reason_email_enabled: z.boolean().optional(),
   usage_prices: z.array(UsagePriceRequestEntity$inboundSchema).optional(),
   features: z.array(
     z.union([
@@ -310,6 +315,7 @@ export const CreateProductRequestEntity$inboundSchema: z.ZodType<
     "custom_fields": "customFields",
     "custom_field": "customField",
     "abandoned_cart_recovery_enabled": "abandonedCartRecoveryEnabled",
+    "cancel_reason_email_enabled": "cancelReasonEmailEnabled",
     "usage_prices": "usagePrices",
   });
 });
@@ -338,6 +344,7 @@ export type CreateProductRequestEntity$Outbound = {
   custom_fields?: Array<CustomFieldRequestEntity$Outbound> | undefined;
   custom_field?: Array<CustomFieldRequestEntity$Outbound> | undefined;
   abandoned_cart_recovery_enabled?: boolean | undefined;
+  cancel_reason_email_enabled?: boolean | undefined;
   usage_prices?: Array<UsagePriceRequestEntity$Outbound> | undefined;
   features?:
     | Array<
@@ -379,6 +386,7 @@ export const CreateProductRequestEntity$outboundSchema: z.ZodType<
   customFields: z.array(CustomFieldRequestEntity$outboundSchema).optional(),
   customField: z.array(CustomFieldRequestEntity$outboundSchema).optional(),
   abandonedCartRecoveryEnabled: z.boolean().optional(),
+  cancelReasonEmailEnabled: z.boolean().optional(),
   usagePrices: z.array(UsagePriceRequestEntity$outboundSchema).optional(),
   features: z.array(
     z.union([
@@ -409,6 +417,7 @@ export const CreateProductRequestEntity$outboundSchema: z.ZodType<
     customFields: "custom_fields",
     customField: "custom_field",
     abandonedCartRecoveryEnabled: "abandoned_cart_recovery_enabled",
+    cancelReasonEmailEnabled: "cancel_reason_email_enabled",
     usagePrices: "usage_prices",
   });
 });

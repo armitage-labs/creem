@@ -132,6 +132,7 @@
                 ]
               },
               "getting-started/dashboard-overview",
+              "getting-started/mobile-app",
               {
                 "group": "Migrate to Creem",
                 "pages": [
@@ -244,6 +245,7 @@
                   "features/addons/licenses",
                   "features/addons/private-notes",
                   "features/addons/file-downloads",
+                  "features/addons/github-repository-access",
                   "features/addons/abandoned-cart-recovery"
                 ]
               }
@@ -411,7 +413,8 @@
             "icon": "list-check",
             "pages": [
               "api-reference/endpoint/validate-catalog",
-              "api-reference/endpoint/promote-catalog"
+              "api-reference/endpoint/promote-catalog",
+              "api-reference/endpoint/get-catalog-revision"
             ]
           },
           {
