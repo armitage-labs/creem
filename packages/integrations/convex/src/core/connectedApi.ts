@@ -5,6 +5,7 @@ import type {
   BillingEmailActionResult,
   CheckoutCreateArgs,
   CreditBalance,
+  CreditsGetBalanceArgs,
   ConnectedTransactionList,
   CustomersBillingEmailArgs,
   CustomersUpdateBillingEmailArgs,
@@ -27,14 +28,14 @@ import type {
 export type UiModelFunction = FunctionReference<
   "query",
   "public",
-  Record<string, never>,
+  { entityId?: string },
   ConnectedBillingModel
 >;
 
 export type CheckoutCreateFunction = FunctionReference<
   "action",
   "public",
-  CheckoutCreateArgs,
+  CheckoutCreateArgs & { entityId?: string },
   { url: string }
 >;
 
@@ -104,7 +105,7 @@ export type TransactionsSearchFunction = FunctionReference<
 export type CreditsGetBalanceFunction = FunctionReference<
   "action",
   "public",
-  Record<string, never>,
+  CreditsGetBalanceArgs,
   CreditBalance
 >;
 

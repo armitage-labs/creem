@@ -8,6 +8,7 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from "react";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useConvex, useQuery } from "convex/react";
 import {
   requireCreemConvexApi,
@@ -68,7 +69,7 @@ const BillingEmailDefaultLayout = ({ unstyled }: { unstyled: boolean }) => (
  * false, or when `customers.billingEmail` and `customers.updateBillingEmail`
  * are not both wired.
  */
-export const BillingEmailRoot = ({
+const BillingEmailRootContent = ({
   permissions,
   unstyled = false,
   className,
@@ -217,3 +218,8 @@ export const BillingEmailRoot = ({
     </BillingEmailContext.Provider>
   );
 };
+
+export const BillingEmailRoot = hiddenInPurchaseOnlyRoot(
+  "BillingEmail.Root",
+  BillingEmailRootContent,
+);

@@ -1,5 +1,125 @@
 # Changelog
 
+## 0.7.0
+
+### Minor Changes
+
+- 91fb9a7: Safer descriptions, and no billing call the widget can't tie to what
+  it shows.
+  - **Behaviour change:** plan and product descriptions no longer pass raw HTML
+    through. The shared Markdown renderer behind the pricing cards,
+    `Product.Root` and `PlanChoice` (`renderMarkdown` and `renderMarkdownInline`
+    from `@creem_io/convex/core`) escapes it, so `<b>Pro</b>` in a description
+    now shows as that text instead of bold, and a description can't inject
+    markup or script. Links and images keep working for http, https, mailto, tel
+    and relative URLs; any other scheme (`javascript:`, `data:`, …), and a URL
+    whose scheme part holds a character reference the filter can't decode,
+    renders as the link's text or the image's alt text, shown as plain text.
+    Markdown itself is unchanged: write `**Pro**` where a description used
+    `<b>Pro</b>`.
+  - A standalone Svelte `ScheduledChangeBanner` (outside any
+    `Subscription.Root`) shown from explicit props without a `subscriptionId` no
+    longer derives resume and undo. It didn't know which entity's billing it
+    showed, so those calls went to whichever entity the resolver picked when
+    they were sent. Pass `subscriptionId`, or your own `onResume` and
+    `onUndoUpdate`, to offer them. A banner with `subscriptionId` behaves as
+    before. Inside a `Subscription.Root` without `entityId`, a composed banner
+    without `subscriptionId` offers its derived resume and undo only once the
+    root shows its entity, that is once the root's billing model has loaded.
+    App-supplied callbacks always work. React's banner never derived handlers.
+  - `Product.Root` (React and Svelte) sends no checkout once it has unmounted,
+    also outside a `Subscription.Root`: a checkout whose `onBeforeCheckout`
+    resolves after that sends nothing. In React the billing gate of
+    `Subscription.Root` and `Product.Root` now closes while React removes the
+    widget, so a guard that resolves before the commit's passive cleanup is
+    refused too. A saved checkout intent is still used up when a root starts
+    resuming it, with the same timing as before: if that root is replaced or
+    unmounts before its resumed checkout starts, or while its guard is pending,
+    nothing is sent and the person starts the checkout again.
+  - The resolver examples in the README, Quickstart, Integration guide and
+    Concepts page read the caller through an internal query with `ctx.runQuery`,
+    as `ApiResolver`'s context has only `runQuery`. The old examples called
+    `ctx.auth.getUserIdentity()` and didn't type-check.
+
+- 6b5a1ba: Bill a named entity, and choose a plan from a single choice.
+  - `<Subscription.Root entityId>` bills that entity instead of the caller's
+    default one, for example an organization the user administers without having
+    switched to it. Only the generated `uiModel` and `checkouts.create` accept
+    this optional `entityId` from the browser. They pass it to the resolver as
+    its new second argument, `ApiResolveRequest`, and the resolver authorizes it
+    like its default entity. A call that names an entity fails when the resolver
+    returns another one, so a resolver written before this option never bills
+    the wrong entity. With `entityId` set, the root offers only new checkouts:
+    no plan switch, cancellation, resume or unit update, and a dialog open when
+    `entityId` changes closes without acting. Such a root is purchase-only:
+    billing widgets nested in it (`Product.Root`, `BillingEmail`,
+    `Credits.Root`, `BillingPortal`, `BillingHistory`, `PaymentRecoveryButton`,
+    `ScheduledChangeBanner`) render nothing and make no call, and log one
+    console warning. Every billing call a root makes goes out only while it
+    still bills the entity the action started for; a checkout or command refused
+    this way shows "The billing entity changed, so nothing was sent". The
+    checkout bills the entity named when the person chose, and `CheckoutIntent`
+    carries it as `entityId`, so a saved intent resumes only in a
+    `Subscription.Root` for the same entity, and `Product.Root` resumes only
+    intents without one. A checkout guard that throws in `Product.Root` now
+    shows its checkout error. `checkoutCreateArgs` still excludes the named
+    `entityId` selector, so a custom wrapper declared with it alone rejects a
+    call that names an entity (it now accepts `expectedEntityId`, below).
+  - `<Subscription.Root layout="choice">` and the new `PlanChoice` primitive
+    show the plans as one radio list with each plan's price and one "Continue to
+    checkout" button, in React and Svelte, with `unstyled` and class props for
+    styling. The choice offers only plans with a product for the selected cycle
+    and opens on a cycle it can still sell (all mapped cycles when every plan is
+    subscribed), never sells a plan of any active subscription again at another
+    cycle, starts a new checkout for every purchase, and checks out a unit-based
+    plan with the root's `units`. New optional labels, with English defaults:
+    `subscription.continueToCheckout` and `subscription.choosePlan`.
+  - `subscription.billingModelFailed` (optional): the Svelte `Subscription.Root`
+    shows why the billing model failed to load instead of loading forever.
+  - Inside a `Subscription.Root` without `entityId`, Svelte's
+    `ScheduledChangeBanner`, its own or one composed as a child, no longer
+    offers resume when `permissions.canResumeSubscription` switched it off, and
+    sends resume and undo through the root. A standalone banner keeps deriving
+    its handlers.
+  - The server refuses a billing call for another entity than the one shown.
+    `checkouts.create`, `subscriptions.update`, `.cancel`, `.resume`, `.pause`,
+    `.cancelScheduledUpdate`, `plans.activate` and `credits.getBalance` take an
+    optional `expectedEntityId`, which every connected widget sends from the
+    model it displays, captured when the action starts. When the entity the call
+    bills differs, it fails with a `ConvexError` with `code: "entity-changed"`
+    and nothing is billed, changed or created, also when the resolver's default
+    moved while a guard waited. The shared arg validators accept it (new
+    `expectedEntityArgs` and `creditsGetBalanceArgs`), and the namespace methods
+    check it, so custom wrappers that spread those args get the same check;
+    **Upgrade your backend with this version** if it has a custom wrapper that
+    declares its own args: it must accept `expectedEntityId` (spread
+    `expectedEntityArgs`), or it rejects the widgets' calls.
+    `credits.getBalance` also returns the balance's `entityId`, and a custom
+    balance wrapper should return it too, or `Credits.Root`'s refreshes go
+    unchecked. Widgets send `expectedEntityId` whenever they show an entity, not
+    on `Credits.Root`'s first load or a checkout before the billing model
+    loaded. A saved checkout intent carries it, and a choice checkout resumes
+    only while the choice would sell that tier.
+  - A `Subscription.Root` without `entityId` renders nothing inside one with an
+    `entityId`, a root's checkout still awaiting its guard sends nothing once
+    the root unmounts, a choice checkout saved before sign-in resumes next to an
+    active subscription, and a group change in the choice layout moves to a
+    cycle it can sell.
+
+### Patch Changes
+
+- e604774: Send period-end plan and unit changes to Creem before the renewal.
+  The scheduled job used to run exactly at `currentPeriodEnd`, the moment Creem
+  charges the renewal, so a downgrade could miss its own renewal and bill the
+  old product or unit count for one more period. It now runs one hour earlier
+  (or immediately when less than an hour remains), still with `proration-none`,
+  so the change charges and refunds nothing and the renewal bills the new
+  product or count. The scheduled update's `effectiveAt` stays the period end,
+  and changes to an app-owned plan still apply at the period end. The lead time
+  is exported as `DEFAULT_PERIOD_END_UPDATE_LEAD_MS` and can be set with the new
+  `periodEndUpdateLeadMs` option of `new Creem(...)`, which rejects negative
+  values.
+
 ## 0.6.0
 
 ### Minor Changes
