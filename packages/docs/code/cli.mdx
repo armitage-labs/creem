@@ -91,11 +91,11 @@ For direct polling, `creem webhooks pending <id> --limit <count>` accepts an int
 
 ## Promote test to live
 
-`creem catalog promote` copies your test catalog (meters and products) into live, pairing items by key. `creem catalog link` and `creem catalog unlink` pair and unpair a test and a live item by hand. See [Promote test to live](/code/cli-promote).
+`creem catalog promote` copies your test catalog (meters, products, product groups and discounts) into live, pairing items by key. `creem catalog link` and `creem catalog unlink` pair and unpair a test and a live item by hand. See [Promote test to live](/code/cli-promote).
 
 ## Command reference
 
-Use `--help` on any command to see its accepted flags. `credits`, `cust`, `subs`, and `txn` are aliases. IDs are positional where shown. Authentication, configuration, and `migrate lemon-squeezy` are also available.
+Use `--help` on any command to see its accepted flags. `credits`, `cust`, `subs`, and `txn` are aliases. IDs are positional where shown. Authentication, configuration, [`migrate lemon-squeezy`](/getting-started/migrate/lemon-squeezy#with-the-creem-cli), [`migrate paddle`](/getting-started/migrate/paddle), [`migrate polar`](/getting-started/migrate/polar) and [`migrate stripe`](/getting-started/migrate/stripe) are also available.
 
 <CliReference />
 

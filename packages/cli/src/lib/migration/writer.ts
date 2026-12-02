@@ -1,7 +1,9 @@
 import { openAsBlob } from "node:fs";
 import type { Creem } from "creem";
 import {
+  createMeterApiRequestDtoToJSON,
   createProductRequestEntityToJSON,
+  updateMeterApiRequestDtoToJSON,
   updateProductRequestEntityToJSON,
   type CatalogValidateItemRequestDto,
   type CatalogValidationItemResponseDto,
@@ -9,19 +11,24 @@ import {
 import * as errors from "creem/models/errors";
 import { describeError } from "../errors";
 import { isRecord } from "../operation";
+import { FILE_ID_METADATA } from "./lemon-squeezy/map";
+import { UPLOAD_PREFIX, type MigrationPlan, type MigrationRequest } from "./plan";
 import {
-  FILE_ID_METADATA,
-  UPLOAD_PREFIX,
-  type MigrationPlan,
-  type MigrationRequest,
-} from "./lemon-squeezy/map";
-import {
+  describeFailed,
   summarize,
   type MigrationAction,
   type MigrationError,
   type MigrationItem,
   type MigrationReport,
 } from "./report";
+
+/** A discount none of whose products was written: Creem refuses one without products. */
+const noProductWritten: MigrationError = {
+  code: "dependency_failed",
+  message: "None of the discount's products was written.",
+  status: null,
+  hint: "Re-run the migration to retry.",
+};
 
 export interface CheckOptions {
   secrets?: string[];
@@ -162,6 +169,8 @@ const HINTS: Record<string, string> = {
     "The discount has a Stripe coupon, which keeps its terms. Create a new discount code in Creem for the new terms.",
   external_id_taken: "Another Creem object already uses this key; check for a duplicate.",
   license_keys_issued: "Customers hold keys of this license-key feature; it cannot be removed.",
+  postpaid_usage_billing_unavailable:
+    "Ask Creem support to enable postpaid usage billing, then run the migration again.",
 };
 
 /** What an error's hint may name: the item's key, and the plan's stored groups. */
@@ -232,10 +241,13 @@ const actionOf = (result: string): MigrationAction => ACTIONS[result] ?? "update
 
 interface WriteAnswer {
   id: string;
+  /** A discount's code: the one Creem generated when the request named none. */
+  code?: string;
   writeResult: {
     result: string;
     dryRun: boolean;
     warnings: { code: string; path?: string | undefined; key?: string | undefined }[];
+    changes?: { path: string }[];
   };
 }
 
@@ -246,15 +258,22 @@ async function send(
   dryRun: boolean,
 ): Promise<WriteAnswer> {
   switch (request.type) {
+    case "upsert_meter":
+      return (await client.meters.createMeter({ ...request.request, dryRun })).result;
+    case "adopt_meter":
+      return (await client.meters.updateMeter({ ...request.request, dryRun })).result;
     case "adopt_product":
     case "update_product":
-      return client.products.update({ ...request.request, dryRun });
+      return (await client.products.update({ ...request.request, dryRun })).result;
     case "upsert_product":
-      return client.products.create({ ...request.request, dryRun });
+      return (await client.products.create({ ...request.request, dryRun })).result;
     case "upsert_product_group":
       return client.productGroups.create({ ...request.request, dryRun });
+    case "adopt_product_group":
+      return client.productGroups.update({ ...request.request, dryRun });
     case "adopt_discount":
     case "update_discount":
+    case "detach_discount_products":
       return client.discounts.update({ ...request.request, dryRun });
     case "upsert_discount":
       return client.discounts.create({ ...request.request, dryRun });
@@ -299,11 +318,13 @@ function itemFinder(report: MigrationReport) {
     const kind =
       request.type === "upload_file"
         ? "file"
-        : request.type === "upsert_product_group"
-          ? "product_group"
-          : request.type.endsWith("discount")
-            ? "discount"
-            : "product";
+        : request.type.endsWith("_meter")
+          ? "meter"
+          : request.type.endsWith("_product_group")
+            ? "product_group"
+            : request.type.includes("discount")
+              ? "discount"
+              : "product";
     const item = items.get(`${kind}:${request.key}`);
     if (!item) throw new Error(`No report item for ${kind} ${request.key}`);
     return item;
@@ -333,13 +354,96 @@ function withoutPendingUploads<T extends { features?: unknown[] | null | undefin
   return { body: copy, partial };
 }
 
-/** A product write as an item of `POST /v1/catalog/validate`, in the API's own shape. */
-function validateItem(
-  request: Extract<
-    MigrationRequest,
-    { type: "adopt_product" | "update_product" | "upsert_product" }
-  >,
-): { item: CatalogValidateItemRequestDto; partial: boolean } {
+type ValidatedRequest = Extract<
+  MigrationRequest,
+  {
+    type: "upsert_meter" | "adopt_meter" | "adopt_product" | "update_product" | "upsert_product";
+  }
+>;
+type MeterWrite = Extract<ValidatedRequest, { type: "upsert_meter" | "adopt_meter" }>;
+type ProductWrite = Exclude<ValidatedRequest, MeterWrite>;
+
+const isMeterWrite = (request: ValidatedRequest): request is MeterWrite =>
+  request.type === "upsert_meter" || request.type === "adopt_meter";
+
+/** The body of a product group write. */
+const groupBodyOf = (
+  request: Extract<MigrationRequest, { type: "upsert_product_group" | "adopt_product_group" }>,
+) =>
+  request.type === "upsert_product_group"
+    ? request.request.createProductGroupRequestEntity
+    : request.request.updateProductGroupRequestEntity;
+
+/** The body of a product write. */
+const productBodyOf = (request: ProductWrite) =>
+  request.type === "upsert_product"
+    ? request.request.createProductRequestEntity
+    : request.request.updateProductRequestEntity;
+
+/**
+ * The validate batches of a plan's meter and product writes, at most 100 items
+ * each. Every product is in a batch with the new meters its usage prices name,
+ * so Creem checks the price against the meter (a meter repeats across batches
+ * when it must); the meters no usage price names go in the first batch. An
+ * adopted meter counts as one of them: it gets the key the price names only in
+ * its own `PATCH`, which validate sends by id.
+ */
+function validateBatches(requests: ValidatedRequest[]): ValidatedRequest[][] {
+  const meters = new Map(requests.flatMap((r) => (isMeterWrite(r) ? [[r.key, r] as const] : [])));
+  const named = (request: ProductWrite) => [
+    ...new Set(
+      (productBodyOf(request).usagePrices ?? []).flatMap((u) =>
+        u.meterExternalId && meters.has(u.meterExternalId) ? [u.meterExternalId] : [],
+      ),
+    ),
+  ];
+  const products = requests.filter((r): r is ProductWrite => !isMeterWrite(r));
+  const used = new Set(products.flatMap(named));
+  const batches: ValidatedRequest[][] = [];
+  let batch = { meters: new Set<string>(), products: [] as ValidatedRequest[] };
+  const flush = () => {
+    if (batch.meters.size || batch.products.length)
+      batches.push([...[...batch.meters].map((key) => meters.get(key)!), ...batch.products]);
+    batch = { meters: new Set(), products: [] };
+  };
+  for (const key of meters.keys()) {
+    if (used.has(key)) continue;
+    if (batch.meters.size >= VALIDATE_BATCH_SIZE) flush();
+    batch.meters.add(key);
+  }
+  for (const request of products) {
+    const missing = () => named(request).filter((key) => !batch.meters.has(key));
+    if (batch.meters.size + batch.products.length + missing().length + 1 > VALIDATE_BATCH_SIZE)
+      flush();
+    for (const key of missing()) batch.meters.add(key);
+    batch.products.push(request);
+  }
+  flush();
+  return batches;
+}
+
+/** A meter or product write as an item of `POST /v1/catalog/validate`, in the API's own shape. */
+function validateItem(request: ValidatedRequest): {
+  item: CatalogValidateItemRequestDto;
+  partial: boolean;
+} {
+  if (request.type === "upsert_meter")
+    return {
+      item: {
+        kind: "meter",
+        body: JSON.parse(createMeterApiRequestDtoToJSON(request.request.createMeterApiRequestDto)),
+      },
+      partial: false,
+    };
+  if (request.type === "adopt_meter")
+    return {
+      item: {
+        kind: "meter",
+        id: request.request.id,
+        body: JSON.parse(updateMeterApiRequestDtoToJSON(request.request.updateMeterApiRequestDto)),
+      },
+      partial: false,
+    };
   if (request.type === "upsert_product") {
     const { body, partial } = withoutPendingUploads(request.request.createProductRequestEntity);
     return {
@@ -361,8 +465,10 @@ function validateItem(
 /**
  * Checks a plan with Creem before anything is written (ENG-2972):
  *
- * - the product writes go to `POST /v1/catalog/validate` together, in batches
- *   of 100, so they are checked against each other in one rolled-back run;
+ * - the meter and product writes go to `POST /v1/catalog/validate` together, in
+ *   batches of 100, so they are checked against each other in one rolled-back
+ *   run; each product is in a batch with the new meters it names
+ *   (`validateBatches`), and a product priced on a meter Creem refuses fails too;
  * - each product group and discount write runs with `?dry_run=true` (validate
  *   takes neither kind yet). A product the run creates is named by its key, which
  *   a dry run reports as a `reference_not_found` warning, not an error.
@@ -397,9 +503,11 @@ export async function checkMigration(
   });
   /**
    * Keys of the products this run creates (once validate has answered, the ones
-   * it didn't refuse): a dry run names them as unknown references.
+   * it didn't refuse): a dry run names them as unknown references. Meters too, from the start.
    */
-  let created = new Set<string>();
+  let created = new Set<string>(
+    report.items.filter((i) => i.kind === "meter" && i.action === "create").map((i) => i.key),
+  );
   const results = new Map<MigrationItem, { results: string[]; partial: boolean }>();
   const refuse = (item: MigrationItem, error: MigrationError) => {
     item.status = "failed";
@@ -407,11 +515,20 @@ export async function checkMigration(
   };
   const record = (
     item: MigrationItem,
-    answer: { id?: unknown; result: string },
+    answer: { id?: unknown; result: string; changes?: unknown },
     warnings: { code: string; path?: string | null; key?: string | null }[],
     partial: boolean,
   ) => {
     const { result } = answer;
+    // A plan that leaves comparing to Creem names no changes, or only the key an
+    // adoption gives: Creem's answer names the rest.
+    if (Array.isArray(answer.changes) && item.changes.every((c) => c === "external_id"))
+      item.changes = [
+        ...new Set([
+          ...item.changes,
+          ...answer.changes.flatMap((c) => (isRecord(c) ? [String(c.path)] : [])),
+        ]),
+      ];
     // An object that exists already (another run wrote it) has a real id; the id
     // of one a dry run would create is never stored.
     if (result !== "created" && !item.creem_id && typeof answer.id === "string")
@@ -437,13 +554,14 @@ export async function checkMigration(
     }
   };
 
+  // Meters first: a product's usage price names a meter of its batch by key.
   const products = plan.requests.filter(
-    (
-      r,
-    ): r is Extract<
-      MigrationRequest,
-      { type: "adopt_product" | "update_product" | "upsert_product" }
-    > => r.type === "adopt_product" || r.type === "update_product" || r.type === "upsert_product",
+    (r): r is ValidatedRequest =>
+      r.type === "upsert_meter" ||
+      r.type === "adopt_meter" ||
+      r.type === "adopt_product" ||
+      r.type === "update_product" ||
+      r.type === "upsert_product",
   );
   // Without product writes, an empty validate first: a server that doesn't know
   // validate (nor, then, the dry run) answers it with an error before any
@@ -461,8 +579,7 @@ export async function checkMigration(
     }
     await pause();
   }
-  for (let start = 0; start < products.length; start += VALIDATE_BATCH_SIZE) {
-    const chunk = products.slice(start, start + VALIDATE_BATCH_SIZE);
+  for (const chunk of validateBatches(products)) {
     const batch = chunk.map(validateItem);
     let answers: CatalogValidationItemResponseDto[];
     try {
@@ -507,10 +624,94 @@ export async function checkMigration(
         );
       record(
         item,
-        { id: answer.response?.id, result: String(writeResult.result) },
+        {
+          id: answer.response?.id,
+          result: String(writeResult.result),
+          changes: writeResult.changes,
+        },
         Array.isArray(writeResult.warnings) ? writeResult.warnings : [],
         batch[index].partial,
       );
+    });
+  }
+
+  // A product priced on a meter the check refused can't be written either; its
+  // own answer (often `reference_not_found` for the meter) doesn't say why.
+  const refusedMeters = new Set(
+    report.items.filter((i) => i.kind === "meter" && i.status === "failed").map((i) => i.key),
+  );
+  for (const request of products) {
+    if (isMeterWrite(request)) continue;
+    const item = itemOf(request);
+    const meters = [
+      ...new Set(
+        (productBodyOf(request).usagePrices ?? []).flatMap((u) =>
+          u.meterExternalId && refusedMeters.has(u.meterExternalId) ? [u.meterExternalId] : [],
+        ),
+      ),
+    ];
+    if (!meters.length || (item.status === "failed" && item.error?.code !== "reference_not_found"))
+      continue;
+    refuse(item, {
+      code: "dependency_failed",
+      message: `Creem's check refused its meter ${meters.join(", ")}, so the product is not written.`,
+      status: null,
+      hint: "Fix the meter (see its error), then run the migration again.",
+    });
+  }
+
+  // The removal-only discount updates run before any product write, so they
+  // are checked here: the period changes that wait for one can't be written
+  // when Creem refuses it.
+  const refusedRemovals = new Set<string>();
+  for (const request of plan.requests) {
+    if (request.type !== "detach_discount_products") continue;
+    const item = itemOf(request);
+    try {
+      const answer = await retrying(
+        () => sendDryRun(client, request),
+        sleep,
+        `the dry run of ${describeRequest(request)}`,
+      );
+      record(
+        item,
+        { id: answer.id, result: answer.writeResult.result, changes: answer.writeResult.changes },
+        answer.writeResult.warnings,
+        false,
+      );
+    } catch (error) {
+      if (error instanceof DryRunIgnoredError || error instanceof RateLimitWaitError) throw error;
+      if (!isRefusal(statusOf(error)))
+        throw stop(error, `the dry run of ${describeRequest(request)}`);
+      refuse(item, migrationError(error, secrets, about(item)));
+      refusedRemovals.add(request.key);
+    }
+    await pause();
+  }
+  for (const request of products) {
+    if (request.type === "upsert_meter") continue;
+    const waiting = dependenciesIn(request, refusedRemovals);
+    const item = itemOf(request);
+    if (!waiting.length || item.status === "failed") continue;
+    refuse(item, {
+      ...removalFailed(waiting),
+      message: `Creem's check refused taking it off ${discountsNamed(waiting)} first, and its billing period changes, so the stored cycle count would no longer fit: the product is not written.`,
+    });
+  }
+
+  // A discount computed from its products (`dependsOn`) can't be written
+  // without one of them either.
+  const refusedProducts = new Set(
+    report.items.filter((i) => i.kind === "product" && i.status === "failed").map((i) => i.key),
+  );
+  for (const request of plan.requests) {
+    if (!isDiscountWrite(request)) continue;
+    const failed = dependenciesIn(request, refusedProducts);
+    if (!failed.length || itemOf(request).status === "failed") continue;
+    refuse(itemOf(request), {
+      ...blockedBy(failed),
+      message: `Creem's check refused ${productsNamed(failed)}, and the discount's terms were computed from ${failed.length === 1 ? "it" : "them"}, so the discount is not written.`,
+      hint: "Fix the product (see its error), then run the migration again.",
     });
   }
 
@@ -520,39 +721,39 @@ export async function checkMigration(
     report.items
       .filter(
         (i) =>
-          i.kind === "product" &&
+          (i.kind === "product" || i.kind === "meter") &&
           (i.action === "create" || i.adopted_from) &&
           i.status !== "failed",
       )
       .map((i) => i.key),
   );
 
-  // A refused product's uploads would attach to nothing, so they are not sent.
+  // An upload attaches to every product that names it: it is not sent only when
+  // Creem's check refused all of them, since it would then attach to nothing.
+  const namedBy = new Map<string, MigrationItem[]>();
   for (const request of products) {
-    const item = itemOf(request);
-    if (item.status !== "failed") continue;
-    const body =
-      request.type === "upsert_product"
-        ? request.request.createProductRequestEntity
-        : request.request.updateProductRequestEntity;
-    for (const entry of body.features ?? []) {
+    if (isMeterWrite(request)) continue;
+    for (const entry of productBodyOf(request).features ?? []) {
       const feature: unknown = entry;
       if (!isRecord(feature) || feature.type !== "file" || !isRecord(feature.file)) continue;
       for (const file of Array.isArray(feature.file.files) ? feature.file.files : []) {
         if (!isRecord(file) || typeof file.id !== "string" || !file.id.startsWith(UPLOAD_PREFIX))
           continue;
-        const fileItem = report.items.find(
-          (i) => i.kind === "file" && i.key === String(file.id).slice(UPLOAD_PREFIX.length),
-        );
-        if (!fileItem) continue;
-        fileItem.action = "skip";
-        fileItem.status = null;
-        fileItem.reason = {
-          code: "product_refused",
-          message: `Not uploaded: Creem's check refused its product ${item.key}.`,
-        };
+        const key = file.id.slice(UPLOAD_PREFIX.length);
+        namedBy.set(key, [...(namedBy.get(key) ?? []), itemOf(request)]);
       }
     }
+  }
+  for (const [key, consumers] of namedBy) {
+    if (!consumers.every((i) => i.status === "failed")) continue;
+    const fileItem = report.items.find((i) => i.kind === "file" && i.key === key);
+    if (!fileItem) continue;
+    fileItem.action = "skip";
+    fileItem.status = null;
+    fileItem.reason = {
+      code: "product_refused",
+      message: `Not uploaded: Creem's check refused its product${consumers.length > 1 ? "s" : ""} ${consumers.map((i) => i.key).join(", ")}.`,
+    };
   }
 
   // Product ids the preview can name: stored ones; the others go by key.
@@ -566,7 +767,8 @@ export async function checkMigration(
       original.type !== "adopt_discount" &&
       original.type !== "update_discount" &&
       original.type !== "upsert_discount" &&
-      original.type !== "upsert_product_group"
+      original.type !== "upsert_product_group" &&
+      original.type !== "adopt_product_group"
     )
       continue;
     const request = structuredClone(original);
@@ -576,8 +778,8 @@ export async function checkMigration(
     // product exists, whatever its dry run answers now: it is kept (`partial`).
     // Read from the full request, not the preview, which may leave keys out.
     const named =
-      request.type === "upsert_product_group"
-        ? (request.request.createProductGroupRequestEntity.products ?? []).flatMap((p) =>
+      request.type === "upsert_product_group" || request.type === "adopt_product_group"
+        ? (groupBodyOf(request).products ?? []).flatMap((p) =>
             "externalId" in p ? [p.externalId] : [],
           )
         : ((request.type === "upsert_discount"
@@ -585,7 +787,7 @@ export async function checkMigration(
             : request.request.updateDiscountRequestEntity
           ).appliesToProductExternalIds ?? []);
     let partial = named.some((key) => created.has(key));
-    if (request.type !== "upsert_product_group") {
+    if (request.type !== "upsert_product_group" && request.type !== "adopt_product_group") {
       const body =
         request.type === "upsert_discount"
           ? request.request.createDiscountRequestEntity
@@ -612,7 +814,7 @@ export async function checkMigration(
       );
       record(
         item,
-        { id: answer.id, result: answer.writeResult.result },
+        { id: answer.id, result: answer.writeResult.result, changes: answer.writeResult.changes },
         answer.writeResult.warnings,
         partial,
       );
@@ -638,6 +840,45 @@ export async function checkMigration(
   return { ...plan, report };
 }
 
+/** The keys a request's `dependsOn` names that are in `failed`. */
+function dependenciesIn(request: MigrationRequest, failed: Set<string>): string[] {
+  return "dependsOn" in request && request.dependsOn
+    ? request.dependsOn.filter((key) => failed.has(key))
+    : [];
+}
+
+/** A discount write whose `dependsOn` names products. */
+const isDiscountWrite = (request: MigrationRequest) =>
+  request.type === "upsert_discount" ||
+  request.type === "update_discount" ||
+  request.type === "adopt_discount";
+
+const discountsNamed = (keys: string[]) =>
+  `${keys.length === 1 ? "discount" : "discounts"} ${keys.join(", ")}`;
+
+/** The error of a product write whose period change waits for a discount's removal that wasn't written. */
+function removalFailed(keys: string[]): MigrationError {
+  return {
+    code: "dependency_failed",
+    message: `It wasn't taken off ${discountsNamed(keys)} first, and its billing period changes, so the stored cycle count would no longer fit: the product was not written.`,
+    status: null,
+    hint: "Fix the discount (see its error), then run the migration again.",
+  };
+}
+
+const productsNamed = (keys: string[]) =>
+  `${keys.length === 1 ? "its product" : "its products"} ${keys.join(", ")}`;
+
+/** The error of a discount blocked by products that failed or were blocked in the run. */
+function blockedBy(keys: string[]): MigrationError {
+  return {
+    code: "dependency_failed",
+    message: `${keys.length === 1 ? "Its product" : "Its products"} ${keys.join(", ")} ${keys.length === 1 ? "was" : "were"} not written, and the discount's terms were computed from ${keys.length === 1 ? "it" : "them"}, so the discount was not written.`,
+    status: null,
+    hint: "Re-run the migration to retry.",
+  };
+}
+
 /**
  * Sends a checked plan's requests in order and returns the report with each
  * item's outcome. Each catalog write runs with `?dry_run=true` right before it
@@ -645,8 +886,12 @@ export async function checkMigration(
  * products, is checked first; a refused dry run fails the item without writing
  * it. A failed item never stops the run: the items that depend on it (a product
  * on its file upload, a group or discount on its products) fail or shrink with
- * the reason, and everything else goes on. A dry run answered as a real write
- * stops the run (`DryRunIgnoredError`).
+ * the reason, and everything else goes on. A discount whose terms were
+ * computed from its products (`dependsOn`) never shrinks: it fails with them.
+ * A removal-only discount update runs even for a discount the check refused
+ * (with `force`), since it only takes products off; a product write whose
+ * period change waits for it is blocked unless it was written. A dry run
+ * answered as a real write stops the run (`DryRunIgnoredError`).
  */
 export async function executeMigration(
   client: Creem,
@@ -660,7 +905,7 @@ export async function executeMigration(
   const refused = plan.report.items.filter((i) => i.status === "failed");
   if (refused.length && !options.force)
     throw new Error(
-      `Creem's check refused ${refused.length} item(s) (${refused.map((i) => i.key).join(", ")}), so nothing was written. Fix them, or force the run to write the rest.`,
+      `${describeFailed(refused)}, so nothing was written. Fix them, or force the run to write the rest.`,
     );
   const report: MigrationReport = structuredClone(plan.report);
   report.mode = "run";
@@ -697,6 +942,21 @@ export async function executeMigration(
   };
   /** Items whose write went through, for the report of a run that stops. */
   const written = new Set<MigrationItem>();
+  /** Discounts whose removal-only update was written, with the products it took off. */
+  const detached = new Map<string, string[]>();
+  /** Discounts the plan writes after their removal; for the others, the removal is the change. */
+  const discountWrites = new Set(plan.requests.filter(isDiscountWrite).map((r) => r.key));
+  /** A discount that lost products but whose update didn't go through says so. */
+  const reportRemovals = () => {
+    for (const [key, removed] of detached) {
+      const item = report.items.find((i) => i.kind === "discount" && i.key === key);
+      if (!item || item.status === "done" || written.has(item)) continue;
+      item.warnings.push({
+        code: "discount_products_removed",
+        message: `Taken off the discount in a request of its own before the product writes: ${removed.join(", ")}. The rest of its update was not written.`,
+      });
+    }
+  };
   const sleep = options.sleep ?? defaultSleep;
   const pause = async () => {
     if (options.delayMs) await sleep(options.delayMs);
@@ -707,6 +967,11 @@ export async function executeMigration(
    * says so instead of an update that never happened.
    */
   const nothingSent = (item: MigrationItem) => {
+    // Its removal-only update went through: that was the change.
+    if (item.kind === "discount" && detached.has(item.key)) {
+      written.add(item);
+      return;
+    }
     item.action = "unchanged";
     item.status = null;
     item.changes = [];
@@ -778,7 +1043,9 @@ export async function executeMigration(
   for (const original of plan.requests) {
     const request = structuredClone(original);
     const item = itemOf(request);
-    if (item.status !== "pending") continue;
+    // A removal only takes products off: it runs for a discount the check refused too.
+    const removal = request.type === "detach_discount_products";
+    if (item.status !== "pending" && !(removal && item.status === "failed")) continue;
     options.onProgress?.(item, request);
     try {
       if (request.type === "upload_file") {
@@ -802,19 +1069,63 @@ export async function executeMigration(
         await pause();
         continue;
       }
+      if (request.type === "detach_discount_products") {
+        await retrying(
+          () => sendDryRun(client, request),
+          sleep,
+          `the dry run of ${describeRequest(request)}`,
+        );
+        await retrying(() => send(client, request, false), sleep, describeRequest(request));
+        detached.set(request.key, request.removed);
+        // A failed item stays failed; the report names the products that left.
+        if (!discountWrites.has(request.key) && item.status !== "failed") written.add(item);
+        await pause();
+        continue;
+      }
+      if (isDiscountWrite(request)) {
+        // A discount computed from its products waits until every one of them is written.
+        const failedDependencies = dependenciesIn(request, failedKeys);
+        if (failedDependencies.length) {
+          fail(item, blockedBy(failedDependencies));
+          continue;
+        }
+      } else if ("dependsOn" in request && request.dependsOn) {
+        // A period change waits until the product is off the discounts it would loosen.
+        const waiting = request.dependsOn.filter((key) => !detached.has(key));
+        if (waiting.length) {
+          fail(item, removalFailed(waiting));
+          continue;
+        }
+      }
       // Resolve what this run's earlier writes decided.
       switch (request.type) {
-        case "upsert_product": {
-          if (!resolveFiles(request.request.createProductRequestEntity, item)) continue;
-          break;
-        }
+        case "upsert_product":
         case "adopt_product":
         case "update_product": {
-          if (!resolveFiles(request.request.updateProductRequestEntity, item)) continue;
+          const body =
+            request.type === "upsert_product"
+              ? request.request.createProductRequestEntity
+              : request.request.updateProductRequestEntity;
+          // A usage price on a meter this run failed to write would change what
+          // buyers pay, so none of the product is written.
+          const meters = (body.usagePrices ?? []).flatMap((u) =>
+            u.meterExternalId && failedKeys.has(u.meterExternalId) ? [u.meterExternalId] : [],
+          );
+          if (meters.length) {
+            fail(item, {
+              code: "dependency_failed",
+              message: `Its meter ${meters.join(", ")} was not written, so the product was not written.`,
+              status: null,
+              hint: "Re-run the migration to retry.",
+            });
+            continue;
+          }
+          if (!resolveFiles(body, item)) continue;
           break;
         }
-        case "upsert_product_group": {
-          const body = request.request.createProductGroupRequestEntity;
+        case "upsert_product_group":
+        case "adopt_product_group": {
+          const body = groupBodyOf(request);
           // A member by id is the merchant's own, kept as it is. Each product is
           // named once (the API refuses a repeat), whether by id or by key.
           const seen = new Set<string>();
@@ -853,12 +1164,7 @@ export async function executeMigration(
             ];
             delete body.appliesToProductExternalIds;
             if (!body.appliesToProducts.length) {
-              fail(item, {
-                code: "dependency_failed",
-                message: "None of the discount's products was written.",
-                status: null,
-                hint: "Re-run the migration to retry.",
-              });
+              fail(item, noProductWritten);
               continue;
             }
             break;
@@ -866,8 +1172,14 @@ export async function executeMigration(
           if (body.appliesToProductExternalIds) {
             const ids = resolveProducts(body.appliesToProductExternalIds, item);
             delete body.appliesToProductExternalIds;
-            // Without one migrated product written, the stored set stays as it is.
             if (ids.length) body.appliesToProducts = [...(body.appliesToProducts ?? []), ...ids];
+            else if (body.appliesToProducts?.length === 0) {
+              // The plan replaces the stored set with products of which none was
+              // written: the rest of the update belongs to them, so none of it is sent.
+              fail(item, noProductWritten);
+              continue;
+            }
+            // Without one migrated product written, the stored set stays as it is.
             else delete body.appliesToProducts;
           }
           // Only the key is left: nothing to change.
@@ -884,7 +1196,10 @@ export async function executeMigration(
             const ids = resolveProducts(body.appliesToProductExternalIds, item);
             delete body.appliesToProductExternalIds;
             if (ids.length) body.appliesToProducts = [...(body.appliesToProducts ?? []), ...ids];
-            else delete body.appliesToProducts;
+            else if (body.appliesToProducts?.length === 0) {
+              fail(item, noProductWritten);
+              continue;
+            } else delete body.appliesToProducts;
           }
           if (!Object.keys(body).length) {
             nothingSent(item);
@@ -906,6 +1221,10 @@ export async function executeMigration(
       );
       written.add(item);
       switch (request.type) {
+        case "upsert_meter":
+          item.creem_id = answer.id;
+          item.action = actionOf(answer.writeResult.result);
+          break;
         case "adopt_product":
           productIds.set(request.key, request.request.id);
           break;
@@ -915,9 +1234,26 @@ export async function executeMigration(
           if (!item.adopted_from) item.action = actionOf(answer.writeResult.result);
           break;
         case "upsert_product_group":
-        case "upsert_discount":
           item.creem_id = answer.id;
           if (!item.adopted_from) item.action = actionOf(answer.writeResult.result);
+          break;
+        case "upsert_discount":
+          item.creem_id = answer.id;
+          // After its removal-only update, the rest may answer unchanged.
+          if (!item.adopted_from && !detached.has(request.key))
+            item.action = actionOf(answer.writeResult.result);
+          // The plan could only say Creem generates one; the report names it.
+          if (
+            item.action === "create" &&
+            !request.request.createDiscountRequestEntity.code &&
+            answer.code
+          ) {
+            const generated = {
+              code: "discount_code_generated",
+              message: `Creem generated the code ${answer.code}.`,
+            };
+            item.warnings = [...item.warnings.filter((w) => w.code !== generated.code), generated];
+          }
           break;
       }
     } catch (error) {
@@ -939,12 +1275,19 @@ export async function executeMigration(
                 hint: `Re-run in ${Math.ceil(error.waitMs / 1000)} s: written items are found by their key.`,
               };
         for (const done of report.items) if (written.has(done)) done.status = "done";
+        reportRemovals();
         report.summary = summarize(report.items);
         error.report = report;
         throw error;
       }
-      fail(item, migrationError(error, secrets, about(item)));
-      if (request.type === "adopt_product" || request.type === "adopt_discount")
+      // A refused removal of a discount the check already refused keeps the check's error.
+      if (removal && item.status === "failed") failedKeys.add(item.key);
+      else fail(item, migrationError(error, secrets, about(item)));
+      if (
+        request.type === "adopt_product" ||
+        request.type === "adopt_product_group" ||
+        request.type === "adopt_discount"
+      )
         item.error!.message = `Adopting ${request.request.id} failed: ${item.error!.message}`;
     }
     await pause();
@@ -966,6 +1309,7 @@ export async function executeMigration(
   }
   // Only what went through is done; nothing else is reported as sent.
   for (const item of report.items) if (written.has(item)) item.status = "done";
+  reportRemovals();
   report.summary = summarize(report.items);
   return report;
 }

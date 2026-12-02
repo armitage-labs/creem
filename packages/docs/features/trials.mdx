@@ -44,6 +44,69 @@ A discount code applied at checkout is applied to the payments after the trial, 
 
 A paid-trial checkout is for a single unit: a checkout created with more than one unit is rejected, and a custom price cannot be combined with a paid trial.
 
+## Ending a Trial Early
+
+You can end a customer's trial before its date and start the paid subscription right away, for example when the customer asks to upgrade on day 3 of a 7 day trial. Creem charges the full price of the first billing period to the customer's saved payment method at once. When the payment succeeds:
+
+- the subscription moves from `trialing` to `active`
+- the first paid period starts now, and the next renewal is one billing period from now
+- your webhook endpoint receives `subscription.active` and `subscription.paid`, the same events as a trial that ends on its date
+
+A paid trial's fee is not credited against the first payment. If the payment is declined or the customer's bank asks them to authenticate, nothing changes and the trial ends on its original date as before.
+
+<Note>
+  Ending a trial early is enabled per store. Contact support to turn it on for your store.
+</Note>
+
+### From the dashboard
+
+1. Go to **Subscriptions** and open a subscription with the **Trialing** status
+2. Click **Activate now**
+3. Confirm with **Charge and activate**
+
+<Frame>
+  <img
+    src="/images/trials/activate-now-button.png"
+    alt="Activate now in the subscription details"
+  />
+</Frame>
+
+<Frame>
+  <img
+    src="/images/trials/activate-now-dialog.png"
+    alt="Confirm ending the trial and charging the first period"
+  />
+</Frame>
+
+If the payment does not go through, the dialog tells you why and the trial continues.
+
+### From the API
+
+```bash
+curl -X POST https://api.creem.io/v1/subscriptions/sub_abc123/end-trial \
+  -H "x-api-key: creem_...key"
+```
+
+The response is the updated subscription:
+
+- `200`: the first period was charged and the subscription is `active`
+- `202`: the payment was sent but its outcome is not known yet. The subscription is still `trialing`; retrieve it later or wait for the `subscription.active` webhook
+
+A refused request changes nothing and answers one of these codes:
+
+| Status | Code                                | Meaning                                                                                |
+| ------ | ----------------------------------- | -------------------------------------------------------------------------------------- |
+| 402    | `trial_end_payment_declined`        | The payment was declined. `details.decline_code` carries the reason when there is one. |
+| 402    | `trial_end_requires_authentication` | The customer's bank asked them to authenticate, so no payment was taken.               |
+| 403    | `trial_early_end_disabled`          | Ending a trial early is not enabled for your store.                                    |
+| 404    | `subscription_not_found`            | No subscription with this id in your store.                                            |
+| 409    | `subscription_not_trialing`         | The subscription is not in a trial.                                                    |
+| 409    | `trial_end_in_progress`             | Another request is already ending this trial.                                          |
+| 409    | `trial_ending_soon`                 | The trial ends within the hour and converts on its own.                                |
+| 409    | `trial_type_not_supported`          | This kind of trial cannot be ended early.                                              |
+| 422    | `no_stored_payment_method`          | There is no saved payment method to charge.                                            |
+| 422    | `provider_not_supported`            | This subscription cannot end its trial early.                                          |
+
 ## Subscription Lifecycle
 
 A subscription with a trial has the `trialing` status until the trial ends and moves to `active` with the first regular payment, for free and paid trials alike. Your webhook endpoint receives `subscription.trialing` when the trial starts. See the [subscription lifecycle](/features/subscriptions/introduction#trial-subscription-lifecycle) for the full flow.

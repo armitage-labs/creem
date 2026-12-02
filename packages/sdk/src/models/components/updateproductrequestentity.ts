@@ -291,6 +291,10 @@ export type UpdateProductRequestEntity = {
    */
   abandonedCartRecoveryEnabled?: boolean | undefined;
   /**
+   * Turn the cancel reason email on or off: a customer who cancels a subscription to this product is emailed asking why, and replies go to your store email. Subscription products only. Omit to leave it unchanged.
+   */
+  cancelReasonEmailEnabled?: boolean | undefined;
+  /**
    * Lifecycle status of the product: `active` or `archived`.
    */
   status?: ProductStatus | undefined;
@@ -664,6 +668,7 @@ export const UpdateProductRequestEntity$inboundSchema: z.ZodType<
   custom_fields: z.nullable(z.array(CustomFieldRequestEntity$inboundSchema))
     .optional(),
   abandoned_cart_recovery_enabled: z.boolean().optional(),
+  cancel_reason_email_enabled: z.boolean().optional(),
   status: ProductStatus$inboundSchema.optional(),
 }).transform((v) => {
   return remap$(v, {
@@ -684,6 +689,7 @@ export const UpdateProductRequestEntity$inboundSchema: z.ZodType<
     "usage_prices": "usagePrices",
     "custom_fields": "customFields",
     "abandoned_cart_recovery_enabled": "abandonedCartRecoveryEnabled",
+    "cancel_reason_email_enabled": "cancelReasonEmailEnabled",
   });
 });
 /** @internal */
@@ -719,6 +725,7 @@ export type UpdateProductRequestEntity$Outbound = {
     | undefined;
   custom_fields?: Array<CustomFieldRequestEntity$Outbound> | null | undefined;
   abandoned_cart_recovery_enabled?: boolean | undefined;
+  cancel_reason_email_enabled?: boolean | undefined;
   status?: string | undefined;
 };
 
@@ -760,6 +767,7 @@ export const UpdateProductRequestEntity$outboundSchema: z.ZodType<
   customFields: z.nullable(z.array(CustomFieldRequestEntity$outboundSchema))
     .optional(),
   abandonedCartRecoveryEnabled: z.boolean().optional(),
+  cancelReasonEmailEnabled: z.boolean().optional(),
   status: ProductStatus$outboundSchema.optional(),
 }).transform((v) => {
   return remap$(v, {
@@ -780,6 +788,7 @@ export const UpdateProductRequestEntity$outboundSchema: z.ZodType<
     usagePrices: "usage_prices",
     customFields: "custom_fields",
     abandonedCartRecoveryEnabled: "abandoned_cart_recovery_enabled",
+    cancelReasonEmailEnabled: "cancel_reason_email_enabled",
   });
 });
 
