@@ -19,10 +19,15 @@ callback. Your auth layer answers _who is calling and what may they act on_.
 This component answers _what that billing entity owns and may change_. `resolve`
 is the handover between the two.
 
-On the billing side, the generated API enforces its own boundary: it derives the
-entity from `resolve`, scopes customer data to that entity, and verifies
-explicitly selected subscriptions before reading or changing them. It never
-takes an entity from client input.
+On the billing side, the generated API enforces its own boundary: every
+generated function except the public `products.list` and `products.get`, which
+read no entity, derives the entity from `resolve`, scopes customer data to that entity, and verifies
+explicitly selected subscriptions before reading or changing them. The only
+entity a browser can name is the optional `entityId` of `uiModel` and
+`checkouts.create`, which `<Subscription.Root entityId>` sends: your resolver
+authorizes it, and the call fails when the resolver returns another entity.
+Every other generated function acts on the entity your resolver returns by
+default.
 
 On the identity side, sessions, roles, and org membership stay with whatever auth
 you already use. Convex Auth, Clerk, WorkOS, or your own tables all work the
@@ -30,8 +35,9 @@ same way here, because the component only ever sees the result.
 
 ### Quick start
 
-`creem.api({ resolve })` generates ready-to-export Convex functions. Each one
-calls your `resolve` callback to authenticate and determine the `entityId`. For
+`creem.api({ resolve })` generates ready-to-export Convex functions. Each one,
+except the public `products.list` and `products.get`, calls your `resolve`
+callback to authenticate and determine the `entityId`. For
 team billing, verify membership and the required billing role before returning
 an organization ID, since that check belongs to the identity domain. This is
 what the [Quickstart](/code/sdks/convex/quickstart) uses.
@@ -47,11 +53,15 @@ so your custom functions stay drop-in compatible:
 | Export                            | Used by                                          |
 | --------------------------------- | ------------------------------------------------ |
 | `checkoutCreateArgs`              | `<Subscription.Root>`, `<Product.Root>`          |
+| `uiModelArgs`                     | Every connected widget (`uiModel`)               |
+| `entityRequestArgs`               | `<Subscription.Root entityId>` (checkout)        |
 | `subscriptionUpdateArgs`          | `<Subscription.Root>` (plan switch, unit update) |
 | `subscriptionCancelArgs`          | `<Subscription.Root>` (cancel button)            |
 | `subscriptionResumeArgs`          | `<Subscription.Root>` (resume button)            |
 | `subscriptionPauseArgs`           | `<Subscription.Root>` (pause button)             |
 | `appPlanActivateArgs`             | `<Subscription.Root>` (app-owned plan cards)     |
+| `creditsGetBalanceArgs`           | `<Credits.Root>`                                 |
+| `expectedEntityArgs`              | Part of each one above: `expectedEntityId`       |
 | `transactionsSearchArgs`          | `<BillingHistory>`                               |
 | `customersBillingEmailArgs`       | `<BillingEmail>` (load)                          |
 | `customersUpdateBillingEmailArgs` | `<BillingEmail>` (save button)                   |
@@ -173,6 +183,92 @@ assignment rather than letting the component own it:
 Omit both and the component reads the active plan from its own app-plan
 assignment rows.
 
+### Billing a named entity
+
+A widget can bill an entity other than the caller's default one, for example
+an organization the user administers without having switched to it:
+`<Subscription.Root entityId={organizationId} />`. The generated `uiModel` and
+`checkouts.create` take that `entityId` and pass it to your resolver as its
+second argument. The resolver gets a context with only `runQuery`, so it reads
+the caller and checks the entity in an internal query of yours:
+
+```ts title="convex/billing.ts"
+import type { ApiResolver } from "@creem_io/convex";
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import { internalQuery } from "./_generated/server";
+
+export const billingIdentity = internalQuery({
+  args: { entityId: v.optional(v.string()) },
+  returns: v.union(
+    v.object({ userId: v.string(), email: v.string(), entityId: v.string() }),
+    v.null(),
+  ),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    const entityId = args.entityId ?? (await activeOrganizationOf(ctx, identity.subject));
+    // The requested id comes from the browser: check it like the default one.
+    await requireBillingAdmin(ctx, identity.subject, entityId);
+    return { userId: identity.subject, email: identity.email!, entityId };
+  },
+});
+
+const resolve: ApiResolver = (ctx, request) =>
+  ctx.runQuery(internal.billing.billingIdentity, {
+    entityId: request?.entityId,
+  });
+```
+
+A call that names an entity is served for that entity or not at all: when the
+resolver returns another `entityId` (one written before this option, which
+ignores `request`), the call fails instead of reading or billing the default
+entity.
+
+A `Subscription.Root` with `entityId` is **purchase-only**: it starts new
+checkouts for the named entity, and that's all. Plan changes, cancellation,
+resume and unit updates act on the caller's default entity, so it offers none
+of them and shows no scheduled-change banner. Billing widgets nested inside it
+aren't supported: `Product.Root`, `BillingEmail`, `Credits.Root`,
+`BillingPortal`, `BillingHistory`, `PaymentRecoveryButton`,
+`ScheduledChangeBanner` and a `Subscription.Root` without `entityId` render
+nothing there and make no call, and log one
+console warning each. Its own parts (the cards, the choice, `Subscription.Item`
+and its slots) keep working. Under a root without `entityId`, the nested
+widgets work as before.
+
+When `entityId` changes while an action is under way, nothing reaches another
+entity than the one the action started for:
+
+- an open dialog closes, so there is nothing left to confirm;
+- a plan switch or app-plan activation whose `onBeforePlanChange` or
+  `onBeforePlanActivation` resolves after the change stops without a message,
+  because the root no longer allows it;
+- any other billing call of the root, for example a checkout whose
+  `onBeforeCheckout` awaited a sign-in, is refused when it would be sent, and
+  the root shows "The billing entity changed, so nothing was sent". A Svelte
+  `ScheduledChangeBanner` inside a default root logs the same refusal to the
+  console instead, as it does with its other failures.
+
+Behind those client checks, the server has the last word: every billing call
+carries `expectedEntityId`, the entity the widget showed, and the generated
+function refuses it with the same message when it would bill another one. That
+also covers what the client can't see, such as the resolver's default moving
+while a guard waits. See
+[Reference → `expectedEntityId`](/code/sdks/convex/reference#expectedentityid).
+
+`checkoutCreateArgs` stays without `entityId`, so a custom wrapper declared with
+it alone rejects a call that names an entity, and spreading its arguments into
+`creem.checkouts.create` never takes the entity from the browser.
+
+A custom `uiModel` or `checkouts.create` that serves
+`<Subscription.Root entityId>` declares the entity itself: `args: uiModelArgs` for the model and
+`args: { ...checkoutCreateArgs, ...entityRequestArgs }` for the checkout. Take
+`entityId` out of the arguments, authorize it, and pass the entity you
+authorized to `creem.getBillingModel` or `creem.checkouts.create`. A wrapper
+with `args: {}` or `args: checkoutCreateArgs` rejects the calls of a root that
+names an entity.
+
 ## Webhook event middleware
 
 `registerRoutes` accepts an `events` map for app-specific logic. Your handlers run after the component's built-in processing, which upserts customers, subscriptions, and orders.
@@ -218,9 +314,15 @@ Dispatched events: `checkout.completed`, `subscription.active`, `subscription.pa
 </CreemConvexProvider>
 ```
 
-**Auto-resume after sign-in.** If your callback saved the intent with `pendingCheckout.save(intent)`, the widget notices when the Convex query re-fires with an authenticated user and re-triggers checkout itself. This works for modal auth such as Clerk or an Auth0 popup, and for redirect auth such as OAuth, with no manual resume code.
+**Auto-resume after sign-in.** If your callback saved the intent with `pendingCheckout.save(intent)`, the widget notices when the Convex query re-fires with an authenticated user and re-triggers checkout itself. This works for modal auth such as Clerk or an Auth0 popup, and for redirect auth such as OAuth, with no manual resume code. An intent from a root that names an entity carries its `entityId` and resumes only in a `Subscription.Root` for the same entity; an intent without `entityId`, including one saved by an earlier version, belongs to the default entity, and only that one resumes in `Product.Root`.
 
-Auto-resume is skipped when the user already has an active subscription or owns the product, so a sign-in cannot produce a duplicate purchase.
+Auto-resume drops an intent the sign-in has made unnecessary, to keep a sign-in from producing a duplicate purchase:
+
+- `Subscription.Root` with the cards drops it when the entity has any active subscription, because the checkout would be a plan switch.
+- `Subscription.Root layout="choice"` resumes it while the choice would still sell that plan: it drops it when the plan isn't offered, or the entity already subscribes to that tier at any cycle. A subscription to another tier doesn't block it.
+- `Product.Root` drops it when the entity already owns that one-time product, also through a `transition` rule that grants it via another product. That check reads the `Product.Item` children, which register from their own effects: a `Product.Root` that mounts with the billing model already loaded can resume the intent before its items registered, and so check out a product the entity owns.
+
+A root uses the saved intent up when it starts resuming it. If the root is replaced or unmounts before its resumed checkout starts, or while your callback is still pending, nothing is sent, and the person starts the checkout again.
 
 Sibling guards for the other flows: `onBeforePlanChange` (paid switches and unit updates) and `onBeforePlanActivation` (app-owned plans like trials).
 
