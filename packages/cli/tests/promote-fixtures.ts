@@ -30,7 +30,9 @@ import { productJson } from "./migrate-fixtures";
  * - product groups (ENG-2435, ENG-3547): paired by `external_id` like the
  *   others, `needs_key` and `possible_rename` with candidates, `blocked` by a
  *   member product that won't reach live, members sent by their products'
- *   keys, and the write's `409` `product_already_grouped` when another live
+ *   keys, an item that names a new meter or product the run doesn't write
+ *   (refused, blocked or not written) `blocked` by it, at run time too
+ *   (ENG-3551), and the write's `409` `product_already_grouped` when another live
  *   group holds a member (a refused item keeps its candidates, as the
  *   backend's report does); discounts matched by `code` (ignoring case), with
  *   the `live_external_id_not_in_test` conflict, `blocked` by a product of
@@ -349,6 +351,8 @@ interface Plan {
   featureCandidates?: Json[];
   error?: Json;
   blockedBy?: Json;
+  /** The test meters and products a write names: a usage price's meter, a group's members, a discount's products. */
+  references?: { kind: "meter" | "product"; testId: string }[];
 }
 
 /** `promoteCandidates`: unpaired live items with the same name, ranked. */
@@ -534,8 +538,10 @@ export function fakeCatalog(
     body: Json;
     options: FailOptions;
   }[] = [];
-  /** The check and the write of the item with this test id answer this error. */
-  const refusals = new Map<string, ApiError>();
+  /** The check and the write of the item with this test id answer this error; `createOnly`: only a create. */
+  const refusals = new Map<string, { error: ApiError; createOnly: boolean }>();
+  /** Rewrites each reported promote item (snake_case), for answers the planner doesn't give. */
+  let editItem: (item: Json) => Json = (item) => item;
   /** Test ids whose command changes between the check and the write. */
   const changedAfterCheck = new Set<string>();
   /** Files the export flagged, per test product (`file_missing`, `file_location_invalid`). */
@@ -766,6 +772,10 @@ export function fakeCatalog(
         liveId,
         plan: "write",
         body,
+        references: ((item.usage_prices ?? []) as Json[]).map((usagePrice) => ({
+          kind: "meter" as const,
+          testId: String(usagePrice.meter_id),
+        })),
         candidates,
         warnings: [
           ...(candidates.length ? [{ code: "possible_rename", path: "external_id" }] : []),
@@ -828,6 +838,10 @@ export function fakeCatalog(
         liveId: liveGroup?.id ?? null,
         plan: "write",
         body,
+        references: ((item.products ?? []) as Json[]).map((member) => ({
+          kind: "product" as const,
+          testId: String(member.id),
+        })),
         candidates,
         warnings: candidates.length ? [{ code: "possible_rename", path: "external_id" }] : [],
       });
@@ -905,6 +919,10 @@ export function fakeCatalog(
         liveId: liveDiscount?.id ?? null,
         plan: "write",
         body,
+        references: ((item.applies_to_products ?? []) as string[]).map((productId) => ({
+          kind: "product" as const,
+          testId: productId,
+        })),
         candidates: [],
         warnings: expired
           ? [
@@ -922,9 +940,17 @@ export function fakeCatalog(
 
   /** Runs a planned write on a live catalog: the keyed upsert of its kind. */
   const upsert = (catalog: Catalog, p: Plan, dryRun: boolean): Json => {
-    const refusal = refusals.get(p.testId);
-    if (refusal) throw refusal;
     const body = { ...p.body! };
+    const refusal = refusals.get(p.testId);
+    if (refusal) {
+      const paired =
+        p.kind === "discount"
+          ? listOf(catalog, p.kind).some(
+              (item) => String(item.code).toLowerCase() === String(body.code).toLowerCase(),
+            )
+          : listOf(catalog, p.kind).some((item) => item.external_id === body.external_id);
+      if (!refusal.createOnly || !paired) throw refusal.error;
+    }
     // The product upsert resolves each usage price's meter key to the live meter.
     if (Array.isArray(body.usage_prices))
       body.usage_prices = body.usage_prices.map(({ meter_external_id, ...fields }: Json) => {
@@ -1047,9 +1073,42 @@ export function fakeCatalog(
     };
   };
 
+  /**
+   * The items of the plans in order, each answered by `answer` unless it
+   * names a new meter or product (no live id) that an earlier item left
+   * unwritten: then it is `blocked` by that item, as the backend's
+   * `blockingReference` and `recordMeter` report it, in a dry run, a forced
+   * run and a check that failed alike.
+   */
+  const inOrder = (plans: Plan[], answer: (p: Plan, index: number) => Json): Json[] => {
+    const notWritten = new Set<string>();
+    return plans.map((p, index) => {
+      const blocker =
+        p.plan === "write"
+          ? p.references?.find((r) => notWritten.has(`${r.kind}:${r.testId}`))
+          : undefined;
+      const item: Json = blocker
+        ? {
+            kind: p.kind,
+            test_id: p.testId,
+            live_id: p.liveId,
+            result: "blocked",
+            blocked_by: { kind: blocker.kind, test_id: blocker.testId },
+          }
+        : answer(p, index);
+      if (
+        (item.kind === "meter" || item.kind === "product") &&
+        !["created", "updated", "unchanged"].includes(item.result) &&
+        item.live_id === null
+      )
+        notWritten.add(`${item.kind}:${item.test_id}`);
+      return item;
+    });
+  };
+
   /** Runs every write of the plans on `catalog`; the refused ones carry their error. */
   const runWrites = (catalog: Catalog, plans: Plan[], dryRun: boolean) =>
-    plans.map((p) => {
+    inOrder(plans, (p) => {
       if (p.plan !== "write") return report(p, { dryRun });
       try {
         return report(p, { written: upsert(catalog, p, dryRun), dryRun });
@@ -1134,7 +1193,7 @@ export function fakeCatalog(
           passed,
           written,
         };
-        run.items = plans.map((p, index) => {
+        run.items = inOrder(plans, (p, index) => {
           if (p.plan !== "write" || refusedIds.has(p.testId)) return checked[index];
           if (!written)
             return {
@@ -1164,7 +1223,7 @@ export function fakeCatalog(
         });
       }
     }
-    const items = run.items.slice(run.offset, run.offset + options.pageSize!);
+    const items = run.items.slice(run.offset, run.offset + options.pageSize!).map(editItem);
     run.offset += items.length;
     return page(runId, run, items);
   };
@@ -1313,9 +1372,25 @@ export function fakeCatalog(
     ) {
       failures.push({ match, status, body, options });
     },
-    /** The check and the write of this test item answer this error (a guard). */
-    refuse(testId: string, status: number, code: string, message = code) {
-      refusals.set(testId, apiError(status, code, message));
+    /**
+     * The check and the write of this test item answer this error (a guard);
+     * with `createOnly`, only while no live item has its key (or code).
+     */
+    refuse(
+      testId: string,
+      status: number,
+      code: string,
+      message = code,
+      options: { createOnly?: boolean } = {},
+    ) {
+      refusals.set(testId, {
+        error: apiError(status, code, message),
+        createOnly: options.createOnly === true,
+      });
+    },
+    /** Rewrites every promote item as it is answered (snake_case), for shapes the planner doesn't give. */
+    editItems(edit: (item: Json) => Json) {
+      editItem = edit;
     },
     /** Files the export flagged on this test product: one warning each on its write. */
     flagFiles(testId: string, code: string, fileIds: string[]) {
