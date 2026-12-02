@@ -346,6 +346,7 @@ function pairFeatures(test: Json[], live: Json[] | null) {
         test_feature_id: feature.id,
         type: feature.type,
         description: feature.description,
+        external_id: feature.external_id,
         proposed_external_id: feature.external_id ?? feature.id,
         candidates: liveOfType.map((c) => ({
           live_feature_id: c.id,

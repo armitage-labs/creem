@@ -1,4 +1,5 @@
 import { useState, useCallback, type PropsWithChildren } from "react";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useConvex } from "convex/react";
 import { defaultBillingLabels, type BillingLabels } from "../../core/i18n.js";
 import {
@@ -21,7 +22,7 @@ import type { CustomerPortalUrlFunction } from "../../core/connectedApi.js";
  * <PaymentRecoveryButton>Update payment method</PaymentRecoveryButton>
  * ```
  */
-export const PaymentRecoveryButton = ({
+const PaymentRecoveryButtonContent = ({
   portalUrl,
   className = "",
   labels = defaultBillingLabels,
@@ -80,3 +81,8 @@ export const PaymentRecoveryButton = ({
     </>
   );
 };
+
+export const PaymentRecoveryButton = hiddenInPurchaseOnlyRoot(
+  "PaymentRecoveryButton",
+  PaymentRecoveryButtonContent,
+);
