@@ -14,8 +14,11 @@ import {
   liveOnlyMetadataKeys,
   parseSelect,
   PromoteInterruptedError,
-  selectWithout,
+  dataFlag,
   runPromote,
+  scopeError,
+  selectFlags,
+  selectLeavingOut,
   type PromoteItem,
   type PromoteReport,
   type PromoteRequest,
@@ -26,6 +29,7 @@ import {
   LinkPartialError,
   linkFeature,
   linkItem,
+  liveGroupsHolding,
   pairKindOf,
   proposeFeatureKey,
   proposeItemKey,
@@ -128,9 +132,10 @@ function reportLines(report: PromoteReport, interrupted = false): string[] {
  * Exit 4 when an item ends `failed`, `conflict`, `blocked` or `needs_key`, or
  * `not_written` for a reason another run fixes (not `archived_not_in_live` or
  * `expired_not_in_live`). `decided`: the merchant already answered the
- * terminal's questions, so the hints don't send them back to one.
+ * terminal's questions (true), or decided these items with `--create`, so the
+ * hints don't send them back to a terminal for those.
  */
-function finish(report: PromoteReport, decided = false): void {
+function finish(report: PromoteReport, decided: boolean | ReadonlySet<string> = false): void {
   const unfinished = report.items.filter(isUnfinished);
   if (!unfinished.length) return;
   const counts = ["needs_key", "conflict", "failed", "blocked", "not_written"]
@@ -151,17 +156,32 @@ function finish(report: PromoteReport, decided = false): void {
     hints.push(
       "For live_metadata_not_in_test, set the keys on the test product (the terminal flow offers to copy them), or clear them on live.",
     );
-  if (unfinished.some((i) => i.result === "blocked"))
-    hints.push(
-      "A blocked item waits for an item it names: a product waits for its meter, a product group or discount waits for its products. Give that item a key and promote it too.",
+  const blocked = unfinished.filter((i) => i.result === "blocked");
+  if (blocked.length) {
+    // A blocker the run refused (a new product whose write a guard refused) has its key already.
+    const refused = new Set(report.items.filter(isRefused).map((i) => `${i.kind}:${i.testId}`));
+    const byRefused = blocked.some(
+      (i) => i.blockedBy && refused.has(`${i.blockedBy.kind}:${i.blockedBy.testId}`),
     );
+    hints.push(
+      `A blocked item waits for an item it names: a product waits for its meter, a product group or discount waits for its products. ${
+        byRefused
+          ? "If the item it names is refused (conflict or failed), fix that first; else give it a key. Then promote both."
+          : "Give that item a key and promote it too."
+      }`,
+    );
+  }
   const refusedRenames = unfinished.filter(isRefusedRename);
-  if (refusedRenames.length)
+  if (refusedRenames.length) {
+    const one = refusedRenames.length === 1;
+    const undecided =
+      decided !== true && refusedRenames.some((i) => decided === false || !decided.has(i.testId));
     hints.push(
-      `${refusedRenames.map((i) => i.testId).join(", ")} may be renamed, and its write is refused: re-pair it with ${[
+      `${refusedRenames.map((i) => i.testId).join(", ")} may be renamed, and ${one ? "its write is" : "their writes are"} refused: re-pair ${one ? "it" : "them"} with ${[
         ...new Set(refusedRenames.map((i) => `creem catalog link --kind ${cliKindOf(i.kind)}`)),
-      ].join(" or ")}${decided ? "" : ", or run creem catalog promote in a terminal to decide"}.`,
+      ].join(" or ")}${undecided ? ", or run creem catalog promote in a terminal to decide" : ""}.`,
     );
+  }
   if (unfinished.some((i) => i.error?.code === "changed_since_check"))
     hints.push(
       "An item changed between the check and its write (changed_since_check): promote again; items already written answer `unchanged`.",
@@ -309,13 +329,24 @@ async function pickItemKey(session: Session, item: PromoteItem, kind: PairKind):
   const clients = await clientsOf(session);
   const test = await readItem(clients.test, kind, item.testId);
   const candidates = item.candidates ?? [];
+  // A same-name live group that holds its products refuses the new group's create (product_already_grouped).
+  const holders =
+    kind === "product_group"
+      ? await liveGroupsHolding(
+          clients.live,
+          test.products ?? [],
+          candidates.map((c) => c.liveId),
+        )
+      : [];
   const choices: Choice<Pick>[] = [
     ...candidates.map((candidate, index) => ({
       name: candidateLine(index, candidate),
       value: { action: "pair", liveId: candidate.liveId } as Pick,
     })),
     {
-      name: `No live match: give ${item.testId} a key on test only, so promote plans it as a new live ${kindLabel(kind)}`,
+      name: holders.length
+        ? `No live match: give ${item.testId} a key on test only. Promote can't create it while ${holders.join(", ")} ${holders.length === 1 ? "holds" : "hold"} its products: the next dry run refuses it and asks again`
+        : `No live match: give ${item.testId} a key on test only, so promote plans it as a new live ${kindLabel(kind)}`,
       value: { action: "test-only" },
     },
     { name: "Skip for now", value: { action: "skip" } },
@@ -413,24 +444,29 @@ async function pickFeatureKey(
   return true;
 }
 
-/** A keyed item without a live match that has same-name live items: create it, or re-pair. */
+/**
+ * A keyed item without a live match that has same-name live items: create it
+ * (or keep it as it is when its write is refused), or re-pair. The test item
+ * (and the test key) is read only for a re-pair.
+ */
 async function pickRename(session: Session, item: PromoteItem, kind: PairKind): Promise<boolean> {
   const { context } = session;
-  const clients = await clientsOf(session);
-  const test = await readItem(clients.test, kind, item.testId);
-  const key = test.externalId ?? item.testId;
   const candidates = item.candidates ?? [];
+  const refused = isRefusedRename(item);
+  const code = item.error?.code ?? item.result;
   const pick = await context.choose<Pick>(
-    `${item.testId} "${test.name}" has no live match, but live has items with its name. Create it, or re-pair it with one of them?`,
+    `${item.testId} has no live match, but live has items with its name ("${candidates[0]?.name ?? ""}")${
+      refused ? `, and its write is refused (${code}). Keep it as it is` : ". Create it"
+    }, or re-pair it with one of them?`,
     [
       // An item whose write a guard refused can't be created: it is kept as it is.
-      isRefusedRename(item)
+      refused
         ? {
-            name: `Keep it as it is: its write is refused (${item.error?.code ?? item.result})`,
+            name: `Keep it as it is: its write is refused (${code})`,
             value: { action: "skip" },
           }
         : {
-            name: `Create a new live ${kindLabel(kind)} with the key ${key}`,
+            name: `Create a new live ${kindLabel(kind)} with its key`,
             value: { action: "create" },
           },
       ...candidates.map((candidate, index) => ({
@@ -440,6 +476,9 @@ async function pickRename(session: Session, item: PromoteItem, kind: PairKind): 
     ],
   );
   if (pick.action !== "pair") return false;
+  const clients = await clientsOf(session);
+  const test = await readItem(clients.test, kind, item.testId);
+  const key = test.externalId ?? item.testId;
   const question = pairQuestion(
     key,
     {
@@ -532,6 +571,51 @@ function newlyRefusedLine(preview: PromoteReport, run: PromoteReport): string | 
     .join(", ")}`;
 }
 
+const them = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/**
+ * The ways past `--yes`'s stop on undecided renames, each one that gets past
+ * all of them and that the request can take (ENG-3551): `--create` for every
+ * rename, with force for the refused ones unless it is already sent (in
+ * `--data` when the request came from there: it takes no `--select` or
+ * `--force`); or a select that leaves every rename out and names no other.
+ */
+function renameWays(
+  renames: PromoteItem[],
+  preview: PromoteReport,
+  request: PromoteRequest,
+  viaData: boolean,
+): string[] {
+  const creatable = renames.filter((i) => !isRefusedRename(i));
+  const refused = renames.filter(isRefusedRename);
+  const flags = (items: PromoteItem[]) => items.map((i) => `--create ${i.testId}`).join(" ");
+  const parts: string[] = [];
+  if (creatable.length)
+    parts.push(`${flags(creatable)} to create ${them(creatable.length, "it", "them")} in live`);
+  if (refused.length) {
+    const codes = [...new Set(refused.map((i) => i.error?.code ?? i.result))].join(", ");
+    const force = request.force
+      ? ""
+      : viaData
+        ? ', and set "force": true in --data to write the others'
+        : ", and add --force to write the others";
+    parts.push(
+      `${flags(refused)} to leave ${them(refused.length, "it as it is", "them as they are")}, since ${them(refused.length, "its write is", "their writes are")} refused (${codes})${force}`,
+    );
+  }
+  const ways = [`pass ${parts.join(" and ")}`];
+  const select = selectLeavingOut(
+    request.select,
+    preview.items,
+    new Set(renames.map((i) => i.testId)),
+  );
+  if (select)
+    ways.push(
+      `leave ${them(renames.length, "it", "them")} out with ${viaData ? dataFlag({ ...request, select }) : selectFlags(select)}`,
+    );
+  return ways;
+}
+
 /**
  * Promote's wait per page when --timeout isn't given. A page takes up to 25 s
  * of work by default and up to 45 s, its last step runs to its end, and a dry
@@ -584,8 +668,9 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
         if (!machine) context.stdout(reportLines(error.report, true).join("\n") + "\n");
         if (dryRun) output(error.report, null);
         else output(preview, error.report);
+        throw error;
       }
-      throw error;
+      throw scopeError(error, promoteRequest, opts.data !== undefined);
     }
   };
 
@@ -599,6 +684,8 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
 
   let preview: PromoteReport;
   let force = request.force === true;
+  /** What the merchant decided: in a terminal, everything asked; under --yes, the --create ids. */
+  let decided: boolean | ReadonlySet<string> = interactive;
   if (interactive) {
     const session: Session = { context, live, decided: new Set() };
     for (;;) {
@@ -638,32 +725,25 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
     const renames = preview.items.filter((i) => isPossibleRename(i) && !create.has(i.testId));
     if (renames.length) {
       output(preview, null);
-      const creatable = renames.filter((i) => !isRefusedRename(i));
-      const refused = renames.filter(isRefusedRename);
-      const ways = [
-        ...(creatable.length
-          ? [
-              `pass ${creatable.map((i) => `--create ${i.testId}`).join(" ")} to create ${creatable.length === 1 ? "it" : "them"} in live`,
-            ]
-          : []),
-        ...refused.map(
-          (i) =>
-            `pass --create ${i.testId} to leave it as it is, since its write is refused with ${i.error?.code ?? i.result}, and add --force to write the others; or leave it out with ${selectWithout(request.select, i.kind)}`,
-        ),
-      ];
       throw new CliError(
         `${plural(renames.length, "item")} may be renamed (possible_rename): ${renames.map((i) => i.testId).join(", ")}. --yes never decides that, so nothing was promoted.`,
         4,
-        `Re-pair each with creem catalog link, run the command in a terminal to decide, or ${ways.join("; or ")}.`,
+        `Re-pair each with creem catalog link, run the command in a terminal to decide, or ${renameWays(
+          renames,
+          preview,
+          request,
+          opts.data !== undefined,
+        ).join("; or ")}.`,
       );
     }
+    decided = create;
   }
   const run = await promote({ ...request, force }, false, preview);
   print(run);
   const fresh = force ? newlyRefusedLine(preview, run) : null;
   if (fresh && !machine) context.stdout(`${fresh}\n`);
   output(preview, run);
-  finish(run, interactive);
+  finish(run, decided);
 }
 
 const collect = (value: string, previous: string[] = []) => [...previous, value];

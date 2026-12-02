@@ -244,31 +244,111 @@ const SELECT_KINDS: Record<string, keyof PromoteSelect> = {
   discounts: "discounts",
 };
 
-/** A promote item's kind as `--select` spells it (`product-groups`), and as `--kind` does (`product-group`). */
-const SELECT_KIND_OF_ITEM: Record<string, string> = {
+/** A promote item's kind as `select` names it. */
+const SELECT_FIELD_OF_ITEM: Record<string, keyof PromoteSelect> = {
   meter: "meters",
   product: "products",
-  product_group: "product-groups",
+  product_group: "productGroups",
   discount: "discounts",
 };
-export const selectKindOf = (kind: string): string => SELECT_KIND_OF_ITEM[kind] ?? `${kind}s`;
 
 /**
- * The `--select` values that promote everything a run took except the
- * item: a kind left out of a sent `select` isn't promoted, so the other kinds
- * are named too, as the sent select named them, or as `all` when none was sent.
+ * The select that promotes what a run took, minus the items `leaveOut` names
+ * (ENG-3551): a kind without such an item keeps what the sent select named
+ * (`all` for every kind when none was sent); a kind with one lists its other
+ * items by id (from the run's items when it took `all`), and is left out when
+ * none is left. Null when no kind is left.
  */
-export function selectWithout(select: PromoteSelect | undefined, kind: string): string {
-  const own = selectKindOf(kind);
-  const others = Object.entries(SELECT_KINDS)
-    .filter(([cli]) => cli !== own)
-    .flatMap(([cli, field]) => {
-      if (select === undefined) return [`--select ${cli}=all`];
-      const value = select[field];
-      if (value === undefined || value === null) return [];
-      return [`--select ${cli}=${Array.isArray(value) ? value.join(",") : value}`];
-    });
-  return [...others, `--select ${own}=<other ids>`].join(" ");
+export function selectLeavingOut(
+  select: PromoteSelect | undefined,
+  items: readonly PromoteItem[],
+  leaveOut: ReadonlySet<string>,
+): PromoteSelect | null {
+  const out: PromoteSelect = {};
+  for (const field of Object.values(SELECT_KINDS)) {
+    const sent = select === undefined ? "all" : select[field];
+    if (sent === undefined || sent === null) continue;
+    const ofKind = items.filter((i) => SELECT_FIELD_OF_ITEM[i.kind] === field);
+    if (!ofKind.some((i) => leaveOut.has(i.testId))) {
+      out[field] = sent;
+      continue;
+    }
+    const ids = (sent === "all" ? ofKind.map((i) => i.testId) : sent).filter(
+      (id) => !leaveOut.has(id),
+    );
+    if (ids.length) out[field] = [...new Set(ids)];
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** A select as `--select` flags, in the order the CLI names the kinds. */
+export function selectFlags(select: PromoteSelect): string {
+  return Object.entries(SELECT_KINDS)
+    .filter(([, field]) => select[field] !== undefined && select[field] !== null)
+    .map(([cli, field]) => {
+      const value = select[field]!;
+      return `--select ${cli}=${Array.isArray(value) ? value.join(",") : value}`;
+    })
+    .join(" ");
+}
+
+/** A request as `--data` takes it (camelCase select), quoted for a shell. */
+export const dataFlag = (request: PromoteRequest): string =>
+  `--data '${JSON.stringify({ select: request.select, ...(request.force ? { force: true } : {}) })}'`;
+
+/** The write scope each kind needs on top of `products:write` (the backend's `CATALOG_WRITE_SCOPES`). */
+const KIND_SCOPES: Record<keyof PromoteSelect, string> = {
+  meters: "meters:write",
+  products: "products:write",
+  productGroups: "products:write",
+  discounts: "discounts:write",
+};
+
+/**
+ * A `403` on promote that names the write scopes the live key lacks
+ * (ENG-3551): without `--select` promote takes every kind, so it needs
+ * `discounts:write` too. The suggestion names the select of the kinds the key
+ * can still promote. Keeps the error's status, body and headers.
+ */
+export class PromoteScopeError extends CliError {
+  readonly statusCode: number | undefined;
+  readonly body: unknown;
+  readonly headers: unknown;
+  constructor(
+    readonly pageError: unknown,
+    suggestion: string,
+  ) {
+    super(pageError instanceof Error ? pageError.message : String(pageError), 3, suggestion);
+    this.name = "PromoteScopeError";
+    this.statusCode = statusOf(pageError) ?? undefined;
+    this.body = isRecord(pageError) ? pageError.body : undefined;
+    this.headers = isRecord(pageError) ? pageError.headers : undefined;
+  }
+}
+
+/**
+ * The error as a {@link PromoteScopeError} when it is a `403` whose message
+ * names missing write scopes and some sent kinds need none of them; else the
+ * error as it is.
+ */
+export function scopeError(error: unknown, request: PromoteRequest, viaData: boolean): unknown {
+  if (statusOf(error) !== 403) return error;
+  const message = describeError(error).result.error.message;
+  const missing = new Set(message.match(/\b[a-z_]+:write\b/g) ?? []);
+  if (!missing.size || missing.has("products:write")) return error;
+  const select: PromoteSelect = {};
+  for (const field of Object.values(SELECT_KINDS)) {
+    const sent = request.select === undefined ? "all" : request.select[field];
+    if (sent !== undefined && sent !== null && !missing.has(KIND_SCOPES[field]))
+      select[field] = sent;
+  }
+  if (!Object.keys(select).length) return error;
+  const scopes = [...missing].join(" and ");
+  const way = viaData ? dataFlag({ ...request, select }) : selectFlags(select);
+  return new PromoteScopeError(
+    error,
+    `The live key (CREEM_LIVE_API_KEY) lacks ${scopes}${request.select === undefined ? ", which promote needs when it takes every kind (no --select)" : ""}. Add ${missing.size === 1 ? "it" : "them"} to the key, or promote only the kinds it covers: ${way}.`,
+  );
 }
 export const cliKindOf = (kind: string): string => kind.replace("_", "-");
 

@@ -130,11 +130,15 @@ function assertDryRun(side: Side, id: string, writeResult: { dryRun: boolean }):
     );
 }
 
-export async function readItem(
-  client: Creem,
-  kind: PairKind,
-  id: string,
-): Promise<{ id: string; name: string; externalId: string | null }> {
+/** An item as pairing reads it; a product group carries its members. */
+export interface ReadItem {
+  id: string;
+  name: string;
+  externalId: string | null;
+  products?: { id: string; externalId: string | null }[];
+}
+
+export async function readItem(client: Creem, kind: PairKind, id: string): Promise<ReadItem> {
   switch (kind) {
     case "product":
       return (await client.products.get({ id })).result;
@@ -143,6 +147,27 @@ export async function readItem(
     case "product_group":
       return client.productGroups.get({ id });
   }
+}
+
+/**
+ * The live groups among `candidates` that hold a product of the test group's
+ * members, matched by the products' keys (ENG-3551): promote can't create the
+ * test group while one does (`409` `product_already_grouped`).
+ */
+export async function liveGroupsHolding(
+  live: Creem,
+  members: readonly { externalId: string | null }[],
+  candidates: readonly string[],
+): Promise<string[]> {
+  const keys = new Set(members.map((m) => m.externalId).filter((key) => key !== null));
+  if (!keys.size) return [];
+  const holders: string[] = [];
+  for (const id of candidates) {
+    const group = await live.productGroups.get({ id });
+    if (group.products.some((p) => p.externalId !== null && keys.has(p.externalId)))
+      holders.push(id);
+  }
+  return holders;
 }
 
 /** `PATCH` of one item's key, or its dry run. */
