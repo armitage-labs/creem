@@ -244,9 +244,9 @@ async function send(
   switch (request.type) {
     case "adopt_product":
     case "update_product":
-      return client.products.update({ ...request.request, dryRun });
+      return (await client.products.update({ ...request.request, dryRun })).result;
     case "upsert_product":
-      return client.products.create({ ...request.request, dryRun });
+      return (await client.products.create({ ...request.request, dryRun })).result;
     case "upsert_product_group":
       return client.productGroups.create({ ...request.request, dryRun });
     case "adopt_discount":
