@@ -252,12 +252,16 @@ const SELECT_FIELD_OF_ITEM: Record<string, keyof PromoteSelect> = {
   discount: "discounts",
 };
 
+/** The most test ids one kind's select takes (the backend's `MAX_PROMOTE_SELECTED_IDS`). */
+const MAX_SELECTED_IDS = 1000;
+
 /**
  * The select that promotes what a run took, minus the items `leaveOut` names
  * (ENG-3551): a kind without such an item keeps what the sent select named
  * (`all` for every kind when none was sent); a kind with one lists its other
  * items by id (from the run's items when it took `all`), and is left out when
- * none is left. Null when no kind is left.
+ * none is left. Null when no kind is left, or when a kind would list more ids
+ * than Creem takes (it would answer `400`).
  */
 export function selectLeavingOut(
   select: PromoteSelect | undefined,
@@ -276,7 +280,9 @@ export function selectLeavingOut(
     const ids = (sent === "all" ? ofKind.map((i) => i.testId) : sent).filter(
       (id) => !leaveOut.has(id),
     );
-    if (ids.length) out[field] = [...new Set(ids)];
+    const unique = [...new Set(ids)];
+    if (unique.length > MAX_SELECTED_IDS) return null;
+    if (unique.length) out[field] = unique;
   }
   return Object.keys(out).length ? out : null;
 }
