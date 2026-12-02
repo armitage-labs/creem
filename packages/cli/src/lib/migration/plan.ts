@@ -5,6 +5,8 @@ import type {
   CreateProductGroupRequest,
   CreateProductRequest,
   UpdateDiscountRequest,
+  UpdateMeterRequest,
+  UpdateProductGroupRequest,
   UpdateProductRequest,
 } from "creem/models/operations";
 import type { AdoptionProposal, MigrationIssue, MigrationItem, MigrationReport } from "./report";
@@ -22,22 +24,60 @@ import type { AdoptionProposal, MigrationIssue, MigrationItem, MigrationReport }
  * item's changes in the same request), and an update that clears a field
  * (`update_*`: a trial, a redemption limit or an expiry date), because the
  * upsert's body takes no `null`.
+ *
+ * A discount whose terms were computed from its products (a repeating
+ * discount's cycle count, from their billing periods) names in `dependsOn`
+ * the ones whose period isn't in Creem yet (created, or changed, in this run):
+ * when one of them fails or is blocked in the run, the discount is blocked too
+ * and not written, since its count would no longer fit.
+ *
+ * Products the plan takes off a stored repeating discount leave it first, in a
+ * removal-only update (`detach_discount_products`, the stored set without
+ * them, sent before any product write): a product whose billing period
+ * changes must not carry the stored count meanwhile. A product write that
+ * changes such a period names the discount in `dependsOn` and is blocked when
+ * that removal isn't written. `guardPeriodChanges` (`period-guard.ts`) plans
+ * these for every period change, from Creem's stored discounts.
  */
 export type MigrationRequest =
   | { type: "upsert_meter"; key: string; request: CreateMeterRequest }
-  | { type: "adopt_product"; key: string; request: UpdateProductRequest }
-  | { type: "adopt_discount"; key: string; request: UpdateDiscountRequest }
+  | { type: "adopt_meter"; key: string; request: UpdateMeterRequest }
+  | { type: "adopt_product"; key: string; request: UpdateProductRequest; dependsOn?: string[] }
+  | { type: "adopt_product_group"; key: string; request: UpdateProductGroupRequest }
+  | {
+      type: "adopt_discount";
+      key: string;
+      request: UpdateDiscountRequest;
+      dependsOn?: string[];
+    }
   | {
       type: "upload_file";
       key: string;
       lsFileId: string;
       request: CreateFileUploadRequestEntity;
     }
-  | { type: "upsert_product"; key: string; request: CreateProductRequest }
-  | { type: "update_product"; key: string; request: UpdateProductRequest }
+  | {
+      type: "detach_discount_products";
+      key: string;
+      request: UpdateDiscountRequest;
+      /** The products it takes off, by key (by id without one), for the report. */
+      removed: string[];
+    }
+  | { type: "upsert_product"; key: string; request: CreateProductRequest; dependsOn?: string[] }
+  | { type: "update_product"; key: string; request: UpdateProductRequest; dependsOn?: string[] }
   | { type: "upsert_product_group"; key: string; request: CreateProductGroupRequest }
-  | { type: "upsert_discount"; key: string; request: CreateDiscountRequest }
-  | { type: "update_discount"; key: string; request: UpdateDiscountRequest };
+  | {
+      type: "upsert_discount";
+      key: string;
+      request: CreateDiscountRequest;
+      dependsOn?: string[];
+    }
+  | {
+      type: "update_discount";
+      key: string;
+      request: UpdateDiscountRequest;
+      dependsOn?: string[];
+    };
 
 export interface MigrationPlan {
   requests: MigrationRequest[];
@@ -60,6 +100,10 @@ export const UPLOAD_PREFIX = "upload:";
 export const ADOPT_NEW = "new";
 
 export const issue = (code: string, message: string): MigrationIssue => ({ code, message });
+
+type AdoptionKind = AdoptionProposal["kind"];
+/** A kind as the messages name it: `product group`, not `product_group`. */
+const kindName = (kind: AdoptionKind) => kind.replace("_", " ");
 
 /** An update body that sets a field to `null`, which only a `PATCH` can send. */
 export function clearsField(body: Record<string, unknown>): boolean {
@@ -101,7 +145,7 @@ export function adoptionMatcher(answers: Record<string, string>) {
    * the item.
    */
   function match<T extends { id: string; externalId: string | null; name?: string }>(
-    kind: "product" | "discount",
+    kind: AdoptionKind,
     key: string,
     byKey: Map<string, T>,
     all: T[],
@@ -119,7 +163,7 @@ export function adoptionMatcher(answers: Record<string, string>) {
         return {
           rejected: rejectAnswer(
             key,
-            `Creem ${kind} ${existing.id} already has the key ${key}, so ${answer} can't get it.`,
+            `Creem ${kindName(kind)} ${existing.id} already has the key ${key}, so ${answer} can't get it.`,
           ),
         };
       return { existing };
@@ -130,12 +174,13 @@ export function adoptionMatcher(answers: Record<string, string>) {
       chosen = open.find((c) => c.id === answer);
       if (!chosen) {
         const named = all.find((c) => c.id === answer);
+        const name = kindName(kind);
         const problem = !named
-          ? `there is no Creem ${kind} ${answer}.`
+          ? `there is no Creem ${name} ${answer}.`
           : named.externalId
-            ? `Creem ${kind} ${answer} already has the key ${named.externalId}.`
+            ? `Creem ${name} ${answer} already has the key ${named.externalId}.`
             : claimed.has(answer)
-              ? `Creem ${kind} ${answer} is already adopted as ${claimed.get(answer)}; two keys can't adopt one ${kind}.`
+              ? `Creem ${name} ${answer} is already adopted as ${claimed.get(answer)}; two keys can't adopt one ${name}.`
               : undefined;
         if (problem) return { rejected: rejectAnswer(key, problem) };
         // An unkeyed object the merchant named that isn't a look-alike (renamed).
@@ -172,15 +217,16 @@ export function adoptionMatcher(answers: Record<string, string>) {
   }
 
   /** The skip reason of an item whose proposal waits for an answer. */
-  function unconfirmed(kind: "product" | "discount", key: string, pending: { id: string }[]) {
+  function unconfirmed(kind: AdoptionKind, key: string, pending: { id: string }[]) {
+    const name = kindName(kind);
     const ids = pending.map((c) => c.id);
     const what =
       ids.length === 1
-        ? `Creem ${kind} ${ids[0]} has no key and looks like this one.`
-        : `${ids.length} Creem ${kind}s without a key look like this one (${ids.join(", ")}).`;
+        ? `Creem ${name} ${ids[0]} has no key and looks like this one.`
+        : `${ids.length} Creem ${name}s without a key look like this one (${ids.join(", ")}).`;
     return issue(
       "adoption_unconfirmed",
-      `${what} Answer the proposal: adopt one (in a terminal, or with --adopt ${key}=<creem id>) or create a new ${kind} (--adopt ${key}=new).`,
+      `${what} Answer the proposal: adopt one (in a terminal, or with --adopt ${key}=<creem id>) or create a new ${name} (--adopt ${key}=new).`,
     );
   }
 

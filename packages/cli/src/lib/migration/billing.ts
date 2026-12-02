@@ -12,6 +12,13 @@ type Preset =
   | "every-six-months"
   | "every-year";
 type Interval = "day" | "week" | "month" | "year";
+
+/**
+ * Creem's longest repeating discount, in billing cycles. Creem refuses 100% off
+ * forever and asks for this in its place, so a stored repeating discount this
+ * long stands for "forever".
+ */
+export const FULL_DISCOUNT_CYCLES = 1200;
 const CUSTOM_MAX: Record<Interval, number> = { day: 365, week: 52, month: 24, year: 3 };
 
 export function billing(

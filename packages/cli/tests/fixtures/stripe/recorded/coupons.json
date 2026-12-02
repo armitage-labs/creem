@@ -1,0 +1,133 @@
+{
+  "object": "list",
+  "url": "/v1/coupons",
+  "has_more": false,
+  "data": [
+    {
+      "id": "9x9vxm01",
+      "object": "coupon",
+      "amount_off": 500,
+      "created": 1796033076,
+      "currency": "gbp",
+      "duration": "once",
+      "duration_in_months": null,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {
+        "eng2404_seed": "gbp"
+      },
+      "name": "eng2404 GBP five",
+      "percent_off": null,
+      "redeem_by": null,
+      "times_redeemed": 0,
+      "type": "amount_off",
+      "valid": true
+    },
+    {
+      "id": "LOMWiU1L",
+      "object": "coupon",
+      "amount_off": null,
+      "created": 1796033076,
+      "currency": null,
+      "duration": "once",
+      "duration_in_months": null,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {
+        "eng2404_seed": "first-time"
+      },
+      "name": "eng2404 First order",
+      "percent_off": 25,
+      "redeem_by": null,
+      "times_redeemed": 0,
+      "type": "percent_off",
+      "valid": true
+    },
+    {
+      "id": "xzpO0pPG",
+      "object": "coupon",
+      "amount_off": null,
+      "applies_to": {
+        "products": ["prod_VhnOZJaHQcm3CT"]
+      },
+      "created": 1796033075,
+      "currency": null,
+      "duration": "repeating",
+      "duration_in_months": 6,
+      "livemode": false,
+      "max_redemptions": 50,
+      "metadata": {
+        "eng2404_seed": "applies-to-skipped"
+      },
+      "name": "eng2404 Usage 15%",
+      "percent_off": 15,
+      "redeem_by": 1830211200,
+      "times_redeemed": 0,
+      "type": "percent_off",
+      "valid": true
+    },
+    {
+      "id": "gtAf0b50",
+      "object": "coupon",
+      "amount_off": null,
+      "applies_to": {
+        "products": ["prod_VhnO5VaRUVrKSX"]
+      },
+      "created": 1795780720,
+      "currency": null,
+      "duration": "forever",
+      "duration_in_months": null,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {
+        "eng2012_seed": "applies-to"
+      },
+      "name": "eng2012 Pro only",
+      "percent_off": 10,
+      "redeem_by": null,
+      "times_redeemed": 0,
+      "type": "percent_off",
+      "valid": true
+    },
+    {
+      "id": "UQrBZTdz",
+      "object": "coupon",
+      "amount_off": 500,
+      "created": 1795780720,
+      "currency": "usd",
+      "duration": "repeating",
+      "duration_in_months": 3,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {
+        "eng2012_seed": "no-code"
+      },
+      "name": "eng2012 Five off",
+      "percent_off": null,
+      "redeem_by": null,
+      "times_redeemed": 0,
+      "type": "amount_off",
+      "valid": true
+    },
+    {
+      "id": "nuTIfEb5",
+      "object": "coupon",
+      "amount_off": null,
+      "created": 1795780719,
+      "currency": null,
+      "duration": "once",
+      "duration_in_months": null,
+      "livemode": false,
+      "max_redemptions": null,
+      "metadata": {
+        "eng2012_seed": "launch"
+      },
+      "name": "eng2012 Launch 20%",
+      "percent_off": 20,
+      "redeem_by": null,
+      "times_redeemed": 0,
+      "type": "percent_off",
+      "valid": true
+    }
+  ]
+}

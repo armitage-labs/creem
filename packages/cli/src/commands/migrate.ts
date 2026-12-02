@@ -25,6 +25,7 @@ import {
 } from "../lib/migration/lemon-squeezy/source";
 import {
   MIGRATION_EXIT_CODES,
+  describeFailed,
   migrationExitCode,
   type AdoptionProposal,
   type MigrationItem,
@@ -39,6 +40,7 @@ import {
 } from "../lib/migration/writer";
 import { addGlobalOptions, outputFormat } from "./resource";
 import { PADDLE_SCOPE, paddle } from "./migrate-paddle";
+import { STRIPE_SCOPE, stripeSource } from "./migrate-stripe";
 import { writeResult } from "../utils/results";
 
 const LS_SCOPE = "products, product groups, discounts, license keys and files";
@@ -93,7 +95,10 @@ function formatReport(report: MigrationReport, environment: string, title: strin
     for (const item of items) {
       const status =
         item.status === "failed"
-          ? chalk.red(report.mode === "run" ? " FAILED" : " REFUSED by Creem")
+          ? chalk.red(
+              // An error without an HTTP status failed in the plan, before Creem's check.
+              report.mode === "run" || item.error?.status == null ? " FAILED" : " REFUSED by Creem",
+            )
           : item.status === "done"
             ? " ✓"
             : "";
@@ -167,7 +172,7 @@ async function askAdoption(context: CliContext, proposal: AdoptionProposal): Pro
     let yes: boolean;
     try {
       yes = await context.confirm(
-        `Adopt Creem ${proposal.kind} ${candidate.creem_id} "${candidate.creem_name}" as ${proposal.key} (${proposal.name})? (${differences})`,
+        `Adopt Creem ${proposal.kind.replace("_", " ")} ${candidate.creem_id} "${candidate.creem_name}" as ${proposal.key} (${proposal.name})? (${differences})`,
       );
     } catch {
       throw new CliError("Migration canceled.");
@@ -511,9 +516,9 @@ function createSourceCommand(context: CliContext, source: MigrationSource): Comm
             }
           }
           const refused = plan.report.items.filter((i) => i.status === "failed");
-          const refusedMessage = `Creem's check refused ${refused.length} item(s) (${refused.map((i) => i.key).join(", ")})`;
+          const refusedMessage = describeFailed(refused);
           const FORCE_HINT =
-            "Fix what each refused item's error says and re-run, or pass --force to write the other items.";
+            "Fix what each failed item's error says and re-run, or pass --force to write the other items.";
           const preview = options.dryRun || (json && !globals.yes);
           if (preview) {
             plan.report.mode = options.dryRun ? "dry_run" : "plan";
@@ -567,7 +572,7 @@ function createSourceCommand(context: CliContext, source: MigrationSource): Comm
           if (refused.length && !options.force) {
             if (json) writeResult(context, plan.report, "json");
             throw new CliError(
-              `Nothing was written: ${refusedMessage}.`,
+              `${refusedMessage}, so nothing was written.`,
               MIGRATION_EXIT_CODES.validationFailed,
               FORCE_HINT,
             );
@@ -660,6 +665,7 @@ export function createMigrateCommand(context: CliContext = createContext()): Com
       "after",
       `
 ${chalk.dim("Available migrations:")}
+  ${chalk.cyan("creem migrate stripe")}           Migrate ${STRIPE_SCOPE} from Stripe
   ${chalk.cyan("creem migrate lemon-squeezy")}    Migrate ${LS_SCOPE} from Lemon Squeezy
   ${chalk.cyan("creem migrate paddle")}           Migrate ${PADDLE_SCOPE} from Paddle Billing
   ${chalk.cyan("creem migrate polar")}            Migrate ${POLAR_SCOPE} from Polar
@@ -672,11 +678,13 @@ ${chalk.dim("Options:")}
   --exclude-discounts     Skip migrating discounts entirely (Lemon Squeezy)
   --polar-token <token>   Polar organization access token (or POLAR_ACCESS_TOKEN)
   --polar-server <server> Polar server: production (default) or sandbox
-  --include-archived      Write archived Polar products as archived Creem products
+  --include-archived      Also migrate archived Polar products and inactive Stripe prices and products, as archived
   --polar-files-dir <dir> Your copies of the Polar benefit files, to upload
   --adopt [key=id|new]    Answer adoption proposals (alone: adopt every single match)
   --force                 Write even when Creem's check refuses items (they are left out)
   --yes                   Write without asking
+  --stripe-key <key>      Stripe restricted key (or STRIPE_API_KEY)
+  --create-new-unmatched  Create new objects for unanswered adoption proposals (Stripe)
 
 ${chalk.dim("Paddle options:")}
   --paddle-key <key>      Paddle API key (or PADDLE_API_KEY)
@@ -684,6 +692,7 @@ ${chalk.dim("Paddle options:")}
   --include-archived      Write archived Paddle prices as archived Creem products
 
 ${chalk.dim("Examples:")}
+  ${chalk.cyan("creem migrate stripe --dry-run")}                Print the plan for a Stripe account
   ${chalk.cyan("creem migrate lemon-squeezy --dry-run")}          Print the plan
   ${chalk.cyan("creem migrate lemon-squeezy")}                    Print the plan, then ask before writing
   ${chalk.cyan("creem migrate lemon-squeezy --ls-api-key ls_xxx --ls-store-id 123 --yes")}  Non-interactive run
@@ -691,6 +700,7 @@ ${chalk.dim("Examples:")}
   ${chalk.cyan("creem migrate polar --polar-server sandbox --dry-run")}  Print the plan for a Polar sandbox
 `,
     );
+  command.addCommand(createSourceCommand(context, stripeSource));
   command.addCommand(createSourceCommand(context, lemonSqueezy));
   command.addCommand(createSourceCommand(context, paddle));
   command.addCommand(createSourceCommand(context, polar));

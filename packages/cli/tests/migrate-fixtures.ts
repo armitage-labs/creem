@@ -372,16 +372,22 @@ function storeUsagePrices(context: WriteContext, current: Json[], entries: Json[
 
 const METER_FIELDS = ["name", "aggregation", "aggregation_property", "filter", "external_id"];
 
-/** `POST /v1/meters` (create or keyed upsert). */
+/** `POST /v1/meters` (create or keyed upsert) and `PATCH /v1/meters/{id}`. */
 function writeMeter(
   context: WriteContext,
   b: Json,
   target: { id?: string; ifNoneMatch?: string },
 ): { status: number; body: Json } {
   const { state } = context;
-  const existing = b.external_id
-    ? state.meters.find((m) => m.external_id === b.external_id)
-    : undefined;
+  const existing =
+    target.id !== undefined
+      ? state.meters.find((m) => m.id === target.id)
+      : b.external_id
+        ? state.meters.find((m) => m.external_id === b.external_id)
+        : undefined;
+  if (target.id !== undefined && !existing) throw apiError(404, "not_found");
+  if (b.external_id && state.meters.some((m) => m !== existing && m.external_id === b.external_id))
+    throw apiError(409, "external_id_taken");
   if (existing && target.ifNoneMatch === "*") throw apiError(412, "precondition_failed");
   if (!existing) {
     const missing = ["name", "event_name", "aggregation", "unit_label"].filter(
@@ -565,7 +571,8 @@ function writeDiscount(
   if (!existing) {
     const missing = ["name", "type", "duration"].filter((field) => b[field] === undefined);
     if (missing.length) throw apiError(400, "validation_error", `${missing.join(", ")} required`);
-    const code = String(b.code ?? "");
+    // Like the API: a discount without a code gets a generated one.
+    const code = String(b.code ?? `GEN${context.nextId("code").replace(/\D/g, "")}`);
     if (live.some((d) => d.code.toUpperCase() === code.toUpperCase()))
       throw apiError(
         b.external_id ? 409 : 400,
@@ -578,7 +585,7 @@ function writeDiscount(
       object: "discount",
       status: "active",
       name: b.name,
-      code: b.code,
+      code,
       type: b.type,
       ...(b.type === "fixed"
         ? { amount: b.amount, currency: b.currency }
@@ -629,6 +636,9 @@ function writeDiscount(
       (key: string) => !context.state.products.some((p) => p.external_id === key),
     );
     if (!unresolved) after.applies_to_products = ids;
+    // Like the API (`resolveUpdatedProducts`): an empty product selection is refused.
+    if (!ids.length && !unresolved)
+      throw apiError(400, "validation_error", "Product selection is required.");
   }
   const changes = changesOf(existing, after, DISCOUNT_FIELDS);
   if (!changes.length)
@@ -716,6 +726,7 @@ function writeProductGroup(
       description: b.description ?? null,
       external_id: b.external_id ?? null,
       products: members ?? [],
+      upgrades_enabled: b.upgrades_enabled ?? false,
     });
     state.productGroups.push(group);
     return { status: 201, body: { group, result: "created", changes: [], warnings: [] } };
@@ -723,7 +734,13 @@ function writeProductGroup(
   const after: Json = structuredClone(existing);
   for (const [key, value] of Object.entries(b)) if (key !== "products") after[key] = value;
   if (members) after.products = members;
-  const changes = changesOf(existing, after, ["name", "description", "external_id", "products"]);
+  const changes = changesOf(existing, after, [
+    "name",
+    "description",
+    "external_id",
+    "products",
+    "upgrades_enabled",
+  ]);
   if (!changes.length)
     return { status: 200, body: { group: existing, result: "unchanged", changes, warnings: [] } };
   Object.assign(existing, after);
@@ -936,6 +953,9 @@ export function fakeCreem(initial: Partial<CreemState> = {}, init: FakeCreemOpti
     }
     if (request.method === "POST" && path === "/v1/meters")
       return answer(runWrite(writeMeter, body!, { ifNoneMatch }, dryRun));
+    const meterMatch = /^\/v1\/meters\/([^/]+)$/.exec(path);
+    if (request.method === "PATCH" && meterMatch)
+      return answer(runWrite(writeMeter, body!, { id: meterMatch[1] }, dryRun));
     if (request.method === "GET" && path === "/v1/product-groups")
       return Response.json({ object: "list", data: state.productGroups, has_more: false });
     if (request.method === "GET" && path === "/v1/discounts/search")
