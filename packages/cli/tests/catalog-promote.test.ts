@@ -2285,6 +2285,59 @@ describe("creem catalog promote: hints that can be followed (ENG-3551)", () => {
     expect(fake.realRuns()).toHaveLength(2);
   });
 
+  it("after --data, puts force in the select way's --data when a refused item stays, and asks to keep --create", async () => {
+    const initial = renameAndRefusedStore();
+    initial.test.productGroups = [
+      productGroupJson("pg_t1", {
+        name: "Plans",
+        external_id: "plans-2",
+        products: [{ id: "prod_t1", external_id: "pro" }],
+      }),
+    ];
+    initial.live.productGroups = [
+      productGroupJson("pg_l1", {
+        name: "Plans",
+        mode: "live",
+        external_id: "plans",
+        products: [{ id: "prod_l1", external_id: "pro" }],
+      }),
+    ];
+    const fake = fakeCatalog(initial);
+    fake.refuse("mtr_t1", 409, "meter_in_use", "An active product prices the meter.");
+    const stopped = await cli(fake).run([
+      "catalog",
+      "promote",
+      "--yes",
+      "--json",
+      "--data",
+      JSON.stringify({ select: { meters: "all", products: "all", productGroups: "all" } }),
+      "--create",
+      "pg_t1",
+    ]);
+    expect(stopped.code).toBe(4);
+    const suggestion: string = json(stopped.stderr).error.suggestion;
+    expect(suggestion).toMatch(
+      /leave it out with --data '[^']*"force":true[^']*' \(keep your --create flags\)/,
+    );
+  });
+
+  it("names what a left-out meter blocks", async () => {
+    const initial = pairedStore();
+    initial.test.meters!.push(
+      meterJson("mtr_t5", { external_id: "events-2", name: "Events", event_name: "event" }),
+    );
+    initial.live.meters!.push(
+      meterJson("mtr_l5", { external_id: "events", name: "Events", event_name: "event" }),
+    );
+    const fake = fakeCatalog(initial);
+    const stopped = await cli(fake).run(["catalog", "promote", "--yes", "--json"]);
+    const suggestion: string = json(stopped.stderr).error.suggestion;
+    expect(json(stopped.stderr).error.message).toMatch(/possible_rename\): mtr_t5/);
+    expect(suggestion).toContain(
+      "anything that names it (a product priced by a meter, a product group or discount) stays blocked",
+    );
+  });
+
   it("says the select way replaces a --select sent, and that what names a left-out product stays blocked", async () => {
     const fake = fakeCatalog(renameAndRefusedStore());
     const stopped = await cli(fake).run([
@@ -2562,6 +2615,8 @@ describe("creem catalog promote, interactive: refused renames and key questions 
       confirms: [true, true],
     });
     const result = await h.run(["catalog", "promote", "--select", "products=all"]);
+    // The test item is read after the pick, never to ask the question.
+    expect(askedBeforeTest).toBe(1);
     expect(h.asked[0]).toContain("prod_t5 has no live match");
     expect(h.asked[0]).toContain('Re-pair: 1. prod_l5 "Starter" (key starter)');
     expect(h.asked[1]).toBe(

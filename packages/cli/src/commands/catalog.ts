@@ -616,9 +616,10 @@ function renameWays(
   const select = selectLeavingOut(request.select, preview.items, leaveOut);
   if (select) {
     const refusedStays = preview.items.some((i) => isRefused(i) && !leaveOut.has(i.testId));
+    const keepCreate = created.size ? " (keep your --create flags)" : "";
     const how = viaData
-      ? dataFlag({ ...request, select, force: request.force || refusedStays })
-      : `${selectFlags(select)}${request.select ? " instead of your --select" : ""}${created.size ? " (keep your --create flags)" : ""}${force(refusedStays)}`;
+      ? `${dataFlag({ ...request, select, force: request.force || refusedStays })}${keepCreate}`
+      : `${selectFlags(select)}${request.select ? " instead of your --select" : ""}${keepCreate}${force(refusedStays)}`;
     const n = renames.length;
     const blocks = renames.some((i) => i.kind === "meter" || i.kind === "product")
       ? `; anything that names ${them(n, "it", "them")} (${renames.some((i) => i.kind === "meter") ? "a product priced by a meter, " : ""}a product group or discount) stays blocked`
