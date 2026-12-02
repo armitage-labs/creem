@@ -270,7 +270,7 @@ describe("fakeCatalog models promote and the pairing writes", () => {
 
   it("PATCHes a key with a dry run, and answers 409 external_id_taken for a held key", async () => {
     const fake = fakeCatalog(store());
-    const preview = await fake.live.products.update({
+    const { result: preview } = await fake.live.products.update({
       id: "prod_l2",
       dryRun: true,
       updateProductRequestEntity: { externalId: "team" },
@@ -286,7 +286,7 @@ describe("fakeCatalog models promote and the pairing writes", () => {
       statusCode: 409,
       body: expect.stringContaining("external_id_taken"),
     });
-    const meter = await fake.test.meters.updateMeter({
+    const { result: meter } = await fake.test.meters.updateMeter({
       id: "mtr_t1",
       updateMeterApiRequestDto: { externalId: null },
     });

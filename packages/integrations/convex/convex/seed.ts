@@ -66,7 +66,7 @@ const seed = internalAction({
       return;
     }
 
-    const premiumMonthly = await creem.products.create({
+    const { result: premiumMonthly } = await creem.products.create({
       createProductRequestEntity: createRecurringProduct({
         name: PREMIUM_PLAN_NAME,
         description: "All the things for one low monthly price.",
@@ -74,7 +74,7 @@ const seed = internalAction({
         billingPeriod: "every-month",
       }),
     });
-    const premiumYearly = await creem.products.create({
+    const { result: premiumYearly } = await creem.products.create({
       createProductRequestEntity: createRecurringProduct({
         name: PREMIUM_PLAN_NAME,
         description: "All the things for one low annual price.",
@@ -82,7 +82,7 @@ const seed = internalAction({
         billingPeriod: "every-year",
       }),
     });
-    const premiumPlusMonthly = await creem.products.create({
+    const { result: premiumPlusMonthly } = await creem.products.create({
       createProductRequestEntity: createRecurringProduct({
         name: PREMIUM_PLUS_PLAN_NAME,
         description: "All the things for one low monthly price.",
@@ -90,7 +90,7 @@ const seed = internalAction({
         billingPeriod: "every-month",
       }),
     });
-    const premiumPlusYearly = await creem.products.create({
+    const { result: premiumPlusYearly } = await creem.products.create({
       createProductRequestEntity: createRecurringProduct({
         name: PREMIUM_PLUS_PLAN_NAME,
         description: "All the things for one low annual price.",
