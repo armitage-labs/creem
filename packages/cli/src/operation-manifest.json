@@ -1343,6 +1343,43 @@
     "destructive": false
   },
   {
+    "operationId": "endSubscriptionTrial",
+    "sdkMethod": "subscriptions.endTrial",
+    "cliPath": "subscriptions end-trial",
+    "disposition": "implemented",
+    "description": "End a trial now and charge the first period.",
+    "parameters": [
+      {
+        "name": "id",
+        "sdkName": "id",
+        "in": "path",
+        "cliFlagOrArgument": "<id>",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": {
+      "viaData": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "chargeBehavior": {
+            "type": "string",
+            "enum": ["charge_immediately"]
+          }
+        },
+        "required": []
+      },
+      "primaryFlags": {
+        "chargeBehavior": "--charge-behavior"
+      }
+    },
+    "pagination": "none",
+    "destructive": true
+  },
+  {
     "operationId": "retrieveCheckout",
     "sdkMethod": "checkouts.retrieve",
     "cliPath": "checkouts get",

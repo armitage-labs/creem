@@ -58,4 +58,12 @@ export const handlers: Record<string, OperationHandler> = {
     );
     return client.subscriptions.resume(p, options);
   },
+  endSubscriptionTrial: (client, parameters, body, options) => {
+    const p = decode(
+      operations.EndSubscriptionTrialRequest$outboundSchema,
+      operations.EndSubscriptionTrialRequest$inboundSchema,
+      { ...parameters, endTrialSubscriptionRequestEntity: body },
+    );
+    return client.subscriptions.endTrial(p, options);
+  },
 };
