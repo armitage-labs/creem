@@ -172,6 +172,10 @@ export type ProductWriteResponseEntity = {
    */
   abandonedCartRecoveryEnabled?: boolean | undefined;
   /**
+   * Whether the cancel reason email is on for this product: a customer who cancels a subscription to it is emailed asking why, and replies go to the merchant. Not included when the product is embedded in a checkout or subscription.
+   */
+  cancelReasonEmailEnabled?: boolean | undefined;
+  /**
    * Your own key for this product, such as your SKU or internal product id. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. `null` when the product has no key.
    */
   externalId: string | null;
@@ -226,6 +230,7 @@ export const ProductWriteResponseEntity$inboundSchema: z.ZodType<
   default_success_url: z.nullable(z.string()).optional(),
   custom_fields: z.nullable(z.array(CustomField$inboundSchema)).optional(),
   abandoned_cart_recovery_enabled: z.boolean().optional(),
+  cancel_reason_email_enabled: z.boolean().optional(),
   external_id: z.nullable(z.string()),
   metadata: z.nullable(z.record(z.any())),
   created_at: z.string().datetime({ offset: true }).transform(v => new Date(v)),
@@ -251,6 +256,7 @@ export const ProductWriteResponseEntity$inboundSchema: z.ZodType<
     "default_success_url": "defaultSuccessUrl",
     "custom_fields": "customFields",
     "abandoned_cart_recovery_enabled": "abandonedCartRecoveryEnabled",
+    "cancel_reason_email_enabled": "cancelReasonEmailEnabled",
     "external_id": "externalId",
     "created_at": "createdAt",
     "updated_at": "updatedAt",
@@ -286,6 +292,7 @@ export type ProductWriteResponseEntity$Outbound = {
   default_success_url?: string | null | undefined;
   custom_fields?: Array<CustomField$Outbound> | null | undefined;
   abandoned_cart_recovery_enabled?: boolean | undefined;
+  cancel_reason_email_enabled?: boolean | undefined;
   external_id: string | null;
   metadata: { [k: string]: any } | null;
   created_at: string;
@@ -326,6 +333,7 @@ export const ProductWriteResponseEntity$outboundSchema: z.ZodType<
   defaultSuccessUrl: z.nullable(z.string()).optional(),
   customFields: z.nullable(z.array(CustomField$outboundSchema)).optional(),
   abandonedCartRecoveryEnabled: z.boolean().optional(),
+  cancelReasonEmailEnabled: z.boolean().optional(),
   externalId: z.nullable(z.string()),
   metadata: z.nullable(z.record(z.any())),
   createdAt: z.date().transform(v => v.toISOString()),
@@ -351,6 +359,7 @@ export const ProductWriteResponseEntity$outboundSchema: z.ZodType<
     defaultSuccessUrl: "default_success_url",
     customFields: "custom_fields",
     abandonedCartRecoveryEnabled: "abandoned_cart_recovery_enabled",
+    cancelReasonEmailEnabled: "cancel_reason_email_enabled",
     externalId: "external_id",
     createdAt: "created_at",
     updatedAt: "updated_at",

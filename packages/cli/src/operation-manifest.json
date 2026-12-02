@@ -79,6 +79,16 @@
         }
       },
       {
+        "name": "If-Match",
+        "sdkName": "ifMatch",
+        "in": "header",
+        "cliFlagOrArgument": "--if-match",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
         "name": "dry_run",
         "sdkName": "dryRun",
         "in": "query",
@@ -261,6 +271,9 @@
           "abandonedCartRecoveryEnabled": {
             "type": "boolean"
           },
+          "cancelReasonEmailEnabled": {
+            "type": "boolean"
+          },
           "usagePrices": {
             "type": "array",
             "items": {
@@ -374,6 +387,16 @@
         "in": "path",
         "cliFlagOrArgument": "<id>",
         "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "If-Match",
+        "sdkName": "ifMatch",
+        "in": "header",
+        "cliFlagOrArgument": "--if-match",
+        "required": false,
         "schema": {
           "type": "string"
         }
@@ -568,6 +591,9 @@
           "abandonedCartRecoveryEnabled": {
             "type": "boolean"
           },
+          "cancelReasonEmailEnabled": {
+            "type": "boolean"
+          },
           "status": {
             "type": "string",
             "enum": ["active", "archived"]
@@ -609,6 +635,16 @@
         "in": "path",
         "cliFlagOrArgument": "<id>",
         "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "If-Match",
+        "sdkName": "ifMatch",
+        "in": "header",
+        "cliFlagOrArgument": "--if-match",
+        "required": false,
         "schema": {
           "type": "string"
         }
@@ -924,6 +960,9 @@
           },
           "country": {
             "type": "string"
+          },
+          "suppressTestModeEmails": {
+            "type": "boolean"
           }
         },
         "required": ["email"]
@@ -969,6 +1008,9 @@
           },
           "country": {
             "type": "string"
+          },
+          "suppressTestModeEmails": {
+            "type": "boolean"
           }
         },
         "required": ["customerId"]
@@ -3189,6 +3231,16 @@
         }
       },
       {
+        "name": "If-Match",
+        "sdkName": "ifMatch",
+        "in": "header",
+        "cliFlagOrArgument": "--if-match",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
         "name": "dry_run",
         "sdkName": "dryRun",
         "in": "query",
@@ -3453,6 +3505,16 @@
         }
       },
       {
+        "name": "If-Match",
+        "sdkName": "ifMatch",
+        "in": "header",
+        "cliFlagOrArgument": "--if-match",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
         "name": "dry_run",
         "sdkName": "dryRun",
         "in": "query",
@@ -3611,6 +3673,16 @@
         "schema": {
           "type": "string"
         }
+      },
+      {
+        "name": "If-Match",
+        "sdkName": "ifMatch",
+        "in": "header",
+        "cliFlagOrArgument": "--if-match",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
       }
     ],
     "pagination": "none",
@@ -3629,6 +3701,16 @@
         "in": "path",
         "cliFlagOrArgument": "<id>",
         "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "If-Match",
+        "sdkName": "ifMatch",
+        "in": "header",
+        "cliFlagOrArgument": "--if-match",
+        "required": false,
         "schema": {
           "type": "string"
         }
@@ -4296,7 +4378,7 @@
     "sdkMethod": "catalog.promote",
     "cliPath": "catalog promote",
     "disposition": "implemented",
-    "description": "Promote the test catalog to live (meters and products).",
+    "description": "Promote the test catalog to live (meters, products, product groups and discounts).",
     "parameters": [
       {
         "name": "dry_run",
@@ -4318,7 +4400,9 @@
             "type": "object",
             "properties": {
               "meters": {},
-              "products": {}
+              "products": {},
+              "productGroups": {},
+              "discounts": {}
             },
             "required": []
           },
@@ -4338,5 +4422,15 @@
     },
     "pagination": "none",
     "destructive": true
+  },
+  {
+    "operationId": "getCatalogRevision",
+    "sdkMethod": "catalog.getRevision",
+    "cliPath": "catalog revision",
+    "disposition": "implemented",
+    "description": "Get the revision of the store's catalog",
+    "parameters": [],
+    "pagination": "none",
+    "destructive": false
   }
 ]
