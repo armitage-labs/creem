@@ -322,6 +322,19 @@ describe("<PricingCard> (React)", () => {
       ["data-recommended", "data-current", "data-trial"],
     ],
     [
+      "an active app-owned trial",
+      {
+        plan: {
+          planId: "no-card-trial",
+          category: "trial",
+          billingType: "custom",
+          title: "Trial",
+        },
+        activePlanId: "no-card-trial",
+      },
+      ["data-current", "data-trial"],
+    ],
+    [
       "a pending switch's target",
       {
         plan: seatsPlan,
@@ -337,15 +350,19 @@ describe("<PricingCard> (React)", () => {
     "marks the card frame's state: %s",
     async (_, props, expected) => {
       await render(props);
-      const states = [
+      // An active flag is an empty attribute; an inactive one is absent.
+      const names = [
         "data-recommended",
         "data-current",
         "data-trial",
         "data-scheduled",
-      ].filter((name) =>
-        container.querySelector("section")!.hasAttribute(name),
-      );
-      expect(states).toEqual(expected);
+      ];
+      for (const name of names) {
+        expect(
+          container.querySelector("section")!.getAttribute(name),
+          name,
+        ).toBe(expected.includes(name) ? "" : null);
+      }
     },
   );
 

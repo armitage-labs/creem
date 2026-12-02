@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
@@ -138,18 +138,23 @@ describe("creem-base.css", () => {
   // Every ring the package draws takes its width from the token, so an app
   // that sets --et-focus-ring-width changes them all.
   it("draws every focus ring at the width token", () => {
+    // The generated sheet, and every component stylesheet, including the
+    // utilities the widgets don't render today (such as `link-inline`).
+    const components = join(srcDir, "design-system/components");
     const sources = [
       readFileSync(creemBaseCssPath, "utf8"),
-      readFileSync(join(srcDir, "design-system/components/prose.css"), "utf8"),
+      ...readdirSync(components)
+        .filter((file) => file.endsWith(".css"))
+        .map((file) => readFileSync(join(components, file), "utf8")),
     ];
-    for (const css of sources) {
-      const outlines = [...css.matchAll(/\boutline:\s*([^;]+);/g)]
+    const outlines = sources.flatMap((css) =>
+      [...css.matchAll(/\boutline:\s*([^;]+);/g)]
         .map((match) => match[1].trim())
-        .filter((value) => value !== "none");
-      expect(outlines.length).toBeGreaterThan(0);
-      for (const value of outlines) {
-        expect(value).toMatch(/^var\(--et-focus-ring-width\) solid /);
-      }
+        .filter((value) => value !== "none"),
+    );
+    expect(outlines.length).toBeGreaterThan(0);
+    for (const value of outlines) {
+      expect(value).toMatch(/^var\(--et-focus-ring-width\) solid /);
     }
   });
 

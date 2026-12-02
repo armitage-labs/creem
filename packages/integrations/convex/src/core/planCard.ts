@@ -137,7 +137,8 @@ export const resolveCtaLabel = ({
 /**
  * The card frame's state attributes, the supported hooks for styling a card
  * by state: `data-recommended` on a recommended plan, `data-current` on the
- * plan the customer has, `data-trial` while that plan is in its trial and
+ * plan the customer has, `data-trial` while that plan is in its trial (a
+ * trialing subscription or an active app-owned trial plan) and
  * `data-scheduled` on the target of a pending switch. Each is present (with an
  * empty value) or absent, and they combine.
  */
@@ -152,7 +153,11 @@ export const planCardStateAttributes = (
   return {
     "data-recommended": flag(plan.recommended === true),
     "data-current": flag(card.isActiveProduct || card.isActiveAppPlan),
-    "data-trial": flag(card.badge?.kind === "trial"),
+    // A subscription in its trial, or an active app-owned trial plan.
+    "data-trial": flag(
+      card.badge?.kind === "trial" ||
+        (card.isActiveAppPlan && plan.category === "trial"),
+    ),
     "data-scheduled": flag(card.isScheduledTarget),
   };
 };
