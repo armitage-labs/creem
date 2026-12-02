@@ -688,11 +688,6 @@ ${chalk.dim("Options:")}
   --stripe-key <key>      Stripe restricted key (or STRIPE_API_KEY)
   --create-new-unmatched  Create new objects for unanswered adoption proposals (Stripe)
 
-${chalk.dim("Paddle options:")}
-  --paddle-key <key>      Paddle API key (or PADDLE_API_KEY)
-  --paddle-environment <environment>  sandbox or production (default: the key's own)
-  --include-archived      Write archived Paddle prices as archived Creem products
-
 ${chalk.dim("Examples:")}
   ${chalk.cyan("creem migrate stripe --dry-run")}                Print the plan for a Stripe account
   ${chalk.cyan("creem migrate lemon-squeezy --dry-run")}          Print the plan
