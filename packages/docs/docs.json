@@ -132,13 +132,15 @@
                 ]
               },
               "getting-started/dashboard-overview",
+              "getting-started/mobile-app",
               {
                 "group": "Migrate to Creem",
                 "pages": [
                   "getting-started/migrate/lemon-squeezy",
                   "getting-started/migrate/lemon-squeezy/technical-guide",
                   "getting-started/migrate/paddle",
-                  "getting-started/migrate/polar"
+                  "getting-started/migrate/polar",
+                  "getting-started/migrate/stripe"
                 ]
               }
             ]
@@ -193,6 +195,7 @@
                   "features/subscriptions/refunds-and-cancellations"
                 ]
               },
+              "features/card-on-file-charges",
               "features/seat-based-billing",
               "features/split-payments",
               "features/affiliate-program",
@@ -244,6 +247,7 @@
                   "features/addons/licenses",
                   "features/addons/private-notes",
                   "features/addons/file-downloads",
+                  "features/addons/github-repository-access",
                   "features/addons/abandoned-cart-recovery"
                 ]
               }
@@ -411,7 +415,8 @@
             "icon": "list-check",
             "pages": [
               "api-reference/endpoint/validate-catalog",
-              "api-reference/endpoint/promote-catalog"
+              "api-reference/endpoint/promote-catalog",
+              "api-reference/endpoint/get-catalog-revision"
             ]
           },
           {
@@ -429,7 +434,8 @@
               "api-reference/endpoint/get-customer",
               "api-reference/endpoint/update-customer",
               "api-reference/endpoint/list-customers",
-              "api-reference/endpoint/create-customer-billing"
+              "api-reference/endpoint/create-customer-billing",
+              "api-reference/charge-customer"
             ]
           },
           {

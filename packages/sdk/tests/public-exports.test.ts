@@ -14,6 +14,13 @@ import { breakingChanges, listPublicExports } from "./public-exports.mjs";
  * unions, and the type of each property, function and constant. A name it lists
  * must still be exported and declare the same; additions are allowed, and a
  * request type may take more (see `breakingChanges`).
+ *
+ * One change is accepted on purpose: the `ETag` response header (ENG-2232) makes
+ * nine methods return `{ headers, result }` instead of the entity:
+ * `products.create`, `get`, `update` and `archive`, and `meters.createMeter`,
+ * `getMeter`, `updateMeter`, `archiveMeter` and `unarchiveMeter`. Their entries in
+ * the baseline carry the new return types. Speakeasy's change report doesn't
+ * list a new response header, so this check is what found it.
  */
 type Exports = Record<string, Record<string, unknown>>;
 type Edit = (file: string, text: string) => string;
@@ -127,7 +134,7 @@ describe("public exports (ENG-2972)", () => {
     const retyped = listEdited({
       "sdk/products.ts": (text) =>
         text.replace(
-          "options?: RequestOptions,\n  ): Promise<components.ProductEntity> {\n    return unwrapAsync(productsGet(",
+          "options?: RequestOptions,\n  ): Promise<operations.GetProductResponse> {\n    return unwrapAsync(productsGet(",
           "options?: RequestOptions,\n  ): Promise<unknown> {\n    return unwrapAsync(productsGet(",
         ),
     });

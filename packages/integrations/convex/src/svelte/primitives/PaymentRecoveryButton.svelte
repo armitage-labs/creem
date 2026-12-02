@@ -4,84 +4,32 @@
 
   Pair it with `PaymentRecoveryBanner` or render it on its own.
 -->
+<!--
+  Renders nothing inside a `Subscription.Root` that names an entity: that root
+  is purchase-only, and this widget would act on the default entity's billing.
+  It isn't mounted there, so it makes no call at all.
+-->
 <script lang="ts">
-  import { getContext } from "svelte";
-  import { useConvexClient } from "convex-svelte";
+  import { getContext, type ComponentProps } from "svelte";
+  import Content from "./PaymentRecoveryButtonContent.svelte";
   import {
-    defaultBillingLabels,
-    type BillingLabels,
-  } from "../../core/i18n.js";
-  import {
-    getConvexErrorCode,
-    getConvexErrorMessage,
-    SHARED_CUSTOMER_ERROR_CODE,
-  } from "../../core/convexError.js";
-  import {
-    CREEM_CONVEX_CONTEXT_KEY,
-    type CreemConvexContextValue,
-  } from "../creemConvexContext.js";
-  import type { CustomerPortalUrlFunction } from "../../core/connectedApi.js";
+    BILLING_GATE_CONTEXT_KEY,
+    warnHiddenInPurchaseOnlyRoot,
+    type BillingGateContextValue,
+  } from "../billingGateContext.js";
 
-  interface Props {
-    /** Override the provider's `customers.portalUrl` action. */
-    portalUrl?: CustomerPortalUrlFunction;
-    class?: string;
-    labels?: BillingLabels;
-    children?: import("svelte").Snippet;
-  }
+  let props: ComponentProps<typeof Content> = $props();
 
-  let {
-    portalUrl = undefined,
-    class: className = "",
-    labels = defaultBillingLabels,
-    children,
-  }: Props = $props();
-
-  const provider = getContext<CreemConvexContextValue | undefined>(
-    CREEM_CONVEX_CONTEXT_KEY,
+  const root = getContext<BillingGateContextValue | undefined>(
+    BILLING_GATE_CONTEXT_KEY,
   );
-  const resolvedPortalUrl = $derived(
-    portalUrl ?? provider?.api?.customers?.portalUrl,
-  );
+  const hidden = $derived(root?.purchaseOnly() ?? false);
 
-  const client = useConvexClient();
-  let isLoading = $state(false);
-  let error = $state<string | null>(null);
-
-  const handleClick = async () => {
-    const action = resolvedPortalUrl;
-    if (!action) return;
-    isLoading = true;
-    error = null;
-    try {
-      const result = await client.action(action, {});
-      window.location.href = result.url;
-    } catch (err) {
-      error =
-        getConvexErrorCode(err) === SHARED_CUSTOMER_ERROR_CODE
-          ? labels.portal.sharedCustomer
-          : getConvexErrorMessage(err, labels.portal.failedToOpen);
-      isLoading = false;
-    }
-  };
+  $effect(() => {
+    if (hidden) warnHiddenInPurchaseOnlyRoot("PaymentRecoveryButton");
+  });
 </script>
 
-{#if resolvedPortalUrl}
-  <button
-    type="button"
-    class={`button-faded border border-error-border-subtle bg-error-surface-subtle text-error-foreground-default hover:bg-error-surface-tonal disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
-    disabled={isLoading}
-    onclick={handleClick}
-  >
-    {#if isLoading}
-      {labels.paymentRecovery.openingPortal}
-    {:else if children}
-      {@render children()}
-    {:else}
-      {labels.paymentRecovery.updatePaymentMethod}
-    {/if}
-  </button>
-  {#if error}
-    <p class="label-s mt-1 text-error-foreground-muted">{error}</p>
-  {/if}
+{#if !hidden}
+  <Content {...props} />
 {/if}
