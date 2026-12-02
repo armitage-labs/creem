@@ -1684,7 +1684,7 @@ describe("creem catalog promote: product groups and discounts (ENG-3547)", () =>
       "product-groups=all",
     ]);
     expect(json(some.stderr).error.suggestion).toContain(
-      "leave it out with --select products=prod_t1.",
+      "leave it out with --select products=prod_t1 instead of your --select",
     );
   });
 
@@ -2230,8 +2230,80 @@ describe("creem catalog promote: hints that can be followed (ENG-3551)", () => {
   const selectWayOut = (suggestion: string): string[] => {
     const match = /leave (?:it|them) out with ((?:--select \S+ ?)+)/.exec(suggestion);
     if (!match) throw new Error(`no --select way out in: ${suggestion}`);
-    return match[1].trim().replace(/\.$/, "").split(" ");
+    return match[1]
+      .trim()
+      .split(" ")
+      .map((flag) => flag.replace(/[.;,]$/, ""));
   };
+
+  /** pairedStore plus a product rename promote can create (prod_t5, key starter-2) and a refused paired meter. */
+  const renameAndRefusedStore = () => {
+    const initial = pairedStore();
+    initial.test.products!.push(
+      sideProduct("test", "prod_t5", { name: "Starter", external_id: "starter-2" }),
+    );
+    initial.live.products!.push(
+      sideProduct("live", "prod_l5", { name: "Starter", external_id: "starter" }),
+    );
+    return initial;
+  };
+
+  it("adds the force note to every way when another refused item stays in the run, and each way then gets past the stop", async () => {
+    const fake = fakeCatalog(renameAndRefusedStore());
+    fake.refuse("mtr_t1", 409, "meter_in_use", "An active product prices the meter.");
+    const { run } = cli(fake);
+    const stopped = await run(["catalog", "promote", "--yes", "--json"]);
+    expect(stopped.code).toBe(4);
+    const suggestion: string = json(stopped.stderr).error.suggestion;
+    expect(suggestion).toContain(
+      "pass --create prod_t5 to create it in live, and add --force to write the others",
+    );
+    expect(suggestion).toMatch(
+      /leave it out with --select [^;]*, and add --force to write the others/,
+    );
+    const created = await run([
+      "catalog",
+      "promote",
+      "--yes",
+      "--json",
+      "--force",
+      "--create",
+      "prod_t5",
+    ]);
+    expect(json(created.stdout).run.items.find((i: Json) => i.testId === "prod_t5").result).toBe(
+      "created",
+    );
+    const leftOut = await run([
+      "catalog",
+      "promote",
+      "--yes",
+      "--json",
+      "--force",
+      ...selectWayOut(suggestion),
+    ]);
+    expect(json(leftOut.stdout).run).not.toBeNull();
+    expect(fake.realRuns()).toHaveLength(2);
+  });
+
+  it("says the select way replaces a --select sent, and that what names a left-out product stays blocked", async () => {
+    const fake = fakeCatalog(renameAndRefusedStore());
+    const stopped = await cli(fake).run([
+      "catalog",
+      "promote",
+      "--yes",
+      "--json",
+      "--select",
+      "products=all",
+    ]);
+    const suggestion: string = json(stopped.stderr).error.suggestion;
+    expect(suggestion).toContain(
+      "leave it out with --select products=prod_t1 instead of your --select",
+    );
+    expect(suggestion).toContain(
+      "anything that names it (a product group or discount) stays blocked",
+    );
+    expect(suggestion).not.toContain("--force");
+  });
 
   it("after --data, suggests only what --data takes: no --select or --force flag, and each way gets past the stop", async () => {
     const fake = fakeCatalog(renamedGroupStore());
@@ -2478,10 +2550,14 @@ describe("creem catalog promote, interactive: refused renames and key questions 
     );
     const fake = fakeCatalog(initial);
     fake.refuse("prod_t5", 409, "duplicate_name", "duplicate_name", { createOnly: true });
-    const keys = tracked(fake);
+    // How many questions were asked when the test client was first asked for.
+    let askedBeforeTest = -1;
     const h = cli(fake, {
       isTTY: true,
-      clientFor: keys.clientFor as CliContext["clientFor"],
+      clientFor: (async (environment: "test" | "live") => {
+        if (environment === "test" && askedBeforeTest < 0) askedBeforeTest = h.asked.length;
+        return environment === "live" ? fake.live : fake.test;
+      }) as CliContext["clientFor"],
       choices: [{ action: "pair", liveId: "prod_l5" }],
       confirms: [true, true],
     });
@@ -2652,6 +2728,7 @@ describe("creem catalog promote, interactive: refused renames and key questions 
     expect(result.stderr).toContain(
       "If the item it names is refused (conflict or failed), fix that first",
     );
+    expect(result.stderr).toContain("it may need a key, its own meter, or --force");
     expect(fake.stores.live.productGroups).toEqual([]);
   });
 });

@@ -166,8 +166,8 @@ function finish(report: PromoteReport, decided: boolean | ReadonlySet<string> = 
     hints.push(
       `A blocked item waits for an item it names: a product waits for its meter, a product group or discount waits for its products. ${
         byRefused
-          ? "If the item it names is refused (conflict or failed), fix that first; else give it a key. Then promote both."
-          : "Give that item a key and promote it too."
+          ? "If the item it names is refused (conflict or failed), fix that first; else promote it too (it may need a key, its own meter, or --force when the check refused another item)."
+          : "Promote that item too: it may need a key, its own meter, or --force when the check refused another item."
       }`,
     );
   }
@@ -580,43 +580,51 @@ const them = (n: number, one: string, many: string) => (n === 1 ? one : many);
 /**
  * The ways past `--yes`'s stop on undecided renames, each one that gets past
  * all of them and that the request can take (ENG-3551): `--create` for every
- * rename, with force for the refused ones unless it is already sent (in
- * `--data` when the request came from there: it takes no `--select` or
- * `--force`); or a select that leaves every rename out and names no other.
+ * rename; or a select that leaves every rename out and names no other, which
+ * replaces a select sent and leaves what names a left-out meter or product
+ * blocked. Either way adds force, unless it is already sent, when a refused
+ * item stays in the run (the check would stop on it). From `--data`, the
+ * request takes no `--select` or `--force` flag: they go in `--data`.
  */
 function renameWays(
   renames: PromoteItem[],
   preview: PromoteReport,
   request: PromoteRequest,
   viaData: boolean,
+  created: ReadonlySet<string>,
 ): string[] {
   const creatable = renames.filter((i) => !isRefusedRename(i));
   const refused = renames.filter(isRefusedRename);
   const flags = (items: PromoteItem[]) => items.map((i) => `--create ${i.testId}`).join(" ");
+  const force = (refusedStays: boolean) =>
+    request.force || !refusedStays
+      ? ""
+      : viaData
+        ? ', and set "force": true in --data to write the others'
+        : ", and add --force to write the others";
   const parts: string[] = [];
   if (creatable.length)
     parts.push(`${flags(creatable)} to create ${them(creatable.length, "it", "them")} in live`);
   if (refused.length) {
     const codes = [...new Set(refused.map((i) => i.error?.code ?? i.result))].join(", ");
-    const force = request.force
-      ? ""
-      : viaData
-        ? ', and set "force": true in --data to write the others'
-        : ", and add --force to write the others";
     parts.push(
-      `${flags(refused)} to leave ${them(refused.length, "it as it is", "them as they are")}, since ${them(refused.length, "its write is", "their writes are")} refused (${codes})${force}`,
+      `${flags(refused)} to leave ${them(refused.length, "it as it is", "them as they are")}, since ${them(refused.length, "its write is", "their writes are")} refused (${codes})`,
     );
   }
-  const ways = [`pass ${parts.join(" and ")}`];
-  const select = selectLeavingOut(
-    request.select,
-    preview.items,
-    new Set(renames.map((i) => i.testId)),
-  );
-  if (select)
-    ways.push(
-      `leave ${them(renames.length, "it", "them")} out with ${viaData ? dataFlag({ ...request, select }) : selectFlags(select)}`,
-    );
+  const ways = [`pass ${parts.join(" and ")}${force(preview.items.some(isRefused))}`];
+  const leaveOut = new Set(renames.map((i) => i.testId));
+  const select = selectLeavingOut(request.select, preview.items, leaveOut);
+  if (select) {
+    const refusedStays = preview.items.some((i) => isRefused(i) && !leaveOut.has(i.testId));
+    const how = viaData
+      ? dataFlag({ ...request, select, force: request.force || refusedStays })
+      : `${selectFlags(select)}${request.select ? " instead of your --select" : ""}${created.size ? " (keep your --create flags)" : ""}${force(refusedStays)}`;
+    const n = renames.length;
+    const blocks = renames.some((i) => i.kind === "meter" || i.kind === "product")
+      ? `; anything that names ${them(n, "it", "them")} (${renames.some((i) => i.kind === "meter") ? "a product priced by a meter, " : ""}a product group or discount) stays blocked`
+      : "";
+    ways.push(`leave ${them(n, "it", "them")} out with ${how}${blocks}`);
+  }
   return ways;
 }
 
@@ -737,6 +745,7 @@ async function promoteCommand(command: Command, context: CliContext): Promise<vo
           preview,
           request,
           opts.data !== undefined,
+          create,
         ).join("; or ")}.`,
       );
     }
