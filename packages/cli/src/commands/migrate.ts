@@ -39,6 +39,7 @@ import {
   executeMigration,
 } from "../lib/migration/writer";
 import { addGlobalOptions, outputFormat } from "./resource";
+import { PADDLE_SCOPE, paddle } from "./migrate-paddle";
 import { STRIPE_SCOPE, stripeSource } from "./migrate-stripe";
 import { writeResult } from "../utils/results";
 
@@ -50,6 +51,8 @@ const NOT_MIGRATED_LABELS: Record<string, string> = {
   customers: "customers",
   subscriptions: "subscriptions",
   orders: "orders",
+  transactions: "transactions",
+  notification_settings: "notification settings",
   license_keys: "issued license keys",
   discounts: "discounts (--exclude-discounts)",
   checkout_links: "checkout links",
@@ -664,6 +667,7 @@ export function createMigrateCommand(context: CliContext = createContext()): Com
 ${chalk.dim("Available migrations:")}
   ${chalk.cyan("creem migrate stripe")}           Migrate ${STRIPE_SCOPE} from Stripe
   ${chalk.cyan("creem migrate lemon-squeezy")}    Migrate ${LS_SCOPE} from Lemon Squeezy
+  ${chalk.cyan("creem migrate paddle")}           Migrate ${PADDLE_SCOPE} from Paddle Billing
   ${chalk.cyan("creem migrate polar")}            Migrate ${POLAR_SCOPE} from Polar
 
 ${chalk.dim("Options:")}
@@ -682,6 +686,11 @@ ${chalk.dim("Options:")}
   --stripe-key <key>      Stripe restricted key (or STRIPE_API_KEY)
   --create-new-unmatched  Create new objects for unanswered adoption proposals (Stripe)
 
+${chalk.dim("Paddle options:")}
+  --paddle-key <key>      Paddle API key (or PADDLE_API_KEY)
+  --paddle-environment <environment>  sandbox or production (default: the key's own)
+  --include-archived      Write archived Paddle prices as archived Creem products
+
 ${chalk.dim("Examples:")}
   ${chalk.cyan("creem migrate stripe --dry-run")}                Print the plan for a Stripe account
   ${chalk.cyan("creem migrate lemon-squeezy --dry-run")}          Print the plan
@@ -693,6 +702,7 @@ ${chalk.dim("Examples:")}
     );
   command.addCommand(createSourceCommand(context, stripeSource));
   command.addCommand(createSourceCommand(context, lemonSqueezy));
+  command.addCommand(createSourceCommand(context, paddle));
   command.addCommand(createSourceCommand(context, polar));
   return command;
 }
