@@ -52,10 +52,10 @@
     "build:mcp": "bun src/mcp-server/build.mts",
     "build": "npm run build:mcp && tshy",
     "prepublishOnly": "npm run build",
+    "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "check:package": "publint --strict --pack pnpm && attw --pack .",
-    "test": "vitest run"
+    "check:package": "publint --strict --pack pnpm && attw --pack ."
   },
   "peerDependencies": {},
   "devDependencies": {

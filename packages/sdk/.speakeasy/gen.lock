@@ -4,7 +4,7 @@ management:
   docVersion: v1
   speakeasyVersion: 1.797.0
   generationVersion: 2.937.18
-  releaseVersion: 2.1.0
+  releaseVersion: 2.3.0
   repoURL: https://github.com/armitage-labs/creem.git
   repoSubDirectory: packages/sdk
   installationURL: https://github.com/armitage-labs/creem
@@ -104,6 +104,7 @@ trackedFiles:
   docs/models/components/catalogvalidaterequestdto.md: {}
   docs/models/components/catalogvalidationitemresponsedto.md: {}
   docs/models/components/catalogvalidationresponsedto.md: {}
+  docs/models/components/chargebehavior.md: {}
   docs/models/components/checkbox.md:
     id: 9fcd28f30a20
     pristine_git_object: b8c063daa3f7c1895dd78be342504e7c745a85bd
@@ -224,6 +225,7 @@ trackedFiles:
   docs/models/components/disputeentityorder.md: {}
   docs/models/components/disputeentitysubscription.md: {}
   docs/models/components/duration.md: {}
+  docs/models/components/endtrialsubscriptionrequestentity.md: {}
   docs/models/components/entryinputdto.md: {}
   docs/models/components/entryinputdtoside.md: {}
   docs/models/components/entrylistresponsedto.md: {}
@@ -586,6 +588,7 @@ trackedFiles:
   docs/models/operations/deleteproductgrouprequest.md: {}
   docs/models/operations/deletesplitrequest.md: {}
   docs/models/operations/deletewebhookrequest.md: {}
+  docs/models/operations/endsubscriptiontrialrequest.md: {}
   docs/models/operations/freezecustomercreditsaccountrequest.md: {}
   docs/models/operations/getcustomercreditsaccountbalancerequest.md: {}
   docs/models/operations/getcustomercreditsaccountrequest.md: {}
@@ -822,6 +825,7 @@ trackedFiles:
   src/funcs/splitsRetrieve.ts: {}
   src/funcs/statsGetSummary.ts: {}
   src/funcs/subscriptionsCancel.ts: {}
+  src/funcs/subscriptionsEndTrial.ts: {}
   src/funcs/subscriptionsGet.ts: {}
   src/funcs/subscriptionsPause.ts: {}
   src/funcs/subscriptionsResume.ts: {}
@@ -1008,6 +1012,7 @@ trackedFiles:
   src/mcp-server/tools/splitsRetrieve.ts: {}
   src/mcp-server/tools/statsGetSummary.ts: {}
   src/mcp-server/tools/subscriptionsCancel.ts: {}
+  src/mcp-server/tools/subscriptionsEndTrial.ts: {}
   src/mcp-server/tools/subscriptionsGet.ts: {}
   src/mcp-server/tools/subscriptionsPause.ts: {}
   src/mcp-server/tools/subscriptionsResume.ts: {}
@@ -1126,6 +1131,7 @@ trackedFiles:
   src/models/components/discountwriteresultentity.ts: {}
   src/models/components/discountwritewarningentity.ts: {}
   src/models/components/disputeentity.ts: {}
+  src/models/components/endtrialsubscriptionrequestentity.ts: {}
   src/models/components/entryinputdto.ts: {}
   src/models/components/entrylistresponsedto.ts: {}
   src/models/components/entryresponsedto.ts: {}
@@ -1361,6 +1367,7 @@ trackedFiles:
   src/models/operations/deleteproductgroup.ts: {}
   src/models/operations/deletesplit.ts: {}
   src/models/operations/deletewebhook.ts: {}
+  src/models/operations/endsubscriptiontrial.ts: {}
   src/models/operations/freezecustomercreditsaccount.ts: {}
   src/models/operations/getcustomercreditsaccount.ts: {}
   src/models/operations/getcustomercreditsaccountbalance.ts: {}
@@ -1960,6 +1967,16 @@ examples:
       responses:
         "200":
           application/json: {"id": "<id>", "mode": "test", "object": "webhook", "store_id": "sto_1234567890", "name": "Production billing events", "url": "https://example.com/webhooks/creem", "delivery_mode": "http", "status": "disabled", "events": ["checkout.completed", "subscription.paid"], "secret": "whsec_xxxxxxxxxxxxxxxxxxxx"}
+  endSubscriptionTrial:
+    speakeasy-default-end-subscription-trial:
+      parameters:
+        path:
+          id: "<id>"
+      requestBody:
+        application/json: {"charge_behavior": "charge_immediately"}
+      responses:
+        "200":
+          application/json: {"id": "<id>", "mode": "sandbox", "object": "subscription", "product": "Generic Steel Tuna", "customer": "<value>", "collection_method": "charge_automatically", "status": "paused", "last_transaction_id": "tran_3e6Z6TzvHKdsjEgXnGDEp0", "last_transaction": {"id": "<id>", "mode": "sandbox", "object": "transaction", "amount": 2000, "amount_paid": 2000, "discount_amount": 2000, "currency": "USD", "type": "invoice", "tax_country": "US", "tax_amount": 2000, "status": "canceled", "refunded_amount": 2000, "created_at": 3363.57}, "last_transaction_date": "2024-09-12T12:34:56Z", "next_transaction_date": "2024-09-12T12:34:56Z", "current_period_start_date": "2024-09-12T12:34:56Z", "current_period_end_date": "2024-09-12T12:34:56Z", "canceled_at": "2024-09-12T12:34:56Z", "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-09-12T12:34:56Z", "discount": {"id": "dis_3e6Z6TzvHKdsjEgXnGDEp0", "discountCode": "HOLIDAY2024"}, "metadata": {"userId": "user_123", "plan": "pro"}, "recovered": false}
   exchangeMagicLink:
     speakeasy-default-exchange-magic-link:
       requestBody:
@@ -2104,7 +2121,7 @@ examples:
           page_size: 10
       responses:
         "200":
-          application/json: {"items": [{"id": "<id>", "mode": "test", "object": "commission", "affiliate": "aff_1234567890", "amount": 600, "currency": "USD", "status": "paid", "sale": "tran_1234567890", "created_at": 44.95}], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"items": [{"id": "<id>", "mode": "test", "object": "commission", "affiliate": "aff_1234567890", "amount": 600, "currency": "USD", "status": "paid", "sale": "tran_1234567890", "tier": 1, "created_at": 44.95}], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
   listAffiliateInvites:
     speakeasy-default-list-affiliate-invites:
       parameters:

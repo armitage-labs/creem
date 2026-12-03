@@ -89,6 +89,7 @@ import { tool$splitsList } from "./tools/splitsList.js";
 import { tool$splitsRetrieve } from "./tools/splitsRetrieve.js";
 import { tool$statsGetSummary } from "./tools/statsGetSummary.js";
 import { tool$subscriptionsCancel } from "./tools/subscriptionsCancel.js";
+import { tool$subscriptionsEndTrial } from "./tools/subscriptionsEndTrial.js";
 import { tool$subscriptionsGet } from "./tools/subscriptionsGet.js";
 import { tool$subscriptionsPause } from "./tools/subscriptionsPause.js";
 import { tool$subscriptionsResume } from "./tools/subscriptionsResume.js";
@@ -166,6 +167,7 @@ export function createMCPServer(deps: {
   tool(tool$subscriptionsCancel);
   tool(tool$subscriptionsUpdate);
   tool(tool$subscriptionsUpgrade);
+  tool(tool$subscriptionsEndTrial);
   tool(tool$subscriptionsPause);
   tool(tool$subscriptionsResume);
   tool(tool$checkoutsRetrieve);

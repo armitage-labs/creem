@@ -489,6 +489,7 @@
               "api-reference/endpoint/upgrade-subscription",
               "api-reference/endpoint/pause-subscription",
               "api-reference/endpoint/resume-subscription",
+              "api-reference/endpoint/end-subscription-trial",
               "api-reference/endpoint/cancel-subscription"
             ]
           },

@@ -1286,6 +1286,85 @@
         ]
       }
     },
+    "/v1/subscriptions/{id}/end-trial": {
+      "post": {
+        "operationId": "endSubscriptionTrial",
+        "x-speakeasy-name-override": "endTrial",
+        "summary": "End a trial now",
+        "description": "End the trial of a trialing subscription now and charge the full price of the first period on the saved payment method. On success the subscription is active, its first paid period starts now, and the next renewal is one billing period from now; `subscription.active` and `subscription.paid` are sent as for a trial that ends on its date. A paid trial fee is not credited. If the payment is declined or needs the customer to authenticate, nothing changes and the trial ends on its date as before. Only Yuno subscriptions can end a trial early, not within the last hour of the trial.",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "The unique identifier of the subscription",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "How the first period is paid; may be omitted",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndTrialSubscriptionRequestEntity"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The trial ended: the first period was charged and the subscription is active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionEntity"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The payment was sent but its outcome is not known yet. The subscription is still trialing; retrieve it later to see the outcome.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Invalid input parameters"
+          },
+          "401": {
+            "description": "Unauthorized - Invalid or missing API key"
+          },
+          "402": {
+            "description": "`trial_end_payment_declined` (with `details.decline_code`): the payment was declined. `trial_end_requires_authentication`: the payment needs the customer to authenticate. The trial is unchanged in both cases."
+          },
+          "403": {
+            "description": "`trial_early_end_disabled`: ending a trial early through the API is not enabled for this store."
+          },
+          "404": {
+            "description": "Not Found - Resource does not exist"
+          },
+          "409": {
+            "description": "`subscription_not_trialing`, `trial_end_in_progress` (another request is ending it), `trial_ending_soon` (the trial ends within the hour and converts on its own), or `trial_type_not_supported`."
+          },
+          "422": {
+            "description": "`no_stored_payment_method`: there is no saved payment method to charge. `provider_not_supported`: the subscription is not billed by a provider that supports this."
+          }
+        },
+        "tags": ["Subscriptions"],
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
     "/v1/subscriptions/{id}/pause": {
       "post": {
         "operationId": "pauseSubscription",
@@ -9019,6 +9098,17 @@
         },
         "required": ["product_id"]
       },
+      "EndTrialSubscriptionRequestEntity": {
+        "type": "object",
+        "properties": {
+          "charge_behavior": {
+            "type": "string",
+            "description": "How the first period is paid. `charge_immediately` (the only value, and what an omitted field means) charges the full price of the first period on the saved payment method now.",
+            "enum": ["charge_immediately"],
+            "example": "charge_immediately"
+          }
+        }
+      },
       "FeatureFileEntity": {
         "type": "object",
         "properties": {
@@ -12300,6 +12390,12 @@
             "example": "tran_1234567890",
             "nullable": true
           },
+          "tier": {
+            "type": "number",
+            "description": "Which tier earned this commission. `1` when this affiliate referred the sale, `2` when this affiliate recruited the one who referred it. A tier 2 commission is paid on a sale this affiliate did not refer, so `sale` points at a transaction attributed to another affiliate.",
+            "example": 1,
+            "enum": [1, 2]
+          },
           "created_at": {
             "type": "number",
             "description": "Creation date of the commission as a timestamp."
@@ -12313,6 +12409,7 @@
           "amount",
           "currency",
           "status",
+          "tier",
           "created_at"
         ]
       },
