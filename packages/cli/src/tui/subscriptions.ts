@@ -42,8 +42,15 @@ function getSubscriptionDetailLines(sub: Subscription): string[] {
 
   if (product) {
     lines.push(dl("Price", output.formatCurrency(product.price, product.currency)));
-    if (product.billingPeriod) {
-      lines.push(dl("Billing Period", product.billingPeriod));
+    const { billingPeriod, recurringInterval, recurringIntervalCount } = product;
+    if (billingPeriod === "custom" && recurringInterval && recurringIntervalCount != null) {
+      const cadence =
+        recurringIntervalCount === 1
+          ? `Every ${recurringInterval}`
+          : `Every ${recurringIntervalCount} ${recurringInterval}s`;
+      lines.push(dl("Billing Period", cadence));
+    } else if (billingPeriod) {
+      lines.push(dl("Billing Period", billingPeriod));
     }
   }
 
