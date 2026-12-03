@@ -14,6 +14,7 @@ export const NumberInput = ({
   compact = false,
   disabled = false,
   className = "",
+  unstyled = false,
   decreaseLabel = defaultBillingLabels.accessibility.decreaseValue,
   increaseLabel = defaultBillingLabels.accessibility.increaseValue,
   valueLabel = defaultBillingLabels.accessibility.valueInput,
@@ -26,6 +27,8 @@ export const NumberInput = ({
   compact?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Drop the built-in classes, keeping only `className`. */
+  unstyled?: boolean;
   decreaseLabel?: string;
   increaseLabel?: string;
   /** Accessible name for the value input. The visible "Units" text is a sibling, not a <label>. */
@@ -39,6 +42,10 @@ export const NumberInput = ({
     onValueChange?.(next);
   };
 
+  // Built-in classes sit in the base layer, so an app class always wins. The
+  // icons keep their size as attributes, so they still show when unstyled.
+  const base = (classes: string) => (unstyled ? "" : classes);
+
   const decrement = () => setValue((value ?? 0) - step);
   const increment = () => setValue((value ?? 0) + step);
 
@@ -49,19 +56,25 @@ export const NumberInput = ({
   };
 
   return (
-    <div className={`number-input ${className}`}>
+    <div
+      className={unstyled ? className : `creem-base:number-input ${className}`}
+    >
       <button
         type="button"
         aria-label={decreaseLabel}
         disabled={disabled}
-        className="icon-button-sm"
+        className={base("creem-base:icon-button-sm")}
         onClick={decrement}
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 256 256"
+          width="16"
+          height="16"
           fill="currentColor"
-          className="h-4 w-4 text-foreground-on-tonal"
+          className={base(
+            "creem-base:h-4 creem-base:w-4 creem-base:text-foreground-on-tonal",
+          )}
         >
           <path d="M216,128a12,12,0,0,1-12,12H52a12,12,0,0,1,0-24H204A12,12,0,0,1,216,128Z" />
         </svg>
@@ -73,7 +86,9 @@ export const NumberInput = ({
         {...(Number.isFinite(min) ? { min } : {})}
         {...(Number.isFinite(max) ? { max } : {})}
         step={step}
-        className={`input-ghost ${compact ? "number-input-value-compact" : "number-input-value"} max-w-12 input-no-spinner`}
+        className={base(
+          `creem-base:input-ghost ${compact ? "creem-base:number-input-value-compact" : "creem-base:number-input-value"} creem-base:max-w-12 creem-base:input-no-spinner`,
+        )}
         value={value}
         disabled={disabled}
         onChange={handleInput}
@@ -83,14 +98,18 @@ export const NumberInput = ({
         type="button"
         aria-label={increaseLabel}
         disabled={disabled}
-        className="icon-button-sm"
+        className={base("creem-base:icon-button-sm")}
         onClick={increment}
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 256 256"
+          width="16"
+          height="16"
           fill="currentColor"
-          className="h-4 w-4 text-foreground-on-tonal"
+          className={base(
+            "creem-base:h-4 creem-base:w-4 creem-base:text-foreground-on-tonal",
+          )}
         >
           <path d="M216,128a12,12,0,0,1-12,12H140v64a12,12,0,0,1-24,0V140H52a12,12,0,0,1,0-24h64V52a12,12,0,0,1,24,0v64h64A12,12,0,0,1,216,128Z" />
         </svg>

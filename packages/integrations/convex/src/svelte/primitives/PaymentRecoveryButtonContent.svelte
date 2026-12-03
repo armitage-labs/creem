@@ -12,8 +12,7 @@
     type BillingLabels,
   } from "../../core/i18n.js";
   import {
-    getConvexErrorCode,
-    getConvexErrorMessage,
+    getBillingErrorMessage,
     SHARED_CUSTOMER_ERROR_CODE,
   } from "../../core/convexError.js";
   import {
@@ -58,9 +57,9 @@
       window.location.href = result.url;
     } catch (err) {
       error =
-        getConvexErrorCode(err) === SHARED_CUSTOMER_ERROR_CODE
-          ? labels.portal.sharedCustomer
-          : getConvexErrorMessage(err, labels.portal.failedToOpen);
+        getBillingErrorMessage(err, labels.portal.failedToOpen, labels.subscription, {
+          [SHARED_CUSTOMER_ERROR_CODE]: labels.portal.sharedCustomer,
+        });
       isLoading = false;
     }
   };
@@ -82,6 +81,11 @@
     {/if}
   </button>
   {#if error}
-    <p class="label-s mt-1 text-error-foreground-muted">{error}</p>
+    <p
+      role="alert"
+      class="creem-base:label-s creem-base:mt-1 creem-base:text-error-foreground-muted"
+    >
+      {error}
+    </p>
   {/if}
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorTextClasses } from "../../core/planCardClasses.js";
   import { getContext, onDestroy, setContext, untrack } from "svelte";
   import { useConvexClient, useQuery } from "convex-svelte";
   import {
@@ -31,7 +32,7 @@
     isCheckoutIntentFor,
     pendingCheckout,
   } from "../../core/pendingCheckout.js";
-  import { getConvexErrorMessage } from "../../core/convexError.js";
+  import { getBillingErrorMessage } from "../../core/convexError.js";
   import {
     createBillingGate,
     expectedEntityArg,
@@ -243,10 +244,7 @@
           ...expectedEntityArg(expectedEntityId),
         });
       } catch (guardError) {
-        error = getConvexErrorMessage(
-          guardError,
-          i18n.labels.product.checkoutFailed,
-        );
+        error = getBillingErrorMessage(guardError, i18n.labels.product.checkoutFailed, i18n.labels.subscription);
         return;
       }
       if (!proceed) return;
@@ -277,10 +275,7 @@
       );
       window.location.href = url;
     } catch (checkoutError) {
-      error = getConvexErrorMessage(
-        checkoutError,
-        i18n.labels.product.checkoutFailed,
-      );
+      error = getBillingErrorMessage(checkoutError, i18n.labels.product.checkoutFailed, i18n.labels.subscription);
     } finally {
       // `finally`, matching the React root: on success the redirect normally
       // takes over first, but if the browser blocks or delays it the card must
@@ -305,7 +300,7 @@
   class={`${styleVariant === "pricing" ? "space-y-0" : "space-y-3"} ${className}`}
 >
   {#if error}
-    <p class="text-sm text-red-600">{error}</p>
+    <p role="alert" class={errorTextClasses}>{error}</p>
   {/if}
 
   <div

@@ -1,4 +1,8 @@
 import {
+  partClass,
+  scheduledBannerClasses,
+} from "../../core/planCardClasses.js";
+import {
   defaultBillingLabels,
   type BillingDateFormatInput,
   type BillingLabels,
@@ -17,6 +21,7 @@ const ScheduledChangeBannerContent = ({
   currentPeriodEnd = null,
   scheduledUpdate = null,
   className = "",
+  unstyled = false,
   isLoading = false,
   onResume,
   onUndoUpdate,
@@ -28,6 +33,8 @@ const ScheduledChangeBannerContent = ({
   currentPeriodEnd?: string | null;
   scheduledUpdate?: { effectiveAt?: unknown } | null;
   className?: string;
+  /** Drop the built-in classes, keeping only `className`. */
+  unstyled?: boolean;
   isLoading?: boolean;
   onResume?: () => void;
   onUndoUpdate?: () => void;
@@ -50,22 +57,26 @@ const ScheduledChangeBannerContent = ({
       })
     : undefined;
 
+  const base = (classes: string) => (unstyled ? "" : classes);
+
   return (
-    <div className={`rounded-xl bg-surface-base p-6 ${className}`}>
-      <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between md:gap-4">
-        <div className="space-y-2">
-          <p className="title-s text-foreground-default">
+    <div
+      className={partClass(unstyled, scheduledBannerClasses.root, className)}
+    >
+      <div className={base(scheduledBannerClasses.layout)}>
+        <div className={base(scheduledBannerClasses.text)}>
+          <p className={base(scheduledBannerClasses.title)}>
             {hasScheduledUpdate
               ? labels.scheduledChange.updateScheduled
               : labels.scheduledChange.cancellationScheduled}
           </p>
-          <p className="body-m text-foreground-muted">
+          <p className={base(scheduledBannerClasses.description)}>
             {hasScheduledUpdate
               ? labels.scheduledChange.updateAtPeriodEnd(formattedPeriodEnd)
               : labels.scheduledChange.accessUntilPeriodEnd(formattedPeriodEnd)}
           </p>
           {hasScheduledUpdate && scheduledUpdateLabel && (
-            <p className="label-m text-foreground-default">
+            <p className={base(scheduledBannerClasses.detail)}>
               {labels.scheduledChange.targetUpdate(scheduledUpdateLabel)}
             </p>
           )}
@@ -73,7 +84,7 @@ const ScheduledChangeBannerContent = ({
         {hasScheduledUpdate && onUndoUpdate ? (
           <button
             type="button"
-            className="button-faded h-8 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+            className={base(scheduledBannerClasses.action)}
             disabled={isLoading}
             onClick={onUndoUpdate}
           >
@@ -84,7 +95,7 @@ const ScheduledChangeBannerContent = ({
         ) : !hasScheduledUpdate && onResume ? (
           <button
             type="button"
-            className="button-faded h-8 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+            className={base(scheduledBannerClasses.action)}
             disabled={isLoading}
             onClick={onResume}
           >

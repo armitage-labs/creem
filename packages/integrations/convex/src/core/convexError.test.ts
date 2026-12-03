@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ConvexError } from "convex/values";
-import { getConvexErrorCode, getConvexErrorMessage } from "./convexError.js";
+import {
+  getBillingErrorMessage,
+  getConvexErrorCode,
+  getConvexErrorMessage,
+} from "./convexError.js";
 
 describe("getConvexErrorMessage", () => {
   it("reads message data from ConvexError", () => {
@@ -45,5 +49,70 @@ describe("getConvexErrorCode", () => {
   it("returns undefined without a string code", () => {
     expect(getConvexErrorCode(new ConvexError("plain"))).toBeUndefined();
     expect(getConvexErrorCode(new Error("plain"))).toBeUndefined();
+  });
+});
+
+describe("getBillingErrorMessage", () => {
+  const labels = {
+    errors: { trial_already_used: "Testphase schon genutzt" },
+    entityChanged: "Organisation gewechselt",
+  };
+  const refused = (code: string) =>
+    new ConvexError({ code, message: "server text" });
+
+  it("prefers the label of the error's code, then entityChanged, then the message", () => {
+    expect(
+      getBillingErrorMessage(refused("trial_already_used"), "fallback", labels),
+    ).toBe("Testphase schon genutzt");
+    expect(
+      getBillingErrorMessage(refused("entity-changed"), "fallback", labels),
+    ).toBe("Organisation gewechselt");
+    expect(getBillingErrorMessage(refused("other"), "fallback", labels)).toBe(
+      "server text",
+    );
+    expect(getBillingErrorMessage(new Error("x"), "fallback", labels)).toBe(
+      "fallback",
+    );
+  });
+});
+
+describe("getBillingErrorMessage lookups", () => {
+  const refused = (code: string) =>
+    new ConvexError({ code, message: "server text" });
+
+  it("reads only the app's own string labels, never inherited ones", () => {
+    expect(
+      getBillingErrorMessage(refused("constructor"), "fallback", {
+        errors: {},
+      }),
+    ).toBe("server text");
+    expect(
+      getBillingErrorMessage(refused("toString"), "fallback", {
+        errors: Object.create({ toString: "inherited" }) as Record<
+          string,
+          string
+        >,
+      }),
+    ).toBe("server text");
+  });
+
+  it("prefers the app's label for a code over the widget's own", () => {
+    const codeLabels = { "shared-customer": "Shared with another account" };
+    expect(
+      getBillingErrorMessage(
+        refused("shared-customer"),
+        "fallback",
+        {},
+        codeLabels,
+      ),
+    ).toBe("Shared with another account");
+    expect(
+      getBillingErrorMessage(
+        refused("shared-customer"),
+        "fallback",
+        { errors: { "shared-customer": "Geteilter Kunde" } },
+        codeLabels,
+      ),
+    ).toBe("Geteilter Kunde");
   });
 });

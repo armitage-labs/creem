@@ -4,12 +4,15 @@ import SubscriptionGridComponent from "./SubscriptionGrid.svelte";
 import SubscriptionGroupComponent from "./SubscriptionGroup.svelte";
 import SubscriptionGroupSelectorComponent from "./SubscriptionGroupSelector.svelte";
 import SubscriptionIntervalSelectorComponent from "./SubscriptionIntervalSelector.svelte";
+import SubscriptionItemHeaderComponent from "./SubscriptionItemHeader.svelte";
 import SubscriptionItemTitleComponent from "./SubscriptionItemTitle.svelte";
 import SubscriptionItemPriceComponent from "./SubscriptionItemPrice.svelte";
 import SubscriptionItemPriceCaptionComponent from "./SubscriptionItemPriceCaption.svelte";
 import SubscriptionItemDescriptionComponent from "./SubscriptionItemDescription.svelte";
 import SubscriptionItemCTAComponent from "./SubscriptionItemCTA.svelte";
 import SubscriptionItemBadgeComponent from "./SubscriptionItemBadge.svelte";
+import SubscriptionItemActionsComponent from "./SubscriptionItemActions.svelte";
+import SubscriptionItemTrialCaptionComponent from "./SubscriptionItemTrialCaption.svelte";
 import SubscriptionUnitPickerComponent from "./SubscriptionUnitPicker.svelte";
 import SubscriptionCancelComponent from "./SubscriptionCancel.svelte";
 import ProductItemComponent from "./Product.svelte";
@@ -33,6 +36,7 @@ import BillingEmailErrorComponent from "./BillingEmailError.svelte";
 import BillingEmailRetryComponent from "./BillingEmailRetry.svelte";
 export { default as BillingHistory } from "./BillingHistory.svelte";
 export { getSubscriptionItemContext } from "./subscriptionItemContext.js";
+export type { SubscriptionItemContextValue } from "./subscriptionItemContext.js";
 export { getCreditsContext } from "./creditsContext.js";
 export { getBillingEmailContext } from "./billingEmailContext.js";
 export type { BillingEmailContextValue } from "./billingEmailContext.js";
@@ -53,11 +57,11 @@ export const Subscription: {
    */
   Root: typeof SubscriptionRootComponent;
   /**
-   * Registers a plan inside `Subscription.Root`.
+   * One plan card, registered with `Subscription.Root`.
    *
-   * Without children it only registers, and the root renders the default card.
-   * With children it becomes the card wrapper and supplies the context every
-   * `Subscription.Item*` slot reads.
+   * Without children it renders the default card. With children it renders
+   * them in the same card frame: list the `Subscription.Item*` parts to
+   * reorder or leave some out, and add markup of your own between them.
    */
   Item: typeof SubscriptionItemComponent;
   /**
@@ -84,50 +88,53 @@ export const Subscription: {
    * Wired to the root's cycle state.
    */
   IntervalSelector: typeof SubscriptionIntervalSelectorComponent;
-  /**
-   * Plan title, resolved from the catalog entry or the synced Creem product.
-   */
+  /** The card's top row, holding the title and the badge. */
+  ItemHeader: typeof SubscriptionItemHeaderComponent;
+  /** Plan title, resolved from the catalog entry or the synced Creem product. */
   ItemTitle: typeof SubscriptionItemTitleComponent;
   /**
-   * Plan price for the active billing cycle, formatted with the provider's
-   * currency formatter.
-   */
-  ItemPrice: typeof SubscriptionItemPriceComponent;
-  /**
-   * Secondary price line for inherited unit quantities, such as `$30/mo × 3
-   * units`.
-   *
-   * Pair with `Subscription.ItemPrice` when the card shows the total as the
-   * primary price.
-   */
-  ItemPriceCaption: typeof SubscriptionItemPriceCaptionComponent;
-  /**
-   * Plan description, rendered as Markdown.
-   */
-  ItemDescription: typeof SubscriptionItemDescriptionComponent;
-  /**
-   * The plan's action button.
-   *
-   * Resolves to checkout, plan switch, or the current-plan state on its own.
-   */
-  ItemCTA: typeof SubscriptionItemCTAComponent;
-  /**
-   * Current-plan, recommended, or scheduled-plan badge for the card.
+   * Current-plan (with a trial's days left), scheduled-plan or recommended
+   * badge. Renders nothing for other plans.
    */
   ItemBadge: typeof SubscriptionItemBadgeComponent;
   /**
-   * Quantity control for unit-based plans.
-   *
-   * Sets the checkout quantity on inactive cards and drives the change/update
-   * flow on the active one. Renders nothing on switch-plan cards.
+   * Plan price for the selected cycle, split into amount (`mainClass`),
+   * interval (`suffixClass`) and the text after it (`tailClass`).
    */
-  UnitPicker: typeof SubscriptionUnitPickerComponent;
+  ItemPrice: typeof SubscriptionItemPriceComponent;
   /**
-   * Cancel button for the active subscription card.
-   *
-   * Opens the same root-owned confirmation dialog as the default card, and
-   * renders nothing when the card is not active or cancellation is unavailable.
+   * Unit price breakdown under the price of a unit-based plan the customer
+   * has, such as `$10/mo × 3 units`.
    */
+  ItemPriceCaption: typeof SubscriptionItemPriceCaptionComponent;
+  /**
+   * The column holding the unit picker, call to action, cancel button and
+   * trial caption. Keeps these rows as tall on every card of a grid.
+   */
+  ItemActions: typeof SubscriptionItemActionsComponent;
+  /**
+   * Quantity control for unit-based plans: the checkout quantity on cards
+   * that check out, the change-units flow on the card the customer has.
+   */
+  ItemUnitPicker: typeof SubscriptionUnitPickerComponent;
+  /**
+   * The plan's call to action: checkout, plan or interval switch, app-owned
+   * plan activation, contact sales, or the scheduled plan. Renders nothing on
+   * the card the customer has.
+   */
+  ItemCTA: typeof SubscriptionItemCTAComponent;
+  /**
+   * Cancel button of the card the customer has. Opens the root's confirmation
+   * dialog, and renders nothing on other cards.
+   */
+  ItemCancel: typeof SubscriptionCancelComponent;
+  /** The trial offer under the call to action, such as "14 days free". */
+  ItemTrialCaption: typeof SubscriptionItemTrialCaptionComponent;
+  /** Plan description, rendered from Markdown. */
+  ItemDescription: typeof SubscriptionItemDescriptionComponent;
+  /** @deprecated Use `Subscription.ItemUnitPicker`, the same part. */
+  UnitPicker: typeof SubscriptionUnitPickerComponent;
+  /** @deprecated Use `Subscription.ItemCancel`, the same part. */
   Cancel: typeof SubscriptionCancelComponent;
 } = {
   Root: SubscriptionRootComponent,
@@ -136,12 +143,17 @@ export const Subscription: {
   Group: SubscriptionGroupComponent,
   GroupSelector: SubscriptionGroupSelectorComponent,
   IntervalSelector: SubscriptionIntervalSelectorComponent,
+  ItemHeader: SubscriptionItemHeaderComponent,
   ItemTitle: SubscriptionItemTitleComponent,
+  ItemBadge: SubscriptionItemBadgeComponent,
   ItemPrice: SubscriptionItemPriceComponent,
   ItemPriceCaption: SubscriptionItemPriceCaptionComponent,
-  ItemDescription: SubscriptionItemDescriptionComponent,
+  ItemActions: SubscriptionItemActionsComponent,
+  ItemUnitPicker: SubscriptionUnitPickerComponent,
   ItemCTA: SubscriptionItemCTAComponent,
-  ItemBadge: SubscriptionItemBadgeComponent,
+  ItemCancel: SubscriptionCancelComponent,
+  ItemTrialCaption: SubscriptionItemTrialCaptionComponent,
+  ItemDescription: SubscriptionItemDescriptionComponent,
   UnitPicker: SubscriptionUnitPickerComponent,
   Cancel: SubscriptionCancelComponent,
 };

@@ -2005,6 +2005,82 @@ describe("registerRoutes", () => {
     expect(ctx.runMutation).toHaveBeenCalled();
   });
 
+  it("mirrors a resent event whose product predates external_id and metadata", async () => {
+    const creem = new Creem(mockComponent, {
+      apiKey: "k",
+      webhookSecret: SECRET,
+    });
+    const { handler } = setupWebhookHandler(creem);
+    const ctx = createMockCtx();
+
+    // Creem resends the body it recorded, from before products carried
+    // `external_id` and `metadata`, which the SDK's types now require.
+    const body = JSON.stringify({
+      id: "evt_checkout_order_resent",
+      eventType: "checkout.completed",
+      created_at: 1772265126979,
+      object: {
+        id: "ch_6u5rCq19LEsXpltlDGtc9Y",
+        object: "checkout",
+        request_id: "6e75be93-e116-4f30-9d83-c6a5a0021f90",
+        order: {
+          object: "order",
+          id: "ord_7ZKxZkpnNcs0d1TxbBPcr0",
+          customer: "cust_6aVJrSJi8h9r7cGzWPVBF0",
+          product: "prod_35PR89LmiAjsR8JJwO7uM7",
+          amount: 2999,
+          currency: "USD",
+          sub_total: 2999,
+          tax_amount: 500,
+          amount_due: 2999,
+          amount_paid: 2999,
+          status: "paid",
+          type: "onetime",
+          transaction: "tran_78fYacdKnQu3Bw3wOwtG60",
+          created_at: "2026-02-28T07:52:06.979Z",
+          updated_at: "2026-02-28T07:52:06.979Z",
+          mode: "test",
+        },
+        product: {
+          id: "prod_35PR89LmiAjsR8JJwO7uM7",
+          object: "product",
+          name: "Test Product",
+          description: "A test product",
+          price: 2999,
+          currency: "USD",
+          billing_type: "onetime",
+          billing_period: "once",
+          status: "active",
+          tax_mode: "exclusive",
+          tax_category: "saas",
+          default_success_url: null,
+          created_at: "2026-02-28T07:52:06.979Z",
+          updated_at: "2026-02-28T07:52:06.979Z",
+          mode: "test",
+        },
+        units: 1,
+        success_url: "https://example.com/success",
+        customer: {
+          id: "cust_6aVJrSJi8h9r7cGzWPVBF0",
+          object: "customer",
+          email: "test-customer@creem.io",
+          name: "Test Customer",
+          country: "US",
+          created_at: "2026-02-28T07:52:06.979Z",
+          updated_at: "2026-02-28T07:52:06.979Z",
+          mode: "test",
+        },
+        status: "completed",
+        mode: "test",
+        metadata: { convexUserId: "user_1" },
+      },
+    });
+
+    const response = await signAndSend(handler!, ctx, body, SECRET);
+    expect(response.status).toBe(202);
+    expect(ctx.runMutation).toHaveBeenCalled();
+  });
+
   it("credits customer credits from a catalog grant for a completed checkout", async () => {
     const creem = new Creem(mockComponent, {
       apiKey: "k",

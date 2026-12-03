@@ -3,8 +3,7 @@ import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useConvex } from "convex/react";
 import { defaultBillingLabels, type BillingLabels } from "../../core/i18n.js";
 import {
-  getConvexErrorCode,
-  getConvexErrorMessage,
+  getBillingErrorMessage,
   SHARED_CUSTOMER_ERROR_CODE,
 } from "../../core/convexError.js";
 import { useCreemConvex } from "../CreemConvexProvider.js";
@@ -48,9 +47,14 @@ const PaymentRecoveryButtonContent = ({
       window.location.href = result.url;
     } catch (err) {
       setError(
-        getConvexErrorCode(err) === SHARED_CUSTOMER_ERROR_CODE
-          ? labels.portal.sharedCustomer
-          : getConvexErrorMessage(err, labels.portal.failedToOpen),
+        getBillingErrorMessage(
+          err,
+          labels.portal.failedToOpen,
+          labels.subscription,
+          {
+            [SHARED_CUSTOMER_ERROR_CODE]: labels.portal.sharedCustomer,
+          },
+        ),
       );
       setIsLoading(false);
     }
@@ -58,6 +62,7 @@ const PaymentRecoveryButtonContent = ({
     client,
     labels.portal.failedToOpen,
     labels.portal.sharedCustomer,
+    labels.subscription,
     resolvedPortalUrl,
   ]);
 
@@ -76,7 +81,12 @@ const PaymentRecoveryButtonContent = ({
           : (children ?? labels.paymentRecovery.updatePaymentMethod)}
       </button>
       {error && (
-        <p className="label-s mt-1 text-error-foreground-muted">{error}</p>
+        <p
+          role="alert"
+          className="creem-base:label-s creem-base:mt-1 creem-base:text-error-foreground-muted"
+        >
+          {error}
+        </p>
       )}
     </>
   );

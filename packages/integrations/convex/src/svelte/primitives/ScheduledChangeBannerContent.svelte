@@ -7,6 +7,10 @@
   billing model. The remaining props are overrides for unconnected use.
 -->
 <script lang="ts">
+  import {
+    partClass,
+    scheduledBannerClasses,
+  } from "../../core/planCardClasses.js";
   /* global $props, $derived */
   import { getContext } from "svelte";
   import { useConvexClient, useQuery } from "convex-svelte";
@@ -49,6 +53,8 @@
     currentPeriodEnd?: string | null;
     scheduledUpdate?: BannerScheduledUpdate | null;
     className?: string;
+    /** Drop the built-in classes, keeping only `className`. */
+    unstyled?: boolean;
     isLoading?: boolean;
     onResume?: () => void;
     onUndoUpdate?: () => void;
@@ -64,6 +70,7 @@
     currentPeriodEnd = undefined,
     scheduledUpdate = undefined,
     className = "",
+    unstyled = false,
     isLoading = false,
     onResume = undefined,
     onUndoUpdate = undefined,
@@ -72,6 +79,7 @@
     formatDate = undefined,
     formatCurrency = undefined,
   }: Props = $props();
+  const base = (classes: string) => (unstyled ? "" : classes);
 
   const provider = getContext<CreemConvexContextValue | undefined>(
     CREEM_CONVEX_CONTEXT_KEY,
@@ -280,22 +288,22 @@
 
 {#if show}
   <div
-    class={`rounded-xl bg-surface-base p-6 ${className}`}
+    class={partClass(unstyled, scheduledBannerClasses.root, className)}
   >
-    <div class="flex flex-col gap-6 md:flex-row md:items-start md:justify-between md:gap-4">
-      <div class="space-y-2">
-        <p class="title-s text-foreground-default">
+    <div class={base(scheduledBannerClasses.layout)}>
+      <div class={base(scheduledBannerClasses.text)}>
+        <p class={base(scheduledBannerClasses.title)}>
           {hasScheduledUpdate
             ? resolvedLabels.scheduledChange.updateScheduled
             : resolvedLabels.scheduledChange.cancellationScheduled}
         </p>
-        <p class="body-m text-foreground-muted">
+        <p class={base(scheduledBannerClasses.description)}>
           {hasScheduledUpdate
             ? resolvedLabels.scheduledChange.updateAtPeriodEnd(formattedPeriodEnd)
             : resolvedLabels.scheduledChange.accessUntilPeriodEnd(formattedPeriodEnd)}
         </p>
         {#if hasScheduledUpdate && resolvedScheduledUpdateLabel}
-          <p class="label-m text-foreground-default">
+          <p class={base(scheduledBannerClasses.detail)}>
             {resolvedLabels.scheduledChange.targetUpdate(resolvedScheduledUpdateLabel)}
           </p>
         {/if}
@@ -303,7 +311,7 @@
       {#if hasScheduledUpdate && resolvedOnUndoUpdate}
         <button
           type="button"
-          class="button-faded h-8 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+          class={base(scheduledBannerClasses.action)}
           disabled={resolvedIsLoading}
           onclick={resolvedOnUndoUpdate}
         >
@@ -312,7 +320,7 @@
       {:else if !hasScheduledUpdate && resolvedOnResume}
         <button
           type="button"
-          class="button-faded h-8 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+          class={base(scheduledBannerClasses.action)}
           disabled={resolvedIsLoading}
           onclick={resolvedOnResume}
         >

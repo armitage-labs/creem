@@ -163,17 +163,34 @@ export const formatPriceWithInterval = (
   return `${resolved.formatted}${formatIntervalSuffix(resolved.interval, labels)}`;
 };
 
-/** Split a formatted price label into amount, interval suffix, and trailing calculation text. */
+const isAsciiAlphanumeric = (char: string | undefined) =>
+  char !== undefined && /^[a-z0-9]$/i.test(char);
+
+/**
+ * Split a formatted price label into amount, interval suffix, and trailing
+ * calculation text: `"$10/mo × 3 units"` is `$10`, `/mo` and `× 3 units`.
+ *
+ * The interval is the first `/` followed by letters or digits, as many as
+ * follow. A label on more than one line isn't split. A single scan, so the
+ * time stays linear in the label's length whatever it holds.
+ */
 export const splitPriceLabel = (
   value: string | null,
 ): { main: string; suffix: string | null; tail: string } | null => {
   if (!value) return null;
-  const match = value.match(/^(.*?)(\/[a-z0-9]+)(.*)$/i);
-  if (!match) return { main: value, suffix: null, tail: "" };
+  const unsplit = { main: value, suffix: null, tail: "" };
+  if (/[\n\r\u2028\u2029]/.test(value)) return unsplit;
+  let start = value.indexOf("/");
+  while (start !== -1 && !isAsciiAlphanumeric(value[start + 1])) {
+    start = value.indexOf("/", start + 1);
+  }
+  if (start === -1) return unsplit;
+  let end = start + 1;
+  while (isAsciiAlphanumeric(value[end])) end += 1;
   return {
-    main: match[1]?.trim() ?? value,
-    suffix: match[2] ?? null,
-    tail: match[3]?.trim() ?? "",
+    main: value.slice(0, start).trim(),
+    suffix: value.slice(start, end),
+    tail: value.slice(end).trim(),
   };
 };
 

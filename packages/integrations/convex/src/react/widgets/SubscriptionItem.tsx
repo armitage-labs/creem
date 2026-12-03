@@ -1,22 +1,7 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type PropsWithChildren,
-} from "react";
+import { useContext, useEffect, type PropsWithChildren } from "react";
 import type { RecurringCycle } from "../../core/types.js";
-import { defaultBillingLabels } from "../../core/i18n.js";
 import { SubscriptionContext } from "./subscriptionContext.js";
-import { SubscriptionItemContext } from "./subscriptionItemContext.js";
 import { PricingCard } from "../primitives/PricingCard.js";
-import {
-  formatPriceWithInterval,
-  formatUnitPriceBreakdown,
-  resolveProductIdForPlan,
-} from "../../core/display.js";
-import { resolvePlanTarget } from "../../core/planTarget.js";
 
 type BaseProps = {
   planId?: string;
@@ -25,6 +10,7 @@ type BaseProps = {
   groupId?: string;
   groupTitle?: string;
   recommended?: boolean;
+  /** Class of the card frame. It wins over the defaults. */
   className?: string;
   class?: string;
 };
@@ -56,6 +42,13 @@ type Props =
       contactUrl: string;
     });
 
+/**
+ * One plan card, registered with `Subscription.Root`.
+ *
+ * Without children it renders the default card. With children it renders
+ * them in the same card frame: list the `Subscription.Item*` parts to reorder
+ * or leave some out, and add markup of your own between them.
+ */
 export const SubscriptionItem = ({
   planId,
   type,
@@ -71,7 +64,7 @@ export const SubscriptionItem = ({
   children,
 }: PropsWithChildren<Props>) => {
   const rootContext = useContext(SubscriptionContext);
-  const resolvedClassName = className ?? classProp ?? "";
+  const resolvedClassName = className ?? classProp;
   const resolvedPlanId = planId ?? Object.values(productIds ?? {})[0] ?? type;
 
   // `productIds` is written inline (`productIds={{ "every-month": "prod_x" }}`),
@@ -125,198 +118,8 @@ export const SubscriptionItem = ({
   const visible = resolvedPlanId
     ? (rootContext?.isPlanVisible(resolvedPlanId) ?? false)
     : false;
-  const productId = plan
-    ? resolveProductIdForPlan(plan, rootContext?.selectedCycle)
-    : undefined;
-  const planTarget = plan ? resolvePlanTarget(plan, productId) : null;
-  const isActiveProduct =
-    rootContext?.subscriptionProductId != null &&
-    productId != null &&
-    productId === rootContext.subscriptionProductId;
-  const isActivePlanOtherCycle =
-    !isActiveProduct &&
-    rootContext?.activePlanId === plan?.planId &&
-    productId != null;
-  const isActiveAppPlan =
-    !isActiveProduct &&
-    planTarget?.kind === "app-plan" &&
-    rootContext?.activePlanId === plan?.planId;
-  const isAppPlan = planTarget?.kind === "app-plan";
-  const isSiblingPlan =
-    !isActiveProduct &&
-    !isActivePlanOtherCycle &&
-    rootContext?.isGroupSubscribed === true &&
-    planTarget?.kind === "creem-product";
-  const isScheduledTarget =
-    rootContext?.scheduledUpdate?.status === "pending" &&
-    ((rootContext.scheduledUpdate.targetProductId != null &&
-      productId != null &&
-      rootContext.scheduledUpdate.targetProductId === productId) ||
-      (rootContext.scheduledUpdate.targetPlanId != null &&
-        rootContext.scheduledUpdate.targetPlanId === plan?.planId));
-  const rootUnits = rootContext?.units ?? 1;
-  const [checkoutUnitState, setCheckoutUnitState] = useState({
-    sourceUnits: rootUnits,
-    units: rootUnits,
-  });
-  const checkoutUnits =
-    checkoutUnitState.sourceUnits === rootUnits
-      ? checkoutUnitState.units
-      : rootUnits;
 
-  const effectiveUnits =
-    plan?.pricingModel === "unit"
-      ? children
-        ? checkoutUnits
-        : rootContext?.showUnitPicker
-          ? (rootContext?.units ?? 1)
-          : rootContext?.units
-      : undefined;
-
-  const setItemCheckoutUnits = useCallback(
-    (next: number) => {
-      if (next > 0) {
-        setCheckoutUnitState({ sourceUnits: rootUnits, units: next });
-      }
-    },
-    [rootUnits],
-  );
-
-  const itemContext = useMemo(() => {
-    if (!plan) return undefined;
-    const inheritedUnits =
-      plan.pricingModel === "unit" &&
-      (isActiveProduct || isSiblingPlan || isActivePlanOtherCycle)
-        ? (rootContext?.subscribedUnits ?? checkoutUnits)
-        : null;
-    const unitPriceBreakdown =
-      inheritedUnits != null
-        ? formatUnitPriceBreakdown(
-            productId,
-            rootContext?.products ?? [],
-            inheritedUnits,
-            rootContext?.labels,
-            rootContext?.formatCurrency,
-          )
-        : null;
-    const price =
-      plan.category === "free"
-        ? (rootContext?.labels.subscription.free ??
-          defaultBillingLabels.subscription.free)
-        : plan.category === "trial"
-          ? (rootContext?.labels.subscription.freeTrial ??
-            defaultBillingLabels.subscription.freeTrial)
-          : planTarget?.kind === "app-plan" || plan.category === "enterprise"
-            ? (rootContext?.labels.subscription.custom ??
-              defaultBillingLabels.subscription.custom)
-            : (unitPriceBreakdown?.total ??
-              formatPriceWithInterval(
-                productId,
-                rootContext?.products ?? [],
-                rootContext?.labels ?? defaultBillingLabels,
-                rootContext?.formatCurrency,
-              ));
-
-    return {
-      plan,
-      isActive: isActiveProduct || isActiveAppPlan,
-      isSwitchPlan: isSiblingPlan || isActivePlanOtherCycle,
-      isScheduledTarget,
-      scheduledEffectiveDate: rootContext?.scheduledEffectiveDate ?? null,
-      isRecommended: plan.recommended === true,
-      selectedCycle: rootContext?.selectedCycle ?? "every-month",
-      currentProductId: productId,
-      price,
-      priceCaption: unitPriceBreakdown?.calculation ?? null,
-      checkoutUnits,
-      subscribedUnits: rootContext?.subscribedUnits ?? null,
-      disableUnits: rootContext?.disableUnits ?? false,
-      disableCheckout: rootContext?.disableCheckout ?? false,
-      disableSwitch: rootContext?.disableSwitch ?? false,
-      unstyled: rootContext?.unstyled ?? false,
-      labels: rootContext?.labels ?? defaultBillingLabels,
-      setCheckoutUnits: setItemCheckoutUnits,
-      // Composed slots must resolve the SAME action the default card would.
-      // `undefined` means "no action available", so slot CTAs can render
-      // nothing rather than an enabled button that silently does nothing —
-      // and permission flags must gate here too, otherwise a composed card
-      // would offer checkout that `permissions.canCheckout: false` forbids.
-      onCheckout:
-        rootContext &&
-        !rootContext.disableCheckout &&
-        productId &&
-        !isActiveProduct &&
-        !isActiveAppPlan &&
-        !isSiblingPlan &&
-        !isActivePlanOtherCycle &&
-        !isScheduledTarget
-          ? () =>
-              rootContext.checkout({ plan, productId, units: effectiveUnits })
-          : undefined,
-      onSwitch:
-        rootContext &&
-        rootContext.switchPlan &&
-        !rootContext.disableSwitch &&
-        !isScheduledTarget &&
-        isAppPlan &&
-        !isActiveAppPlan
-          ? // App plans (free/custom tiers) have no productId. This covers both
-            // activation and downgrading to a free plan while subscribed —
-            // without the latter, composed cards lose the downgrade path.
-            () =>
-              rootContext.switchPlan?.({
-                plan,
-                appPlanId: planTarget.appPlanId,
-              })
-          : rootContext &&
-              rootContext.switchPlan &&
-              !rootContext.disableSwitch &&
-              !isScheduledTarget &&
-              productId &&
-              (isSiblingPlan || isActivePlanOtherCycle)
-            ? () =>
-                rootContext.switchPlan?.({
-                  plan,
-                  productId,
-                  units:
-                    plan.pricingModel === "unit"
-                      ? (rootContext.subscribedUnits ?? effectiveUnits)
-                      : effectiveUnits,
-                })
-            : undefined,
-      onUpdateUnits: rootContext?.updateUnits
-        ? (units: number) => rootContext.updateUnits?.({ units })
-        : undefined,
-      onCancelSubscription:
-        isActiveProduct || isActiveAppPlan
-          ? rootContext?.cancelSubscription
-          : undefined,
-    };
-  }, [
-    plan,
-    productId,
-    rootContext,
-    isActiveProduct,
-    isActiveAppPlan,
-    isAppPlan,
-    isSiblingPlan,
-    isActivePlanOtherCycle,
-    isScheduledTarget,
-    planTarget,
-    checkoutUnits,
-    effectiveUnits,
-    setItemCheckoutUnits,
-  ]);
-
-  if (!rootContext || !plan || !visible || !itemContext) return null;
-
-  if (children) {
-    return (
-      <SubscriptionItemContext.Provider value={itemContext}>
-        <section className={resolvedClassName}>{children}</section>
-      </SubscriptionItemContext.Provider>
-    );
-  }
+  if (!rootContext || !plan || !visible) return null;
 
   return (
     <PricingCard
@@ -331,19 +134,25 @@ export const SubscriptionItem = ({
       products={rootContext.products}
       units={rootContext.units}
       showUnitPicker={rootContext.showUnitPicker}
-      reserveTrialCaption={rootContext.reserveTrialCaption}
+      reserveTrialCaption={rootContext.reserveTrialCaption(plan)}
       subscribedUnits={rootContext.subscribedUnits}
       isGroupSubscribed={rootContext.isGroupSubscribed}
       disableCheckout={rootContext.disableCheckout}
       disableSwitch={rootContext.disableSwitch}
       disableUnits={rootContext.disableUnits}
+      canSwitchPlan={rootContext.canSwitchPlan}
+      canActivatePlan={rootContext.canActivatePlan}
       className={resolvedClassName}
+      unstyled={rootContext.unstyled}
+      classNames={rootContext.classes}
       onCheckout={rootContext.checkout}
       onSwitchPlan={rootContext.switchPlan}
       onUpdateUnits={rootContext.updateUnits}
       onCancelSubscription={rootContext.cancelSubscription}
       labels={rootContext.labels}
       formatCurrency={rootContext.formatCurrency}
-    />
+    >
+      {children}
+    </PricingCard>
   );
 };

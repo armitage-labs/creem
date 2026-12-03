@@ -23,9 +23,15 @@
   }
 
   &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--et-color-border-default);
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
+    outline-offset: 2px;
     border-radius: var(--et-radius-s);
+  }
+
+  @variant dark {
+    &:focus-visible {
+      outline-color: var(--et-color-focus-ring-dark);
+    }
   }
 
   &[aria-disabled="true"] {
