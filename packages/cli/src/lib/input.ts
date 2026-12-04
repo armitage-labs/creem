@@ -243,6 +243,9 @@ export function validateOperation(
       seen.add(key);
       total += Number(r.amount);
     }
-    if (total > 100) throw new CliError("Split percentages must total at most 100.");
+    // Allow rounding error from adding fractional shares near the 100% cap.
+    const roundingTolerance = 100 * Number.EPSILON * recipients.length;
+    if (total - 100 > roundingTolerance)
+      throw new CliError("Split percentages must total at most 100.");
   }
 }
