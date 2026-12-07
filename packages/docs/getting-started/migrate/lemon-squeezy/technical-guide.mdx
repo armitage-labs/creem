@@ -63,18 +63,18 @@ flowchart LR
 
 ### Not possible yet
 
-| Lemon Squeezy                                   | What to do instead                                                                                                                              |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Saved cards                                     | Each subscriber enters a card once on Creem. See [Move existing subscribers](#6-move-existing-subscribers). Creem doesn't accept card transfers |
-| PayPal                                          | Creem's checkout doesn't take PayPal. Lemon Squeezy can't move PayPal subscriptions to any provider, so those subscribers pay by card on Creem  |
-| Order and payment history                       | Export it from Lemon Squeezy before March 31, 2027. Creem only shows orders it processed                                                        |
-| Affiliate referral history                      | Lemon Squeezy affiliate links stop counting once sales move. Affiliates get new Creem links                                                     |
-| Tiered (graduated or volume) and package prices | Creem prices are flat per unit. Contact support before you change your pricing                                                                  |
-| Usage meters that bill the last reported value  | Creem meters count, sum, average, take the minimum or maximum, or count unique values                                                           |
-| Prices from 0.01 to 0.99                        | A product is free or costs at least 1.00                                                                                                        |
-| Setup fees                                      | A [paid trial](/features/trials) can charge a different first amount, but only one lower than the plan price                                    |
-| Currencies other than USD and EUR               | Price your Creem products in USD or EUR                                                                                                         |
-| Marketing consent                               | Keep it in the customer's `metadata` for your records. Creem doesn't use it for marketing                                                       |
+| Lemon Squeezy                                   | What to do instead                                                                                                                                                                                                                            |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Saved cards                                     | Each subscriber enters a card once on Creem. See [Move existing subscribers](#6-move-existing-subscribers). Moving saved cards from Lemon Squeezy is in development: email support@creem.io before you fill in Lemon Squeezy's migration form |
+| PayPal                                          | Creem's checkout doesn't take PayPal. Lemon Squeezy can't move PayPal subscriptions to any provider, so those subscribers pay by card on Creem                                                                                                |
+| Order and payment history                       | Export it from Lemon Squeezy before March 31, 2027. Creem only shows orders it processed                                                                                                                                                      |
+| Affiliate referral history                      | Lemon Squeezy affiliate links stop counting once sales move. Affiliates get new Creem links                                                                                                                                                   |
+| Tiered (graduated or volume) and package prices | Creem prices are flat per unit. Contact support before you change your pricing                                                                                                                                                                |
+| Usage meters that bill the last reported value  | Creem meters count, sum, average, take the minimum or maximum, or count unique values                                                                                                                                                         |
+| Prices from 0.01 to 0.99                        | A product is free or costs at least 1.00                                                                                                                                                                                                      |
+| Setup fees                                      | A [paid trial](/features/trials) can charge a different first amount, but only one lower than the plan price                                                                                                                                  |
+| Currencies other than USD and EUR               | Price your Creem products in USD or EUR                                                                                                                                                                                                       |
+| Marketing consent                               | Keep it in the customer's `metadata` for your records. Creem doesn't use it for marketing                                                                                                                                                     |
 
 ## 1. Set up Creem in test mode
 
@@ -287,7 +287,9 @@ Creem's license endpoints need your API key, so call them from your backend, nev
 | `POST /v1/licenses/validate`: `license_key`, optional `instance_id` | [`POST /v1/licenses/validate`](/api-reference/endpoint/validate-license): `key`, `instance_id` (required) |
 | `POST /v1/licenses/deactivate`: `license_key`, `instance_id`        | [`POST /v1/licenses/deactivate`](/api-reference/endpoint/deactivate-license): `key`, `instance_id`        |
 
-During the migration, your app accepts both: Creem keys for purchases on Creem, Lemon Squeezy keys for customers who haven't moved. Lemon Squeezy hasn't said whether its License API keeps answering after March 31, 2027, so plan for it to stop.
+During the migration, your app accepts both: Creem keys for purchases on Creem, Lemon Squeezy keys for customers who haven't moved. Ask Creem first, and ask Lemon Squeezy only when Creem answers `404`: it doesn't know the key or the instance. Every other answer is Creem's final one. Validate answers `200` with a `status` such as `expired` or `disabled`, and activate answers `400` for a disabled or expired key or a reached activation limit. Don't fall back on those: your agent imports keys with the same codes, so a key you refunded or disabled on Creem can still be valid on Lemon Squeezy.
+
+Lemon Squeezy hasn't said whether its License API keeps answering after March 31, 2027, so plan for it to stop.
 
 ### Customer portal
 
@@ -334,6 +336,8 @@ Move subscribers one at a time, close to each one's Lemon Squeezy renewal date (
     Store the Lemon Squeezy and Creem subscription IDs side by side in your database and remind the subscribers who haven't moved. Anyone still on Lemon Squeezy on March 31, 2027 stops renewing there.
   </Step>
 </Steps>
+
+**Subscriptions already cancelled on Lemon Squeezy.** A `cancelled` subscription stays active until its `ends_at` and doesn't renew. Your agent doesn't import it, because it would bill again on Creem later; the customer still comes over. Let it end on Lemon Squeezy, and keep the subscriber's access until `ends_at`. If they want to stay, send them a Creem checkout close to `ends_at`. If they resume it on Lemon Squeezy before `ends_at`, it renews there again: move it like any other active subscription.
 
 <Warning>
   Before you cancel real subscriptions, test a cancellation in Lemon Squeezy's test mode: check
