@@ -118,7 +118,7 @@ export function createMCPServer(deps: {
 }) {
   const server = new McpServer({
     name: "Creem",
-    version: "2.3.0",
+    version: "2.4.0",
   });
 
   const client = new CreemCore({
