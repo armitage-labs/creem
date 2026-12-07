@@ -876,10 +876,11 @@ component reads no provider: it takes its state and handlers as props.
 
 Shows a warning for pending, refunded, or partially refunded payments.
 
-| Prop        | Type                      | Description  |
-| ----------- | ------------------------- | ------------ |
-| `payment`   | `PaymentSnapshot \| null` | Payment data |
-| `className` | `string`                  | CSS class    |
+| Prop        | Type                      | Description                                        |
+| ----------- | ------------------------- | -------------------------------------------------- |
+| `payment`   | `PaymentSnapshot \| null` | Payment data                                       |
+| `className` | `string`                  | CSS class; wins over the defaults                  |
+| `unstyled`  | `boolean`                 | Drop the default classes, keeping only `className` |
 
 #### `<TrialLimitBanner>`
 

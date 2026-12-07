@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   partClass,
+  paymentBannerClasses,
+  paymentRecoveryButtonClasses,
   planCardActionsClass,
   planCardClasses,
 } from "./planCardClasses.js";
@@ -32,6 +34,8 @@ describe("plan card classes", () => {
         hasEnterprise: true,
       }),
       pricingSectionTrialGridClasses,
+      ...leaves(paymentBannerClasses),
+      ...leaves(paymentRecoveryButtonClasses),
     ];
     for (const classes of all) {
       for (const token of tokens(classes)) {
@@ -98,5 +102,30 @@ describe("default section layout", () => {
     const plans = [plan("paid", 14), plan("paid"), plan("trial")];
     expect(reservesTrialCaption(plans, plan("paid"))).toBe(true);
     expect(reservesTrialCaption(plans, plan("trial"))).toBe(false);
+  });
+});
+
+describe("payment banner and recovery button classes", () => {
+  it("read the theme's colour roles, no Tailwind palette", () => {
+    for (const classes of leaves(paymentBannerClasses)) {
+      expect(classes).not.toMatch(/(rose|red|amber|yellow|zinc)-\d/);
+    }
+  });
+
+  it("give the banner its warning roles, and the error roles once blocked", () => {
+    expect(paymentBannerClasses.warning).toContain(
+      "creem-base:bg-warning-surface-subtle",
+    );
+    expect(paymentBannerClasses.blocked).toContain(
+      "creem-base:bg-error-surface-subtle",
+    );
+  });
+
+  // The way forward out of a failed payment, not a destructive action.
+  it("make the recovery button the primary action, without error colours", () => {
+    expect(tokens(paymentRecoveryButtonClasses.button)).toContain(
+      "creem-base:button-filled",
+    );
+    expect(paymentRecoveryButtonClasses.button).not.toMatch(/error/);
   });
 });

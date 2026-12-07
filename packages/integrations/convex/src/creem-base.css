@@ -1160,6 +1160,12 @@
       border-color: var(--et-color-primary-border-default-dark);
     }
   }
+  .creem-base\:border-warning-border-subtle {
+    border-color: var(--et-color-warning-border-subtle);
+    @variant dark {
+      border-color: var(--et-color-warning-border-subtle-dark);
+    }
+  }
   .creem-base\:badge-primary-inverse {
     background-color: var(--et-color-primary-surface-inverse);
     color: var(--et-color-primary-foreground-on-inverse-primary);
@@ -1186,6 +1192,12 @@
       background-color: var(--et-color-surface-subtle-dark);
     }
   }
+  .creem-base\:bg-warning-surface-subtle {
+    background-color: var(--et-color-warning-surface-subtle);
+    @variant dark {
+      background-color: var(--et-color-warning-surface-subtle-dark);
+    }
+  }
   .creem-base\:p-6 {
     padding: calc(var(--spacing, 0.25rem) * 6);
   }
@@ -1201,6 +1213,9 @@
   .creem-base\:px-3 {
     padding-inline: calc(var(--spacing, 0.25rem) * 3);
   }
+  .creem-base\:px-4 {
+    padding-inline: calc(var(--spacing, 0.25rem) * 4);
+  }
   .creem-base\:py-0\.5 {
     padding-block: calc(var(--spacing, 0.25rem) * 0.5);
   }
@@ -1209,6 +1224,9 @@
   }
   .creem-base\:py-2\.5 {
     padding-block: calc(var(--spacing, 0.25rem) * 2.5);
+  }
+  .creem-base\:py-3 {
+    padding-block: calc(var(--spacing, 0.25rem) * 3);
   }
   .creem-base\:pt-4 {
     padding-top: calc(var(--spacing, 0.25rem) * 4);
@@ -1385,6 +1403,12 @@
     color: var(--et-color-success-foreground-default);
     @variant dark {
       color: var(--et-color-success-foreground-default-dark);
+    }
+  }
+  .creem-base\:text-warning-foreground-default {
+    color: var(--et-color-warning-foreground-default);
+    @variant dark {
+      color: var(--et-color-warning-foreground-default-dark);
     }
   }
   .creem-base\:opacity-70 {

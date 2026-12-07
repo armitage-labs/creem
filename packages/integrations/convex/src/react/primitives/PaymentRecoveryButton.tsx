@@ -8,6 +8,10 @@ import {
 } from "../../core/convexError.js";
 import { useCreemConvex } from "../CreemConvexProvider.js";
 import type { CustomerPortalUrlFunction } from "../../core/connectedApi.js";
+import {
+  partClass,
+  paymentRecoveryButtonClasses,
+} from "../../core/planCardClasses.js";
 
 /**
  * Button that opens the Creem customer portal for payment recovery.
@@ -24,12 +28,19 @@ import type { CustomerPortalUrlFunction } from "../../core/connectedApi.js";
 const PaymentRecoveryButtonContent = ({
   portalUrl,
   className = "",
+  errorClassName = "",
+  unstyled = false,
   labels = defaultBillingLabels,
   children,
 }: PropsWithChildren<{
   /** Override the provider's `customers.portalUrl` action. */
   portalUrl?: CustomerPortalUrlFunction;
+  /** The button's classes; they win over its defaults. */
   className?: string;
+  /** The error message's classes; they win over its defaults. */
+  errorClassName?: string;
+  /** Drop the default classes, keeping only `className` and `errorClassName`. */
+  unstyled?: boolean;
   labels?: BillingLabels;
 }>) => {
   const provider = useCreemConvex();
@@ -72,7 +83,11 @@ const PaymentRecoveryButtonContent = ({
     <>
       <button
         type="button"
-        className={`button-faded border border-error-border-subtle bg-error-surface-subtle text-error-foreground-default hover:bg-error-surface-tonal disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={partClass(
+          unstyled,
+          paymentRecoveryButtonClasses.button,
+          className,
+        )}
         disabled={isLoading}
         onClick={handleClick}
       >
@@ -83,7 +98,11 @@ const PaymentRecoveryButtonContent = ({
       {error && (
         <p
           role="alert"
-          className="creem-base:label-s creem-base:mt-1 creem-base:text-error-foreground-muted"
+          className={partClass(
+            unstyled,
+            paymentRecoveryButtonClasses.error,
+            errorClassName,
+          )}
         >
           {error}
         </p>

@@ -181,3 +181,24 @@ export const scheduledBannerClasses = {
   action:
     "creem-base:button-faded creem-base:h-8 creem-base:shrink-0 creem-base:disabled:cursor-not-allowed creem-base:disabled:opacity-50",
 } as const;
+
+/**
+ * Default classes of the payment status banners and the payment recovery
+ * button. The banner keeps the warning roles (the error roles once access is
+ * blocked); the button is the package's primary action, the way forward,
+ * not a destructive one.
+ */
+export const paymentBannerClasses = {
+  root: "creem-base:body-m creem-base:radius-m creem-base:border creem-base:px-4 creem-base:py-3",
+  warning:
+    "creem-base:border-warning-border-subtle creem-base:bg-warning-surface-subtle creem-base:text-warning-foreground-default",
+  blocked:
+    "creem-base:border-error-border-subtle creem-base:bg-error-surface-subtle creem-base:text-error-foreground-default",
+} as const;
+
+export const paymentRecoveryButtonClasses = {
+  button:
+    "creem-base:button-filled creem-base:disabled:cursor-not-allowed creem-base:disabled:opacity-60",
+  error:
+    "creem-base:label-s creem-base:mt-1 creem-base:text-error-foreground-muted",
+} as const;

@@ -20,11 +20,20 @@
     type CreemConvexContextValue,
   } from "../creemConvexContext.js";
   import type { CustomerPortalUrlFunction } from "../../core/connectedApi.js";
+  import {
+    partClass,
+    paymentRecoveryButtonClasses,
+  } from "../../core/planCardClasses.js";
 
   interface Props {
     /** Override the provider's `customers.portalUrl` action. */
     portalUrl?: CustomerPortalUrlFunction;
+    /** The button's classes; they win over its defaults. */
     class?: string;
+    /** The error message's classes; they win over its defaults. */
+    errorClass?: string;
+    /** Drop the default classes, keeping only `class` and `errorClass`. */
+    unstyled?: boolean;
     labels?: BillingLabels;
     children?: import("svelte").Snippet;
   }
@@ -32,6 +41,8 @@
   let {
     portalUrl = undefined,
     class: className = "",
+    errorClass = "",
+    unstyled = false,
     labels = defaultBillingLabels,
     children,
   }: Props = $props();
@@ -68,7 +79,7 @@
 {#if resolvedPortalUrl}
   <button
     type="button"
-    class={`button-faded border border-error-border-subtle bg-error-surface-subtle text-error-foreground-default hover:bg-error-surface-tonal disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+    class={partClass(unstyled, paymentRecoveryButtonClasses.button, className)}
     disabled={isLoading}
     onclick={handleClick}
   >
@@ -83,7 +94,7 @@
   {#if error}
     <p
       role="alert"
-      class="creem-base:label-s creem-base:mt-1 creem-base:text-error-foreground-muted"
+      class={partClass(unstyled, paymentRecoveryButtonClasses.error, errorClass)}
     >
       {error}
     </p>

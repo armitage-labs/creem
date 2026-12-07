@@ -9,16 +9,24 @@
     defaultBillingLabels,
     type BillingLabels,
   } from "../../core/i18n.js";
+  import {
+    partClass,
+    paymentBannerClasses,
+  } from "../../core/planCardClasses.js";
 
   interface Props {
     payment?: PaymentSnapshot | null;
+    /** Wins over the default classes: they sit in the `creem-base:` layer. */
     className?: string;
+    /** Drop the default classes, keeping only `className`. */
+    unstyled?: boolean;
     labels?: BillingLabels;
   }
 
   let {
     payment = null,
     className = "",
+    unstyled = false,
     labels = defaultBillingLabels,
   }: Props = $props();
 
@@ -35,7 +43,11 @@
 
 {#if show}
   <div
-    class={`rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200 ${className}`}
+    class={partClass(
+      unstyled,
+      `${paymentBannerClasses.root} ${paymentBannerClasses.warning}`,
+      className,
+    )}
   >
     {message}
   </div>
