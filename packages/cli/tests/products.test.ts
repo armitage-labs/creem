@@ -166,7 +166,7 @@ it("products create passes usagePrices and features through --data untouched", a
     usagePrices: [
       {
         meterId: "mtr_1",
-        unitPrice: 2,
+        unitPrice: 0.002,
         freeAllowance: 100,
         settlementMode: "prepaid",
         targetAccount: "per_unit",
@@ -188,6 +188,28 @@ it("products create passes usagePrices and features through --data untouched", a
         features: body.features,
       }),
     },
+    expect.objectContaining({ retries: { strategy: "none" } }),
+  );
+  expect(result.stderr).toContain("SDK_SENTINEL");
+});
+
+it("products update passes fractional usage prices through --data untouched", async () => {
+  const h = harness();
+  const spy = vi.spyOn(h.client.products, "update").mockRejectedValue(new Error("SDK_SENTINEL"));
+  const body = {
+    usagePrices: [{ meterId: "mtr_1", unitPrice: 0.002, settlementMode: "postpaid" }],
+  };
+  const result = await h.run([
+    "products",
+    "update",
+    "prod_1",
+    "--data",
+    JSON.stringify(body),
+    "--yes",
+    "--json",
+  ]);
+  expect(spy, result.stderr).toHaveBeenCalledExactlyOnceWith(
+    { id: "prod_1", updateProductRequestEntity: body },
     expect.objectContaining({ retries: { strategy: "none" } }),
   );
   expect(result.stderr).toContain("SDK_SENTINEL");
