@@ -15,7 +15,14 @@ function formatBilling(product: Product): string {
     // A billing type the API added after this CLI version: show it as it is.
     return product.billingType;
   }
-  const period = product.billingPeriod?.replace("every-", "") || "month";
+  const { billingPeriod, recurringInterval, recurringIntervalCount } = product;
+  if (billingPeriod === "custom" && recurringInterval && recurringIntervalCount != null) {
+    if (recurringIntervalCount === 1) {
+      return `Every ${recurringInterval}`;
+    }
+    return `Every ${recurringIntervalCount} ${recurringInterval}s`;
+  }
+  const period = billingPeriod?.replace("every-", "") || "month";
   return `Recurring / ${period}`;
 }
 
