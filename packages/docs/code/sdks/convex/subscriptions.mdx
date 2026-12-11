@@ -85,6 +85,8 @@ Add badges to promote longer cycles:
 />
 ```
 
+The cards start on the cycle of the customer's current subscription, so a yearly subscriber opens on the yearly cycle with their plan's card marked current. Without a subscription, they start on `every-month`. Set `defaultCycle` on the root or the provider to start on a fixed cycle instead; it wins over the subscription. The subscription loads after the first render, so the cycle can switch once it arrives, but only until the customer picks a cycle: their pick stays. Without a `defaultCycle`, a group that doesn't offer the subscription's cycle shows one it offers, and going back to a group that does returns to the subscription's cycle. A controlled `cycle` prop wins over all of these. `onCycleChange` reports the customer's picks and, when the customer picks a group in a group selector, the cycle that group would show. With a controlled `group`, your app may still decline that group after the callback has fired. A switch when the subscription loads, or a group change made only through the `group` prop, moves the cards without a callback.
+
 ## Trials
 
 The component supports two trial paths:
@@ -292,107 +294,291 @@ Export `subscriptions.cancelScheduledUpdate` in your connected API to give users
   updates](https://creem.featurebase.app/p/scheduled-subscription-updates).
 </Note>
 
-## Single-choice layout
+## Restyling the cards
 
-`<Subscription.Root layout="choice" />` shows the plans as one single choice
-instead of a grid of cards: a radio list, each option with its title,
-description and price, the recommended plan chosen at first when it's offered,
-and one "Continue to checkout" button for the plan chosen. Use it where a
-person only buys, for example a dialog that upgrades an organization.
+There are four ways to restyle the cards, from lightest to heaviest. Use the
+first one that does what you need:
 
-It offers only plans with a product for the selected cycle, leaves out free,
-trial and enterprise plans, and shows every plan the entity has an active
-subscription to, at any cycle, as current without choosing it. Its interval
-selector lists only the cycles it can sell, for plans not yet subscribed
-(one-time products included), and it opens on one of them. A subscribed plan
-shows as current only on a cycle it maps to, so on those cycles it is in the
-list with its badge, and on the others it isn't. When every plan is
-subscribed, the selector lists all mapped cycles instead, so each plan still
-shows as current. A purchase always starts a new
-checkout: the list offers no plan switch or cancellation. A root for the
-default entity still shows the scheduled-change banner above the list, with its
-resume or undo action. For a unit-based plan the price shown is per unit, and
-the checkout sends the root's `units`.
+1. **[Theme tokens](#theme-tokens).** For colour, type and radius, set the
+   package's tokens in your own CSS. Every card, dialog, selector and message
+   follows, and the markup stays the default.
+2. **[Root classes](#changing-a-few-classes).** Set classes on the parts of
+   every card with the root's `classes`/`classNames`, without composing.
+3. **[Part classes, CSS or composition](#custom-card-composition).** Pass a
+   class to a part, which wins over its default, override the part in your
+   CSS, or compose the cards to change their structure.
+4. **[`unstyled`](#custom-card-composition).** Every part renders only the classes
+   you pass, and you style the cards from scratch.
 
-The options are Ark UI's radio group, so they carry `data-scope="radio-group"`,
-`data-part` and `data-state="checked"`. With `unstyled`, only your classes
-apply; `PlanChoice` is also exported for a layout of your own, with
-`className`, `itemClassName` and `actionClassName` in React and `class`,
-`itemClass` and `actionClass` in Svelte. The labels are
-`subscription.continueToCheckout` and `subscription.choosePlan` (the radio
-group's accessible name), both optional with English defaults.
-See [`<PlanChoice>`](/code/sdks/convex/reference#%3Cplanchoice%3E) and
-[`<Subscription.Root>`](/code/sdks/convex/reference#%3Csubscription-root%3E) in the
-reference for every prop.
+## Theme tokens
 
-## Custom card composition
+The cards' colours, typefaces and radii come from CSS variables that
+`@creem_io/convex/styles` defines on `:root`. Set them in your own CSS, after
+the import, and the subscription widgets follow: the cards, the selectors
+with their discount badges, the dialogs, the messages and the Markdown
+descriptions, as do `Product.Root` with `styleVariant="pricing"`, the billing
+portal and the credits. The exceptions:
 
-When your design needs its own markup, keep the root and compose the pieces with `unstyled`. The root still owns checkout, switching, cancel, units, and active state:
+- `Subscription.Root`'s loading message sits on your page, not on a card, so it
+  takes your page's text colour rather than a token.
+- `Product.Root`'s default `legacy` look keeps Tailwind's palette for its cards
+  in 0.8.0, including their description text and the links outside quotes. In
+  their Markdown, the quotes, table borders, inline code backgrounds and focus
+  rings use the tokens. Use `styleVariant="pricing"` for cards that follow the
+  tokens throughout.
+- `CheckoutSuccessSummary` keeps Tailwind's palette. Style it with your own
+  classes, or render your own.
+
+This example makes the primary role
+violet (the recommended card's border, its badge and the keyboard focus ring)
+and sets the typeface of titles and prices:
+
+```css title="src/app.css"
+@import "tailwindcss";
+@import "@creem_io/convex/styles";
+
+:root {
+  --et-color-primary-border-default: oklch(60.6% 0.25 292.717);
+  --et-color-primary-surface-filled: oklch(54.1% 0.281 293.009);
+  --et-color-primary-foreground-on-filled: oklch(100% 0 0);
+  --et-color-focus-ring: oklch(54.1% 0.281 293.009);
+
+  /* Dark mode reads its own twin of each colour token. */
+  --et-color-primary-border-default-dark: oklch(70.2% 0.183 293.541);
+  --et-color-primary-surface-filled-dark: oklch(70.2% 0.183 293.541);
+  --et-color-primary-foreground-on-filled-dark: oklch(28.3% 0.141 291.089);
+  --et-color-focus-ring-dark: oklch(81.1% 0.111 293.571);
+
+  --et-typeface-brand: Georgia, serif;
+}
+```
+
+- **Dark mode.** Every colour token has a `-dark` twin, which the widgets read
+  under Tailwind's `dark` variant. If you redefine it, for example class-based
+  with `@custom-variant dark (&:where(.dark, .dark *));`, every default follows
+  yours, the Markdown descriptions' quotes, tables and code included. Put the
+  `dark` class on `html` or `body`: the confirmation dialogs mount under
+  `body`, so with the class on an app root such as `#app` the cards turn dark
+  and the dialogs stay light. A token
+  you set changes light mode only: set its `-dark` twin as well, or dark mode
+  keeps the package's colour. Typefaces, weights and radii have no twin.
+- **Focus ring.** Every button, selector, input and link shows keyboard focus as a
+  `--et-focus-ring-width` (2 px) outline in `--et-color-focus-ring`, which
+  defaults to the primary role's `foreground-on-tonal`. The defaults reach 3:1 against the surfaces and the
+  resting border in both modes, as WCAG 2.2 asks; keep that when you set it.
+- **Where to set them.** On `:root`, in unlayered CSS as above or in
+  `@layer base` after the import. The package defines them in `@layer base`,
+  so a rule in that layer before the import loses.
+
+These tokens are public from 0.8.0:
+
+| Family       | Tokens                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Colour roles | `--et-color-<role>` and `--et-color-<role>-dark`. The neutral roles are `surface-base`, `surface-subtle`, `surface-elevated`, `surface-tonal`, `surface-filled`, `surface-inverse`, `surface-backdrop`, `border-subtle`, `border-default`, `foreground-default`, `foreground-muted`, `foreground-placeholder`, `foreground-on-filled`, `foreground-on-tonal`, `foreground-on-inverse-primary` and `foreground-on-inverse-secondary`. The intent roles are the same roles without `surface-backdrop`, prefixed `primary-`, `success-`, `warning-` or `error-`, such as `--et-color-error-surface-base`. `focus-ring` is the keyboard focus ring of every interactive part |
+| Typefaces    | `--et-typeface-brand` for titles, prices and headings; `--et-typeface-plain` for body text, labels and buttons                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Weights      | `--et-font-weight-brand` for titles, prices and headings; `--et-font-weight-plain` for body text, labels and buttons. The plan badges (current plan, trial, scheduled, recommended) and the interval discount badge, inputs and `link-inline` links keep weight 500, and bold Markdown 600; Markdown links take the surrounding text's weight                                                                                                                                                                                                                                                                                                                            |
+| Radii        | `--et-radius-s` (links), `--et-radius-m` (buttons, icon buttons, inputs, and the selectors' segments and moving indicator), `--et-radius-xl` (dialogs) and `--et-radius-full` (badges); no part uses `--et-radius-l` yet. The selectors' track keeps a 10 px radius                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Focus ring   | `--et-focus-ring-width`, the width of every focus ring, 2 px by default. Its colour is the `focus-ring` colour role. The selectors' segments draw their ring in the track's 2 px padding, so a wider ring can be clipped where you clip the track                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+Other `--et-*` variables, such as the size of each type style, are internal and
+can change in any release. The card frame and the unit picker's row use
+Tailwind's radius scale (`rounded-2xl`, `rounded-xl`), so your theme's
+`--radius-2xl` and `--radius-xl` apply to them.
+
+## Changing a few classes
+
+To change how some parts of the cards look, pass their classes to the root.
+`classes` (Svelte) and `classNames` (React) take one object keyed by part, and,
+for a part with inner elements, by element:
 
 <Tabs>
   <Tab title="React">
 
 ```tsx title="src/PricingPage.tsx"
-<Subscription.Root unstyled plans={plansOf(billingCatalog, ["basic", "premium"])}>
-  <Subscription.Grid className="grid grid-cols-2 gap-6">
-    <Subscription.Item planId="basic" className="rounded-lg border p-6">
-      <Subscription.ItemBadge />
-      <Subscription.ItemTitle className="text-xl font-semibold" />
-      <Subscription.ItemPrice />
-      <Subscription.ItemPriceCaption />
-      <Subscription.ItemDescription />
-      <Subscription.UnitPicker />
-      <Subscription.ItemCTA />
-      <Subscription.Cancel />
-    </Subscription.Item>
-
-    <Subscription.Item planId="premium" className="rounded-lg border-2 p-6">
-      <Subscription.ItemBadge />
-      <Subscription.ItemTitle className="text-xl font-semibold" />
-      <Subscription.ItemPrice />
-      <Subscription.ItemCTA />
-    </Subscription.Item>
-  </Subscription.Grid>
-</Subscription.Root>
+<Subscription.Root
+  plans={plansOf(billingCatalog, ["basic", "premium"])}
+  classNames={{
+    price: { suffix: "text-violet-600" },
+    badge: "bg-violet-600 text-white",
+  }}
+/>
 ```
 
   </Tab>
   <Tab title="Svelte">
 
 ```svelte title="src/routes/+page.svelte"
-<Subscription.Root unstyled plans={plansOf(billingCatalog, ["basic", "premium"])}>
-  <Subscription.Grid class="grid grid-cols-2 gap-6">
-    <Subscription.Item planId="basic" class="rounded-lg border p-6">
-      <Subscription.ItemBadge />
-      <Subscription.ItemTitle class="text-xl font-semibold" />
+<Subscription.Root
+  plans={plansOf(billingCatalog, ["basic", "premium"])}
+  classes={{
+    price: { suffix: "text-violet-600" },
+    badge: "bg-violet-600 text-white",
+  }}
+/>
+```
+
+  </Tab>
+</Tabs>
+
+They apply to every card of the root, including the parts of a composed card.
+Each class lands after the part's defaults, in the base cascade layer below
+your utilities, so it wins over them; with `unstyled` only your classes remain.
+A part's own `class`/`className` (or `suffixClass`, `rowClass` and the like)
+replaces the root's class for that element. The keys are `card`, `header`,
+`title`, `badge`, `price` (`root`, `main`, `suffix`, `tail`), `priceCaption`,
+`actions`, `unitPicker` (`root`, `row`, `label`, `actions`, `secondary`,
+`primary`, `numberInput`), `cta`, `cancel`, `trialCaption` and `description`,
+and `actionError` for the root's message when an action fails.
+See the [card parts](/code/sdks/convex/reference#card-parts) for what each one
+renders.
+
+Compose the cards, below, when you change their structure: the parts' order,
+which ones show, or markup of your own.
+
+## Custom card composition
+
+The default card is `<Subscription.Item>` rendering its parts. Compose a card
+and it renders the parts you list instead, in the same card frame and with the
+same state: list the parts you want, in your order, and put your own markup
+between them. The root still owns checkout, switching, cancel, units, and
+active state.
+
+To recompose every card and keep the default section around them (its
+interval selector, the paid plans' grid and the trial plans' grid below it,
+their columns and alignment), give the root an item snippet. These are the
+default card's parts, in its order; a section composed of exactly these renders
+the same markup as the default one:
+
+<Tabs>
+  <Tab title="React">
+
+```tsx title="src/PricingPage.tsx"
+<Subscription.Root
+  plans={plansOf(billingCatalog, ["basic", "premium"])}
+  renderItem={() => (
+    <>
+      <Subscription.ItemHeader>
+        <Subscription.ItemTitle />
+        <Subscription.ItemBadge />
+      </Subscription.ItemHeader>
       <Subscription.ItemPrice />
       <Subscription.ItemPriceCaption />
+      <Subscription.ItemActions>
+        <Subscription.ItemUnitPicker />
+        <Subscription.ItemCTA />
+        <Subscription.ItemCancel />
+        <Subscription.ItemTrialCaption />
+      </Subscription.ItemActions>
       <Subscription.ItemDescription />
-      <Subscription.UnitPicker />
-      <Subscription.ItemCTA />
-      <Subscription.Cancel />
-    </Subscription.Item>
+    </>
+  )}
+/>
+```
 
-    <Subscription.Item planId="premium" class="rounded-lg border-2 p-6">
+  </Tab>
+  <Tab title="Svelte">
+
+```svelte title="src/routes/+page.svelte"
+<Subscription.Root plans={plansOf(billingCatalog, ["basic", "premium"])}>
+  {#snippet item(plan)}
+    <Subscription.ItemHeader>
+      <Subscription.ItemTitle />
       <Subscription.ItemBadge />
-      <Subscription.ItemTitle class="text-xl font-semibold" />
-      <Subscription.ItemPrice />
+    </Subscription.ItemHeader>
+    <Subscription.ItemPrice />
+    <Subscription.ItemPriceCaption />
+    <Subscription.ItemActions>
+      <Subscription.ItemUnitPicker />
       <Subscription.ItemCTA />
-    </Subscription.Item>
-  </Subscription.Grid>
+      <Subscription.ItemCancel />
+      <Subscription.ItemTrialCaption />
+    </Subscription.ItemActions>
+    <Subscription.ItemDescription />
+  {/snippet}
 </Subscription.Root>
 ```
 
   </Tab>
 </Tabs>
 
+The snippet receives the plan, so a card can differ by plan, for example by
+`plan.planId` or `plan.category`. In it the unit picker follows the root's
+`showUnitPicker`, as in the default section. A snippet (or a
+`renderItem`) that renders nothing gives an empty card frame for that plan.
+
+To lay out the section yourself, give the root children instead: `<Subscription.Grid>`
+lays out its items like the default section's paid grid, and
+`<Subscription.Grid trials>` like its trial grid below. Each grid keeps its own
+trial caption row. A `<Subscription.Item>` with children renders the parts you
+list:
+
+```svelte title="Laying out the section yourself"
+<Subscription.Root>
+  <Subscription.Grid>
+    <Subscription.Item planId="basic" />
+    <Subscription.Item planId="premium">
+      <Subscription.ItemTitle />
+      <Subscription.ItemPrice />
+      <Subscription.ItemActions>
+        <Subscription.ItemCTA />
+      </Subscription.ItemActions>
+    </Subscription.Item>
+  </Subscription.Grid>
+  <Subscription.Grid trials>
+    <Subscription.Item planId="trial" />
+  </Subscription.Grid>
+</Subscription.Root>
+```
+
+Each part renders only where the card would show it: the badge on the current,
+scheduled or recommended plan, the price caption under an inherited unit
+total, the call to action on cards that check out or switch, the cancel button
+on the subscribed card, the trial caption where a trial is offered. The unit
+picker shows while the root sets `showUnitPicker`, in the default card and a
+composed one alike.
+
+Tokens and root classes reach a composed card too. Inside it, the two heavier
+[ways to restyle](#restyling-the-cards) work like this:
+
+- **Override classes.** The library's defaults live in the base cascade layer,
+  so a `class`/`className` you pass to a part wins over them without
+  `tailwind-merge`. `ItemPrice` styles its amount, interval and trailing text
+  apart with `mainClass`, `suffixClass` and `tailClass` (`mainClassName`,
+  `suffixClassName` and `tailClassName` in React); `ItemUnitPicker` takes
+  classes for its row, label and buttons.
+- **Start from scratch.** With `unstyled` on the root, every part (the card
+  frame, the grid, the group and interval selectors) renders only the classes
+  you pass.
+
+```svelte title="A composed card with a custom badge"
+<Subscription.Item planId="premium" class="ring-2 ring-violet-500">
+  <Subscription.ItemHeader>
+    <Subscription.ItemTitle />
+    <Subscription.ItemBadge class="bg-violet-600 text-white">Most popular</Subscription.ItemBadge>
+  </Subscription.ItemHeader>
+  <Subscription.ItemPrice mainClass="text-4xl font-bold" suffixClass="text-violet-600" />
+  <ul class="my-4 space-y-1">
+    <li>Unlimited projects</li>
+    <li>Priority support</li>
+  </ul>
+  <Subscription.ItemActions>
+    <Subscription.ItemCTA checkoutLabel="Go premium" />
+    <Subscription.ItemCancel />
+  </Subscription.ItemActions>
+</Subscription.Item>
+```
+
+To build a part of your own, read the card's state with `useSubscriptionItem()`
+in React or `getSubscriptionItemContext()` in Svelte: its `card` holds the
+resolved badge, split price, call to action and unit and trial rows.
+
 <Warning>
-  Every slot resolves its content from the surrounding `<Subscription.Item>` context. Slots placed
+  Every part resolves its content from the surrounding `<Subscription.Item>` context. Parts placed
   directly inside `<Subscription.Grid>` have no item to read from, so they throw at render time.
   Wrap each card in a `<Subscription.Item planId="…">`.
 </Warning>
 
-In styled mode, the library's defaults live in the base cascade layer, so your `class`/`className` utilities override them without `tailwind-merge`. `<Subscription.Grid>` reads the root's `columns` prop, so a composed layout and the default cards resolve their column count the same way.
+`<Subscription.Grid>` reads the root's `columns` prop and, with `"auto"`, narrows and widens with the root's plans as the default section does.
 
 ## Typed bindings
 
@@ -402,10 +588,11 @@ For production apps, `createCreemReact` and `createCreemSvelte` bundle catalog, 
 const billing = createCreemReact({
   catalog: billingCatalog,
   api: connectedApi,
-  defaultCycle: "every-month",
 });
 // billing.planIds, billing.catalog, billing.api, billing.defaultCycle
 ```
+
+Pass `defaultCycle` only to start every root on a fixed cycle: it then wins over the current subscription's cycle (see [Billing cycles](#billing-cycles)).
 
 ## What to keep in mind
 

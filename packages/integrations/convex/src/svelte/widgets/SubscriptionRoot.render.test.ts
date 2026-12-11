@@ -7,16 +7,21 @@ import MixedRoots from "./MixedRoots.test.svelte";
 import ProductRootGuard from "./ProductRootGuard.test.svelte";
 import RootWithChild from "./RootWithChild.test.svelte";
 import KnownItems from "./KnownItems.test.svelte";
+import SubscriptionSection from "./SubscriptionSection.test.svelte";
 import { pendingCheckout } from "../../core/pendingCheckout.js";
 import {
   CREEM_CONVEX_CONTEXT_KEY,
   type CreemConvexContextValue,
 } from "../creemConvexContext.js";
-import type { ConnectedBillingModel } from "./types.js";
+import type { ConnectedBillingApi, ConnectedBillingModel } from "./types.js";
 import {
   billingApi,
   billingCatalog,
   billingModel,
+  refusedActivations,
+  sectionCatalog,
+  sectionPlans,
+  withoutIds,
 } from "../../core/subscriptionRoot.test.fixtures.js";
 
 // jsdom has no `CSS.escape`, which Ark's radio group uses to find its inputs,
@@ -40,16 +45,34 @@ const convex = vi.hoisted(() => {
   };
   const action = vi.fn();
   const mutation = vi.fn();
-  return { state, action, mutation, client: { action, mutation } };
+  // Set by the mock: tells the rendered roots that `state.model` changed, as
+  // a Convex query does when its result arrives.
+  const changed = { model: () => {} };
+  return { state, action, mutation, changed, client: { action, mutation } };
 });
 
-vi.mock("convex-svelte", () => ({
-  useQuery: (_ref: unknown, args: unknown) => {
-    convex.state.queryArgs.push(typeof args === "function" ? args() : args);
-    return { data: convex.state.model, error: convex.state.error };
-  },
-  useConvexClient: () => convex.client,
-}));
+vi.mock("convex-svelte", async () => {
+  const { createSubscriber } = await import("svelte/reactivity");
+  const subscribe = createSubscriber((update) => {
+    convex.changed.model = update;
+    return () => (convex.changed.model = () => {});
+  });
+  return {
+    useQuery: (_ref: unknown, args: unknown) => {
+      convex.state.queryArgs.push(typeof args === "function" ? args() : args);
+      return {
+        get data() {
+          subscribe();
+          return convex.state.model;
+        },
+        get error() {
+          return convex.state.error;
+        },
+      };
+    },
+    useConvexClient: () => convex.client,
+  };
+});
 
 let component: ReturnType<typeof mount> | undefined;
 let target: HTMLDivElement;
@@ -76,11 +99,12 @@ const setEntityId = (entityId: string | undefined) => setProps({ entityId });
 const show = (
   model: ConnectedBillingModel | null,
   props: Record<string, unknown> = {},
+  api: ConnectedBillingApi = billingApi,
 ) => {
   convex.state.model = model;
   target = document.createElement("div");
   document.body.append(target);
-  const provider: CreemConvexContextValue = { api: billingApi };
+  const provider: CreemConvexContextValue = { api };
   component = mount(SubscriptionRootScope, {
     target,
     props: {
@@ -103,6 +127,13 @@ const settle = async () => {
   await tick();
   flushSync();
 };
+
+// The button labelled `label` on the card titled `title`.
+const cardButton = (title: string, label = "Subscribe") =>
+  [...target.querySelectorAll<HTMLElement>("section")]
+    .filter((card) => card.querySelector("h3")?.textContent?.trim() === title)
+    .flatMap((card) => [...card.querySelectorAll("button")])
+    .find((candidate) => candidate.textContent?.trim() === label)!;
 
 const offered = (label: string) =>
   [...target.querySelectorAll("button")].some(
@@ -135,10 +166,10 @@ describe("<Subscription.Root entityId> (Svelte)", () => {
     expect(offered("Undo cancellation")).toBe(false);
   });
 
-  it('checks out the chosen plan with the root\'s units in layout="choice"', async () => {
+  it("checks out a card with the root's units for a named entity", async () => {
     convex.action.mockReturnValue(new Promise(() => {}));
-    show(billingModel(), { entityId: "org_2", layout: "choice", units: 4 });
-    target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!.click();
+    show(billingModel({ subscribed: false }), { entityId: "org_2", units: 4 });
+    cardButton("Business").click();
     await tick();
     expect(convex.action).toHaveBeenCalledWith(
       "checkoutsCreate",
@@ -161,6 +192,290 @@ const dialogOpen = (label: string) =>
   button(label)
     ?.closest('[data-part="content"]')
     ?.getAttribute("data-state") === "open";
+
+describe("<Subscription.Root> call to action names (Svelte)", () => {
+  it("names each card's call to action with its plan", async () => {
+    show(billingModel({ subscribed: false }));
+    await settle();
+    // The cards: the innermost sections.
+    const cards = [...target!.querySelectorAll<HTMLElement>("section")].filter(
+      (section) => !section.querySelector("section"),
+    );
+    const ctas = cards.map((card) => {
+      const button = [...card.querySelectorAll("button")].find(
+        (candidate) => candidate.textContent?.trim() === "Subscribe",
+      )!;
+      return {
+        title: card.querySelector("h3")!.textContent!.trim(),
+        visible: button.textContent!.trim(),
+        name: button.getAttribute("aria-label") ?? button.textContent!.trim(),
+      };
+    });
+    expect(ctas.length).toBeGreaterThan(1);
+    // The visible label stays; the name adds the plan, so each one differs.
+    for (const cta of ctas) {
+      expect(cta.visible).toBe("Subscribe");
+      expect(cta.name).toBe(`Subscribe, ${cta.title}`);
+    }
+    expect(new Set(ctas.map((cta) => cta.name)).size).toBe(ctas.length);
+  });
+});
+
+describe("the cycle the cards start on (Svelte)", () => {
+  const proOnly = { plans: ["pro"], showUnitPicker: false };
+  const subscribedToPro = (productId: string, interval: string) =>
+    billingModel({ subscribedTo: productId, subscribedInterval: interval });
+  const proAndTeam = [
+    { value: "pro", label: "Pro plans", plans: ["pro"] },
+    { value: "team", label: "Team plans", plans: ["team"] },
+  ];
+  // The checked cycle tab; a group selector's checked tab is left out.
+  const selectedTab = () =>
+    [...target.querySelectorAll('[data-part="item"][data-state="checked"]')]
+      .map((tab) => tab.textContent?.trim())
+      .find((text) => text === "Monthly" || text === "Yearly");
+  const currentCard = () =>
+    [...target.querySelectorAll("section")]
+      .find((card) => card.textContent?.includes("Current plan"))
+      ?.querySelector("h3")
+      ?.textContent?.trim();
+  const pick = async (label: string) => {
+    [...target.querySelectorAll<HTMLElement>('[data-part="item"]')]
+      .find((item) => item.textContent?.trim() === label)!
+      .querySelector("input")!
+      .click();
+    await settle();
+  };
+  const arrive = async (model: ConnectedBillingModel) => {
+    convex.state.model = model;
+    convex.changed.model();
+    await settle();
+  };
+
+  it("starts a yearly subscriber on the yearly tab, on their current card", () => {
+    show(subscribedToPro("prod_pro_y", "every-year"), proOnly);
+    expect(selectedTab()).toBe("Yearly");
+    expect(currentCard()).toBe("Pro");
+  });
+
+  it("follows a subscription that loads after mount", async () => {
+    show(null, proOnly);
+    await arrive(subscribedToPro("prod_pro_y", "every-year"));
+    expect(selectedTab()).toBe("Yearly");
+    expect(currentCard()).toBe("Pro");
+  });
+
+  it("keeps the person's pick when the subscription loads after it", async () => {
+    show(billingModel({ subscribed: false }), proOnly);
+    expect(selectedTab()).toBe("Monthly");
+    await pick("Yearly");
+    expect(selectedTab()).toBe("Yearly");
+    await arrive(subscribedToPro("prod_pro_m", "every-month"));
+    expect(selectedTab()).toBe("Yearly");
+  });
+
+  it("comes back to the subscription's cycle after a group without it", async () => {
+    const onCycleChange = vi.fn();
+    show(subscribedToPro("prod_pro_y", "every-year"), {
+      groups: proAndTeam,
+      showUnitPicker: false,
+      onCycleChange,
+    });
+    expect(selectedTab()).toBe("Yearly");
+    await pick("Team plans");
+    // One cycle in the team group, so no cycle selector.
+    expect(selectedTab()).toBeUndefined();
+    await pick("Pro plans");
+    expect(selectedTab()).toBe("Yearly");
+    expect(currentCard()).toBe("Pro");
+    expect(onCycleChange.mock.calls).toEqual([["every-month"], ["every-year"]]);
+  });
+
+  it("keeps an explicit default's clamp through a group without it", async () => {
+    const onCycleChange = vi.fn();
+    show(subscribedToPro("prod_pro_y", "every-year"), {
+      groups: proAndTeam,
+      showUnitPicker: false,
+      defaultCycle: "every-year",
+      onCycleChange,
+    });
+    expect(selectedTab()).toBe("Yearly");
+    await pick("Team plans");
+    await pick("Pro plans");
+    // A root with a default doesn't follow the subscription: the clamp to the
+    // team group's monthly cycle is stored, as before.
+    expect(selectedTab()).toBe("Monthly");
+    expect(onCycleChange.mock.calls).toEqual([["every-month"]]);
+  });
+
+  it("keeps a picked cycle through a group without it as that group's cycle", async () => {
+    show(billingModel({ subscribed: false }), {
+      groups: proAndTeam,
+      showUnitPicker: false,
+    });
+    await pick("Yearly");
+    await pick("Team plans");
+    await pick("Pro plans");
+    // The clamp to the team group's monthly cycle is stored, as before.
+    expect(selectedTab()).toBe("Monthly");
+  });
+
+  it("lets an explicit defaultCycle win over the subscription", () => {
+    show(subscribedToPro("prod_pro_y", "every-year"), {
+      ...proOnly,
+      defaultCycle: "every-month",
+    });
+    expect(selectedTab()).toBe("Monthly");
+  });
+
+  it("starts monthly without a subscription", () => {
+    show(billingModel({ subscribed: false }), proOnly);
+    expect(selectedTab()).toBe("Monthly");
+  });
+});
+
+describe("a composed default section (Svelte)", () => {
+  const showSection = (
+    mode: "default" | "item" | "grid" | "grid-composed",
+    showUnitPicker = true,
+    extra: Record<string, unknown> = {},
+  ) => {
+    convex.state.model = billingModel({ subscribed: false });
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(SubscriptionSection, {
+      target,
+      props: {
+        mode,
+        rootProps: {
+          catalog: sectionCatalog,
+          showUnitPicker,
+          ...extra,
+          ...(mode === "grid" || mode === "grid-composed"
+            ? {}
+            : { plans: sectionPlans }),
+        },
+      },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+    return target;
+  };
+  const html = (root: Element | null) =>
+    withoutIds(root!.innerHTML.replace(/<!---->/g, ""));
+  const remount = async () => {
+    await unmount(component!);
+    component = undefined;
+    target.remove();
+  };
+
+  it.each([true, false])(
+    "renders the default section's DOM when the item snippet composes the default parts (showUnitPicker: %s)",
+    async (showUnitPicker) => {
+      const fallback = html(showSection("default", showUnitPicker));
+      await remount();
+      expect(html(showSection("item", showUnitPicker))).toBe(fallback);
+      // The enterprise card and the trial plan's own grid below are there.
+      expect(target.textContent).toContain("Contact sales");
+      expect(target.querySelectorAll("section section section")).toHaveLength(
+        4,
+      );
+    },
+  );
+
+  it("gives the default cards, and an item's default parts, the root's classes", async () => {
+    const classes = { price: { suffix: "root-suffix" }, badge: "root-badge" };
+    const expectRootClasses = () => {
+      const lastClass = (element: Element) =>
+        (element.getAttribute("class") ?? "").split(" ").at(-1);
+      const spans = [...target.querySelectorAll("section section span")];
+      const suffixes = spans.filter((span) => span.textContent === "/mo");
+      const badge = spans.find(
+        (span) => span.textContent?.trim() === "Recommended",
+      );
+      expect(suffixes.length).toBeGreaterThan(0);
+      expect(suffixes.map(lastClass)).toEqual(
+        suffixes.map(() => "root-suffix"),
+      );
+      expect(lastClass(badge!)).toBe("root-badge");
+    };
+    showSection("default", true, { classes });
+    expectRootClasses();
+    await remount();
+    showSection("grid", true, { classes });
+    expectRootClasses();
+  });
+
+  it.each([true, false])(
+    "renders composed items like default items (showUnitPicker: %s)",
+    async (showUnitPicker) => {
+      const items = html(showSection("grid", showUnitPicker));
+      await remount();
+      expect(html(showSection("grid-composed", showUnitPicker))).toBe(items);
+    },
+  );
+
+  it("lays out a section composed with Subscription.Grid like the default one", async () => {
+    const section = html(
+      showSection("default").querySelector("section > section"),
+    );
+    await remount();
+    expect(html(showSection("grid").querySelector("section"))).toBe(section);
+    // Only the paid grid, where a plan offers a trial, keeps the caption row.
+    const reserved = [...target.querySelectorAll("section section")].map(
+      (card) => card.querySelector('[data-part="trial-caption"]') != null,
+    );
+    expect(reserved).toEqual([true, true, true, false]);
+  });
+});
+
+describe("<Subscription.Root unstyled> (Svelte)", () => {
+  const classed = (scope: ParentNode) =>
+    [...scope.querySelectorAll("[class]")].filter(
+      (element) => element.getAttribute("class") !== "",
+    );
+
+  it("renders the scheduled-change banner without built-in classes", () => {
+    show(billingModel({ cancelAtPeriodEnd: true }), { unstyled: true });
+    expect(button("Undo cancellation")).toBeDefined();
+    expect(classed(target)).toEqual([]);
+  });
+
+  it.each([
+    ["cancel", "Cancel subscription", "Yes, cancel"],
+    ["switch", "Switch plan", "Confirm switch"],
+  ])(
+    "renders the %s confirmation without built-in classes",
+    async (_, open, confirm) => {
+      show(billingModel(), { unstyled: true });
+      button(open)!.click();
+      await settle();
+      const dialog = button(confirm)!.closest('[data-part="positioner"]')!;
+      expect(classed(dialog)).toEqual([]);
+      expect(dialog.getAttribute("class") ?? "").toBe("");
+    },
+  );
+
+  it("renders no built-in class in the grid, the selectors or the cards", () => {
+    // jsdom has no `ResizeObserver`, which the segment group's indicator uses.
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    show(billingModel({ subscribed: false }), {
+      plans: ["team", "business", "pro"],
+      unstyled: true,
+    });
+    // `pro` has two cycles, so the interval selector renders too.
+    expect(target.querySelectorAll("h3")).toHaveLength(3);
+    expect(target.querySelector('[data-scope="segment-group"]')).not.toBeNull();
+    for (const element of target.querySelectorAll("*")) {
+      expect(element.getAttribute("class") ?? "").toBe("");
+    }
+  });
+});
 
 describe("<Subscription.Root> when entityId changes (Svelte)", () => {
   it("sends no cancellation from a dialog opened for the default entity", async () => {
@@ -199,16 +514,15 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
     const onBeforeCheckout = vi.fn(
       () => new Promise<boolean>((resolve) => (release = resolve)),
     );
-    show(billingModel(), {
+    show(billingModel({ subscribed: false }), {
       entityId: "org_2",
-      layout: "choice",
       onBeforeCheckout,
     });
-    target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!.click();
+    cardButton("Business").click();
     await settle();
     expect(onBeforeCheckout).toHaveBeenCalledWith({
       productId: "prod_business_m",
-      units: undefined,
+      units: 1,
       entityId: "org_2",
       expectedEntityId: "user_1",
     });
@@ -248,15 +562,12 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
   });
 
   it("shows a throwing checkout guard as a failed checkout", async () => {
-    show(billingModel(), {
-      layout: "choice",
+    show(billingModel({ subscribed: false }), {
       onBeforeCheckout: () => {
         throw new Error("guard broke");
       },
     });
-    const checkout = target.querySelector<HTMLButtonElement>(
-      '[data-part="checkout"]',
-    )!;
+    const checkout = cardButton("Business");
     checkout.click();
     await settle();
     expect(target.textContent).toContain("Checkout failed");
@@ -273,6 +584,31 @@ describe("<Subscription.Root> when entityId changes (Svelte)", () => {
       "The resolver did not resolve the requested billing entity",
     );
     expect(target.textContent).not.toContain("Loading billing model");
+  });
+
+  it("shows a failed load through the labels and the actionError class", async () => {
+    convex.state.error = new ConvexError({
+      code: "not_allowed",
+      message: "server text",
+    });
+    show(null, {
+      labels: { subscription: { errors: { not_allowed: "Nicht erlaubt" } } },
+      classes: { actionError: "app-error" },
+    });
+    let alert = target.querySelector('[role="alert"]')!;
+    expect(alert.textContent?.trim()).toBe("Nicht erlaubt");
+    const tokens = alert.getAttribute("class")!.split(" ");
+    expect(tokens).toContain("creem-base:bg-error-surface-subtle");
+    expect(tokens.at(-1)).toBe("app-error");
+
+    await unmount(component!);
+    component = undefined;
+    target.remove();
+    convex.state.error = new Error("offline");
+    show(null, { classes: { actionError: "app-error" }, unstyled: true });
+    alert = target.querySelector('[role="alert"]')!;
+    expect(alert.textContent?.trim()).toBe("Billing could not be loaded");
+    expect(alert.getAttribute("class")).toBe("app-error");
   });
 });
 
@@ -322,6 +658,274 @@ describe("<Subscription.Root> when a permission is revoked (Svelte)", () => {
   });
 });
 
+describe("a failed action's message (Svelte)", () => {
+  const activate = async (
+    error: unknown,
+    props: Record<string, unknown> = {},
+  ) => {
+    convex.mutation.mockRejectedValueOnce(error);
+    show(billingModel({ subscribed: false }), {
+      plans: ["no-card-trial", "business"],
+      ...props,
+    });
+    button("Start trial")!.click();
+    await settle();
+    return target.querySelector<HTMLElement>('[role="alert"]');
+  };
+
+  it.each(refusedActivations())(
+    "announces a refused activation: $name",
+    async ({ error, labels, shown }) => {
+      const alert = await activate(error, labels ? { labels } : {});
+      expect(alert?.textContent?.trim()).toBe(shown);
+    },
+  );
+
+  it("shows a throwing activation guard as a failed activation", async () => {
+    show(billingModel({ subscribed: false }), {
+      plans: ["no-card-trial", "business"],
+      onBeforePlanActivation: () => Promise.reject(new Error("guard broke")),
+    });
+    button("Start trial")!.click();
+    await settle();
+    expect(target.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Activation failed",
+    );
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("shows a throwing plan-change guard through the labels", async () => {
+    show(billingModel(), {
+      labels: { subscription: { errors: { not_now: "Nicht jetzt" } } },
+      onBeforePlanChange: () =>
+        Promise.reject(new ConvexError({ code: "not_now", message: "x" })),
+    });
+    button("Switch plan")!.click();
+    await settle();
+    expect(target.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Nicht jetzt",
+    );
+  });
+
+  it("announces and scrolls to a second identical failure again", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      // A throwing guard sets the message without clearing it first.
+      show(billingModel({ subscribed: false }), {
+        plans: ["no-card-trial", "business"],
+        onBeforePlanActivation: () => Promise.reject(new Error("guard broke")),
+      });
+      button("Start trial")!.click();
+      await settle();
+      const first = target.querySelector('[role="alert"]');
+      button("Start trial")!.click();
+      await settle();
+      const second = target.querySelector('[role="alert"]');
+      expect(second?.textContent?.trim()).toBe("Activation failed");
+      expect(second).not.toBe(first);
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("scrolls the message into view", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      await activate(new Error("network down"));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("takes the root's actionError class, and keeps only it when unstyled", async () => {
+    const classes = { actionError: "app-error" };
+    let alert = await activate(new Error("network down"), { classes });
+    const tokens = alert!.getAttribute("class")!.split(" ");
+    expect(tokens.at(-1)).toBe("app-error");
+    expect(tokens[0]).toMatch(/^creem-base:/);
+
+    await unmount(component!);
+    component = undefined;
+    target.remove();
+    alert = await activate(new Error("network down"), {
+      classes,
+      unstyled: true,
+    });
+    expect(alert!.getAttribute("class")).toBe("app-error");
+  });
+});
+
+describe("a saved checkout in a named-entity root (Svelte)", () => {
+  it("resumes when the entity's subscription is outside this root's plans", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    show(billingModel({ subscribed: false, alsoSubscribedTo: "prod_pro_m" }), {
+      entityId: "org_2",
+    });
+    await settle();
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+  });
+
+  it("judges it against an explicit item's plan after sign-in", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    convex.state.model = billingModel({
+      subscribed: false,
+      alsoSubscribedTo: "prod_pro_m",
+    });
+    target = document.createElement("div");
+    document.body.append(target);
+    const provider: CreemConvexContextValue = { api: billingApi };
+    component = mount(SubscriptionSection, {
+      target,
+      props: {
+        mode: "single-item",
+        rootProps: { catalog: billingCatalog, entityId: "org_2" },
+      },
+      context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+    });
+    flushSync();
+    await settle();
+    expect(convex.action).toHaveBeenCalledWith(
+      "checkoutsCreate",
+      expect.objectContaining({ productId: "prod_business_m" }),
+    );
+  });
+
+  it("refuses it while checkout isn't allowed", async () => {
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    show(billingModel({ subscribed: false }), {
+      entityId: "org_2",
+      permissions: { canCheckout: false },
+    });
+    await settle();
+    expect(convex.action).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["leaves it for another root while its group hides the product", "teams"],
+    ["resumes it in the group that shows the product", "business"],
+  ])("%s", async (_, group) => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    show(billingModel({ subscribed: false }), {
+      entityId: "org_2",
+      plans: undefined,
+      groups: [
+        { value: "teams", label: "Teams", plans: ["team"] },
+        { value: "business", label: "Business", plans: ["business"] },
+      ],
+      group,
+    });
+    await settle();
+    if (group === "teams") {
+      expect(convex.action).not.toHaveBeenCalled();
+      expect(pendingCheckout.peek()).toEqual({
+        productId: "prod_business_m",
+        entityId: "org_2",
+      });
+    } else {
+      expect(convex.action).toHaveBeenCalledWith(
+        "checkoutsCreate",
+        expect.objectContaining({ productId: "prod_business_m" }),
+      );
+    }
+  });
+
+  it("drops it while the entity subscribes to one of this root's plans", async () => {
+    convex.action.mockReturnValue(new Promise(() => {}));
+    pendingCheckout.save({ productId: "prod_business_m", entityId: "org_2" });
+    show(billingModel(), { entityId: "org_2" });
+    await settle();
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(pendingCheckout.peek()).toBeNull();
+  });
+});
+
+describe("card actions without their handler (Svelte)", () => {
+  const checkoutOnlyApi = {
+    ...billingApi,
+    subscriptions: undefined,
+    plans: undefined,
+  } as unknown as ConnectedBillingApi;
+
+  it("offers no switch to a subscriber when the API can't switch, and sends nothing", () => {
+    show(billingModel(), {}, checkoutOnlyApi);
+    expect(target.textContent).toContain("Business");
+    expect(button("Switch plan")).toBeUndefined();
+    expect(target.textContent).not.toContain("Subscribe");
+    expect(convex.action).not.toHaveBeenCalled();
+    expect(convex.mutation).not.toHaveBeenCalled();
+  });
+
+  it("offers a paid switch only with subscriptions.update", () => {
+    const activateOnly = {
+      ...billingApi,
+      subscriptions: { cancel: "subscriptionsCancel" },
+    } as unknown as ConnectedBillingApi;
+    show(billingModel(), {}, activateOnly);
+    expect(button("Switch plan")).toBeUndefined();
+  });
+
+  it("offers an activation only with plans.activate", () => {
+    const updateOnly = {
+      ...billingApi,
+      plans: undefined,
+    } as unknown as ConnectedBillingApi;
+    show(
+      billingModel({ subscribed: false }),
+      { plans: ["no-card-trial", "business"] },
+      updateOnly,
+    );
+    expect(button("Start trial")).toBeUndefined();
+    expect(button("Subscribe")).toBeDefined();
+  });
+
+  it("offers no switch to a subscriber without the permission", () => {
+    show(billingModel(), { permissions: { canChangeSubscription: false } });
+    expect(button("Switch plan")).toBeUndefined();
+  });
+
+  it.each([
+    { name: "the API can't switch", api: checkoutOnlyApi, rootProps: {} },
+    {
+      name: "the permission is off",
+      api: billingApi,
+      rootProps: { permissions: { canChangeSubscription: false } },
+    },
+  ])(
+    "offers no switch from a Subscription.Item when $name",
+    ({ api, rootProps }) => {
+      convex.state.model = billingModel({
+        subscribed: false,
+        alsoSubscribedTo: "prod_pro_m",
+      });
+      target = document.createElement("div");
+      document.body.append(target);
+      const provider: CreemConvexContextValue = { api };
+      component = mount(SubscriptionSection, {
+        target,
+        props: {
+          mode: "grid",
+          rootProps: { catalog: sectionCatalog, ...rootProps },
+        },
+        context: new Map([[CREEM_CONVEX_CONTEXT_KEY, provider]]),
+      });
+      flushSync();
+      // `pro` is subscribed, so `business` would be a switch.
+      expect(target.textContent).toContain("Current plan");
+      expect(button("Switch plan")).toBeUndefined();
+    },
+  );
+});
+
 describe("<Subscription.Root> app-plan activation (Svelte)", () => {
   it("activates nothing when the root names an entity while the guard awaits", async () => {
     let release: (proceed: boolean) => void = () => {};
@@ -343,52 +947,6 @@ describe("<Subscription.Root> app-plan activation (Svelte)", () => {
     release(true);
     await settle();
     expect(convex.mutation).not.toHaveBeenCalled();
-  });
-});
-
-describe('<Subscription.Root layout="choice"> (Svelte)', () => {
-  it("opens on a cycle it can sell, not on a trial's", () => {
-    show(billingModel({ subscribed: false }), {
-      plans: ["trial", "annual"],
-      layout: "choice",
-      defaultCycle: "every-month",
-    });
-    const radios = [
-      ...target.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-    ];
-    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
-    expect(radios[0].checked).toBe(true);
-  });
-
-  it("opens on the cycle left to buy when the others are subscribed", () => {
-    show(billingModel({ alsoSubscribedTo: "prod_business_m" }), {
-      plans: ["team", "business", "annual"],
-      layout: "choice",
-      intervalSelector: "hidden",
-    });
-    const radios = [
-      ...target.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-    ];
-    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
-    expect(radios[0].checked).toBe(true);
-    expect(
-      target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!
-        .disabled,
-    ).toBe(false);
-  });
-
-  it("sells none of several subscribed plans again", () => {
-    show(billingModel({ alsoSubscribedTo: "prod_business_m" }), {
-      layout: "choice",
-    });
-    const radios = [
-      ...target.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-    ];
-    expect(radios.map((radio) => radio.disabled)).toEqual([true, true]);
-    expect(
-      target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!
-        .disabled,
-    ).toBe(true);
   });
 });
 
@@ -487,12 +1045,10 @@ describe("<Subscription.Root> billing gate (Svelte)", () => {
     {
       name: "checkout",
       ready: held,
-      model: billingModel(),
-      props: { layout: "choice", onBeforeCheckout: hold },
+      model: billingModel({ subscribed: false }),
+      props: { onBeforeCheckout: hold },
       start: async () => {
-        target
-          .querySelector<HTMLButtonElement>('[data-part="checkout"]')!
-          .click();
+        cardButton("Business").click();
         await settle();
       },
       finish: async () => {
@@ -699,8 +1255,8 @@ describe("<Subscription.Root> billing gate (Svelte)", () => {
 describe("expectedEntityId from a default root (Svelte)", () => {
   // The client half of `expectedEntityId`: every billing call carries the
   // entity the widget showed (`convex/namedEntity.test.ts` has the server half).
-  const choiceCheckout = async () => {
-    target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!.click();
+  const checkout = async () => {
+    cardButton("Business").click();
     await settle();
   };
   const click = async (label: string) => {
@@ -710,8 +1266,8 @@ describe("expectedEntityId from a default root (Svelte)", () => {
 
   it("sends the shown entity with a checkout", async () => {
     convex.action.mockReturnValue(new Promise(() => {}));
-    show(billingModel(), { layout: "choice" });
-    await choiceCheckout();
+    show(billingModel({ subscribed: false }));
+    await checkout();
     expect(convex.action).toHaveBeenCalledWith(
       "checkoutsCreate",
       expect.objectContaining({ expectedEntityId: "user_1" }),
@@ -723,10 +1279,13 @@ describe("expectedEntityId from a default root (Svelte)", () => {
     let release: (proceed: boolean) => void = () => {};
     const onBeforeCheckout = () =>
       new Promise<boolean>((resolve) => (release = resolve));
-    show(billingModel(), { layout: "choice", onBeforeCheckout });
-    await choiceCheckout();
+    show(billingModel({ subscribed: false }), { onBeforeCheckout });
+    await checkout();
     // The resolver's default moved to another entity meanwhile.
-    convex.state.model = billingModel({ entityId: "user_9" });
+    convex.state.model = billingModel({
+      subscribed: false,
+      entityId: "user_9",
+    });
     setProps({ plans: ["team", "business"] });
     await settle();
     release(true);
@@ -835,59 +1394,14 @@ describe("the known items (Svelte)", () => {
     let release: (proceed: boolean) => void = () => {};
     const onBeforeCheckout = () =>
       new Promise<boolean>((resolve) => (release = resolve));
-    show(billingModel(), { layout: "choice", onBeforeCheckout });
-    target.querySelector<HTMLButtonElement>('[data-part="checkout"]')!.click();
+    show(billingModel({ subscribed: false }), { onBeforeCheckout });
+    cardButton("Business").click();
     await settle();
     await unmount(component!);
     component = undefined;
     release(true);
     await settle();
     expect(convex.action).not.toHaveBeenCalled();
-  });
-
-  it("resumes a saved choice checkout next to an active subscription", async () => {
-    convex.action.mockReturnValue(new Promise(() => {}));
-    pendingCheckout.save({ productId: "prod_business_m" });
-    show(billingModel(), { layout: "choice" });
-    await settle();
-    expect(convex.action).toHaveBeenCalledWith(
-      "checkoutsCreate",
-      expect.objectContaining({ productId: "prod_business_m" }),
-    );
-  });
-
-  it("clamps a group change to the cycles the choice can sell", async () => {
-    const onCycleChange = vi.fn();
-    show(
-      billingModel({ subscribed: false, alsoSubscribedTo: "prod_business_m" }),
-      {
-        plans: undefined,
-        groups: [
-          { value: "monthly", label: "Team plans", plans: ["team"] },
-          {
-            value: "annual",
-            label: "Annual plans",
-            plans: ["business", "annual"],
-          },
-        ],
-        defaultCycle: "every-month",
-        onCycleChange,
-        layout: "choice",
-      },
-    );
-    [...target.querySelectorAll("label")]
-      .find((label) => label.textContent?.includes("Annual plans"))!
-      .click();
-    await settle();
-    const radios = [
-      ...target.querySelectorAll<HTMLInputElement>(
-        '[data-scope="radio-group"] input[type="radio"]',
-      ),
-    ];
-    expect(radios.map((radio) => radio.value)).toEqual(["annual"]);
-    expect(radios[0].checked).toBe(true);
-    // The controlled cycle follows, not only the cycle the choice derives.
-    expect(onCycleChange).toHaveBeenCalledWith("every-year");
   });
 });
 
@@ -907,17 +1421,6 @@ describe("saved intents and credits after the entity changed (Svelte)", () => {
       "checkoutsCreate",
       expect.objectContaining({ expectedEntityId: "user_A" }),
     );
-  });
-
-  it("drops a saved choice checkout of a tier subscribed at another cycle", async () => {
-    convex.action.mockReturnValue(new Promise(() => {}));
-    pendingCheckout.save({ productId: "prod_pro_y" });
-    show(billingModel({ subscribed: false, alsoSubscribedTo: "prod_pro_m" }), {
-      plans: ["pro", "business"],
-      layout: "choice",
-    });
-    await settle();
-    expect(convex.action).not.toHaveBeenCalled();
   });
 
   it("refreshes credits for the current entity after an entity-changed refusal", async () => {

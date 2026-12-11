@@ -228,13 +228,15 @@ entity.
 A `Subscription.Root` with `entityId` is **purchase-only**: it starts new
 checkouts for the named entity, and that's all. Plan changes, cancellation,
 resume and unit updates act on the caller's default entity, so it offers none
-of them and shows no scheduled-change banner. Billing widgets nested inside it
+of them and shows no scheduled-change banner. It never starts a second
+subscription to its plans either: while the entity subscribes to one of them,
+the others show no call to action. Billing widgets nested inside it
 aren't supported: `Product.Root`, `BillingEmail`, `Credits.Root`,
 `BillingPortal`, `BillingHistory`, `PaymentRecoveryButton`,
 `ScheduledChangeBanner` and a `Subscription.Root` without `entityId` render
 nothing there and make no call, and log one
-console warning each. Its own parts (the cards, the choice, `Subscription.Item`
-and its slots) keep working. Under a root without `entityId`, the nested
+console warning each. Its own parts (the cards, `Subscription.Item` and its
+parts) keep working. Under a root without `entityId`, the nested
 widgets work as before.
 
 When `entityId` changes while an action is under way, nothing reaches another
@@ -318,8 +320,7 @@ Dispatched events: `checkout.completed`, `subscription.active`, `subscription.pa
 
 Auto-resume drops an intent the sign-in has made unnecessary, to keep a sign-in from producing a duplicate purchase:
 
-- `Subscription.Root` with the cards drops it when the entity has any active subscription, because the checkout would be a plan switch.
-- `Subscription.Root layout="choice"` resumes it while the choice would still sell that plan: it drops it when the plan isn't offered, or the entity already subscribes to that tier at any cycle. A subscription to another tier doesn't block it.
+- `Subscription.Root` follows its cards, once its `Subscription.Item`s have registered their plans. It resumes an intent only when one of the plans it shows, after its group and plan filters, sells the saved product. While the entity has an active subscription to one of the root's plans, that card is a plan switch, so the root drops the intent. Subscriptions to plans outside the root don't block it. A root that shows no plan with the product, for example because the selected group hides it, leaves the intent for a root that shows it. A resumed checkout, like a click, goes out only while `permissions.canCheckout` allows it.
 - `Product.Root` drops it when the entity already owns that one-time product, also through a `transition` rule that grants it via another product. That check reads the `Product.Item` children, which register from their own effects: a `Product.Root` that mounts with the billing model already loaded can resume the intent before its items registered, and so check out a product the entity owns.
 
 A root uses the saved intent up when it starts resuming it. If the root is replaced or unmounts before its resumed checkout starts, or while your callback is still pending, nothing is sent, and the person starts the checkout again.
@@ -355,6 +356,58 @@ accessibility labels:
   ...
 </CreemConvexProvider>
 ```
+
+### Error messages
+
+When an action fails (a checkout, a plan switch or activation, a cancellation),
+`Subscription.Root` shows a message above the cards, announces it to screen
+readers (`role="alert"`) and scrolls it into view. It picks the text in this
+order:
+
+1. `labels.subscription.errors[code]`, for a `ConvexError` whose data has that
+   `code`. Throw such errors from your own Convex functions behind the
+   connected API, and translate them here.
+2. `labels.subscription.entityChanged`, for an action refused because the
+   billing entity changed (code `entity-changed`).
+3. The `ConvexError`'s message.
+4. The action's own label: `checkoutFailed`, `switchFailed`, `activateFailed`,
+   `unitUpdateFailed`, `cancelFailed` or `resumeFailed`.
+
+```tsx
+i18n={{
+  labels: {
+    subscription: {
+      errors: { trial_already_used: "Diese Testphase wurde schon genutzt" },
+      entityChanged: "Die Organisation hat gewechselt, es wurde nichts gesendet",
+      activateFailed: "Aktivierung fehlgeschlagen",
+    },
+  },
+}}
+```
+
+Style the message with the root's `classes={{ actionError: "…" }}`
+(`classNames` in React). Its defaults use the error colour roles, dark mode
+included, and `unstyled` drops them. In Svelte, the message shown when the
+billing model fails to load uses the same defaults and key, and its text comes
+from the same labels, with `billingModelFailed` last; React throws that error
+from `useQuery` to your error boundary instead.
+
+On a page with a sticky header, the message can scroll in under the header.
+Give it a top scroll margin through the same key, for example
+`classes={{ actionError: "scroll-mt-[calc(var(--header-height)+1rem)]" }}`.
+
+`Product.Root`, `BillingPortal`, `PaymentRecoveryButton`, `BillingHistory` and
+`Credits` read the same `errors` and `entityChanged` labels before the error's
+message, then fall back to their own label (`product.checkoutFailed`,
+`portal.failedToOpen`, `billingHistory.loadError`, `credits.loadFailed`).
+Their error messages have `role="alert"` and use the error colour roles too.
+`BillingPortal` and `PaymentRecoveryButton` show `portal.sharedCustomer` for
+a `shared-customer` refusal unless `errors["shared-customer"]` is set.
+`Credits.Error` is announced the same way; a class you pass replaces its
+defaults. A plan-change or activation guard that throws shows its error in the
+root's message too, with `switchFailed` or `activateFailed` last.
+`PaymentRecoveryButton` takes its labels as a prop, so pass the merged labels
+there.
 
 Product names and descriptions are merchant-owned content. Localize them in your catalog or with composition slots.
 

@@ -73,7 +73,7 @@ export const CreditsRefresh = ({
 };
 
 export const CreditsError = ({
-  className = "body-m radius-m border border-error-border-subtle bg-error-surface-subtle px-3 py-2 text-error-foreground-default",
+  className = "creem-base:body-m creem-base:radius-m creem-base:border creem-base:border-error-border-subtle creem-base:bg-error-surface-subtle creem-base:px-3 creem-base:py-2 creem-base:text-error-foreground-default",
   class: classProp,
 }: {
   class?: string;
@@ -81,7 +81,9 @@ export const CreditsError = ({
 }) => {
   const credits = useCredits();
   return credits.error ? (
-    <div className={classProp ?? className}>{credits.error}</div>
+    <div role="alert" className={classProp ?? className}>
+      {credits.error}
+    </div>
   ) : null;
 };
 

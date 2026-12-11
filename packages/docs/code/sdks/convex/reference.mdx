@@ -328,7 +328,7 @@ complete integrations.
 
 The components below read the provider and talk to Convex directly. Everything
 under [Billing state components](#billing-state-components), plus `<CheckoutButton>`
-and `<PlanChoice>` below, takes plain props instead.
+below, takes plain props instead.
 
 ### `<CreemConvexProvider>`
 
@@ -340,7 +340,7 @@ widgets.
 | ------------------------ | ------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
 | `api`                    | `ConnectedBillingApi`                                         | —       | **Required.** Connected Convex function references. Build it with `connectCreemApi(api.billing)`. |
 | `catalog`                | `PlanCatalog`                                                 | —       | App-owned billing catalog used by subscription widgets and plan helpers                           |
-| `defaultCycle`           | `RecurringCycle`                                              | —       | Default billing cycle for subscription widgets                                                    |
+| `defaultCycle`           | `RecurringCycle`                                              | —       | Cycle the subscription widgets start on. Wins over the current subscription's cycle               |
 | `permissions`            | `BillingPermissions`                                          | enabled | Provider-level UI permission flags. Enforce real authorization server-side                        |
 | `onBeforeCheckout`       | `(intent: CheckoutIntent) => Promise<boolean> \| boolean`     | —       | Provider-level checkout guard. Return `false` to abort                                            |
 | `onBeforePlanChange`     | `(intent: PlanChangeIntent) => Promise<boolean> \| boolean`   | —       | Provider-level paid plan switch/unit update guard. Return `false` to abort                        |
@@ -373,9 +373,9 @@ plan switching, cancellation, and unit management.
 | `group`                  | `string`                                                                                    | —                                            | Controlled group value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `onGroupChange`          | `(group: string) => void`                                                                   | —                                            | Called when the active group changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `groupSelector`          | `"auto" \| "hidden" \| "external"`                                                          | `"auto"`                                     | Group selector placement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `defaultCycle`           | `RecurringCycle`                                                                            | provider default → `"every-month"`           | Initial uncontrolled billing cycle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `defaultCycle`           | `RecurringCycle`                                                                            | provider → subscription → `"every-month"`    | Initial uncontrolled billing cycle. Wins over the current subscription's cycle, which the cards follow until the customer picks one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `cycle`                  | `RecurringCycle`                                                                            | —                                            | Controlled billing cycle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `onCycleChange`          | `(cycle: RecurringCycle) => void`                                                           | —                                            | Called when the active billing cycle changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `onCycleChange`          | `(cycle: RecurringCycle) => void`                                                           | —                                            | Called when the customer picks a cycle, and when the customer picks a group in a group selector, with the cycle that group would show (a controlled `group` may still decline it). Not called when the subscription loading or a `group` prop change moves the cards                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `intervalSelector`       | `"auto" \| "hidden" \| "external"`                                                          | `"auto"`                                     | Interval selector placement. `"auto"` renders it for you in both default and composed layouts; use `"external"` to place `Subscription.IntervalSelector` yourself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `cycleBadges`            | `Partial<Record<SupportedRecurringCycle, string>>`                                          | —                                            | Optional badges next to billing interval labels, e.g. `{ "every-year": "-20%" }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `permissions`            | `BillingPermissions`                                                                        | provider permissions                         | Local UI permission overrides                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -387,27 +387,42 @@ plan switching, cancellation, and unit management.
 | `columns`                | `"auto" \| 1 \| 2 \| 3 \| 4`                                                                | `"auto"`                                     | Preferred pricing card columns. `"auto"` derives the layout from visible plan count and plan type.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `updateBehavior`         | `UpdateBehavior \| ((intent: UpdateBehaviorIntent) => UpdateBehavior)`                      | `"proration-charge-immediately"`             | Paid subscription update behavior for paid-to-paid plan switches and unit changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `appPlanUpdateBehavior`  | `AppPlanUpdateBehavior \| ((intent: AppPlanUpdateBehaviorIntent) => AppPlanUpdateBehavior)` | `"period-end"`                               | Cancellation behavior for paid-to-app-owned plan switches.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `unstyled`               | `boolean`                                                                                   | `false`                                      | Remove built-in visual classes from compound subscription pieces so custom children own their styling.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `layout`                 | `"cards" \| "choice"`                                                                       | `"cards"`                                    | Default layout when the root has no children. `"cards"` renders a card and a button per plan; `"choice"` renders the plans as one radio list with one checkout button ([`<PlanChoice>`](#%3Cplanchoice%3E)) and offers no plan switch or cancellation. Unrelated to `Product.Root`'s `layout` (`"default" \| "single"`). See [Single-choice layout](/code/sdks/convex/subscriptions#single-choice-layout)                                                                                                                                                                                                                                                                                              |
+| `unstyled`               | `boolean`                                                                                   | `false`                                      | Render every part (the card frame and its parts, the grid, the group and interval selectors) with only the classes you pass.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `classes` / `classNames` | `PlanCardPartClasses`                                                                       | `{}`                                         | Classes for the parts of every card, keyed by part and inner element, such as `{ price: { suffix: "…" }, badge: "…" }`. They land after the defaults; a part's own class prop replaces its entry. The type comes from `@creem_io/convex/core`, `/react` or `/svelte`. See [Card parts](#card-parts)                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `onBeforeCheckout`       | `(intent: CheckoutIntent) => Promise<boolean> \| boolean`                                   | provider guard                               | Local checkout guard. Return `false` to abort                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `onBeforePlanChange`     | `(intent: PlanChangeIntent) => Promise<boolean> \| boolean`                                 | provider guard                               | Local plan switch/unit update guard. Return `false` to abort                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `onBeforePlanActivation` | `(intent: { planId: string }) => Promise<boolean> \| boolean`                               | provider guard                               | Local app-owned plan activation guard. Return `false` to abort                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `labels`                 | `BillingLabelOverrides`                                                                     | provider labels                              | Override subscription labels locally for this root                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `i18n`                   | `BillingI18n`                                                                               | provider i18n                                | Override locale, labels, or formatters locally for this root                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `children`               | `Snippet` / `ReactNode`                                                                     | default layout                               | Compound subscription markup. When omitted, the `layout` renders                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `item` / `renderItem`    | `Snippet<[UIPlanEntry]>` / `(plan: UIPlanEntry) => ReactNode`                               | default parts                                | The parts of each default card, given its plan. The default section keeps its selector, grids and alignment around them. See [Custom card composition](/code/sdks/convex/subscriptions#custom-card-composition)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `children`               | `Snippet` / `ReactNode`                                                                     | default cards                                | Compound subscription markup. When omitted, the default pricing cards render                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-Use `unstyled` when composing your own pricing cards with `Subscription.Grid`,
-`Subscription.ItemTitle`, `Subscription.ItemPrice`,
-`Subscription.ItemDescription`, `Subscription.ItemBadge`,
-`Subscription.ItemCTA`, `Subscription.ItemPriceCaption`,
-`Subscription.UnitPicker`, `Subscription.Cancel`, `Subscription.GroupSelector`,
-or `Subscription.IntervalSelector`. The default generated pricing cards remain
-the fast styled path.
+Use `unstyled` to style a composed layout from scratch: the card frame, every
+`Subscription.Item*` part, `Subscription.Grid`, `Subscription.GroupSelector`
+and `Subscription.IntervalSelector` then render only the classes you pass.
 
-Styled compound defaults use the package's `creem-base:` Tailwind variant, which
-places library defaults in the base cascade layer. Consumer `class`/`className`
-utilities like `font-bold`, `text-xl`, or `bg-emerald-600` therefore override
-the built-in defaults without `tailwind-merge`.
+The widgets' default classes (prefixed `creem-base:`) are defined by
+`@creem_io/convex/styles` in Tailwind's top-level `base` cascade layer, below
+your `@layer components` rules, your utilities and your unlayered CSS. Your
+`class`/`className`, such as `font-bold`, `text-xl` or `bg-emerald-600`, or a
+component class of your own, therefore overrides them without `tailwind-merge`.
+They are plain CSS, with the default theme values as fallbacks, so the
+stylesheet builds in an app that resets Tailwind's palette or scales, and
+their responsive rules follow your breakpoints.
+
+**Theme tokens.** The same stylesheet defines the widgets' colour roles,
+typefaces, weights and radii as CSS variables on `:root`, in `@layer base`.
+From 0.8.0 these are public: `--et-color-<role>` with its `-dark` twin (the
+neutral `surface-*`, `border-*` and `foreground-*` roles; the same roles,
+except `surface-backdrop`, prefixed `primary-`, `success-`, `warning-` and
+`error-`; and `focus-ring`),
+`--et-typeface-brand`, `--et-typeface-plain`, `--et-font-weight-brand`,
+`--et-font-weight-plain`, `--et-radius-s`, `-m`, `-l`, `-xl` and `-full`, and
+`--et-focus-ring-width` (2 px).
+Set them on `:root` after the import. Dark mode reads the `-dark` twins, so set
+both to change a colour in both modes. Other `--et-*` variables are internal.
+See [Theme tokens](/code/sdks/convex/subscriptions#theme-tokens) for the role
+names and an example.
 
 **`UpdateBehavior`** controls paid subscription updates:
 
@@ -462,9 +477,11 @@ Use a resolver function when upgrades and downgrades should behave differently:
 
 Registers a plan inside `<Subscription.Root>`.
 
-Without children it registers only, and the root renders the default pricing
-card. With children it becomes the card wrapper and provides the item context
-that every `Subscription.Item*` slot reads. Slots placed outside an item throw.
+Without children it renders the default card, which is the card frame around
+the default parts listed under [Card parts](#card-parts). With children it
+renders those in the same frame and with the same state instead, so a composed
+card can reorder the parts, leave some out, and add markup of its own. Every
+part reads this item's context; a part placed outside an item throws.
 
 | Prop                | Type                                                 | Default                    | Description                                                                                   |
 | ------------------- | ---------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
@@ -477,20 +494,23 @@ that every `Subscription.Item*` slot reads. Slots placed outside an item throw.
 | `contactUrl`        | `string`                                             | —                          | "Contact sales" link. **Required when `type="enterprise"`**.                                  |
 | `recommended`       | `boolean`                                            | `false`                    | Highlight as recommended plan                                                                 |
 | `productIds`        | `Partial<Record<RecurringCycle, string>>`            | —                          | Creem product IDs keyed by billing cycle. Migration escape hatch when no catalog is provided. |
-| `class`/`className` | `string`                                             | `""`                       | Card CSS class. Applied to the card wrapper in composition mode.                              |
-| `children`          | `Snippet` / `ReactNode`                              | —                          | Composed card markup. Required for slot components — every slot reads this item's context.    |
+| `class`/`className` | `string`                                             | `""`                       | Card frame CSS class, over the frame's defaults.                                              |
+| `children`          | `Snippet` / `ReactNode`                              | default parts              | The card's parts and markup of your own, in the card frame.                                   |
 
 **Supported billing cycles:** `every-month`, `every-three-months`,
 `every-six-months`, `every-year`.
 
 #### `<Subscription.Grid>`
 
-Layout wrapper for custom composed subscription cards.
+Lays out composed items like the default section's grids. The paid plans'
+grid takes the root's `columns`; `"auto"` narrows to two columns with a unit
+picker or two or fewer plans, and widens to four next to an enterprise plan.
 
-| Prop                | Type                    | Default | Description        |
-| ------------------- | ----------------------- | ------- | ------------------ |
-| `class`/`className` | `string`                | `""`    | Grid CSS class     |
-| `children`          | `Snippet` / `ReactNode` | —       | Subscription items |
+| Prop                | Type                    | Default | Description                                                        |
+| ------------------- | ----------------------- | ------- | ------------------------------------------------------------------ |
+| `trials`            | `boolean`               | `false` | The grid holds trial plans: one column, below the paid plans' grid |
+| `class`/`className` | `string`                | `""`    | Grid CSS class                                                     |
+| `children`          | `Snippet` / `ReactNode` | —       | Subscription items                                                 |
 
 #### `<Subscription.Group>`
 
@@ -525,84 +545,96 @@ Billing-cycle selector for `intervalSelector="external"` composition.
 | `cycleBadges`       | `Partial<Record<SupportedRecurringCycle, string>>` | root badges         | Optional badges next to interval labels |
 | `class`/`className` | `string`                                           | `""`                | Wrapper CSS class                       |
 
-#### `<Subscription.ItemPriceCaption>`
+#### Card parts
 
-Secondary price text for inherited unit quantities, such as `$30/mo × 3 units`.
-Pair it with `<Subscription.ItemPrice>` when a custom card should show the total
-bill as the primary price and the unit calculation as supporting text.
+The default card renders these parts, in this order. A card composed of exactly
+these renders the same markup:
 
-#### `<Subscription.ItemTitle>`, `<Subscription.ItemPrice>`, and `<Subscription.ItemDescription>`
+```svelte
+<Subscription.ItemHeader>
+  <Subscription.ItemTitle />
+  <Subscription.ItemBadge />
+</Subscription.ItemHeader>
+<Subscription.ItemPrice />
+<Subscription.ItemPriceCaption />
+<Subscription.ItemActions>
+  <Subscription.ItemUnitPicker />
+  <Subscription.ItemCTA />
+  <Subscription.ItemCancel />
+  <Subscription.ItemTrialCaption />
+</Subscription.ItemActions>
+<Subscription.ItemDescription />
+```
 
-Text slots for custom subscription cards. Each resolves its value from the
-current `Subscription.Item` context.
+Every part takes `class` (Svelte) or `className` (React). Its default classes
+sit in Tailwind's top-level `base` cascade layer, below your components,
+utilities and unlayered CSS, so your classes override them without
+`tailwind-merge`. Under
+`<Subscription.Root unstyled>` a part renders only your classes.
 
-| Prop                | Type     | Default | Description    |
-| ------------------- | -------- | ------- | -------------- |
-| `class`/`className` | `string` | `""`    | Text CSS class |
+The root's `classes` (Svelte) or `classNames` (React) set classes on these
+parts in every card, composed or not, without listing the parts. Its keys are
+`card` (the frame), `header`, `title`, `badge`, `price` (`root`, `main`,
+`suffix`, `tail`), `priceCaption`, `actions`, `unitPicker` (`root`, `row`,
+`label`, `actions`, `secondary`, `primary`, `numberInput`), `cta`, `cancel`,
+`trialCaption` and `description`, plus `actionError` for the root's message
+when an action fails, typed as `PlanCardPartClasses` (import it
+from `@creem_io/convex/core`, `/react` or `/svelte`). A class there
+lands after the part's defaults, like a class on the part itself. Where a part
+gets its own class prop for the same element, that prop replaces the root's
+class, also when it is empty.
 
-`Subscription.ItemPriceCaption` accepts the same `class`/`className` prop.
+The card frame carries its state as data attributes, the supported way to style
+a card by state rather than selecting the package's own class names, which can
+change between versions. Each is present (empty) or absent, they combine, and
+they stay under `unstyled`:
 
-#### `<Subscription.UnitPicker>`
+- `data-recommended`: the plan is recommended.
+- `data-current`: the customer has this plan.
+- `data-trial`: the customer's plan is in its trial, a trialing subscription
+  or an active app-owned trial plan.
+- `data-scheduled`: a pending switch moves to this plan.
 
-Composable quantity control for unit-based plans. Use it inside a custom
-`<Subscription.Item>` when your card owns the markup. For inactive unit plans it
-updates the checkout quantity; for the active unit plan it renders the
-change/update flow when subscription unit updates are available. Pass `detailed`
-to also show the current subscribed quantity above the change button. It returns
-`null` on switch-plan cards so the current subscribed quantity is not mistaken
-for a target quantity.
+```css
+/* A thicker outline on the recommended card, in your own CSS */
+[data-recommended] {
+  outline: 2px solid var(--et-color-primary-border-default);
+}
+```
 
-In `unstyled` mode, pass `class`/`className` plus slot classes such as
-`rowClass`, `labelClass`, `actionsClass`, `secondaryClass`, `primaryClass`, and
-`numberInputClass` in Svelte. React uses the same names with `Name` suffixes,
-for example `rowClassName` and `primaryClassName`.
+With Tailwind, use `data-recommended:` and the like on the root's
+`classes.card` (`classNames.card` in React), such as
+`data-recommended:ring-2 data-current:opacity-90`.
 
-| Prop                                      | Type      | Default | Description                                     |
-| ----------------------------------------- | --------- | ------- | ----------------------------------------------- |
-| `class`/`className`                       | `string`  | `""`    | Wrapper CSS class                               |
-| `rowClass`/`rowClassName`                 | `string`  | `""`    | Label/input row class                           |
-| `labelClass`/`labelClassName`             | `string`  | `""`    | Unit label class                                |
-| `actionsClass`/`actionsClassName`         | `string`  | `""`    | Edit action row class                           |
-| `secondaryClass`/`secondaryClassName`     | `string`  | `""`    | Secondary button class                          |
-| `primaryClass`/`primaryClassName`         | `string`  | `""`    | Primary update button class                     |
-| `numberInputClass`/`numberInputClassName` | `string`  | `""`    | Number input class                              |
-| `label`                                   | `string`  | i18n    | Unit label override                             |
-| `changeLabel`                             | `string`  | i18n    | Change button label override                    |
-| `updateLabel`                             | `string`  | i18n    | Update button label override                    |
-| `cancelLabel`                             | `string`  | i18n    | Cancel button label override                    |
-| `detailed`                                | `boolean` | `false` | Show current subscribed quantity before editing |
+| Part               | Renders                                                                                                                                                                                                                                                | Extra props                                                                                                                                                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ItemHeader`       | The top row holding the title and the badge                                                                                                                                                                                                            | `children`                                                                                                                                                                                                                                                                                                                                        |
+| `ItemTitle`        | The plan title                                                                                                                                                                                                                                         | —                                                                                                                                                                                                                                                                                                                                                 |
+| `ItemBadge`        | "Current plan" (or "Free trial · 3 days left" while trialing), "Scheduled" or "Recommended"; nothing on other plans                                                                                                                                    | `label`, `children`: your content, shown on every card                                                                                                                                                                                                                                                                                            |
+| `ItemPrice`        | The price for the selected cycle as amount, interval and trailing text; `Free`, `Custom` or a unit total where those apply                                                                                                                             | `mainClass`, `suffixClass`, `tailClass` (React: `mainClassName`, `suffixClassName`, `tailClassName`)                                                                                                                                                                                                                                              |
+| `ItemPriceCaption` | The unit price breakdown under an inherited unit total, such as `$10/mo × 3 units`                                                                                                                                                                     | —                                                                                                                                                                                                                                                                                                                                                 |
+| `ItemActions`      | The column holding the unit picker, call to action, cancel button and trial caption; its minimum height keeps these rows as tall on every card of a grid                                                                                               | `children`                                                                                                                                                                                                                                                                                                                                        |
+| `ItemUnitPicker`   | The checkout quantity on a unit-based card that checks out; the change-units flow on the subscribed card. It shows while the root sets `showUnitPicker`, in a default and a composed card alike                                                        | see below                                                                                                                                                                                                                                                                                                                                         |
+| `ItemCTA`          | Checkout, plan or interval switch, app-owned plan activation, contact sales, or the scheduled plan's disabled button; nothing on the subscribed card, and no switch or activation while the root can't switch plans (no API function or no permission) | `checkoutLabel` (checkout and activation), `switchLabel` (plan or interval switch). The card's own label is named `<label>, <plan title>` for screen readers, such as "Subscribe, Pro", so the name starts with the visible label (WCAG 2.5.3). A label you pass is the whole name, which is how you set other wording, and `null` counts as none |
+| `ItemCancel`       | The subscribed card's cancel button, which opens the root's confirmation dialog; hidden while the change-units flow is open                                                                                                                            | `label`                                                                                                                                                                                                                                                                                                                                           |
+| `ItemTrialCaption` | The trial offer, such as "14 days free"; an empty row while a sibling card offers a trial                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                 |
+| `ItemDescription`  | The plan description, rendered from Markdown (raw HTML shows as text)                                                                                                                                                                                  | —                                                                                                                                                                                                                                                                                                                                                 |
 
-#### `<Subscription.ItemCTA>`
+`Subscription.UnitPicker` and `Subscription.Cancel` are deprecated names of
+`ItemUnitPicker` and `ItemCancel`.
 
-Composable subscription action button.
+`ItemUnitPicker` takes classes for its inner elements: `rowClass`,
+`labelClass`, `actionsClass`, `secondaryClass`, `primaryClass` and
+`numberInputClass` in Svelte, the same names ending in `ClassName` in React.
+`label`, `changeLabel`, `updateLabel` and `cancelLabel` override its text, and
+`detailed` also shows the subscribed quantity above the change button, or alone
+when unit changes are unavailable.
 
-| Prop                | Type     | Default | Description                 |
-| ------------------- | -------- | ------- | --------------------------- |
-| `class`/`className` | `string` | `""`    | Button CSS class            |
-| `activeLabel`       | `string` | i18n    | Current-plan label override |
-| `checkoutLabel`     | `string` | i18n    | Checkout label override     |
-| `switchLabel`       | `string` | i18n    | Switch-plan label override  |
-
-#### `<Subscription.ItemBadge>`
-
-Composable badge for current/recommended/custom plan labels.
-
-| Prop                | Type                    | Default             | Description          |
-| ------------------- | ----------------------- | ------------------- | -------------------- |
-| `label`             | `string`                | current/recommended | Badge label override |
-| `class`/`className` | `string`                | `""`                | Badge CSS class      |
-| `children`          | `Snippet` / `ReactNode` | —                   | Custom badge content |
-
-#### `<Subscription.Cancel>`
-
-Composable cancel button for the active subscription card. It opens the same
-root-owned confirmation dialog as the default pricing card, and renders nothing
-when the card is not active or cancellation is unavailable.
-
-| Prop                | Type     | Default | Description                  |
-| ------------------- | -------- | ------- | ---------------------------- |
-| `class`/`className` | `string` | `""`    | Button CSS class             |
-| `label`             | `string` | i18n    | Cancel button label override |
+To build a part of your own, read the item context with `useSubscriptionItem()`
+(React) or `getSubscriptionItemContext()` (Svelte). Its `card` field holds the
+resolved state the parts render: `badge`, `price` (`main`, `suffix`, `tail`),
+`priceCaption`, `action`, `trialCaption` and the unit flags; `runAction` runs
+the card's call to action as `ItemCTA` does.
 
 ### `<Product>`
 
@@ -844,10 +876,11 @@ component reads no provider: it takes its state and handlers as props.
 
 Shows a warning for pending, refunded, or partially refunded payments.
 
-| Prop        | Type                      | Description  |
-| ----------- | ------------------------- | ------------ |
-| `payment`   | `PaymentSnapshot \| null` | Payment data |
-| `className` | `string`                  | CSS class    |
+| Prop        | Type                      | Description                                        |
+| ----------- | ------------------------- | -------------------------------------------------- |
+| `payment`   | `PaymentSnapshot \| null` | Payment data                                       |
+| `className` | `string`                  | CSS class; wins over the defaults                  |
+| `unstyled`  | `boolean`                 | Drop the default classes, keeping only `className` |
 
 #### `<TrialLimitBanner>`
 
@@ -897,66 +930,6 @@ const createCheckout = useAction(api.billing.checkoutsCreate);
 Inside a `Subscription.Root` or `Product.Root`, use `Subscription.ItemCTA` or
 let the default cards render instead. Those are wired to the root's checkout
 flow, including the guards and permission flags.
-
-### `<PlanChoice>`
-
-The plans as one single choice: a radio list, each option with its title,
-description (rendered as Markdown, with raw HTML shown as text) and price, and one checkout button for the
-plan chosen. It is what `<Subscription.Root layout="choice">` renders in place
-of the card grid; render it yourself for a layout of your own. Like
-`<CheckoutButton>`, it reads no provider context and calls nothing: you pass the
-plans and handle the checkout in `onCheckout`.
-
-It offers the plans with a Creem product for exactly `selectedCycle`, and
-leaves out free, trial and enterprise plans. Unlike the cards, it never offers
-a plan with another cycle's product. Without `selectedCycle` it offers one-time
-products (the catalog's `custom` key). A plan any of
-`subscribedProductIds` belongs to, at any of its cycles, shows the current-plan
-badge and can't be chosen, so the choice never sells a subscribed tier again. The plan chosen first is
-`defaultPlanId`, else the recommended plan, else the first one, always among
-the plans offered and never the current one; when the chosen plan is no longer
-offered (another cycle, a new subscription), the choice falls back the same
-way.
-
-A purchase here always starts a new checkout, never a plan switch. For a
-unit-based plan the price shown is per unit, and the checkout sends `units`.
-The button is disabled while `disableCheckout` is set, while nothing can be
-chosen, without `onCheckout`, and while the promise `onCheckout` returns is
-pending. When `onCheckout` throws or rejects, the button unlocks and the error
-is logged with a `[creem]` prefix; show errors to the person from inside
-`onCheckout`, as `Subscription.Root` does.
-
-| Prop                            | Type                                                                                           | Default                      | Description                                                                                                      |
-| ------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `plans`                         | `UIPlanEntry[]`                                                                                | `[]`                         | Plans to offer                                                                                                   |
-| `selectedCycle`                 | `RecurringCycle`                                                                               | one-time products            | Billing cycle whose product each option checks out                                                               |
-| `products`                      | `ConnectedProduct[]`                                                                           | `[]`                         | Synced products, for the prices                                                                                  |
-| `subscribedProductIds`          | `readonly string[]`                                                                            | `[]`                         | Products of the entity's active subscriptions: their plans show as current, at every cycle, and are never chosen |
-| `defaultPlanId`                 | `string`                                                                                       | recommended plan, then first | Plan chosen first                                                                                                |
-| `units`                         | `number`                                                                                       | —                            | Quantity a checkout of a unit-based plan buys, passed to `onCheckout`                                            |
-| `disableCheckout`               | `boolean`                                                                                      | `false`                      | Disable the options and the button                                                                               |
-| `onCheckout`                    | `(payload: { plan: UIPlanEntry; productId: string; units?: number }) => Promise<void> \| void` | —                            | Called with the chosen plan, its product at `selectedCycle` and, for a unit-based plan, `units`                  |
-| `unstyled`                      | `boolean`                                                                                      | `false`                      | Remove the built-in classes; only the classes you pass apply                                                     |
-| `class`/`className`             | `string`                                                                                       | `""`                         | Wrapper CSS class                                                                                                |
-| `itemClass`/`itemClassName`     | `string`                                                                                       | `""`                         | Class of each option                                                                                             |
-| `actionClass`/`actionClassName` | `string`                                                                                       | `""`                         | Class of the checkout button                                                                                     |
-| `labels`                        | `BillingLabels`                                                                                | defaults                     | Label overrides                                                                                                  |
-| `formatCurrency`                | `(input: BillingCurrencyFormatInput) => string`                                                | `Intl.NumberFormat`          | Price formatter, matching the provider's `i18n`                                                                  |
-
-React also exports its props type, `PlanChoiceProps`.
-
-**Labels:** `subscription.continueToCheckout` ("Continue to checkout", the
-button), `subscription.choosePlan` ("Choose a plan", the radio group's
-accessible name), `subscription.currentPlan` (the current-plan badge) and
-`checkout.loading` (the button while `onCheckout` is pending). The first two are
-optional in `BillingLabels`, so a complete label object written without them
-still type-checks and gets the English defaults.
-
-**Styling hooks:** the options are Ark UI's radio group, so its parts carry
-`data-scope="radio-group"` and `data-part="root"`, `"item"`, `"item-control"`
-or `"item-text"`; each item, control and text carries `data-state="checked"`
-or `"unchecked"`, and an option that can't be chosen carries `data-disabled`.
-The price carries `data-part="price"` and the button `data-part="checkout"`.
 
 ---
 

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { IntervalSelector } from "./IntervalSelector.js";
 import { PricingCard } from "./PricingCard.js";
 import type {
@@ -13,13 +13,21 @@ import {
   type BillingLabels,
 } from "../../core/i18n.js";
 import type { ConnectedProduct } from "../widgets/types.js";
+import {
+  isTrialPlan,
+  pricingSectionGridClasses,
+  pricingSectionLayout,
+  pricingSectionTrialGridClasses,
+  reservesTrialCaption,
+} from "../../core/gridColumns.js";
+import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
 
 /**
  * Grid of pricing cards with an optional billing-cycle toggle.
  *
  * This is what `Subscription.Root` renders when you pass it no children, and it
  * takes plain props rather than reading the provider, so you rarely need it
- * directly. For custom cards prefer `unstyled` mode on `Subscription.Root`.
+ * directly. For custom cards compose `Subscription.Item` with its parts.
  */
 export const PricingSection = ({
   plans = [],
@@ -41,7 +49,11 @@ export const PricingSection = ({
   disableCheckout = false,
   disableSwitch = false,
   disableUnits = false,
+  canSwitchPlan,
+  canActivatePlan,
   className = "",
+  unstyled = false,
+  classNames,
   onCycleChange,
   onCheckout,
   onSwitchPlan,
@@ -50,6 +62,7 @@ export const PricingSection = ({
   onCancelSubscription,
   labels = defaultBillingLabels,
   formatCurrency,
+  renderItem,
 }: {
   plans?: UIPlanEntry[];
   activePlanId?: string | null;
@@ -70,7 +83,24 @@ export const PricingSection = ({
   disableCheckout?: boolean;
   disableSwitch?: boolean;
   disableUnits?: boolean;
+  /**
+   * The subscription can be switched (`subscriptions.update`). Defaults to
+   * having `onSwitchPlan`.
+   */
+  canSwitchPlan?: boolean;
+  /**
+   * An app-owned plan can be activated (`plans.activate`). Defaults to having
+   * `onSwitchPlan`.
+   */
+  canActivatePlan?: boolean;
   className?: string;
+  /** Render the grid, the cycle toggle and every card with only the classes you pass. */
+  unstyled?: boolean;
+  /**
+   * Classes for the parts of every card, keyed by part, such as
+   * `{ price: { suffix: "…" }, badge: "…" }`. They land after the defaults,
+   * and a part's own className replaces its entry.    */
+  classNames?: PlanCardPartClasses;
   onCycleChange?: (cycle: RecurringCycle) => void;
   onCheckout?: (payload: {
     plan: UIPlanEntry;
@@ -88,15 +118,17 @@ export const PricingSection = ({
   onCancelSubscription?: () => void;
   labels?: BillingLabels;
   formatCurrency?: (input: BillingCurrencyFormatInput) => string;
+  /**
+   * The parts of each card (`Subscription.Item*`), in place of the default
+   * ones. The section keeps its selector, grids and alignment around them.
+   */
+  renderItem?: (plan: UIPlanEntry) => ReactNode;
 }) => {
   const primaryPlans = useMemo(
-    () => plans.filter((plan) => plan.category !== "trial"),
+    () => plans.filter((plan) => !isTrialPlan(plan)),
     [plans],
   );
-  const trialPlans = useMemo(
-    () => plans.filter((plan) => plan.category === "trial"),
-    [plans],
-  );
+  const trialPlans = useMemo(() => plans.filter(isTrialPlan), [plans]);
 
   const availableCycles = useMemo(() => {
     const set = new Set<RecurringCycle>();
@@ -108,38 +140,51 @@ export const PricingSection = ({
     return Array.from(set);
   }, [primaryPlans]);
 
-  const hasEnterprisePlan = primaryPlans.some(
-    (p) => p.category === "enterprise",
-  );
   const effectiveCycle = selectedCycle ?? availableCycles[0];
   const showToggle = showCycleToggle && availableCycles.length > 1;
-  const gridColumnsClass = (() => {
-    switch (columns) {
-      case 1:
-        return "grid-cols-1";
-      case 2:
-        return "grid-cols-1 sm:grid-cols-2";
-      case 3:
-        return "grid-cols-1 sm:grid-cols-2 md:grid-cols-3";
-      case 4:
-        return "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4";
-      case "auto":
-        if (showUnitPicker || primaryPlans.length <= 2) {
-          return "grid-cols-1 sm:grid-cols-2";
-        }
-        return hasEnterprisePlan
-          ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
-          : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3";
-    }
-  })();
+  const gridClass = unstyled
+    ? ""
+    : pricingSectionGridClasses(
+        columns,
+        pricingSectionLayout(plans, showUnitPicker),
+      );
 
-  // Only the section knows whether a sibling plan offers a trial, so it decides
-  // whether every card reserves the caption row under its CTA. Each grid is its
-  // own alignment context, so the two grids are measured separately.
-  const reservesTrialCaption = (group: UIPlanEntry[]) =>
-    group.some((candidate) => (candidate.trialDays ?? 0) > 0);
-  const reserveTrialCaption = reservesTrialCaption(primaryPlans);
-  const reserveTrialCaptionForTrials = reservesTrialCaption(trialPlans);
+  // Each grid lines up its own cards, so each measures its own trial row.
+  const card = (plan: UIPlanEntry) => (
+    <PricingCard
+      key={plan.planId}
+      plan={plan}
+      selectedCycle={effectiveCycle}
+      activePlanId={activePlanId}
+      subscriptionProductId={subscriptionProductId}
+      subscriptionStatus={subscriptionStatus}
+      subscriptionTrialEnd={subscriptionTrialEnd}
+      scheduledUpdate={scheduledUpdate}
+      scheduledEffectiveDate={scheduledEffectiveDate}
+      products={products}
+      units={units}
+      showUnitPicker={showUnitPicker}
+      reserveTrialCaption={reservesTrialCaption(plans, plan)}
+      subscribedUnits={subscribedUnits}
+      isGroupSubscribed={isGroupSubscribed}
+      disableCheckout={disableCheckout}
+      disableSwitch={disableSwitch}
+      disableUnits={disableUnits}
+      canSwitchPlan={canSwitchPlan}
+      canActivatePlan={canActivatePlan}
+      onCheckout={onCheckout}
+      onSwitchPlan={onSwitchPlan}
+      onUpdateUnits={onUpdateUnits}
+      onContactSales={onContactSales}
+      onCancelSubscription={onCancelSubscription}
+      labels={labels}
+      formatCurrency={formatCurrency}
+      unstyled={unstyled}
+      classNames={classNames}
+    >
+      {renderItem?.(plan)}
+    </PricingCard>
+  );
 
   return (
     <section className={className}>
@@ -150,73 +195,16 @@ export const PricingSection = ({
           cycleBadges={cycleBadges}
           onValueChange={onCycleChange}
           labels={labels}
-          className="mb-6"
+          unstyled={unstyled}
+          className={unstyled ? "" : "creem-base:mb-6"}
         />
       )}
 
-      <div className={`grid gap-1 ${gridColumnsClass}`}>
-        {primaryPlans.map((plan) => (
-          <PricingCard
-            key={plan.planId}
-            plan={plan}
-            selectedCycle={effectiveCycle}
-            activePlanId={activePlanId}
-            subscriptionProductId={subscriptionProductId}
-            subscriptionStatus={subscriptionStatus}
-            subscriptionTrialEnd={subscriptionTrialEnd}
-            scheduledUpdate={scheduledUpdate}
-            scheduledEffectiveDate={scheduledEffectiveDate}
-            products={products}
-            units={units}
-            showUnitPicker={showUnitPicker}
-            reserveTrialCaption={reserveTrialCaption}
-            subscribedUnits={subscribedUnits}
-            isGroupSubscribed={isGroupSubscribed}
-            disableCheckout={disableCheckout}
-            disableSwitch={disableSwitch}
-            disableUnits={disableUnits}
-            onCheckout={onCheckout}
-            onSwitchPlan={onSwitchPlan}
-            onUpdateUnits={onUpdateUnits}
-            onContactSales={onContactSales}
-            onCancelSubscription={onCancelSubscription}
-            labels={labels}
-            formatCurrency={formatCurrency}
-          />
-        ))}
-      </div>
+      <div className={gridClass}>{primaryPlans.map(card)}</div>
 
       {trialPlans.length > 0 && (
-        <div className="mt-8 grid gap-1">
-          {trialPlans.map((plan) => (
-            <PricingCard
-              key={plan.planId}
-              plan={plan}
-              selectedCycle={effectiveCycle}
-              activePlanId={activePlanId}
-              subscriptionProductId={subscriptionProductId}
-              subscriptionStatus={subscriptionStatus}
-              subscriptionTrialEnd={subscriptionTrialEnd}
-              scheduledUpdate={scheduledUpdate}
-              scheduledEffectiveDate={scheduledEffectiveDate}
-              products={products}
-              units={units}
-              showUnitPicker={showUnitPicker}
-              reserveTrialCaption={reserveTrialCaptionForTrials}
-              subscribedUnits={subscribedUnits}
-              isGroupSubscribed={isGroupSubscribed}
-              disableCheckout={disableCheckout}
-              disableSwitch={disableSwitch}
-              disableUnits={disableUnits}
-              onCheckout={onCheckout}
-              onSwitchPlan={onSwitchPlan}
-              onUpdateUnits={onUpdateUnits}
-              onContactSales={onContactSales}
-              onCancelSubscription={onCancelSubscription}
-              labels={labels}
-              formatCurrency={formatCurrency}
-            />
-          ))}
+        <div className={unstyled ? "" : pricingSectionTrialGridClasses}>
+          {trialPlans.map(card)}
         </div>
       )}
     </section>

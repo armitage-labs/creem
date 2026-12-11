@@ -12,8 +12,7 @@
     type BillingLabels,
   } from "../../core/i18n.js";
   import {
-    getConvexErrorCode,
-    getConvexErrorMessage,
+    getBillingErrorMessage,
     SHARED_CUSTOMER_ERROR_CODE,
   } from "../../core/convexError.js";
   import {
@@ -21,11 +20,20 @@
     type CreemConvexContextValue,
   } from "../creemConvexContext.js";
   import type { CustomerPortalUrlFunction } from "../../core/connectedApi.js";
+  import {
+    partClass,
+    paymentRecoveryButtonClasses,
+  } from "../../core/planCardClasses.js";
 
   interface Props {
     /** Override the provider's `customers.portalUrl` action. */
     portalUrl?: CustomerPortalUrlFunction;
+    /** The button's classes; they win over its defaults. */
     class?: string;
+    /** The error message's classes; they win over its defaults. */
+    errorClass?: string;
+    /** Drop the default classes, keeping only `class` and `errorClass`. */
+    unstyled?: boolean;
     labels?: BillingLabels;
     children?: import("svelte").Snippet;
   }
@@ -33,6 +41,8 @@
   let {
     portalUrl = undefined,
     class: className = "",
+    errorClass = "",
+    unstyled = false,
     labels = defaultBillingLabels,
     children,
   }: Props = $props();
@@ -58,9 +68,9 @@
       window.location.href = result.url;
     } catch (err) {
       error =
-        getConvexErrorCode(err) === SHARED_CUSTOMER_ERROR_CODE
-          ? labels.portal.sharedCustomer
-          : getConvexErrorMessage(err, labels.portal.failedToOpen);
+        getBillingErrorMessage(err, labels.portal.failedToOpen, labels.subscription, {
+          [SHARED_CUSTOMER_ERROR_CODE]: labels.portal.sharedCustomer,
+        });
       isLoading = false;
     }
   };
@@ -69,7 +79,7 @@
 {#if resolvedPortalUrl}
   <button
     type="button"
-    class={`button-faded border border-error-border-subtle bg-error-surface-subtle text-error-foreground-default hover:bg-error-surface-tonal disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+    class={partClass(unstyled, paymentRecoveryButtonClasses.button, className)}
     disabled={isLoading}
     onclick={handleClick}
   >
@@ -82,6 +92,11 @@
     {/if}
   </button>
   {#if error}
-    <p class="label-s mt-1 text-error-foreground-muted">{error}</p>
+    <p
+      role="alert"
+      class={partClass(unstyled, paymentRecoveryButtonClasses.error, errorClass)}
+    >
+      {error}
+    </p>
   {/if}
 {/if}

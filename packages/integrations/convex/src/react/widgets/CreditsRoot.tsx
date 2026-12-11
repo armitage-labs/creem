@@ -25,7 +25,7 @@ import {
 import { resolveBillingI18n } from "../../core/i18n.js";
 import {
   getConvexErrorCode,
-  getConvexErrorMessage,
+  getBillingErrorMessage,
 } from "../../core/convexError.js";
 
 const CreditsRootContent = ({
@@ -87,12 +87,18 @@ const CreditsRootContent = ({
           setBalance(null);
           setBalanceEntityId(undefined);
         }
-        setError(getConvexErrorMessage(cause, i18n.labels.credits.loadFailed));
+        setError(
+          getBillingErrorMessage(
+            cause,
+            i18n.labels.credits.loadFailed,
+            i18n.labels.subscription,
+          ),
+        );
       } finally {
         if (isCurrent()) setLoading(false);
       }
     },
-    [client, getBalanceRef, i18n.labels.credits],
+    [client, getBalanceRef, i18n.labels.credits, i18n.labels.subscription],
   );
 
   // The first load expects nothing; a refresh expects the entity shown.
