@@ -298,6 +298,20 @@ export const resolveStartingCycle = ({
   return "every-month";
 };
 
+/**
+ * The cycle the cards render while the person has not picked one: the
+ * starting cycle, clamped to the cycles the given plans offer. A root reads it
+ * for the group a group change goes to, so it can report the cycle that group
+ * will render without storing it as a pick.
+ */
+export const resolveFollowedCycle = (
+  input: Parameters<typeof resolveStartingCycle>[0],
+): RecurringCycle =>
+  resolveEffectiveCycle({
+    availableCycles: input.availableCycles,
+    requestedCycle: resolveStartingCycle(input),
+  });
+
 /** Every Creem product ID owned by this root's plans. */
 export const deriveOwnProductIds = (
   plans: readonly UIPlanEntry[],

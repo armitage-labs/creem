@@ -30,8 +30,12 @@ export type CreemBinding<TCatalog extends PlanCatalog = PlanCatalog> = {
   catalog: TCatalog;
   /** Connected Convex function references, passed through to the provider. */
   api: ConnectedBillingApi;
-  /** Billing cycle the subscription cards start on, when one was given. */
-  defaultCycle: RecurringCycle | undefined;
+  /**
+   * Billing cycle the subscription cards start on. Present only when one was
+   * given, so the binding spreads onto the provider also under
+   * `exactOptionalPropertyTypes`.
+   */
+  defaultCycle?: RecurringCycle;
   /** All plan IDs from the catalog (typed). */
   planIds: PlanId<TCatalog>[];
   /** Narrowing guard for catalog plan IDs. */
@@ -69,7 +73,7 @@ export const createCreemBinding = <TCatalog extends PlanCatalog>(
     // No `every-month` fallback here: spread onto the provider, it would count
     // as an explicit default and keep the cards from starting on the current
     // subscription's cycle.
-    defaultCycle: options.defaultCycle,
+    ...(options.defaultCycle ? { defaultCycle: options.defaultCycle } : {}),
     planIds,
     isPlanId: (id: string): id is PlanId<TCatalog> => planIdSet.has(id),
   };

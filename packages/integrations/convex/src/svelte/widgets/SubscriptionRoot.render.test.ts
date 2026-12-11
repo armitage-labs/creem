@@ -225,10 +225,15 @@ describe("the cycle the cards start on (Svelte)", () => {
   const proOnly = { plans: ["pro"], showUnitPicker: false };
   const subscribedToPro = (productId: string, interval: string) =>
     billingModel({ subscribedTo: productId, subscribedInterval: interval });
+  const proAndTeam = [
+    { value: "pro", label: "Pro plans", plans: ["pro"] },
+    { value: "team", label: "Team plans", plans: ["team"] },
+  ];
+  // The checked cycle tab; a group selector's checked tab is left out.
   const selectedTab = () =>
-    target
-      .querySelector('[data-part="item"][data-state="checked"]')
-      ?.textContent?.trim();
+    [...target.querySelectorAll('[data-part="item"][data-state="checked"]')]
+      .map((tab) => tab.textContent?.trim())
+      .find((text) => text === "Monthly" || text === "Yearly");
   const currentCard = () =>
     [...target.querySelectorAll("section")]
       .find((card) => card.textContent?.includes("Current plan"))
@@ -267,6 +272,35 @@ describe("the cycle the cards start on (Svelte)", () => {
     expect(selectedTab()).toBe("Yearly");
     await arrive(subscribedToPro("prod_pro_m", "every-month"));
     expect(selectedTab()).toBe("Yearly");
+  });
+
+  it("comes back to the subscription's cycle after a group without it", async () => {
+    const onCycleChange = vi.fn();
+    show(subscribedToPro("prod_pro_y", "every-year"), {
+      groups: proAndTeam,
+      showUnitPicker: false,
+      onCycleChange,
+    });
+    expect(selectedTab()).toBe("Yearly");
+    await pick("Team plans");
+    // One cycle in the team group, so no cycle selector.
+    expect(selectedTab()).toBeUndefined();
+    await pick("Pro plans");
+    expect(selectedTab()).toBe("Yearly");
+    expect(currentCard()).toBe("Pro");
+    expect(onCycleChange.mock.calls).toEqual([["every-month"], ["every-year"]]);
+  });
+
+  it("keeps a picked cycle through a group without it as that group's cycle", async () => {
+    show(billingModel({ subscribed: false }), {
+      groups: proAndTeam,
+      showUnitPicker: false,
+    });
+    await pick("Yearly");
+    await pick("Team plans");
+    await pick("Pro plans");
+    // The clamp to the team group's monthly cycle is stored, as before.
+    expect(selectedTab()).toBe("Monthly");
   });
 
   it("lets an explicit defaultCycle win over the subscription", () => {

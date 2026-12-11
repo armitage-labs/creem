@@ -79,6 +79,7 @@ import {
   resolveActiveOrScheduledPlanIds,
   resolveActivePlanId,
   resolveEffectiveCycle,
+  resolveFollowedCycle,
   resolveMatchedSubscription,
   resolveSavedCheckout,
   resolveStartingCycle,
@@ -550,6 +551,19 @@ const SubscriptionRootContent = ({
   const clampCycleForGroup = useCallback(
     (groupId: string | null) => {
       const targetCycles = getCyclesForGroup(groupId);
+      if (cycle == null && pickedCycle == null) {
+        // Nothing to store: the cards keep following the starting cycle,
+        // which the new group's cycles derive again. A yearly subscriber who
+        // visits a monthly-only group comes back to the yearly cycle.
+        const nextCycle = resolveFollowedCycle({
+          defaultCycle: explicitDefaultCycle,
+          subscription: matchedSubscription,
+          plans,
+          availableCycles: targetCycles,
+        });
+        if (nextCycle !== effectiveCycle) onCycleChange?.(nextCycle);
+        return;
+      }
       const requestedCycle = cycle ?? selectedCycle;
       if (targetCycles.length === 0 || targetCycles.includes(requestedCycle)) {
         return;
@@ -561,7 +575,17 @@ const SubscriptionRootContent = ({
       }
       onCycleChange?.(nextCycle);
     },
-    [cycle, getCyclesForGroup, onCycleChange, selectedCycle],
+    [
+      cycle,
+      effectiveCycle,
+      explicitDefaultCycle,
+      getCyclesForGroup,
+      matchedSubscription,
+      onCycleChange,
+      pickedCycle,
+      plans,
+      selectedCycle,
+    ],
   );
 
   const handleGroupChange = useCallback(

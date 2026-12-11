@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, expectTypeOf } from "vitest";
 import { createCreemReact } from "../react/createCreemReact.js";
 import { createCreemSvelte } from "../svelte/createCreemSvelte.js";
+import type { CreemBinding } from "./binding.js";
 import type { PlanCatalog } from "./types.js";
 
 // Use a fake API reference shape — we only test the binding logic, not Convex runtime
@@ -48,9 +49,17 @@ describe("createCreemReact", () => {
     expect(binding.isPlanId("nonexistent")).toBe(false);
   });
 
-  it("leaves the default cycle unset when not specified", () => {
+  it("leaves the default cycle out when not specified", () => {
     const binding = createCreemReact({ catalog, api: fakeApi });
-    expect(binding.defaultCycle).toBeUndefined();
+    expect("defaultCycle" in binding).toBe(false);
+  });
+
+  it("types the default cycle as an optional key", () => {
+    // Optional, not a required key that may hold `undefined`: only then does
+    // `{...binding}` spread onto the provider under exactOptionalPropertyTypes.
+    expectTypeOf<Record<never, never>>().toExtend<
+      Pick<CreemBinding, "defaultCycle">
+    >();
   });
 
   it("uses custom default cycle", () => {
@@ -73,10 +82,15 @@ describe("createCreemReact", () => {
     expect(Object.keys({ ...binding }).sort()).toEqual([
       "api",
       "catalog",
-      "defaultCycle",
       "isPlanId",
       "planIds",
     ]);
+    const yearly = createCreemReact({
+      catalog,
+      api: fakeApi,
+      defaultCycle: "every-year",
+    });
+    expect({ ...yearly }.defaultCycle).toBe("every-year");
   });
 });
 

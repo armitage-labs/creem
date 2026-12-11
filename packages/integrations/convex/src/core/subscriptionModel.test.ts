@@ -11,6 +11,7 @@ import {
   resolveActiveOrScheduledPlanIds,
   resolveActivePlanId,
   resolveEffectiveCycle,
+  resolveFollowedCycle,
   resolveMatchedSubscription,
   resolveStartingCycle,
   resolveUIPlans,
@@ -279,6 +280,33 @@ describe("resolveStartingCycle", () => {
         availableCycles: bothCycles,
       }),
     ).toBe("every-month");
+  });
+});
+
+describe("resolveFollowedCycle", () => {
+  const plans = plansFor(["basic", "premium"]);
+  const yearly = { productId: "prod_premium_y", recurringInterval: null };
+
+  it("follows the subscription where the plans offer its cycle", () => {
+    expect(
+      resolveFollowedCycle({
+        defaultCycle: undefined,
+        subscription: yearly,
+        plans,
+        availableCycles: ["every-month", "every-year"],
+      }),
+    ).toBe("every-year");
+  });
+
+  it("clamps to a cycle the plans offer where they don't", () => {
+    expect(
+      resolveFollowedCycle({
+        defaultCycle: undefined,
+        subscription: yearly,
+        plans,
+        availableCycles: ["every-three-months"],
+      }),
+    ).toBe("every-three-months");
   });
 });
 
