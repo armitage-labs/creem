@@ -48,9 +48,9 @@ describe("createCreemReact", () => {
     expect(binding.isPlanId("nonexistent")).toBe(false);
   });
 
-  it("uses default cycle when not specified", () => {
+  it("leaves the default cycle unset when not specified", () => {
     const binding = createCreemReact({ catalog, api: fakeApi });
-    expect(binding.defaultCycle).toBe("every-month");
+    expect(binding.defaultCycle).toBeUndefined();
   });
 
   it("uses custom default cycle", () => {

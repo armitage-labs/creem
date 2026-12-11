@@ -12,6 +12,7 @@ import {
   resolveActivePlanId,
   resolveEffectiveCycle,
   resolveMatchedSubscription,
+  resolveStartingCycle,
   resolveUIPlans,
 } from "./subscriptionModel.js";
 import { defineBillingCatalog } from "./catalog.js";
@@ -211,6 +212,73 @@ describe("cycle derivation", () => {
         requestedCycle: "every-year",
       }),
     ).toBe("every-year");
+  });
+});
+
+describe("resolveStartingCycle", () => {
+  const premium = plansFor(["basic", "premium"]);
+  const bothCycles = ["every-month", "every-year"] as const;
+  const yearly = { productId: "prod_premium_y", recurringInterval: null };
+
+  it("starts on the cycle that sells the subscribed product", () => {
+    expect(
+      resolveStartingCycle({
+        defaultCycle: undefined,
+        subscription: yearly,
+        plans: premium,
+        availableCycles: bothCycles,
+      }),
+    ).toBe("every-year");
+  });
+
+  it("lets an explicit default cycle win over the subscription", () => {
+    expect(
+      resolveStartingCycle({
+        defaultCycle: "every-month",
+        subscription: yearly,
+        plans: premium,
+        availableCycles: bothCycles,
+      }),
+    ).toBe("every-month");
+  });
+
+  it("falls back to the subscription's own interval", () => {
+    expect(
+      resolveStartingCycle({
+        defaultCycle: undefined,
+        subscription: {
+          productId: "prod_unlisted",
+          recurringInterval: "every-year",
+        },
+        plans: premium,
+        availableCycles: bothCycles,
+      }),
+    ).toBe("every-year");
+  });
+
+  it("ignores a subscription cycle the visible plans do not offer", () => {
+    expect(
+      resolveStartingCycle({
+        defaultCycle: undefined,
+        subscription: {
+          productId: "prod_premium_y",
+          recurringInterval: "every-year",
+        },
+        plans: premium,
+        availableCycles: ["every-month"],
+      }),
+    ).toBe("every-month");
+  });
+
+  it("starts monthly without a subscription or default", () => {
+    expect(
+      resolveStartingCycle({
+        defaultCycle: undefined,
+        subscription: null,
+        plans: premium,
+        availableCycles: bothCycles,
+      }),
+    ).toBe("every-month");
   });
 });
 

@@ -61,7 +61,8 @@ afterEach(async () => {
 });
 
 const show = async (
-  model: ConnectedBillingModel,
+  // `undefined` while the query loads, as `useQuery` returns it.
+  model: ConnectedBillingModel | undefined,
   props: Partial<Parameters<typeof Subscription.Root>[0]> = {},
   api: ConnectedBillingApi = billingApi,
 ) => {
@@ -171,6 +172,65 @@ describe("<Subscription.Root> call to action names (React)", () => {
       expect(cta.name).toBe(`Subscribe, ${cta.title}`);
     }
     expect(new Set(ctas.map((cta) => cta.name)).size).toBe(ctas.length);
+  });
+});
+
+describe("the cycle the cards start on (React)", () => {
+  const proOnly = { plans: ["pro"], showUnitPicker: false };
+  const subscribedToPro = (productId: string, interval: string) =>
+    billingModel({ subscribedTo: productId, subscribedInterval: interval });
+  const selectedTab = () =>
+    container
+      .querySelector('[data-part="item"][data-state="checked"]')
+      ?.textContent?.trim();
+  const currentCard = () =>
+    [...container.querySelectorAll("section")]
+      .find((card) => card.textContent?.includes("Current plan"))
+      ?.querySelector("h3")
+      ?.textContent?.trim();
+  const pick = async (label: string) => {
+    await act(async () => {
+      [...container.querySelectorAll<HTMLElement>('[data-part="item"]')]
+        .find((item) => item.textContent?.trim() === label)!
+        .querySelector("input")!
+        .click();
+    });
+  };
+
+  it("starts a yearly subscriber on the yearly tab, on their current card", async () => {
+    await show(subscribedToPro("prod_pro_y", "every-year"), proOnly);
+    expect(selectedTab()).toBe("Yearly");
+    expect(currentCard()).toBe("Pro");
+  });
+
+  it("follows a subscription that loads after mount", async () => {
+    await show(undefined, proOnly);
+    // Rendering the same tree again keeps the root and its state.
+    await show(subscribedToPro("prod_pro_y", "every-year"), proOnly);
+    expect(selectedTab()).toBe("Yearly");
+    expect(currentCard()).toBe("Pro");
+  });
+
+  it("keeps the person's pick when the subscription loads after it", async () => {
+    await show(billingModel({ subscribed: false }), proOnly);
+    expect(selectedTab()).toBe("Monthly");
+    await pick("Yearly");
+    expect(selectedTab()).toBe("Yearly");
+    await show(subscribedToPro("prod_pro_m", "every-month"), proOnly);
+    expect(selectedTab()).toBe("Yearly");
+  });
+
+  it("lets an explicit defaultCycle win over the subscription", async () => {
+    await show(subscribedToPro("prod_pro_y", "every-year"), {
+      ...proOnly,
+      defaultCycle: "every-month",
+    });
+    expect(selectedTab()).toBe("Monthly");
+  });
+
+  it("starts monthly without a subscription", async () => {
+    await show(billingModel({ subscribed: false }), proOnly);
+    expect(selectedTab()).toBe("Monthly");
   });
 });
 

@@ -90,6 +90,7 @@ const activeSubscription = (
   id: string,
   productId: string,
   cancelAtPeriodEnd: boolean,
+  recurringInterval = "every-month",
 ) => ({
   id,
   productId,
@@ -98,12 +99,14 @@ const activeSubscription = (
   currentPeriodEnd: "2026-12-28T00:00:00.000Z",
   currentPeriodStart: "2026-11-28T00:00:00.000Z",
   units: 3,
-  recurringInterval: "every-month",
+  recurringInterval,
 });
 
 export const billingModel = ({
   cancelAtPeriodEnd = false,
   subscribed = true,
+  subscribedTo = "prod_team_m",
+  subscribedInterval = "every-month",
   alsoSubscribedTo,
   scheduledUpdate = false,
   entityId = "user_1",
@@ -111,6 +114,10 @@ export const billingModel = ({
   cancelAtPeriodEnd?: boolean;
   /** Without a subscription, a saved checkout intent resumes. */
   subscribed?: boolean;
+  /** The product of the subscription, `team` monthly unless named. */
+  subscribedTo?: string;
+  /** The subscription's billing interval. */
+  subscribedInterval?: string;
   /** A second active subscription, to this product. */
   alsoSubscribedTo?: string;
   /** A pending period-end switch of the first subscription, to `business`. */
@@ -140,12 +147,19 @@ export const billingModel = ({
     product("prod_trial_m", "Trial", 500),
   ],
   ownedProductIds: [],
-  subscriptionProductId: subscribed ? "prod_team_m" : null,
+  subscriptionProductId: subscribed ? subscribedTo : null,
   appPlanActivations: [],
   appPlanAssignments: [],
   activeSubscriptions: [
     ...(subscribed
-      ? [activeSubscription("sub_1", "prod_team_m", cancelAtPeriodEnd)]
+      ? [
+          activeSubscription(
+            "sub_1",
+            subscribedTo,
+            cancelAtPeriodEnd,
+            subscribedInterval,
+          ),
+        ]
       : []),
     ...(alsoSubscribedTo
       ? [activeSubscription("sub_2", alsoSubscribedTo, false)]

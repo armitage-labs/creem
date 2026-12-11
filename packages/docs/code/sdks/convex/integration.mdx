@@ -438,7 +438,6 @@ Use `createCreemSvelte` when you want one typed binding object:
   const billing = createCreemSvelte({
     catalog: billingCatalog,
     api: connectedApi,
-    defaultCycle: "every-month",
   });
 </script>
 
@@ -488,7 +487,6 @@ const connectedApi = connectCreemApi(api.billing);
 const billing = createCreemReact({
   catalog: billingCatalog,
   api: connectedApi,
-  defaultCycle: "every-month",
 });
 
 export function PricingPage() {

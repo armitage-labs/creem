@@ -45,16 +45,34 @@ const convex = vi.hoisted(() => {
   };
   const action = vi.fn();
   const mutation = vi.fn();
-  return { state, action, mutation, client: { action, mutation } };
+  // Set by the mock: tells the rendered roots that `state.model` changed, as
+  // a Convex query does when its result arrives.
+  const changed = { model: () => {} };
+  return { state, action, mutation, changed, client: { action, mutation } };
 });
 
-vi.mock("convex-svelte", () => ({
-  useQuery: (_ref: unknown, args: unknown) => {
-    convex.state.queryArgs.push(typeof args === "function" ? args() : args);
-    return { data: convex.state.model, error: convex.state.error };
-  },
-  useConvexClient: () => convex.client,
-}));
+vi.mock("convex-svelte", async () => {
+  const { createSubscriber } = await import("svelte/reactivity");
+  const subscribe = createSubscriber((update) => {
+    convex.changed.model = update;
+    return () => (convex.changed.model = () => {});
+  });
+  return {
+    useQuery: (_ref: unknown, args: unknown) => {
+      convex.state.queryArgs.push(typeof args === "function" ? args() : args);
+      return {
+        get data() {
+          subscribe();
+          return convex.state.model;
+        },
+        get error() {
+          return convex.state.error;
+        },
+      };
+    },
+    useConvexClient: () => convex.client,
+  };
+});
 
 let component: ReturnType<typeof mount> | undefined;
 let target: HTMLDivElement;
@@ -200,6 +218,68 @@ describe("<Subscription.Root> call to action names (Svelte)", () => {
       expect(cta.name).toBe(`Subscribe, ${cta.title}`);
     }
     expect(new Set(ctas.map((cta) => cta.name)).size).toBe(ctas.length);
+  });
+});
+
+describe("the cycle the cards start on (Svelte)", () => {
+  const proOnly = { plans: ["pro"], showUnitPicker: false };
+  const subscribedToPro = (productId: string, interval: string) =>
+    billingModel({ subscribedTo: productId, subscribedInterval: interval });
+  const selectedTab = () =>
+    target
+      .querySelector('[data-part="item"][data-state="checked"]')
+      ?.textContent?.trim();
+  const currentCard = () =>
+    [...target.querySelectorAll("section")]
+      .find((card) => card.textContent?.includes("Current plan"))
+      ?.querySelector("h3")
+      ?.textContent?.trim();
+  const pick = async (label: string) => {
+    [...target.querySelectorAll<HTMLElement>('[data-part="item"]')]
+      .find((item) => item.textContent?.trim() === label)!
+      .querySelector("input")!
+      .click();
+    await settle();
+  };
+  const arrive = async (model: ConnectedBillingModel) => {
+    convex.state.model = model;
+    convex.changed.model();
+    await settle();
+  };
+
+  it("starts a yearly subscriber on the yearly tab, on their current card", () => {
+    show(subscribedToPro("prod_pro_y", "every-year"), proOnly);
+    expect(selectedTab()).toBe("Yearly");
+    expect(currentCard()).toBe("Pro");
+  });
+
+  it("follows a subscription that loads after mount", async () => {
+    show(null, proOnly);
+    await arrive(subscribedToPro("prod_pro_y", "every-year"));
+    expect(selectedTab()).toBe("Yearly");
+    expect(currentCard()).toBe("Pro");
+  });
+
+  it("keeps the person's pick when the subscription loads after it", async () => {
+    show(billingModel({ subscribed: false }), proOnly);
+    expect(selectedTab()).toBe("Monthly");
+    await pick("Yearly");
+    expect(selectedTab()).toBe("Yearly");
+    await arrive(subscribedToPro("prod_pro_m", "every-month"));
+    expect(selectedTab()).toBe("Yearly");
+  });
+
+  it("lets an explicit defaultCycle win over the subscription", () => {
+    show(subscribedToPro("prod_pro_y", "every-year"), {
+      ...proOnly,
+      defaultCycle: "every-month",
+    });
+    expect(selectedTab()).toBe("Monthly");
+  });
+
+  it("starts monthly without a subscription", () => {
+    show(billingModel({ subscribed: false }), proOnly);
+    expect(selectedTab()).toBe("Monthly");
   });
 });
 

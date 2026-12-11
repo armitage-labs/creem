@@ -167,7 +167,6 @@ const connectedApi: ConnectedBillingApi = connectCreemApi(api.billing);
 const billing = createCreemReact({
   catalog: billingCatalog,
   api: connectedApi,
-  defaultCycle: "every-month",
 });
 
 const upgradeTransitions: Transition[] = [

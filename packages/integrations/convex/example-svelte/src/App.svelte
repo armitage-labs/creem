@@ -92,7 +92,6 @@
   const billing = createCreemSvelte({
     catalog: billingCatalog,
     api: connectedApi,
-    defaultCycle: "every-month",
   });
 
   // ────────────────────────────────────────────────────────────────────────────

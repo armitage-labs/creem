@@ -82,6 +82,7 @@
     resolveEffectiveCycle,
     resolveMatchedSubscription,
     resolveSavedCheckout,
+    resolveStartingCycle,
     resolveUIPlans,
   } from "../../core/subscriptionModel.js";
   import {
@@ -122,7 +123,10 @@
     onGroupChange?: (group: string) => void;
     /** Group selector placement: automatic, hidden, or rendered externally via `Subscription.GroupSelector`. */
     groupSelector?: "auto" | "hidden" | "external";
-    /** Initial billing cycle. Defaults to provider `defaultCycle`, then `every-month`. */
+    /**
+     * Initial billing cycle. Defaults to provider `defaultCycle`, then the
+     * cycle of the current subscription, then `every-month`.
+     */
     defaultCycle?: RecurringCycle;
     /** Controlled billing cycle. Pair with `onCycleChange`. */
     cycle?: RecurringCycle;
@@ -231,9 +235,6 @@
     );
   }
 
-  const resolvedDefaultCycle = $derived(
-    defaultCycle ?? provider?.defaultCycle ?? "every-month",
-  );
   const resolvedPermissions = $derived(permissions ?? provider?.permissions);
   const resolvedOnBeforeCheckout = $derived(
     onBeforeCheckout ?? provider?.onBeforeCheckout,
@@ -291,9 +292,14 @@
     mergePlanCatalogs(model?.catalog, provider?.catalog, catalog),
   );
 
-  let selectedCycle = $state<RecurringCycle>(
-    untrack(() => resolvedDefaultCycle),
+  // Read once, like any initial value: a later prop change does not move the
+  // cards.
+  const explicitDefaultCycle = untrack(
+    () => defaultCycle ?? provider?.defaultCycle,
   );
+  // The person's own pick. Until they make one, the cards follow the starting
+  // cycle, which can change when the subscription loads after mount.
+  let pickedCycle = $state<RecurringCycle | null>(null);
   let selectedGroupId = $state<string | null>(
     untrack(() => defaultGroup ?? null),
   );
@@ -421,7 +427,7 @@
         availableCycles.length === 0 || availableCycles.includes(nextCycle)
           ? nextCycle
           : (availableCycles[0] ?? nextCycle);
-      selectedCycle = nextEffectiveCycle;
+      pickedCycle = nextEffectiveCycle;
       onCycleChange?.(nextEffectiveCycle);
     },
   };
@@ -585,6 +591,16 @@
 
   const availableCycles = $derived(deriveAvailableCycles(visiblePlans));
 
+  const startingCycle = $derived(
+    resolveStartingCycle({
+      defaultCycle: explicitDefaultCycle,
+      subscription: matchedSubscription,
+      plans,
+      availableCycles,
+    }),
+  );
+  const selectedCycle = $derived(pickedCycle ?? startingCycle);
+
   const effectiveCycle = $derived(
     resolveEffectiveCycle({
       availableCycles,
@@ -724,7 +740,7 @@
     const nextCycle = targetCycles[0];
     if (!nextCycle) return;
     if (cycle == null) {
-      selectedCycle = nextCycle;
+      pickedCycle = nextCycle;
     }
     onCycleChange?.(nextCycle);
   }

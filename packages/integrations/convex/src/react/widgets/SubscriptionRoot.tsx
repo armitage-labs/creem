@@ -81,6 +81,7 @@ import {
   resolveEffectiveCycle,
   resolveMatchedSubscription,
   resolveSavedCheckout,
+  resolveStartingCycle,
   resolveUIPlans,
 } from "../../core/subscriptionModel.js";
 import {
@@ -214,8 +215,6 @@ const SubscriptionRootContent = ({
 }>) => {
   const provider = useCreemConvex();
   const resolvedApi = requireCreemConvexApi("Subscription.Root", provider);
-  const resolvedDefaultCycle =
-    defaultCycle ?? provider?.defaultCycle ?? "every-month";
   const resolvedPermissions = permissions ?? provider?.permissions;
   const resolvedOnBeforeCheckout =
     onBeforeCheckout ?? provider?.onBeforeCheckout;
@@ -273,8 +272,14 @@ const SubscriptionRootContent = ({
     [model?.catalog, provider?.catalog, catalog],
   );
 
-  const [selectedCycle, setSelectedCycle] =
-    useState<RecurringCycle>(resolvedDefaultCycle);
+  // Read once, like any initial value: a later prop change does not move the
+  // cards.
+  const [explicitDefaultCycle] = useState(
+    () => defaultCycle ?? provider?.defaultCycle,
+  );
+  // The person's own pick. Until they make one, the cards follow the starting
+  // cycle, which can change when the subscription loads after mount.
+  const [pickedCycle, setPickedCycle] = useState<RecurringCycle | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(
     defaultGroup ?? null,
   );
@@ -497,6 +502,17 @@ const SubscriptionRootContent = ({
     () => deriveAvailableCycles(visiblePlans),
     [visiblePlans],
   );
+  const startingCycle = useMemo(
+    () =>
+      resolveStartingCycle({
+        defaultCycle: explicitDefaultCycle,
+        subscription: matchedSubscription,
+        plans,
+        availableCycles,
+      }),
+    [availableCycles, explicitDefaultCycle, matchedSubscription, plans],
+  );
+  const selectedCycle = pickedCycle ?? startingCycle;
   const effectiveCycle = useMemo(
     () =>
       resolveEffectiveCycle({
@@ -512,7 +528,7 @@ const SubscriptionRootContent = ({
         availableCycles.length === 0 || availableCycles.includes(next)
           ? next
           : (availableCycles[0] ?? next);
-      setSelectedCycle(nextEffectiveCycle);
+      setPickedCycle(nextEffectiveCycle);
       onCycleChange?.(nextEffectiveCycle);
     },
     [availableCycles, onCycleChange],
@@ -541,7 +557,7 @@ const SubscriptionRootContent = ({
       const nextCycle = targetCycles[0];
       if (!nextCycle) return;
       if (cycle == null) {
-        setSelectedCycle(nextCycle);
+        setPickedCycle(nextCycle);
       }
       onCycleChange?.(nextCycle);
     },

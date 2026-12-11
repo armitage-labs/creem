@@ -1,5 +1,13 @@
-import { findPlanById, shouldShowPlan } from "./catalog.js";
-import type { ConnectedBillingModel, ConnectedProduct } from "./model.js";
+import {
+  findPlanById,
+  normalizeRecurringCycle,
+  shouldShowPlan,
+} from "./catalog.js";
+import type {
+  ConnectedActiveSubscription,
+  ConnectedBillingModel,
+  ConnectedProduct,
+} from "./model.js";
 import type {
   SubscriptionGroupRegistration,
   SubscriptionPlanRegistration,
@@ -241,6 +249,53 @@ export const resolveEffectiveCycle = ({
     return requestedCycle;
   }
   return availableCycles[0] ?? requestedCycle;
+};
+
+/**
+ * The cycle the cards start on while the person has not picked one.
+ *
+ * An explicit `defaultCycle` (widget prop, then provider) wins. Without one,
+ * the cards start on the cycle of the root's current subscription, so a yearly
+ * subscriber sees the yearly tab with their current plan's card. Otherwise
+ * they start on `every-month`.
+ *
+ * The subscription's cycle is the one under which a plan of this root sells
+ * the subscribed product, because that is the tab whose card shows the
+ * subscription as current; the subscription's own billing interval is the
+ * fallback. Either counts only when the visible plans offer it.
+ */
+export const resolveStartingCycle = ({
+  defaultCycle,
+  subscription,
+  plans,
+  availableCycles,
+}: {
+  defaultCycle: RecurringCycle | undefined;
+  subscription: Pick<
+    ConnectedActiveSubscription,
+    "productId" | "recurringInterval"
+  > | null;
+  plans: readonly UIPlanEntry[];
+  availableCycles: readonly RecurringCycle[];
+}): RecurringCycle => {
+  if (defaultCycle) return defaultCycle;
+  if (subscription) {
+    const offered = (cycle: string | undefined): cycle is RecurringCycle =>
+      cycle !== undefined &&
+      (availableCycles as readonly string[]).includes(cycle);
+    for (const plan of plans) {
+      for (const [cycle, productId] of Object.entries(
+        plan.creemProductIds ?? {},
+      )) {
+        if (productId === subscription.productId && offered(cycle)) {
+          return cycle;
+        }
+      }
+    }
+    const interval = normalizeRecurringCycle(subscription.recurringInterval);
+    if (offered(interval)) return interval;
+  }
+  return "every-month";
 };
 
 /** Every Creem product ID owned by this root's plans. */

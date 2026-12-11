@@ -85,6 +85,8 @@ Add badges to promote longer cycles:
 />
 ```
 
+The cards start on the cycle of the customer's current subscription, so a yearly subscriber opens on the yearly cycle with their plan's card marked current. Without a subscription, they start on `every-month`. Set `defaultCycle` on the root or the provider to start on a fixed cycle instead; it wins over the subscription. The subscription loads after the first render, so the cycle can switch once it arrives, but only until the customer picks a cycle: their pick stays. A controlled `cycle` prop wins over all of these.
+
 ## Trials
 
 The component supports two trial paths:
@@ -586,10 +588,11 @@ For production apps, `createCreemReact` and `createCreemSvelte` bundle catalog, 
 const billing = createCreemReact({
   catalog: billingCatalog,
   api: connectedApi,
-  defaultCycle: "every-month",
 });
 // billing.planIds, billing.catalog, billing.api, billing.defaultCycle
 ```
+
+Pass `defaultCycle` only to start every root on a fixed cycle: it then wins over the current subscription's cycle (see [Billing cycles](#billing-cycles)).
 
 ## What to keep in mind
 

@@ -29,7 +29,11 @@
     api: ConnectedBillingApi;
     /** Optional app-owned billing catalog used to resolve plan IDs, labels, product IDs, and limits. */
     catalog?: PlanCatalog;
-    /** Default billing cycle for subscription widgets when no local cycle is selected. */
+    /**
+     * Billing cycle subscription widgets start on when they do not set their
+     * own. Without one, they start on the cycle of the current subscription,
+     * then `every-month`.
+     */
     defaultCycle?: RecurringCycle;
     /** UI permission flags. These only hide/disable client UI; enforce authorization in Convex functions. */
     permissions?: BillingPermissions;
