@@ -291,6 +291,23 @@ describe("the cycle the cards start on (Svelte)", () => {
     expect(onCycleChange.mock.calls).toEqual([["every-month"], ["every-year"]]);
   });
 
+  it("keeps an explicit default's clamp through a group without it", async () => {
+    const onCycleChange = vi.fn();
+    show(subscribedToPro("prod_pro_y", "every-year"), {
+      groups: proAndTeam,
+      showUnitPicker: false,
+      defaultCycle: "every-year",
+      onCycleChange,
+    });
+    expect(selectedTab()).toBe("Yearly");
+    await pick("Team plans");
+    await pick("Pro plans");
+    // A root with a default doesn't follow the subscription: the clamp to the
+    // team group's monthly cycle is stored, as before.
+    expect(selectedTab()).toBe("Monthly");
+    expect(onCycleChange.mock.calls).toEqual([["every-month"]]);
+  });
+
   it("keeps a picked cycle through a group without it as that group's cycle", async () => {
     show(billingModel({ subscribed: false }), {
       groups: proAndTeam,

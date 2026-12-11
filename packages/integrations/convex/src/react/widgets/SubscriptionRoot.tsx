@@ -550,8 +550,18 @@ const SubscriptionRootContent = ({
 
   const clampCycleForGroup = useCallback(
     (groupId: string | null) => {
-      const targetCycles = getCyclesForGroup(groupId);
-      if (cycle == null && pickedCycle == null) {
+      // The group the cards will render: an unregistered ID falls back to the
+      // first group, as it does when rendering.
+      const targetCycles = getCyclesForGroup(
+        resolveActiveGroupId({ groupItems, requestedGroupId: groupId }),
+      );
+      // Only a root without an explicit default follows the subscription; one
+      // with a default keeps clamping into a stored pick, as before.
+      if (
+        cycle == null &&
+        pickedCycle == null &&
+        explicitDefaultCycle == null
+      ) {
         // Nothing to store: the cards keep following the starting cycle,
         // which the new group's cycles derive again. A yearly subscriber who
         // visits a monthly-only group comes back to the yearly cycle.
@@ -580,6 +590,7 @@ const SubscriptionRootContent = ({
       effectiveCycle,
       explicitDefaultCycle,
       getCyclesForGroup,
+      groupItems,
       matchedSubscription,
       onCycleChange,
       pickedCycle,
