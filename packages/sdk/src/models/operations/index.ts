@@ -3,6 +3,7 @@
  */
 
 export * from "./acknowledgewebhookevent.js";
+export * from "./activateclientlicense.js";
 export * from "./addproducttoproductgroup.js";
 export * from "./archivemeter.js";
 export * from "./archiveproduct.js";
@@ -14,6 +15,7 @@ export * from "./createmeter.js";
 export * from "./createproduct.js";
 export * from "./createproductgroup.js";
 export * from "./creditcustomercreditsaccount.js";
+export * from "./deactivateclientlicense.js";
 export * from "./debitcustomercreditsaccount.js";
 export * from "./deletediscount.js";
 export * from "./deleteproductgroup.js";
@@ -76,3 +78,4 @@ export * from "./updateproductgroup.js";
 export * from "./updatesubscription.js";
 export * from "./updatewebhook.js";
 export * from "./upgradesubscription.js";
+export * from "./validateclientlicense.js";

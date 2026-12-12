@@ -14,9 +14,9 @@ export type ValidateLicenseRequestEntity = {
    */
   key: string;
   /**
-   * Id of the instance to validate.
+   * Id of the instance to validate. Leave it out to validate the key alone.
    */
-  instanceId: string;
+  instanceId?: string | undefined;
 };
 
 /** @internal */
@@ -26,7 +26,7 @@ export const ValidateLicenseRequestEntity$inboundSchema: z.ZodType<
   unknown
 > = z.object({
   key: z.string(),
-  instance_id: z.string(),
+  instance_id: z.string().optional(),
 }).transform((v) => {
   return remap$(v, {
     "instance_id": "instanceId",
@@ -35,7 +35,7 @@ export const ValidateLicenseRequestEntity$inboundSchema: z.ZodType<
 /** @internal */
 export type ValidateLicenseRequestEntity$Outbound = {
   key: string;
-  instance_id: string;
+  instance_id?: string | undefined;
 };
 
 /** @internal */
@@ -45,7 +45,7 @@ export const ValidateLicenseRequestEntity$outboundSchema: z.ZodType<
   ValidateLicenseRequestEntity
 > = z.object({
   key: z.string(),
-  instanceId: z.string(),
+  instanceId: z.string().optional(),
 }).transform((v) => {
   return remap$(v, {
     instanceId: "instance_id",
