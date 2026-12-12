@@ -411,6 +411,15 @@
     "/v1/products/{id}/prices": {
       "get": {
         "operationId": "listProductPrices",
+        "x-mcp-name": "list_product_prices",
+        "x-mcp-title": "List product price versions",
+        "x-mcp-description": "List every price version of one product of the store, by product id, newest first: each version's id, price (minor units, e.g. cents), currency and whether it is the current one. Archived products can be read too. Find the id first with list_products. Read-only; never changes a price. A product id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "listPrices",
         "summary": "List the price versions of a product",
         "description": "List every price version of a product, newest first, with how many running subscriptions sit on each. A price change creates a new version; running subscriptions stay on the version they bought. Archived products can be read too.",
@@ -476,6 +485,15 @@
             "results": "$.items"
           }
         },
+        "x-mcp-name": "search_customers",
+        "x-mcp-title": "Search customers",
+        "x-mcp-description": "List the customers of the store this API key belongs to, newest first, one page at a time (page_number from 1; page_size 1 to 100, default 50): each customer's id, and how many there are. Use it to find a customer id, then get_customer. Does not search by email or name. Read-only; never creates or changes a customer.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "list",
         "summary": "List all customers",
         "description": "Retrieve a paginated list of all customers. Filter and search through your customer base.",
@@ -535,6 +553,15 @@
     "/v1/customers/{id}/orders": {
       "get": {
         "operationId": "listCustomerOrders",
+        "x-mcp-name": "list_customer_orders",
+        "x-mcp-title": "List customer orders",
+        "x-mcp-description": "List the orders of one customer of the store, by customer id, one page at a time (page_number from 1; page_size 1 to 100, default 10): each order's id and status, and how many orders the customer has. Find the id first with search_customers. Read-only; never changes an order. A customer id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "getOrders",
         "summary": "List customer orders",
         "description": "Retrieve a paginated list of orders for a specific customer.",
@@ -603,6 +630,15 @@
     "/v1/customers/{id}/subscriptions": {
       "get": {
         "operationId": "listCustomerSubscriptions",
+        "x-mcp-name": "list_customer_subscriptions",
+        "x-mcp-title": "List customer subscriptions",
+        "x-mcp-description": "List the subscriptions of one customer of the store, by customer id, one page at a time (page_number from 1; page_size 1 to 100, default 10): each subscription's id and status, and how many subscriptions the customer has. Find the id first with search_customers. Read-only; never cancels or changes a subscription. A customer id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "listSubscriptions",
         "summary": "List customer subscriptions",
         "description": "Retrieve a paginated list of subscriptions for a specific customer.",
@@ -671,6 +707,15 @@
     "/v1/customers/{id}/licenses": {
       "get": {
         "operationId": "listCustomerLicenses",
+        "x-mcp-name": "list_customer_licenses",
+        "x-mcp-title": "List customer licenses",
+        "x-mcp-description": "List the licenses of one customer of the store, by customer id, one page at a time (page_number from 1; page_size 1 to 100, default 10): each license's id and status, never the license key, and how many licenses the customer has. Find the id first with search_customers. Read-only; never activates, deactivates or changes a license. A customer id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "listLicenses",
         "summary": "List customer licenses",
         "description": "Retrieve a paginated list of license keys for a specific customer.",
@@ -739,6 +784,15 @@
     "/v1/customers": {
       "get": {
         "operationId": "retrieveCustomer",
+        "x-mcp-name": "get_customer",
+        "x-mcp-title": "Get customer",
+        "x-mcp-description": "Get one customer of the store this API key belongs to, by customer id, with their ten newest subscriptions (status, product, current period, next payment date) and ten newest orders (amount, currency, status), and how many of each exist. Use it to answer questions about one customer; find the id first with search_customers. With an API key that also has disputes:read, includes their ten newest disputes (status, amount, respond_by) and how many exist; otherwise disputes is null (use a key with disputes:read to see them). Read-only; never changes the customer, a subscription or an order. Does not include licenses. A customer id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "retrieve",
         "summary": "Retrieve a customer",
         "description": "Retrieve customer information by ID or email. View purchase history, subscriptions, and profile details.",
@@ -932,6 +986,15 @@
     "/v1/subscriptions": {
       "get": {
         "operationId": "retrieveSubscription",
+        "x-mcp-name": "get_subscription",
+        "x-mcp-title": "Get subscription",
+        "x-mcp-description": "Get one subscription of the store this API key belongs to, by subscription id: status, product, customer, current period, last and next payment dates, canceled_at, and its last paid or refunded transaction. Use it to answer questions about one subscription. Read-only; never cancels, pauses, resumes, upgrades or changes a subscription. A subscription id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "get",
         "summary": "Retrieve a subscription",
         "description": "Retrieve subscription details by ID. View status, billing cycle, customer info, and payment history.",
@@ -997,6 +1060,15 @@
             "numPages": "$.pagination.total_pages",
             "results": "$.items"
           }
+        },
+        "x-mcp-name": "list_subscriptions",
+        "x-mcp-title": "List subscriptions",
+        "x-mcp-description": "List the subscriptions of the store this API key belongs to, newest first, one page at a time (page_number from 1; page_size 1 to 100, default 10): each subscription's id and status, and how many there are. Filter by product_id, price_id or customer_id; there is no status filter here, so read status on each item. Use get_subscription for one subscription. Read-only; never cancels, pauses, resumes or changes a subscription.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
         },
         "x-speakeasy-name-override": "search",
         "summary": "List all subscriptions",
@@ -1460,6 +1532,15 @@
     "/v1/checkouts": {
       "get": {
         "operationId": "retrieveCheckout",
+        "x-mcp-name": "get_checkout",
+        "x-mcp-title": "Get checkout",
+        "x-mcp-description": "Get one checkout session of the store this API key belongs to, by checkout id: its status (pending, processing, completed or expired), mode and units, and the ids of the license keys issued for its order. Use it to check whether a checkout link was paid. Read-only; never creates, changes or expires a checkout. A checkout id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "retrieve",
         "summary": "Retrieve a checkout session.",
         "description": "Retrieve details of a checkout session by ID. View status, customer info, and payment details.",
@@ -1777,6 +1858,177 @@
         ]
       }
     },
+    "/v1/client/licenses/activate": {
+      "post": {
+        "operationId": "activateClientLicense",
+        "x-speakeasy-name-override": "activate",
+        "summary": "Activate a license key with the key alone.",
+        "description": "Activate a license key for a device or instance, from an app that cannot keep an API key secret. Call it from your app with the key alone, no API key. Only keys of products with client access turned on in the dashboard answer. Compare `store_id` and `product_id` in the answer with your own: the request names neither.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "description": "License activation request payload",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateLicenseRequestEntity"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The license, with the new instance and the store it belongs to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientLicenseEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid field, or the key is disabled or expired, its activation limit is reached, or the instance is already deactivated."
+          },
+          "404": {
+            "description": "The key does not exist, or its product does not allow checks with the key alone: both answer the same `License key not found`. Also answered when the instance named does not exist on this key."
+          },
+          "429": {
+            "description": "Too many requests from this address, or for this key from any address. Retry after the number of seconds in the `Retry-After` header.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsErrorEntity"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Client Licenses"]
+      }
+    },
+    "/v1/client/licenses/deactivate": {
+      "post": {
+        "operationId": "deactivateClientLicense",
+        "x-speakeasy-name-override": "deactivate",
+        "summary": "Deactivate a license key instance with the key alone.",
+        "description": "Remove a device activation from a license key, from an app that cannot keep an API key secret. Call it from your app with the key alone, no API key. Only keys of products with client access turned on in the dashboard answer. Compare `store_id` and `product_id` in the answer with your own: the request names neither.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "description": "License deactivation request payload",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeactivateLicenseRequestEntity"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The license, with the deactivated instance and the store it belongs to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientLicenseEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid field, or the key is disabled or expired, its activation limit is reached, or the instance is already deactivated."
+          },
+          "404": {
+            "description": "The key does not exist, or its product does not allow checks with the key alone: both answer the same `License key not found`. Also answered when the instance named does not exist on this key."
+          },
+          "429": {
+            "description": "Too many requests from this address, or for this key from any address. Retry after the number of seconds in the `Retry-After` header.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsErrorEntity"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Client Licenses"]
+      }
+    },
+    "/v1/client/licenses/validate": {
+      "post": {
+        "operationId": "validateClientLicense",
+        "x-speakeasy-name-override": "validate",
+        "summary": "Validate a license key or instance with the key alone.",
+        "description": "Check that a license key is valid and active for an instance, from an app that cannot keep an API key secret. Call it from your app with the key alone, no API key. Only keys of products with client access turned on in the dashboard answer. Compare `store_id` and `product_id` in the answer with your own: the request names neither.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "description": "License validation request payload",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateLicenseRequestEntity"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The license, with the instance when one was named, and the store it belongs to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientLicenseEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid field, or the key is disabled or expired, its activation limit is reached, or the instance is already deactivated."
+          },
+          "404": {
+            "description": "The key does not exist, or its product does not allow checks with the key alone: both answer the same `License key not found`. Also answered when the instance named does not exist on this key."
+          },
+          "429": {
+            "description": "Too many requests from this address, or for this key from any address. Retry after the number of seconds in the `Retry-After` header.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsErrorEntity"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Client Licenses"]
+      }
+    },
     "/v1/discounts/search": {
       "get": {
         "operationId": "searchDiscounts",
@@ -1798,6 +2050,15 @@
             "numPages": "$.pagination.total_pages",
             "results": "$.items"
           }
+        },
+        "x-mcp-name": "list_discounts",
+        "x-mcp-title": "List discounts",
+        "x-mcp-description": "List the discount codes of the store this API key belongs to, newest first, one page at a time (page_number from 1; page_size 1 to 100, default 10): each discount's id and status, and how many there are. Filter by status (active or deleted; without it, every discount that is not deleted), type (percentage or fixed), product_id, created_after and created_before. Use get_discount for one discount. Read-only: never creates, changes or deletes a discount.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
         },
         "x-speakeasy-name-override": "search",
         "summary": "Search discounts",
@@ -1908,6 +2169,15 @@
     "/v1/discounts": {
       "get": {
         "operationId": "retrieveDiscount",
+        "x-mcp-name": "get_discount",
+        "x-mcp-title": "Get discount",
+        "x-mcp-description": "Get one discount of the store this API key belongs to, by discount_id or by its code (exactly one of the two; the code must match exactly, ignoring case): name, percentage or fixed amount off (minor units, e.g. cents, with its currency), duration, status, expiry date, redemption limit, how many times it was redeemed and the products it applies to. Use it to check whether a code exists and is still usable. Read-only: never creates, changes or deletes a discount. A deleted discount, or one of another store, is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "get",
         "summary": "Retrieve discount",
         "description": "Retrieve discount code details by ID or code. Check usage limits, expiration, and discount amount.",
@@ -2354,6 +2624,15 @@
     "/v1/product-groups/{id}": {
       "get": {
         "operationId": "getProductGroup",
+        "x-mcp-name": "get_product_group",
+        "x-mcp-title": "Get product group",
+        "x-mcp-description": "Get one product group of the store by product group id: its id and name. Read-only; never changes the group or its products. A product group id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "get",
         "summary": "Retrieve a product group",
         "description": "Get one product group by ID, with its ordered products.",
@@ -2714,6 +2993,15 @@
             "numPages": "$.pagination.total_pages",
             "results": "$.items"
           }
+        },
+        "x-mcp-name": "list_transactions",
+        "x-mcp-title": "List transactions",
+        "x-mcp-description": "List the payments and subscription invoices of the store this API key belongs to, newest first, one page at a time (page_number from 1; page_size 1 to 100, default 10): each transaction's id, amount (minor units, e.g. cents), currency and status, and how many there are. Filter by customer_id, order_id, product_id, status, created_after and created_before. Use get_revenue_summary for totals instead of adding pages up. Read-only; never refunds or changes a transaction.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
         },
         "x-speakeasy-name-override": "search",
         "summary": "List all transactions",
@@ -6279,7 +6567,7 @@
           },
           "resets_each_period": {
             "type": "boolean",
-            "description": "Unused credits from subscription grants expire at each renewal; credits from one-time purchases never expire. The reset runs on every paid subscription transaction of the product: renewals, and also the first paid charge after a trial and plan changes charged immediately. Each time, the part of the previous grant the customer did not spend expires before the new grant lands. Subscription products only (422 `credits_reset_requires_subscription` on a one-time product). Defaults to `false` on create. On update, omitting it keeps the stored setting only when the feature's `id` is sent; a feature sent without `id` is replaced and defaults to `false`. Always present on reads.",
+            "description": "Unused credits from subscription grants expire at each renewal and when the subscription ends; credits from one-time purchases never expire. The reset runs on every paid subscription transaction of the product: renewals, and also the first paid charge after a trial and plan changes charged immediately. Each time, the part of the previous grant the customer did not spend expires before the new grant lands. When the subscription ends (its status becomes `canceled` or `expired`), the unused part of its last grant expires: at once on an immediate cancel, and the day after `current_period_end` on a cancel scheduled for the period end. Subscription products only (422 `credits_reset_requires_subscription` on a one-time product). Defaults to `false` on create. On update, omitting it keeps the stored setting only when the feature's `id` is sent; a feature sent without `id` is replaced and defaults to `false`. Always present on reads.",
             "example": false
           }
         },
@@ -7368,7 +7656,7 @@
           },
           "abandoned_cart_recovery_enabled": {
             "type": "boolean",
-            "description": "Enable abandoned cart recovery for this product. Defaults to `false` when creating; when an `external_id` names an existing product, an omitted value leaves the setting unchanged."
+            "description": "Enable abandoned cart recovery for this product. When omitted on create, the product follows the store default (on, unless the store switched it off in the dashboard); when an `external_id` names an existing product, an omitted value leaves the setting unchanged."
           },
           "cancel_reason_email_enabled": {
             "type": "boolean",
@@ -9513,10 +9801,10 @@
           },
           "instance_id": {
             "type": "string",
-            "description": "Id of the instance to validate."
+            "description": "Id of the instance to validate. Leave it out to validate the key alone."
           }
         },
-        "required": ["key", "instance_id"]
+        "required": ["key"]
       },
       "LicenseInstanceListEntity": {
         "type": "object",
@@ -9538,6 +9826,119 @@
           }
         },
         "required": ["items", "pagination"]
+      },
+      "ClientLicenseEntity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier for the object."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/EnvironmentMode"
+          },
+          "object": {
+            "type": "string",
+            "description": "A string representing the object's type. Objects of the same type share the same value."
+          },
+          "product_id": {
+            "type": "string",
+            "description": "The ID of the product this license belongs to.",
+            "example": "prod_abc123"
+          },
+          "status": {
+            "example": "active",
+            "$ref": "#/components/schemas/LicenseStatus"
+          },
+          "key": {
+            "type": "string",
+            "description": "The license key.",
+            "example": "ABC123-XYZ456-XYZ456-XYZ456"
+          },
+          "activation": {
+            "type": "number",
+            "description": "The number of instances that this license key was activated.",
+            "example": 5
+          },
+          "activation_limit": {
+            "type": "number",
+            "description": "The activation limit. Null if activations are unlimited.",
+            "example": 1,
+            "nullable": true
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "The date the license key expires. Null if it does not have an expiration date.",
+            "example": "2023-09-13T00:00:00Z",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string",
+            "description": "The creation date of the license key.",
+            "example": "2023-09-13T00:00:00Z"
+          },
+          "instance": {
+            "description": "Associated license instances.",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LicenseInstanceEntity"
+              }
+            ]
+          },
+          "store_id": {
+            "type": "string",
+            "description": "The ID of the store this license belongs to.",
+            "example": "sto_abc123"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "object",
+          "product_id",
+          "status",
+          "key",
+          "activation",
+          "created_at",
+          "store_id"
+        ]
+      },
+      "TooManyRequestsErrorEntity": {
+        "type": "object",
+        "properties": {
+          "trace_id": {
+            "type": "string",
+            "description": "Identifier of this request, for support."
+          },
+          "status": {
+            "type": "number",
+            "description": "The HTTP status code.",
+            "example": 429
+          },
+          "error": {
+            "type": "string",
+            "description": "The HTTP status text.",
+            "example": "Too Many Requests"
+          },
+          "message": {
+            "description": "What went wrong.",
+            "example": [
+              "A discount create with this idempotency key is already in progress. Please retry."
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timestamp": {
+            "type": "number",
+            "description": "When the error occurred, in milliseconds since the Unix epoch."
+          }
+        },
+        "required": ["trace_id", "status", "error", "message", "timestamp"]
       },
       "DiscountEntity": {
         "type": "object",
@@ -9718,7 +10119,7 @@
             "example": 6
           },
           "applies_to_products": {
-            "description": "The list of product IDs to which this discount applies. The discount covers these products and the ones in `applies_to_product_external_ids`; at least one product is required across both lists.",
+            "description": "The list of product IDs to which this discount applies. The discount covers these products and the ones in `applies_to_product_external_ids`; at least one product is required across both lists. An id no product of your store has answers `400` with code `reference_not_found`.",
             "example": ["prod_123", "prod_456"],
             "type": "array",
             "items": {
@@ -9962,40 +10363,6 @@
           "external_id",
           "write_result"
         ]
-      },
-      "TooManyRequestsErrorEntity": {
-        "type": "object",
-        "properties": {
-          "trace_id": {
-            "type": "string",
-            "description": "Identifier of this request, for support."
-          },
-          "status": {
-            "type": "number",
-            "description": "The HTTP status code.",
-            "example": 429
-          },
-          "error": {
-            "type": "string",
-            "description": "The HTTP status text.",
-            "example": "Too Many Requests"
-          },
-          "message": {
-            "description": "What went wrong.",
-            "example": [
-              "A discount create with this idempotency key is already in progress. Please retry."
-            ],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "timestamp": {
-            "type": "number",
-            "description": "When the error occurred, in milliseconds since the Unix epoch."
-          }
-        },
-        "required": ["trace_id", "status", "error", "message", "timestamp"]
       },
       "UpdateDiscountRequestEntity": {
         "type": "object",

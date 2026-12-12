@@ -29,6 +29,7 @@ export * from "./catalogvalidationitemresponsedto.js";
 export * from "./catalogvalidationresponsedto.js";
 export * from "./checkboxfieldconfig.js";
 export * from "./checkoutentity.js";
+export * from "./clientlicenseentity.js";
 export * from "./commissionentity.js";
 export * from "./commissionlistentity.js";
 export * from "./commissionstatus.js";

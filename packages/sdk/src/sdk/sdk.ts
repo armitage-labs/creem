@@ -6,6 +6,7 @@ import { ClientSDK } from "../lib/sdks.js";
 import { Affiliates } from "./affiliates.js";
 import { Catalog } from "./catalog.js";
 import { Checkouts } from "./checkouts.js";
+import { ClientLicenses } from "./clientlicenses.js";
 import { CustomerCredits } from "./customercredits.js";
 import { Customers } from "./customers.js";
 import { Discounts } from "./discounts.js";
@@ -46,6 +47,11 @@ export class Creem extends ClientSDK {
   private _licenses?: Licenses;
   get licenses(): Licenses {
     return (this._licenses ??= new Licenses(this._options));
+  }
+
+  private _clientLicenses?: ClientLicenses;
+  get clientLicenses(): ClientLicenses {
+    return (this._clientLicenses ??= new ClientLicenses(this._options));
   }
 
   private _discounts?: Discounts;

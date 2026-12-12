@@ -249,6 +249,12 @@ run();
 * [retrieve](docs/sdks/checkouts/README.md#retrieve) - Retrieve a checkout session.
 * [create](docs/sdks/checkouts/README.md#create) - Creates a new checkout session.
 
+### [ClientLicenses](docs/sdks/clientlicenses/README.md)
+
+* [activate](docs/sdks/clientlicenses/README.md#activate) - Activate a license key with the key alone.
+* [deactivate](docs/sdks/clientlicenses/README.md#deactivate) - Deactivate a license key instance with the key alone.
+* [validate](docs/sdks/clientlicenses/README.md#validate) - Validate a license key or instance with the key alone.
+
 ### [CustomerCredits](docs/sdks/customercredits/README.md)
 
 * [createAccount](docs/sdks/customercredits/README.md#createaccount) - Create a customer credits account
@@ -406,6 +412,9 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`catalogValidate`](docs/sdks/catalog/README.md#validate) - Validate a batch of catalog writes together, without writing anything.
 - [`checkoutsCreate`](docs/sdks/checkouts/README.md#create) - Creates a new checkout session.
 - [`checkoutsRetrieve`](docs/sdks/checkouts/README.md#retrieve) - Retrieve a checkout session.
+- [`clientLicensesActivate`](docs/sdks/clientlicenses/README.md#activate) - Activate a license key with the key alone.
+- [`clientLicensesDeactivate`](docs/sdks/clientlicenses/README.md#deactivate) - Deactivate a license key instance with the key alone.
+- [`clientLicensesValidate`](docs/sdks/clientlicenses/README.md#validate) - Validate a license key or instance with the key alone.
 - [`customerCreditsCloseAccount`](docs/sdks/customercredits/README.md#closeaccount) - Close an account
 - [`customerCreditsCreateAccount`](docs/sdks/customercredits/README.md#createaccount) - Create a customer credits account
 - [`customerCreditsCreditAccount`](docs/sdks/customercredits/README.md#creditaccount) - Credit an account
@@ -624,25 +633,9 @@ const creem = new Creem({
 
 async function run() {
   try {
-    const result = await creem.discounts.create({
-      createDiscountRequestEntity: {
-        name: "Holiday Sale",
-        code: "HOLIDAY2024",
-        amount: 20,
-        currency: "USD",
-        percentage: 15,
-        expiryDate: new Date("2024-12-31T23:59:59Z"),
-        maxRedemptions: 100,
-        durationInMonths: 6,
-        appliesToProducts: [
-          "prod_123",
-          "prod_456",
-        ],
-        appliesToProductExternalIds: [
-          "pro-monthly",
-        ],
-        externalId: "spring-2026",
-      },
+    const result = await creem.clientLicenses.activate({
+      key: "<key>",
+      instanceName: "<value>",
     });
 
     console.log(result);
@@ -687,10 +680,10 @@ run();
 
 
 **Inherit from [`CreemError`](./src/models/errors/creemerror.ts)**:
-* [`CustomerCreditsErrorResponseDto`](./src/models/errors/customercreditserrorresponsedto.ts): Applicable to 9 of 94 methods.*
-* [`UsageMeteringErrorApiResponseDto`](./src/models/errors/usagemeteringerrorapiresponsedto.ts): Applicable to 7 of 94 methods.*
-* [`CatalogValidationResponseDto`](./src/models/errors/catalogvalidationresponsedto.ts): Every item passes. One answer per item, in the order of the request. Status code `422`. Applicable to 1 of 94 methods.*
-* [`TooManyRequestsErrorEntity`](./src/models/errors/toomanyrequestserrorentity.ts): A create with this `Idempotency-Key` is in progress, or failed with an unclear outcome less than 5 minutes ago. Retry later. Status code `429`. Applicable to 1 of 94 methods.*
+* [`CustomerCreditsErrorResponseDto`](./src/models/errors/customercreditserrorresponsedto.ts): Applicable to 9 of 97 methods.*
+* [`UsageMeteringErrorApiResponseDto`](./src/models/errors/usagemeteringerrorapiresponsedto.ts): Applicable to 7 of 97 methods.*
+* [`TooManyRequestsErrorEntity`](./src/models/errors/toomanyrequestserrorentity.ts): Status code `429`. Applicable to 4 of 97 methods.*
+* [`CatalogValidationResponseDto`](./src/models/errors/catalogvalidationresponsedto.ts): Every item passes. One answer per item, in the order of the request. Status code `422`. Applicable to 1 of 97 methods.*
 * [`ResponseValidationError`](./src/models/errors/responsevalidationerror.ts): Type mismatch between the data returned from the server and the structure expected by the SDK. See `error.rawValue` for the raw value and `error.pretty()` for a nicely formatted multi-line string.
 
 </details>

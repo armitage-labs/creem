@@ -60,7 +60,7 @@ export type CreateDiscountRequestEntity = {
    */
   durationInMonths?: number | undefined;
   /**
-   * The list of product IDs to which this discount applies. The discount covers these products and the ones in `applies_to_product_external_ids`; at least one product is required across both lists.
+   * The list of product IDs to which this discount applies. The discount covers these products and the ones in `applies_to_product_external_ids`; at least one product is required across both lists. An id no product of your store has answers `400` with code `reference_not_found`.
    */
   appliesToProducts?: Array<string> | undefined;
   /**
