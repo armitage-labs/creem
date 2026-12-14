@@ -183,16 +183,17 @@ With `--json`, the report lists every item with its action, its Creem ID, and th
 
 ## What moves
 
-| Lemon Squeezy                                | On Creem                                                                                      |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Products, prices, discount codes             | Moved                                                                                         |
-| Product groups                               | Moved with the Creem CLI                                                                      |
-| Customers, with their country                | Moved                                                                                         |
-| License key settings                         | Moved                                                                                         |
-| License keys                                 | Imported with the same codes. Your app keeps checking keys on Lemon Squeezy until you go live |
-| Active and trialing subscriptions            | Imported paused, set to renew on the Lemon Squeezy renewal date. Lemon Squeezy keeps billing  |
-| Files, product images, affiliates            | Set up again in the dashboard. Your agent's report lists them                                 |
-| Saved cards, order history, referral history | Don't move                                                                                    |
+| Lemon Squeezy                     | On Creem                                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Products, prices, discount codes  | Moved                                                                                                                   |
+| Product groups                    | Moved with the Creem CLI                                                                                                |
+| Customers, with their country     | Moved                                                                                                                   |
+| License key settings              | Moved                                                                                                                   |
+| License keys                      | Imported with the same codes. Your app keeps checking keys on Lemon Squeezy until you go live                           |
+| Active and trialing subscriptions | Imported paused, set to renew on the Lemon Squeezy renewal date. Lemon Squeezy keeps billing                            |
+| Files, product images, affiliates | Set up again in the dashboard. Your agent's report lists them                                                           |
+| Saved cards                       | Don't move yet. Moving them is in development: email support@creem.io before you fill in Lemon Squeezy's migration form |
+| Order history, referral history   | Don't move                                                                                                              |
 
 This is what your AI agent brings over. The Creem CLI copies products and discount codes only.
 
@@ -205,11 +206,19 @@ This is what your AI agent brings over. The Creem CLI copies products and discou
     Yes, once. Your agent imports each subscription paused, with its Lemon Squeezy renewal date, and
     the subscriber adds a card on Creem when switching opens. Creem's first charge falls on that
     renewal date, so nobody pays twice for the same period.
+
+    Moving saved cards from Lemon Squeezy is in development. If you want it, email support@creem.io
+    before you fill in Lemon Squeezy's migration form, and we tell you what to put in it. Until we
+    confirm a subscriber's card is on Creem, that subscriber keeps renewing on Lemon Squeezy, so
+    don't cancel anything there.
+
   </Accordion>
   <Accordion title="Can my customers keep their license keys?">
     Yes. Your agent imports them with the same codes, without their activations: each device
-    activates once against Creem after your app update. Keep checking keys against Lemon Squeezy
-    until you go live. Creem's license check needs your API key, so it runs from your server.
+    activates once against Creem after your app update. Until you go live, ask Creem first and
+    Lemon Squeezy only when Creem answers `404`, never when Creem says a key is expired or
+    disabled. See [license keys](/getting-started/migrate/lemon-squeezy/technical-guide#license-keys).
+    Creem's license check needs your API key, so it runs from your server.
   </Accordion>
   <Accordion title="What happens to my order history?">
     It stays in Lemon Squeezy. Export it as CSV before March 31, 2027. Creem shows only the orders
