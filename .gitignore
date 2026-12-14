@@ -4,3 +4,5 @@ dist/
 .turbo/
 *.tsbuildinfo
 .idea/
+# ENG-3546: a Speakeasy byproduct of `pnpm gen:sdk`; packages/sdk/openapi.json is the contract.
+packages/sdk/openapi.formatted.yaml

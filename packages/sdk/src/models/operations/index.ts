@@ -19,6 +19,7 @@ export * from "./deletediscount.js";
 export * from "./deleteproductgroup.js";
 export * from "./deletesplit.js";
 export * from "./deletewebhook.js";
+export * from "./endsubscriptiontrial.js";
 export * from "./freezecustomercreditsaccount.js";
 export * from "./getcustomercreditsaccount.js";
 export * from "./getcustomercreditsaccountbalance.js";

@@ -147,3 +147,35 @@ it("subscriptions resume sends the exact SDK arguments", async () => {
   expect(result.stderr).toContain("SDK_SENTINEL");
   expect(result.stdout).toBe("");
 });
+it("subscriptions end-trial sends the exact SDK arguments", async () => {
+  const h = harness();
+  const spy = vi
+    .spyOn(h.client.subscriptions, "endTrial")
+    .mockRejectedValue(new Error("SDK_SENTINEL"));
+  const result = await h.run([
+    "subscriptions",
+    "end-trial",
+    "sub_1",
+    "--charge-behavior",
+    "charge_immediately",
+    "--yes",
+    "--json",
+  ]);
+  expect(spy, result.stderr).toHaveBeenCalledExactlyOnceWith(
+    {
+      id: "sub_1",
+      endTrialSubscriptionRequestEntity: { chargeBehavior: "charge_immediately" },
+    },
+    expect.objectContaining({ retries: { strategy: "none" } }),
+  );
+  expect(result.stderr).toContain("SDK_SENTINEL");
+  expect(result.stdout).toBe("");
+});
+it("subscriptions end-trial asks before it charges", async () => {
+  const h = harness();
+  const spy = vi
+    .spyOn(h.client.subscriptions, "endTrial")
+    .mockRejectedValue(new Error("SDK_SENTINEL"));
+  const result = await h.run(["subscriptions", "end-trial", "sub_1", "--json"]);
+  expect(spy, result.stderr).not.toHaveBeenCalled();
+});

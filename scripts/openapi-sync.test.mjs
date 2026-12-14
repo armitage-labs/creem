@@ -13,6 +13,7 @@ import {
   releaseLevel,
   renderBody,
   renderChangeset,
+  responseHeaderChanges,
 } from "./openapi-sync.mjs";
 
 // Shaped like Speakeasy's changes.md (`speakeasy diff files -l typescript`).
@@ -128,6 +129,61 @@ test("finds new parameters on existing operations only", () => {
   assert.deepEqual(newPositionalParameters(after, after), []);
 });
 
+// ENG-3546: the TypeScript SDK returns `{ headers, result }` from a method whose
+// success response declares headers. Speakeasy's report doesn't list them.
+const withResponses = (responses) => ({
+  openapi: "3.0.0",
+  paths: {
+    "/v1/products/{id}": { get: { operationId: "getProduct", responses } },
+  },
+});
+const etag = { ETag: { schema: { type: "string" } } };
+
+test("finds operations whose success response gains or loses its headers", () => {
+  const plain = withResponses({ 200: { description: "ok" }, 404: { description: "missing" } });
+  const tagged = withResponses({ 200: { description: "ok", headers: etag } });
+  assert.deepEqual(responseHeaderChanges(plain, tagged), [
+    {
+      operationId: "getProduct",
+      endpoint: "GET /v1/products/{id}",
+      wrapped: true,
+      headers: ["ETag"],
+    },
+  ]);
+  assert.deepEqual(responseHeaderChanges(tagged, plain), [
+    {
+      operationId: "getProduct",
+      endpoint: "GET /v1/products/{id}",
+      wrapped: false,
+      headers: ["ETag"],
+    },
+  ]);
+});
+
+test("ignores headers on error responses, a second header, and new operations", () => {
+  const plain = withResponses({ 200: { description: "ok" } });
+  const errorHeader = withResponses({
+    200: { description: "ok" },
+    429: { description: "slow down", headers: { "Retry-After": { schema: { type: "string" } } } },
+  });
+  assert.deepEqual(responseHeaderChanges(plain, errorHeader), []);
+
+  const tagged = withResponses({ 200: { description: "ok", headers: etag } });
+  const twoHeaders = withResponses({
+    200: {
+      description: "ok",
+      headers: { ...etag, "X-Request-Id": { schema: { type: "string" } } },
+    },
+  });
+  assert.deepEqual(responseHeaderChanges(tagged, twoHeaders), []);
+
+  const newOperation = structuredClone(plain);
+  newOperation.paths["/v1/catalog/revision"] = {
+    get: { operationId: "getCatalogRevision", responses: { 200: { headers: etag } } },
+  };
+  assert.deepEqual(responseHeaderChanges(plain, newOperation), []);
+});
+
 test("the changeset is the same on every run for the same level", () => {
   assert.equal(
     renderChangeset("minor"),
@@ -240,6 +296,30 @@ test("the body warns about positional parameters unless the SDK uses request obj
   assert.doesNotMatch(requestObjects, /New positional parameters/);
 });
 
+test("the body warns about methods that start or stop returning { headers, result }", () => {
+  const responseHeaders = [
+    {
+      operationId: "getProduct",
+      endpoint: "GET /v1/products/{id}",
+      wrapped: true,
+      headers: ["ETag"],
+    },
+    { operationId: "getMeter", endpoint: "GET /v1/meters/{id}", wrapped: false, headers: ["ETag"] },
+  ];
+  const body = renderBody({ ...bodyInput, level: "minor", responseHeaders });
+  assert.match(body, /## Response headers change what methods return/);
+  assert.match(body, /Speakeasy's change report doesn't list response headers/);
+  assert.match(
+    body,
+    /`getProduct` \(`GET \/v1\/products\/\{id\}`\): now returns `\{ headers, result \}` \(`ETag`\)/,
+  );
+  assert.match(body, /`getMeter` \(`GET \/v1\/meters\/\{id\}`\): returns the entity again/);
+  assert.doesNotMatch(
+    renderBody({ ...bodyInput, level: "minor" }),
+    /Response headers change what methods return/,
+  );
+});
+
 test("the body reports API reference pages that could not be regenerated", () => {
   const body = renderBody({
     ...bodyInput,
@@ -290,6 +370,35 @@ test("main writes the changeset and the body and returns the level", () => {
     assert.match(readFileSync(args.body, "utf8"), /Speakeasy's report suggests \*\*minor\*\*/);
 
     assert.throws(() => main(["--old=x"]), /Missing --new/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("main warns in the body when a method starts returning { headers, result }", () => {
+  const dir = mkdtempSync(join(tmpdir(), "openapi-sync-headers-"));
+  try {
+    const file = (name, content) => {
+      const path = join(dir, name);
+      writeFileSync(path, content);
+      return path;
+    };
+    const body = join(dir, "body.md");
+    const argv = Object.entries({
+      old: file("old.json", JSON.stringify(withResponses({ 200: { description: "ok" } }))),
+      new: file(
+        "new.json",
+        JSON.stringify(withResponses({ 200: { description: "ok", headers: etag } })),
+      ),
+      report: file("changes.md", "No SDK-level changes detected\n"),
+      "gen-yaml": file("gen.yaml", "typescript:\n  maxMethodParams: 0\n"),
+      changeset: join(dir, "changeset.md"),
+      body,
+      "spec-url": "https://api.creem.io/open-api/json",
+      "spec-sha256": "e".repeat(64),
+    }).map(([key, value]) => `--${key}=${value}`);
+    main(argv);
+    assert.match(readFileSync(body, "utf8"), /`getProduct` .*now returns `\{ headers, result \}`/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
