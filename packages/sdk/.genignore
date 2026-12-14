@@ -5,3 +5,7 @@ CHANGELOG.md
 CONTRIBUTING.md
 .attw.json
 MIGRATION.md
+
+# Taken over from the generator: the template's SSE server listens on every
+# network interface without authentication.
+src/mcp-server/cli/start/impl.ts
