@@ -182,7 +182,8 @@
                   "features/checkout/embedded-checkout",
                   "features/checkout/checkout-customization",
                   "features/checkout/checkout-custom-fields",
-                  "features/checkout/checkout-localization"
+                  "features/checkout/checkout-localization",
+                  "features/checkout/local-currency-checkout"
                 ]
               },
               "features/one-time-payment",
