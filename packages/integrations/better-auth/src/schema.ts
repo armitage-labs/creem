@@ -49,9 +49,11 @@ export const subscriptions = {
 export const user = {
   user: {
     fields: {
+      /** Written by webhooks only. `input: false` keeps sign-up and update-user from setting it. */
       creemCustomerId: {
         type: "string",
         required: false,
+        input: false,
       },
       /**
        * Tracks whether this user has ever used a trial period.
@@ -62,6 +64,7 @@ export const user = {
        * - Optional (required: false) for backward compatibility with existing users
        * - Defaults to false for new users
        * - Set to true when user enters a trialing subscription state
+       * - Not writable through sign-up or update-user (input: false)
        *
        * @since 1.1.0
        */
@@ -69,6 +72,7 @@ export const user = {
         type: "boolean",
         required: false,
         defaultValue: false,
+        input: false,
       },
     },
   },

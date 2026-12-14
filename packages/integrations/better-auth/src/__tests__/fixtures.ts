@@ -351,6 +351,7 @@ export function createMockCreem() {
         status: "active",
         product: mockProduct,
         customer: mockCustomer,
+        metadata: { referenceId: "user_123" },
       }),
     },
     transactions: {
