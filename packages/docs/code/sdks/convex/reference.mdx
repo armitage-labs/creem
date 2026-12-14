@@ -21,6 +21,7 @@ functions, or let `creem.api({ resolve })` generate ready-to-export wrappers.
 | `.list(ctx, { entityId })`                                   | Convex DB                    | Active subscriptions (excludes ended + expired trials)                                                                                                                                                                                                                         |
 | `.listAll(ctx, { entityId })`                                | Convex DB                    | All subscriptions including ended                                                                                                                                                                                                                                              |
 | `.update(ctx, { entityId, ...SubscriptionUpdateArgs })`      | Creem API / Convex scheduler | Takes the `SubscriptionUpdateArgs` union, discriminated on `kind`: `"plan"` (paid switch), `"units"` (quantity change), or `"app-plan"` (paid → free/trial/custom). Pass `subscriptionId` when several subscriptions are active. `"immediate"` is only valid for `"app-plan"`. |
+| `.updateFromClient(ctx, { entityId, ...args })`              | Creem API / Convex scheduler | `.update()` for args a client sent (`subscriptionUpdateArgs`). Applies the `updateBehavior` policy and `billingCatalog` of `new Creem(...)` first. `.update()` applies neither                                                                                                 |
 | `.cancelScheduledUpdate(ctx, { entityId, subscriptionId? })` | Convex DB / Creem API        | Undo a pending app-side period-end update. If the pending update was a paid-to-free switch, the Creem scheduled cancellation is resumed.                                                                                                                                       |
 | `.cancel(ctx, { entityId, revokeImmediately? })`             | Creem API                    | Cancel subscription                                                                                                                                                                                                                                                            |
 | `.pause(ctx, { entityId })`                                  | Creem API                    | Pause an active subscription                                                                                                                                                                                                                                                   |
@@ -414,8 +415,9 @@ the built-in defaults without `tailwind-merge`.
 - `"proration-charge-immediately"` prorates and charges the difference now.
   This is the default.
 - `"proration-charge"` prorates and charges on the next invoice.
-- `"proration-none"` skips proration; the change takes effect on the next
-  billing cycle.
+- `"proration-none"` skips proration: the change takes effect now, and its
+  price applies from the next renewal. The server must allow it, see
+  [Set the policy on the server](/code/sdks/convex/subscriptions#set-the-policy-on-the-server).
 - `"period-end"` keeps the current subscription active until
   `currentPeriodEnd`, then applies the target plan or unit count from a
   scheduled Convex job. The job sends the change to Creem with

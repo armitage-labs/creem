@@ -69,9 +69,13 @@ import type {
   ScheduledSubscriptionUpdate,
   SubscriptionSnapshot,
   SubscriptionUpdateArgs,
+  SubscriptionUpdateWireArgs,
+  UpdateBehaviorIntent,
+  UpdateBehaviorSetting,
 } from "../core/types.js";
 import type { ConnectedBillingModel } from "../core/model.js";
 import { assertExpectedEntity } from "../core/billingGate.js";
+import { narrowSubscriptionUpdateArgs } from "../core/narrowUpdateArgs.js";
 
 export * from "../core/index.js";
 export type { RunSchedulerMutationCtx } from "../component/util.js";
@@ -151,7 +155,6 @@ import {
   creditsListEntriesArgs,
   customersBillingEmailArgs,
   customersUpdateBillingEmailArgs,
-  parseSubscriptionUpdateArgs,
   subscriptionCancelArgs,
   subscriptionCancelScheduledUpdateArgs,
   subscriptionPauseArgs,
@@ -447,8 +450,25 @@ type CreemConfig = {
   server?: "test" | "prod";
   /** Creem SDK server URL override (for test/staging). Falls back to `CREEM_SERVER_URL` env var. */
   serverURL?: string;
-  /** Optional app-owned billing catalog used for server-side fulfillment such as Customer Credits grants. */
+  /**
+   * Optional app-owned billing catalog used for server-side fulfillment such as
+   * Customer Credits grants. When set, clients can only switch to its recurring plans.
+   */
   billingCatalog?: PlanCatalog;
+  /**
+   * How paid plan switches and unit changes requested by a client are charged:
+   * a value, or a resolver that returns one per change. Accepts what the
+   * `updateBehavior` prop of `<Subscription.Root>` accepts; give both the same
+   * policy, because the widget tells the customer what will be charged.
+   *
+   * When set, a client request naming another behavior is rejected. When
+   * omitted, the client's choice applies, except `"proration-none"`, which
+   * would let a customer upgrade without paying for the current period.
+   *
+   * Applies to `creem.api()` and `creem.subscriptions.updateFromClient()`.
+   * `creem.subscriptions.update()` trusts its caller.
+   */
+  updateBehavior?: UpdateBehaviorSetting;
   /**
    * How long before `currentPeriodEnd` a period-end plan or unit change is
    * sent to Creem, in milliseconds. Defaults to
@@ -588,6 +608,96 @@ export class Creem {
       throw new ConvexError("Subscription not found");
     }
     return subscription;
+  }
+
+  /**
+   * Apply the server's policy to an update a client asked for. The client runs
+   * in the customer's browser, so its product and billing behavior are only a
+   * request. See {@link CreemConfig.updateBehavior}.
+   */
+  private async authorizeClientUpdate(
+    ctx: RunQueryCtx,
+    entityId: string,
+    update: SubscriptionUpdateArgs,
+  ): Promise<SubscriptionUpdateArgs> {
+    if (update.kind === "app-plan") return update;
+
+    if (update.kind === "plan" && this.billingCatalog) {
+      const plan = findPlanByProductId(this.billingCatalog, update.productId);
+      if (!plan || plan.billingType === "onetime") {
+        throw new ConvexError(
+          `Product ${update.productId} is not a recurring plan of the billing catalog`,
+        );
+      }
+    }
+
+    const policy = this.config.updateBehavior;
+    if (policy === undefined) {
+      if (update.updateBehavior === "proration-none") {
+        throw new ConvexError(
+          'updateBehavior "proration-none" must be allowed on the server: set updateBehavior on new Creem(...)',
+        );
+      }
+      return update;
+    }
+
+    const updateBehavior =
+      typeof policy === "function"
+        ? policy(await this.getUpdateBehaviorIntent(ctx, entityId, update))
+        : policy;
+    if (update.updateBehavior && update.updateBehavior !== updateBehavior) {
+      throw new ConvexError(
+        `updateBehavior "${update.updateBehavior}" does not match the server's "${updateBehavior}" for this change`,
+      );
+    }
+    return { ...update, updateBehavior };
+  }
+
+  /** The intent the widgets pass to an `updateBehavior` resolver, from stored data. */
+  private async getUpdateBehaviorIntent(
+    ctx: RunQueryCtx,
+    entityId: string,
+    update: Exclude<SubscriptionUpdateArgs, { kind: "app-plan" }>,
+  ): Promise<UpdateBehaviorIntent> {
+    const subscription = await this.getOwnedSubscription(ctx, {
+      entityId,
+      subscriptionId: update.subscriptionId,
+    });
+    const fromProductId = subscription.productId;
+    const toProductId =
+      update.kind === "plan" ? update.productId : fromProductId;
+    const [fromProduct, toProduct] = await Promise.all([
+      this.getProduct(ctx, { productId: fromProductId }),
+      this.getProduct(ctx, { productId: toProductId }),
+    ]);
+    const fromPlan =
+      findPlanByProductId(this.billingCatalog, fromProductId) ?? null;
+    const base = {
+      fromPlanId: fromPlan?.planId ?? null,
+      fromPlan,
+      fromProductId,
+      toProductId,
+      fromPrice: fromProduct?.price ?? null,
+      toPrice: toProduct?.price ?? null,
+      currentUnits: subscription.seats ?? null,
+    };
+    if (update.kind === "units") {
+      return {
+        ...base,
+        kind: "unit-update",
+        target: "units",
+        targetUnits: update.units,
+      };
+    }
+    const toPlan =
+      findPlanByProductId(this.billingCatalog, toProductId) ?? null;
+    return {
+      ...base,
+      kind: "plan-switch",
+      target: "paid-plan",
+      toPlanId: toPlan?.planId ?? null,
+      toPlan,
+    };
   }
 
   /** Pull all products from the Creem API into the Convex database. Typically called once via `internalAction` or the CLI. */
@@ -1521,6 +1631,8 @@ export class Creem {
    * - `.list()` — active subscriptions, excludes ended + expired trials (Convex DB)
    * - `.listAll()` — all subscriptions including ended (Convex DB)
    * - `.update()` — plan switch (`productId`) or unit change (`units`) (Creem API, optimistic)
+   * - `.updateFromClient()` — `.update()` for args sent by a client: applies the server's
+   *   `updateBehavior` policy and `billingCatalog` first
    * - `.cancel()` — cancel subscription (Creem API, optimistic)
    * - `.pause()` — pause an active subscription (Creem API, optimistic)
    * - `.resume()` — resume a paused or scheduled-cancel subscription (Creem API, optimistic)
@@ -1533,6 +1645,31 @@ export class Creem {
         this.listUserSubscriptions(ctx, { entityId }),
       listAll: (ctx: RunQueryCtx, { entityId }: { entityId: string }) =>
         this.listAllUserSubscriptions(ctx, { entityId }),
+      updateFromClient: async (
+        ctx: RunSchedulerMutationCtx,
+        {
+          entityId,
+          ...args
+        }: { entityId: string } & SubscriptionUpdateWireArgs,
+      ): Promise<void> => {
+        // Convex args must be a flat object, so narrow the permissive wire
+        // shape into the discriminated union `update` takes.
+        let requested: SubscriptionUpdateArgs;
+        try {
+          requested = narrowSubscriptionUpdateArgs(args);
+        } catch (error) {
+          throw new ConvexError(
+            error instanceof Error ? error.message : "Invalid update args",
+          );
+        }
+        assertExpectedEntity(entityId, requested.expectedEntityId);
+        const update = await this.authorizeClientUpdate(
+          ctx,
+          entityId,
+          requested,
+        );
+        await this.subscriptions.update(ctx, { entityId, ...update });
+      },
       update: async (
         ctx: RunSchedulerMutationCtx,
         args: { entityId: string } & SubscriptionUpdateArgs,
@@ -2512,17 +2649,10 @@ export class Creem {
           returns: v.null(),
           handler: async (ctx, args): Promise<null> => {
             const { entityId } = await requireIdentity(resolve, ctx);
-            // Convex args must be a flat object, so narrow the permissive wire
-            // shape into the discriminated union the namespace method takes.
-            let update: SubscriptionUpdateArgs;
-            try {
-              update = parseSubscriptionUpdateArgs(args);
-            } catch (error) {
-              throw new ConvexError(
-                error instanceof Error ? error.message : "Invalid update args",
-              );
-            }
-            await this.subscriptions.update(ctx, { entityId, ...update });
+            await this.subscriptions.updateFromClient(ctx, {
+              ...args,
+              entityId,
+            });
             return null;
           },
         }),
