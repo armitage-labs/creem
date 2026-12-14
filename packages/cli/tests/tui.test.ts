@@ -85,3 +85,33 @@ it("search keeps characters outside the BMP and backspace removes them whole", a
     vi.restoreAllMocks();
   }
 });
+
+it.each([
+  [2, "Every 2 weeks"],
+  [3, "Every 3 weeks"],
+  [1, "Every week"],
+])("shows the custom cadence for a %i-week product", (count, expected) => {
+  const h = harness();
+  const billing = getProductsTuiDescriptor(h.context).columns.find((c) => c.header === "Billing")!;
+  const product = {
+    billingType: "recurring",
+    billingPeriod: "custom",
+    recurringInterval: "week",
+    recurringIntervalCount: count,
+  } as never;
+
+  expect(billing.value(product)).toBe(expected);
+});
+
+it("preserves the monthly preset label when cadence fields are present", () => {
+  const h = harness();
+  const billing = getProductsTuiDescriptor(h.context).columns.find((c) => c.header === "Billing")!;
+  const product = {
+    billingType: "recurring",
+    billingPeriod: "every-month",
+    recurringInterval: "month",
+    recurringIntervalCount: 1,
+  } as never;
+
+  expect(billing.value(product)).toBe("Recurring / month");
+});
