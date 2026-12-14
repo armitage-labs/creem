@@ -1,5 +1,13 @@
 name: Release
 
+# The version pull request is opened, and its branch pushed, with a token of
+# the GitHub App behind HOMEBREW_APP_ID and HOMEBREW_APP_PRIVATE_KEY (shared
+# with openapi-sync.yml, sdk-cascade.yml and homebrew-release.yml). GITHUB_TOKEN
+# cannot open it: the enterprise does not allow GitHub Actions to create pull
+# requests, and a pull request opened with GITHUB_TOKEN starts no checks. The
+# App must be installed on this repository with contents, pull-requests and
+# workflows write. Without that, the token step fails the run.
+
 on:
   push:
     branches: [main]
@@ -19,7 +27,24 @@ jobs:
       pull-requests: write
       id-token: write
     steps:
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        id: app
+        with:
+          app-id: ${{ vars.HOMEBREW_APP_ID }}
+          private-key: ${{ secrets.HOMEBREW_APP_PRIVATE_KEY }}
+          owner: armitage-labs
+          repositories: creem
+          permission-contents: write
+          permission-pull-requests: write
+          # The version branch is rebuilt on main, so a push to it can carry
+          # workflow file changes; GitHub refuses that push without it.
+          permission-workflows: write
+
+      # The pushes of the version branch and of the release tags use these
+      # credentials, so the pull request's checks start.
       - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app.outputs.token }}
 
       - uses: pnpm/action-setup@v4
 
@@ -57,7 +82,7 @@ jobs:
           title: "chore: version packages"
           commit: "chore: version packages"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
 
       - name: Select the published CLI release
         id: homebrew

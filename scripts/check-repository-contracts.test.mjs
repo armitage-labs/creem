@@ -137,3 +137,75 @@ for (const failure of failures) {
     );
   });
 }
+
+// ENG-3546: `speakeasy run --skip-compile` rewrites packages/sdk/package.json
+// without the fields tshy maintains, and with a second `repository` key.
+function sdkManifest(packagePath) {
+  return {
+    ...publicManifest(packagePath),
+    name: "creem",
+    exports: { ".": { import: { default: "./dist/esm/index.js" } } },
+    main: "./dist/commonjs/index.js",
+    types: "./dist/commonjs/index.d.ts",
+    module: "./dist/esm/index.js",
+  };
+}
+
+function writeGeneratedSdk(root, manifestText) {
+  const packagePath = "packages/sdk";
+  const policy = JSON.parse(fs.readFileSync(path.join(root, "package-policy.json"), "utf8"));
+  policy.packages[packagePath] = { type: "generated-sdk", category: "sdk" };
+  writeJson(root, "package-policy.json", policy);
+  writePackage(root, packagePath, {}, { published: true });
+  write(
+    root,
+    `${packagePath}/package.json`,
+    manifestText ?? `${JSON.stringify(sdkManifest(packagePath), null, 2)}\n`,
+  );
+  write(
+    root,
+    `${packagePath}/.speakeasy/gen.yaml`,
+    [
+      `repoSubDirectory: ${packagePath}`,
+      "- LICENSE",
+      "- CHANGELOG.md",
+      "check:package: publint --strict --pack pnpm && attw --pack .",
+      "",
+    ].join("\n"),
+  );
+  write(root, `${packagePath}/RELEASES.md`, "# Releases\n");
+  write(root, `${packagePath}/.genignore`, "LICENSE\nCHANGELOG.md\nCONTRIBUTING.md\n.attw.json\n");
+}
+
+test("accepts a generated SDK whose package.json keeps tshy's fields", () => {
+  assert.deepEqual(
+    errorsAfter((root) => writeGeneratedSdk(root)),
+    [],
+  );
+});
+
+for (const field of ["exports", "main", "types", "module"]) {
+  test(`rejects a generated SDK package.json without ${field}`, () => {
+    const manifest = sdkManifest("packages/sdk");
+    delete manifest[field];
+    const errors = errorsAfter((root) =>
+      writeGeneratedSdk(root, `${JSON.stringify(manifest, null, 2)}\n`),
+    );
+    assert.ok(
+      errors.some((error) => error.includes(`package.json must keep ${field}`)),
+      errors.join("\n"),
+    );
+  });
+}
+
+test("rejects a generated SDK package.json with a key given twice", () => {
+  const text = `${JSON.stringify(sdkManifest("packages/sdk"), null, 2)}\n`.replace(
+    '  "main":',
+    `  "repository": ${JSON.stringify(sdkManifest("packages/sdk").repository, null, 2).replaceAll("\n", "\n  ")},\n  "main":`,
+  );
+  const errors = errorsAfter((root) => writeGeneratedSdk(root, text));
+  assert.ok(
+    errors.some((error) => error.includes('package.json has "repository" twice')),
+    errors.join("\n"),
+  );
+});

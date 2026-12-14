@@ -38,6 +38,19 @@ const V1_STORE: CreemState = JSON.parse(
     "utf8",
   ),
 );
+/** The v1 store with LAUNCH20 one-time, as `launchOnce` migrates it. */
+const V1_STORE_ONCE: CreemState = structuredClone(V1_STORE);
+const v1Launch = V1_STORE_ONCE.discounts.find((d) => d.external_id === "ls_discount_930001")!;
+v1Launch.duration = "once";
+delete v1Launch.duration_in_months;
+/**
+ * LAUNCH20 as a one-time discount, for tests of how a discount follows its
+ * products: a repeating one waits for the products its cycle count depends on
+ * and fails with them (ENG-3472).
+ */
+const launchOnce = (objects: Awaited<ReturnType<typeof lsObjects>>) => {
+  objects.discounts.find((d) => d.id === "930001")!.attributes.duration = "once";
+};
 let downloadDir = "";
 beforeEach(() => {
   downloadDir = mkdtempSync(join(tmpdir(), "creem-ls-v2-"));
@@ -164,10 +177,11 @@ describe("ENG-2972: a run that another run raced ahead of", () => {
     });
     const discount = report.items.find((i) => i.key === "ls_discount_930001")!;
     expect(discount.warnings.map((w) => w.code)).not.toContain("product_not_written");
+    // The 5 variants 3 months fit: not the yearly and weekly ones (ENG-3472).
     expect(
       creem.state.discounts.find((d) => d.external_id === "ls_discount_930001")!
         .applies_to_products,
-    ).toHaveLength(7);
+    ).toHaveLength(5);
   });
 });
 
@@ -251,7 +265,7 @@ describe("ENG-2972: validate before the first write", () => {
   it("with force, writes the rest and leaves the refused product out of its group and discounts", async () => {
     const creem = fakeCreem();
     creem.refuse("ls_variant_752120", 409, "license_keys_issued", "Keys were issued.");
-    const { report } = await migrate(creem, { force: true });
+    const { report } = await migrateWith(creem, { change: launchOnce, force: true });
     expect(report.items.find((i) => i.key === "ls_variant_752120")).toMatchObject({
       status: "failed",
       error: { code: "license_keys_issued" },
@@ -287,18 +301,32 @@ describe("ENG-2972: validate before the first write", () => {
 });
 
 describe("ENG-2972: a store v1 migrated", () => {
-  it("re-run with v2 reports every item v1 wrote unchanged and writes only the product group v1 left to the merchant", async () => {
+  it("re-run with v2 reports every item v1 wrote unchanged but the repeating discount, and writes only that and the product group v1 left to the merchant", async () => {
     const creem = fakeCreem(V1_STORE);
     const { report } = await migrate(creem);
     expect(report.summary.failed).toBe(0);
     for (const item of report.items) {
       if (item.action === "skip") continue;
       if (item.kind === "product_group") expect(item.action).toBe("create");
+      else if (item.key === "ls_discount_930001")
+        expect(item).toMatchObject({ action: "update", changes: ["applies_to_products"] });
       else expect([item.key, item.action]).toEqual([item.key, "unchanged"]);
     }
-    expect(creem.writes().map(describeCall)).toEqual(["POST /v1/product-groups"]);
+    // ENG-3472: v1 put LAUNCH20's 3 months on every variant; they are 3 cycles of
+    // the monthly ones only, so the yearly (prod_2) and weekly (prod_8) ones leave it.
+    expect(creem.writes().map(describeCall)).toEqual([
+      "PATCH /v1/discounts/disc_11",
+      "POST /v1/product-groups",
+      "POST /v1/discounts",
+    ]);
     expect(creem.state.products).toEqual(V1_STORE.products);
-    expect(creem.state.discounts).toEqual(V1_STORE.discounts);
+    expect(creem.state.discounts).toEqual(
+      V1_STORE.discounts.map((d) =>
+        d.external_id === "ls_discount_930001"
+          ? { ...d, applies_to_products: ["prod_3", "prod_4", "prod_6", "prod_7", "prod_9"] }
+          : d,
+      ),
+    );
   });
 
   it("re-run once more reports every item unchanged and sends no write and no dry run", async () => {
@@ -474,6 +502,10 @@ describe("ENG-2972 review: an adopted object with changes is one PATCH by id", (
     const launch = store.discounts.find((d) => d.external_id === "ls_discount_930001")!;
     launch.external_id = null;
     launch.name = "Name changed by the merchant";
+    // Only the variants its 3 months fit, so the name is its only change (ENG-3472).
+    launch.applies_to_products = launch.applies_to_products.filter(
+      (id: string) => !["prod_2", "prod_8"].includes(id),
+    );
     const creem = fakeCreem(store);
     const {
       objects,
@@ -974,10 +1006,11 @@ describe("ENG-2972 re-check: a group that gains a product adopted in the same ru
 
 describe("ENG-2972 re-check: a discount preview truncated at 100 unknown keys", () => {
   it("keeps a valid addition after the first 100 refused ones, and writes it with --force", async () => {
-    const creem = fakeCreem(V1_STORE);
+    const creem = fakeCreem(V1_STORE_ONCE);
     const ids = Array.from({ length: 101 }, (_, i) => String(999000 + i));
     const objects = await lsObjects();
     addVariant(...ids)(objects);
+    launchOnce(objects);
     const plan = fromLemonSqueezy(objects, await readCreemCatalog(creem.client), { now: NOW });
     plan.requests = plan.requests.filter((r) => r.type !== "upsert_product_group");
     for (const id of ids.slice(0, 100))
@@ -1355,9 +1388,12 @@ describe("ENG-2972 re-check: Retry-After longer than the retries wait", () => {
 
 describe("ENG-2972 re-check: the report says what was sent", () => {
   it("reports a discount whose only change shrank to nothing as unchanged, not as an update", async () => {
-    const creem = fakeCreem(V1_STORE);
+    const creem = fakeCreem(V1_STORE_ONCE);
     const { report } = await migrateWith(creem, {
-      change: addVariant("999001"),
+      change: (objects) => {
+        addVariant("999001")(objects);
+        launchOnce(objects);
+      },
       beforeRun: () =>
         creem.fail(
           (c) =>

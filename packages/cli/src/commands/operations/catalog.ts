@@ -23,4 +23,7 @@ export const handlers: Record<string, OperationHandler> = {
       options,
     );
   },
+  getCatalogRevision: (client, parameters, body, options) => {
+    return client.catalog.getRevision(options);
+  },
 };
