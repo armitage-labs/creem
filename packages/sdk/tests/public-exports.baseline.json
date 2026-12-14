@@ -7860,15 +7860,15 @@
     },
     "import(\"<sdk>/sdk/meters\").Meters": {
       "properties": {
-        "archiveMeter": "(request: import(\"<sdk>/models/operations/archivemeter\").ArchiveMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/meterapiresponsedto\").MeterApiResponseDto>",
-        "createMeter": "(request: import(\"<sdk>/models/operations/createmeter\").CreateMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/meterapiresponsedto\").MeterApiResponseDto>",
+        "archiveMeter": "(request: import(\"<sdk>/models/operations/archivemeter\").ArchiveMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/operations/archivemeter\").ArchiveMeterResponse>",
+        "createMeter": "(request: import(\"<sdk>/models/operations/createmeter\").CreateMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/operations/createmeter\").CreateMeterResponse>",
         "getConsumedUnits": "(request: import(\"<sdk>/models/operations/getmeterconsumedunits\").GetMeterConsumedUnitsRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/meterconsumedunitsapiresponsedto\").MeterConsumedUnitsApiResponseDto>",
-        "getMeter": "(request: import(\"<sdk>/models/operations/getmeter\").GetMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/meterapiresponsedto\").MeterApiResponseDto>",
+        "getMeter": "(request: import(\"<sdk>/models/operations/getmeter\").GetMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/operations/getmeter\").GetMeterResponse>",
         "listMeters": "(request: import(\"<sdk>/models/operations/listmeters\").ListMetersRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/types/operations\").PageIterator<import(\"<sdk>/models/operations/listmeters\").ListMetersResponse, { cursor: string; }>>",
         "previewExistingMeter": "(request: import(\"<sdk>/models/operations/previewexistingmeter\").PreviewExistingMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/meterpreviewapiresponsedto\").MeterPreviewApiResponseDto>",
         "previewMeter": "(request: import(\"<sdk>/models/components/previewmeterapirequestdto\").PreviewMeterApiRequestDto, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/meterpreviewapiresponsedto\").MeterPreviewApiResponseDto>",
-        "unarchiveMeter": "(request: import(\"<sdk>/models/operations/unarchivemeter\").UnarchiveMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/meterapiresponsedto\").MeterApiResponseDto>",
-        "updateMeter": "(request: import(\"<sdk>/models/operations/updatemeter\").UpdateMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/meterapiresponsedto\").MeterApiResponseDto>"
+        "unarchiveMeter": "(request: import(\"<sdk>/models/operations/unarchivemeter\").UnarchiveMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/operations/unarchivemeter\").UnarchiveMeterResponse>",
+        "updateMeter": "(request: import(\"<sdk>/models/operations/updatemeter\").UpdateMeterRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/operations/updatemeter\").UpdateMeterResponse>"
       },
       "construct": [
         "(options?: import(\"<sdk>/lib/config\").SDKOptions) => import(\"<sdk>/sdk/meters\").Meters"
@@ -7893,12 +7893,12 @@
     },
     "import(\"<sdk>/sdk/products\").Products": {
       "properties": {
-        "archive": "(request: import(\"<sdk>/models/operations/archiveproduct\").ArchiveProductRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/productentity\").ProductEntity>",
-        "create": "(request: import(\"<sdk>/models/operations/createproduct\").CreateProductRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/productentity\").ProductEntity>",
-        "get": "(request: import(\"<sdk>/models/operations/getproduct\").GetProductRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/productentity\").ProductEntity>",
+        "archive": "(request: import(\"<sdk>/models/operations/archiveproduct\").ArchiveProductRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/operations/archiveproduct\").ArchiveProductResponse>",
+        "create": "(request: import(\"<sdk>/models/operations/createproduct\").CreateProductRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/operations/createproduct\").CreateProductResponse>",
+        "get": "(request: import(\"<sdk>/models/operations/getproduct\").GetProductRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/operations/getproduct\").GetProductResponse>",
         "listPrices": "(request: import(\"<sdk>/models/operations/listproductprices\").ListProductPricesRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/productpriceversionlistentity\").ProductPriceVersionListEntity>",
         "search": "(request: import(\"<sdk>/models/operations/searchproducts\").SearchProductsRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/types/operations\").PageIterator<import(\"<sdk>/models/operations/searchproducts\").SearchProductsResponse, { page: number; }>>",
-        "update": "(request: import(\"<sdk>/models/operations/updateproduct\").UpdateProductRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/components/productwriteresponseentity\").ProductWriteResponseEntity>"
+        "update": "(request: import(\"<sdk>/models/operations/updateproduct\").UpdateProductRequest, options?: import(\"<sdk>/lib/sdks\").RequestOptions | undefined) => Promise<import(\"<sdk>/models/operations/updateproduct\").UpdateProductResponse>"
       },
       "construct": [
         "(options?: import(\"<sdk>/lib/config\").SDKOptions) => import(\"<sdk>/sdk/products\").Products"

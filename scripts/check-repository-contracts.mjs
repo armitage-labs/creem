@@ -90,6 +90,24 @@ function validateGeneratedSdk(rootDir, packagePath, errors) {
     }
   }
 
+  // ENG-3546: `speakeasy run --skip-compile` writes package.json without the
+  // entry points tshy maintains and with `repository` twice; `gen:sdk` runs
+  // tshy afterwards to put them back. JSON.parse keeps the last of two equal
+  // keys, so a duplicate is found in the text.
+  const manifestText = fs.readFileSync(path.join(packageDir, "package.json"), "utf8");
+  const manifest = JSON.parse(manifestText);
+  for (const field of ["exports", "main", "types", "module"]) {
+    if (manifest[field] === undefined) {
+      errors.push(`${packagePath}: package.json must keep ${field} (run tshy after speakeasy)`);
+    }
+  }
+  const topLevelKeys = [...manifestText.matchAll(/^ {2}"([^"]+)":/gm)].map((match) => match[1]);
+  for (const key of new Set(topLevelKeys)) {
+    if (topLevelKeys.filter((other) => other === key).length > 1) {
+      errors.push(`${packagePath}: package.json has "${key}" twice`);
+    }
+  }
+
   if (!fs.existsSync(path.join(packageDir, "RELEASES.md"))) {
     errors.push(`${packagePath}: generated SDK must retain RELEASES.md`);
   }

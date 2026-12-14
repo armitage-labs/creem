@@ -300,6 +300,8 @@ describe("fromLemonSqueezy against an empty Creem store", () => {
     const migrated = p.report.items
       .filter((i) => i.kind === "product" && i.action === "create")
       .map((i) => i.key);
+    // ENG-3472: 3 months are 1 cycle of the yearly variant and no count of the weekly one.
+    const narrowed = ["ls_variant_365902", "ls_variant_910006"];
     expect(request(p, "ls_discount_930001").request).toEqual({
       createDiscountRequestEntity: {
         name: "Launch",
@@ -309,7 +311,7 @@ describe("fromLemonSqueezy against an empty Creem store", () => {
         duration: "repeating",
         durationInMonths: 3,
         externalId: "ls_discount_930001",
-        appliesToProductExternalIds: migrated,
+        appliesToProductExternalIds: migrated.filter((k) => !narrowed.includes(k)),
       },
     });
     expect(request(p, "ls_discount_930002").request).toEqual({
@@ -505,13 +507,12 @@ describe("fromLemonSqueezy edge rules", () => {
         key: "ls_discount_930001",
         request: {
           createDiscountRequestEntity: expect.objectContaining({
+            // Not the yearly and weekly variants: 3 months aren't their cycles (ENG-3472).
             appliesToProductExternalIds: [
-              "ls_variant_365902",
               "ls_variant_752120",
               "ls_variant_910001",
               "ls_variant_910003",
               "ls_variant_910004",
-              "ls_variant_910006",
               "ls_variant_910007",
             ],
           }),
@@ -696,7 +697,8 @@ describe("executeMigration", () => {
     });
     expect(creem.state.products.map((p) => p.external_id)).not.toContain("ls_variant_910001");
     const launch = creem.state.discounts.find((d) => d.external_id === "ls_discount_930001")!;
-    expect(launch.applies_to_products).toHaveLength(6);
+    // The 5 variants its 3 months fit (ENG-3472), but the one-time one whose upload failed.
+    expect(launch.applies_to_products).toHaveLength(4);
     expect(report.items.find((i) => i.key === "ls_discount_930001")!.warnings).toContainEqual(
       expect.objectContaining({ code: "product_not_written" }),
     );
@@ -1333,7 +1335,8 @@ describe("writer fixes", () => {
     const { report } = await migrate(creem, { docs });
     expect(report.items.filter((i) => i.status === "failed")).toEqual([]);
     const launch = creem.state.discounts.find((d) => d.external_id === "ls_discount_930001")!;
-    expect(launch.applies_to_products).toHaveLength(127);
+    // 125 of the 127: not the yearly and weekly variants (ENG-3472).
+    expect(launch.applies_to_products).toHaveLength(125);
     for (const call of creem.writes().filter((c) => c.path.startsWith("/v1/discounts")))
       expect((call.body!.applies_to_product_external_ids ?? []).length).toBeLessThanOrEqual(100);
     const second = await migrate(creem, { docs });

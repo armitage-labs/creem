@@ -14,7 +14,7 @@
     "unchanged": 0,
     "skip": 4,
     "failed": 0,
-    "warnings": 2
+    "warnings": 3
   },
   "items": [
     {
@@ -256,7 +256,12 @@
       "adopted_from": null,
       "changes": [],
       "reason": null,
-      "warnings": [],
+      "warnings": [
+        {
+          "code": "discount_products_narrowed",
+          "message": "Creem counts a repeating discount in billing cycles, not months: it lasts 3 billing cycles, the ones that start within Lemon Squeezy's 3 months on the products it keeps. It doesn't apply to: ls_variant_365902 (3 months are 1 billing cycle of 12 months), ls_variant_910006 (not billed in whole months)."
+        }
+      ],
       "error": null,
       "kind": "discount",
       "key": "ls_discount_930001",

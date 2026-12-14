@@ -19,12 +19,16 @@ describe("fakeCreem models the catalog API", () => {
 
   it("upserts a product by external_id: created, unchanged, updated", async () => {
     const creem = fakeCreem();
-    const created = await creem.client.products.create({ createProductRequestEntity: product });
+    const { result: created } = await creem.client.products.create({
+      createProductRequestEntity: product,
+    });
     expect(created.writeResult).toMatchObject({ result: "created", dryRun: false });
-    const again = await creem.client.products.create({ createProductRequestEntity: product });
+    const { result: again } = await creem.client.products.create({
+      createProductRequestEntity: product,
+    });
     expect(again.id).toBe(created.id);
     expect(again.writeResult).toMatchObject({ result: "unchanged", changes: [] });
-    const renamed = await creem.client.products.create({
+    const { result: renamed } = await creem.client.products.create({
       createProductRequestEntity: { externalId: "pro", name: "Pro 2" },
     });
     expect(renamed.writeResult.result).toBe("updated");
@@ -34,7 +38,7 @@ describe("fakeCreem models the catalog API", () => {
 
   it("runs a dry run and writes nothing, with write_result.dry_run true", async () => {
     const creem = fakeCreem();
-    const preview = await creem.client.products.create({
+    const { result: preview } = await creem.client.products.create({
       createProductRequestEntity: product,
       dryRun: true,
     });
@@ -43,7 +47,9 @@ describe("fakeCreem models the catalog API", () => {
     expect(creem.dryRuns()).toHaveLength(1);
     expect(creem.writes()).toEqual([]);
     // Ids a dry run would create are never stored, so the real create gets the first id.
-    const real = await creem.client.products.create({ createProductRequestEntity: product });
+    const { result: real } = await creem.client.products.create({
+      createProductRequestEntity: product,
+    });
     expect(real.id).toBe(preview.id);
   });
 
@@ -61,7 +67,7 @@ describe("fakeCreem models the catalog API", () => {
 
   it("ignores a different tax_category on an upsert with a field_not_writable warning", async () => {
     const creem = fakeCreem({ products: [productJson("prod_a", { external_id: "pro" })] });
-    const answer = await creem.client.products.create({
+    const { result: answer } = await creem.client.products.create({
       createProductRequestEntity: { externalId: "pro", taxCategory: "ebooks" },
     });
     expect(answer.writeResult.result).toBe("unchanged");
@@ -193,7 +199,7 @@ describe("fakeCreem models the catalog API", () => {
 
   it("models a server that ignores dry_run: it writes and answers dry_run false", async () => {
     const creem = fakeCreem({}, { ignoreDryRun: true });
-    const answer = await creem.client.products.create({
+    const { result: answer } = await creem.client.products.create({
       createProductRequestEntity: product,
       dryRun: true,
     });
