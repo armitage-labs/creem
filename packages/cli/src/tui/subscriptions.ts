@@ -43,7 +43,8 @@ function getSubscriptionDetailLines(sub: Subscription): string[] {
   if (product) {
     lines.push(dl("Price", output.formatCurrency(product.price, product.currency)));
     if (product.billingPeriod) {
-      lines.push(dl("Billing Period", product.billingPeriod));
+      const cadence = output.formatCustomCadence(product) ?? product.billingPeriod;
+      lines.push(dl("Billing Period", cadence));
     }
   }
 

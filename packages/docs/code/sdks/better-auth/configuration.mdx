@@ -93,6 +93,15 @@ The plugin extends the Better Auth `user` model with:
 | `creemCustomerId` | string, optional  | Customer used for portal and customer-scoped requests  |
 | `hadTrial`        | boolean, optional | Defaults to `false`; set after the user enters a trial |
 
+Only the plugin's webhook handler writes these fields. Users cannot set them through sign-up or
+`updateUser`.
+
+<Warning>
+  Up to version 3.0.0, users could set both fields themselves. After upgrading, compare each user's
+  `creemCustomerId` with the `creemCustomerId` on their `creem_subscription` records, and check
+  users without a subscription against the customer's email in Creem. Clear values that don't match.
+</Warning>
+
 ### Without persistence
 
 Set `persistSubscriptions: false` when your application owns subscription storage or does not need
@@ -108,9 +117,12 @@ creem({
 
 No plugin schema is added: neither subscription models nor Creem user fields are registered.
 No plugin customer, trial, or subscription data is written. `hasAccessGranted()` cannot
-determine access in this mode, so implement access checks in your own data layer. Other endpoints
-can still call Creem, provided they receive or can resolve the required customer or subscription
-identifier.
+determine access in this mode, so implement access checks in your own data layer.
+
+`cancelSubscription()` and `retrieveSubscription()` work for subscriptions whose `referenceId`
+metadata is the signed-in user's ID. `createPortal()` and `searchTransactions()` need a stored
+customer, so call their [server helpers](/code/sdks/better-auth/server) with a customer ID from your
+own storage.
 
 Mirror this option in your client configuration so session types do not promise fields that the
 server has not registered:
