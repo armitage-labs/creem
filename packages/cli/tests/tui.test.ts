@@ -115,3 +115,34 @@ it("preserves the monthly preset label when cadence fields are present", () => {
 
   expect(billing.value(product)).toBe("Recurring / month");
 });
+
+it.each([
+  ["custom", "week", 1, "Every week"],
+  ["custom", "week", 2, "Every 2 weeks"],
+  ["custom", "week", 3, "Every 3 weeks"],
+  ["custom", null, 2, "custom"],
+  ["custom", "week", null, "custom"],
+  ["every-month", "week", 2, "every-month"],
+])("shows subscription billing period %s (%s, %s) as %s", (billingPeriod, unit, count, label) => {
+  const { renderDetail } = getSubscriptionsTuiDescriptor(harness().context);
+  const subscription = {
+    id: "sub_1",
+    mode: "test",
+    status: "active",
+    customer: "cus_1",
+    product: {
+      id: "prod_1",
+      name: "Plan",
+      price: 1000,
+      currency: "USD",
+      billingPeriod,
+      recurringInterval: unit,
+      recurringIntervalCount: count,
+    },
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+    updatedAt: new Date("2026-01-01T00:00:00Z"),
+  } as Parameters<NonNullable<typeof renderDetail>>[0];
+
+  const lines = renderDetail!(subscription);
+  expect(lines.join("\n")).toMatch(new RegExp(`Billing Period +${label}$`, "m"));
+});
