@@ -3,15 +3,14 @@
  *
  * @example
  * ```typescript
- * const { data, error } = await authClient.creem.createPortal({
- *   customerId: "cust_abc123" // optional
- * });
+ * const { data, error } = await authClient.creem.createPortal();
  * ```
  */
 export interface CreatePortalInput {
   /**
-   * Creem customer ID to create portal for.
-   * If not provided, uses the authenticated user's Creem customer ID from session.
+   * The portal always opens for the signed-in user's Creem customer, so this can
+   * be omitted. An ID that is not the user's own is rejected with a 403. For other
+   * customers, use `createPortal` from `@creem_io/better-auth/server`.
    *
    * @example "cust_abc123"
    */

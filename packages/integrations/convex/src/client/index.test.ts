@@ -8,6 +8,7 @@ import {
 import { defineBillingCatalog } from "../core/catalog.js";
 import type { ComponentApi } from "../component/_generated/component.js";
 import type {
+  PlanCatalog,
   SubscriptionUpdateArgs,
   SubscriptionUpdateWireArgs,
 } from "../core/types.js";
@@ -3039,6 +3040,230 @@ describe("api() convenience exports", () => {
     });
   });
 
+  describe("subscriptions.update server policy", () => {
+    const catalog: PlanCatalog = {
+      version: "1",
+      plans: [
+        {
+          planId: "basic",
+          category: "paid",
+          billingType: "recurring",
+          creemProductIds: { "every-month": "prod_1" },
+        },
+        {
+          planId: "premium",
+          category: "paid",
+          billingType: "recurring",
+          creemProductIds: { "every-month": "prod_2" },
+        },
+        {
+          planId: "lifetime",
+          category: "paid",
+          billingType: "onetime",
+          creemProductIds: { custom: "prod_lifetime" },
+        },
+      ],
+    };
+    const upgrade = { kind: "plan", productId: "prod_2" } as const;
+
+    const run = async (
+      config: ConstructorParameters<typeof Creem>[1],
+      args: SubscriptionUpdateWireArgs,
+      via: "api" | "updateFromClient" = "api",
+    ) => {
+      const configured = new Creem(mockComponent, {
+        apiKey: "k",
+        webhookSecret: "s",
+        ...config,
+      });
+      resolve.mockResolvedValue({ entityId: "user_1" });
+      const ctx = createMockCtx({
+        [REFS.getCurrentSubscription]: ACTIVE_SUB,
+      });
+      const query = ctx.runQuery.getMockImplementation()!;
+      ctx.runQuery.mockImplementation(async (ref, queryArgs) =>
+        ref === REFS.getProduct
+          ? {
+              price:
+                (queryArgs as { id: string }).id === "prod_1" ? 500 : 50_000,
+            }
+          : query(ref, queryArgs),
+      );
+      const result =
+        via === "api"
+          ? extractHandler(
+              configured.api({ resolve }).subscriptions.update as never,
+            )(ctx, args)
+          : configured.subscriptions.updateFromClient(ctx as never, {
+              entityId: "user_1",
+              ...args,
+            });
+      return { ctx, result: result as Promise<unknown> };
+    };
+    const sentBehavior = (ctx: ReturnType<typeof createMockCtx>) =>
+      (
+        ctx.scheduler.runAfter.mock.calls as unknown as [
+          number,
+          symbol,
+          { updateBehavior?: string },
+        ][]
+      ).find(([, ref]) => ref === REFS.executeSubscriptionUpdate)?.[2]
+        .updateBehavior;
+    const expectRefused = async (
+      outcome: Awaited<ReturnType<typeof run>>,
+      message: RegExp,
+    ) => {
+      await expect(outcome.result).rejects.toThrow(message);
+      expect(outcome.ctx.runMutation).not.toHaveBeenCalled();
+      expect(outcome.ctx.scheduler.runAfter).not.toHaveBeenCalled();
+    };
+
+    it.each(["api", "updateFromClient"] as const)(
+      "%s refuses proration-none from the client without a server policy",
+      async (via) => {
+        for (const args of [upgrade, { kind: "units", units: 500 } as const]) {
+          await expectRefused(
+            await run({}, { ...args, updateBehavior: "proration-none" }, via),
+            /proration-none.*server/,
+          );
+        }
+      },
+    );
+
+    it.each([
+      "proration-charge-immediately",
+      "proration-charge",
+      undefined,
+    ] as const)("accepts %s without a server policy", async (behavior) => {
+      const { ctx, result } = await run(
+        {},
+        { ...upgrade, ...(behavior ? { updateBehavior: behavior } : {}) },
+      );
+      await result;
+      expect(sentBehavior(ctx)).toBe(behavior);
+    });
+
+    it("applies the server policy when the client names no behavior", async () => {
+      const { ctx, result } = await run(
+        { updateBehavior: "proration-none" },
+        upgrade,
+      );
+      await result;
+      expect(sentBehavior(ctx)).toBe("proration-none");
+    });
+
+    it("accepts a client behavior that matches the server policy", async () => {
+      const { ctx, result } = await run(
+        { updateBehavior: "proration-none" },
+        { ...upgrade, updateBehavior: "proration-none" },
+      );
+      await result;
+      expect(sentBehavior(ctx)).toBe("proration-none");
+    });
+
+    it("refuses a client behavior that differs from the server policy", async () => {
+      await expectRefused(
+        await run(
+          { updateBehavior: "period-end" },
+          { ...upgrade, updateBehavior: "proration-charge-immediately" },
+        ),
+        /period-end/,
+      );
+    });
+
+    it("gives a policy resolver the stored plans, prices and units", async () => {
+      const policy = vi.fn(() => "proration-charge-immediately" as const);
+      const config = { updateBehavior: policy, billingCatalog: catalog };
+      await (
+        await run(config, upgrade)
+      ).result;
+      expect(policy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: "plan-switch",
+          target: "paid-plan",
+          fromPlanId: "basic",
+          toPlanId: "premium",
+          fromProductId: "prod_1",
+          toProductId: "prod_2",
+          fromPrice: 500,
+          toPrice: 50_000,
+        }),
+      );
+      await (
+        await run(config, { kind: "units", units: 7 })
+      ).result;
+      expect(policy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: "unit-update",
+          target: "units",
+          fromPrice: 500,
+          toPrice: 500,
+          currentUnits: ACTIVE_SUB.seats ?? null,
+          targetUnits: 7,
+        }),
+      );
+    });
+
+    it("leaves app-plan switches to the client's choice", async () => {
+      const { ctx, result } = await run(
+        { updateBehavior: "proration-none", billingCatalog: catalog },
+        { kind: "app-plan", appPlanId: "free", updateBehavior: "immediate" },
+      );
+      await result;
+      expect(ctx.runMutation).toHaveBeenCalledWith(
+        REFS.assignAppPlan,
+        expect.objectContaining({ planId: "free", status: "active" }),
+      );
+    });
+
+    it.each(["prod_unlisted", "prod_lifetime"])(
+      "refuses a switch to %s, which is no recurring plan of the catalog",
+      async (productId) => {
+        await expectRefused(
+          await run({ billingCatalog: catalog }, { kind: "plan", productId }),
+          /billing catalog/,
+        );
+      },
+    );
+
+    it("accepts any product when no catalog is configured", async () => {
+      const { ctx, result } = await run(
+        {},
+        { kind: "plan", productId: "prod_unlisted" },
+      );
+      await result;
+      expect(ctx.runMutation).toHaveBeenCalledWith(
+        REFS.patchSubscription,
+        expect.objectContaining({ productId: "prod_unlisted" }),
+      );
+    });
+
+    it("trusts direct server calls to subscriptions.update", async () => {
+      const configured = new Creem(mockComponent, {
+        apiKey: "k",
+        webhookSecret: "s",
+        billingCatalog: catalog,
+      });
+      const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+      await configured.subscriptions.update(ctx as never, {
+        entityId: "user_1",
+        kind: "plan",
+        productId: "prod_unlisted",
+        updateBehavior: "proration-none",
+      });
+      expect(sentBehavior(ctx)).toBe("proration-none");
+    });
+
+    it("keeps wrappers that spread parseSubscriptionUpdateArgs safe", () => {
+      expect(() =>
+        parseSubscriptionUpdateArgs({
+          ...upgrade,
+          updateBehavior: "proration-none",
+        }),
+      ).toThrow(/updateFromClient/);
+    });
+  });
+
   describe("subscriptions.cancelScheduledUpdate", () => {
     it("cancels a scheduled update via resolved entityId", async () => {
       resolve.mockResolvedValue({ entityId: "user_1" });
@@ -3167,7 +3392,7 @@ describe("api() convenience exports", () => {
 
   describe("subscription ownership", () => {
     it.each([
-      ["update", { subscriptionId: "sub_other", units: 2 }],
+      ["update", { kind: "units", subscriptionId: "sub_other", units: 2 }],
       ["cancel", { subscriptionId: "sub_other" }],
       ["resume", { subscriptionId: "sub_other" }],
       ["pause", { subscriptionId: "sub_other" }],

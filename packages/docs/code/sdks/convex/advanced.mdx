@@ -76,20 +76,22 @@ so your custom functions stay drop-in compatible:
 
 So `"immediate"` on a paid switch, or two targets at once, does not compile.
 
-Convex requires top-level args to be a flat object, which means the wire validator itself is permissive. The generated mutation calls `parseSubscriptionUpdateArgs` to re-check the same rules for calls arriving over the wire. Use it in your own wrappers too:
+Convex requires top-level args to be a flat object, which means the wire validator itself is permissive. `creem.subscriptions.updateFromClient` re-checks the same rules for calls arriving over the wire, and then applies the server's [`updateBehavior` policy](/code/sdks/convex/subscriptions#set-the-policy-on-the-server) and billing catalog. The generated mutation uses it. Use it in your own wrappers too:
 
 ```ts
 export const subscriptionsUpdate = mutation({
   args: subscriptionUpdateArgs,
   handler: async (ctx, args) => {
     const auth = await resolveAuth(ctx);
-    await creem.subscriptions.update(ctx, {
+    await creem.subscriptions.updateFromClient(ctx, {
+      ...args,
       entityId: auth.entityId,
-      ...parseSubscriptionUpdateArgs(args),
     });
   },
 });
 ```
+
+`creem.subscriptions.update` applies no policy. Call it for changes your server decides, never with args a client sent.
 
 Admin-only billing, for example:
 

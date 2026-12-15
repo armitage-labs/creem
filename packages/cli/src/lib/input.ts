@@ -96,11 +96,18 @@ export function parseKeyValue(values: string[]): Record<string, string> {
 export function parseInput(name: string, value: unknown, schema: InputSchema): unknown {
   if (schema.enum) return parseEnum(name, value, schema.enum);
   if (schema.type === "integer" || schema.type === "number") {
-    // Percentages may be fractional (split amounts, discount percentages);
-    // other numeric CLI inputs are integer units.
-    if (name.includes("recipients") && name.endsWith("amount")) return parsePercentage(name, value);
+    // Discount percentages may be fractional; usage unit prices may also be
+    // fractional in minor currency units. Everything else, split shares
+    // included, is a whole number.
     if (/(?:^|\.)percentage$/.test(name))
       return parsePercentage(name, value, { min: schema.minimum, max: schema.maximum });
+    if (schema.type === "number" && /^body\.usagePrices\[\d+\]\.unitPrice$/.test(name)) {
+      const min = schema.minimum ?? 0;
+      const max = schema.maximum ?? Number.MAX_SAFE_INTEGER;
+      if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max)
+        throw new CliError(`${name} must be a number between ${min} and ${max}.`);
+      return value;
+    }
     return parseInteger(name, value, { min: schema.minimum, max: schema.maximum });
   }
   if (schema.type === "boolean") {

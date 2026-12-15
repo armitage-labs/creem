@@ -719,22 +719,135 @@ describe("Search transactions endpoint - missing guards", () => {
   });
 });
 
-describe("Portal endpoint - customerId override", () => {
+describe("Customer ownership", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("uses body.customerId when provided instead of session", async () => {
+  const endpoints = [
+    {
+      name: "portal",
+      create: createPortalEndpoint,
+      sdkCall: (creem: any) => creem.customers.generateBillingLinks,
+    },
+    {
+      name: "search transactions",
+      create: createSearchTransactionsEndpoint,
+      sdkCall: (creem: any) => creem.transactions.search,
+    },
+  ];
+
+  it.each(endpoints)(
+    "$name rejects a customerId that is not the user's",
+    async ({ create, sdkCall }) => {
+      const creem = createMockCreem() as any;
+      const handler = create(creem, defaultOptions);
+      const ctx = createMockContext({ body: { customerId: "cust_other" } });
+      mockGetSession.mockResolvedValue({ user: { id: "u1", creemCustomerId: "cust_session" } });
+      await expect(handler(ctx)).rejects.toMatchObject({ statusCode: 403 });
+      expect(sdkCall(creem)).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(endpoints)(
+    "$name rejects a customerId when the user has no customer",
+    async ({ create, sdkCall }) => {
+      const creem = createMockCreem() as any;
+      const handler = create(creem, optionsNoPersist);
+      const ctx = createMockContext({ body: { customerId: "cust_other" } });
+      mockGetSession.mockResolvedValue({ user: { id: "u1" } });
+      await expect(handler(ctx)).rejects.toMatchObject({ statusCode: 400 });
+      expect(sdkCall(creem)).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(endpoints)("$name accepts the user's own customerId", async ({ create, sdkCall }) => {
     const creem = createMockCreem() as any;
-    const handler = createPortalEndpoint(creem, defaultOptions);
-    const ctx = createMockContext({ body: { customerId: "cust_override" } });
-    mockGetSession.mockResolvedValue({
-      user: { id: "u1", creemCustomerId: "cust_session" },
-    });
+    const handler = create(creem, defaultOptions);
+    const ctx = createMockContext({ body: { customerId: "cust_session" } });
+    mockGetSession.mockResolvedValue({ user: { id: "u1", creemCustomerId: "cust_session" } });
     await handler(ctx);
-    expect(creem.customers.generateBillingLinks).toHaveBeenCalledWith({
-      customerId: "cust_override",
-    });
+    expect(sdkCall(creem)).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: "cust_session" }),
+    );
+  });
+});
+
+describe("Subscription ownership", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetSession.mockResolvedValue({ user: { id: "user_123" } });
+  });
+
+  const foreignSubscription = {
+    id: "sub_other",
+    status: "active",
+    metadata: { referenceId: "user_other" },
+  };
+  const secondSubscription = {
+    ...mockDbSubscription,
+    id: "db_sub_002",
+    creemSubscriptionId: "sub_second",
+  };
+
+  it.each([
+    { name: "persistence disabled", options: optionsNoPersist, rows: [] },
+    { name: "no stored subscription", options: defaultOptions, rows: [] },
+    { name: "another stored subscription", options: defaultOptions, rows: [mockDbSubscription] },
+  ])("rejects a foreign subscription ID ($name)", async ({ options, rows }) => {
+    for (const create of [createCancelSubscriptionEndpoint, createRetrieveSubscriptionEndpoint]) {
+      const adapter = createMockAdapter();
+      adapter.findMany.mockResolvedValue(rows);
+      const creem = createMockCreem() as any;
+      creem.subscriptions.get.mockResolvedValue(foreignSubscription);
+      const ctx = createMockContext({ body: { id: "sub_other" }, adapter });
+      await expect(create(creem, options)(ctx)).rejects.toMatchObject({ statusCode: 404 });
+      expect(creem.subscriptions.cancel).not.toHaveBeenCalled();
+      expect(ctx.json).not.toHaveBeenCalled();
+    }
+  });
+
+  it("rejects a subscription that names no user", async () => {
+    const creem = createMockCreem() as any;
+    creem.subscriptions.get.mockResolvedValue({ id: "sub_other", status: "active" });
+    const ctx = createMockContext({ body: { id: "sub_other" } });
+    await expect(
+      createCancelSubscriptionEndpoint(creem, optionsNoPersist)(ctx),
+    ).rejects.toMatchObject({ statusCode: 404 });
+    expect(creem.subscriptions.cancel).not.toHaveBeenCalled();
+  });
+
+  it.each(["sub_second", "db_sub_002"])(
+    "cancels the stored subscription named by %s, not the first active one",
+    async (id) => {
+      const adapter = createMockAdapter();
+      adapter.findMany.mockResolvedValue([mockDbSubscription, secondSubscription]);
+      const creem = createMockCreem() as any;
+      const ctx = createMockContext({ body: { id }, adapter });
+      await createCancelSubscriptionEndpoint(creem, defaultOptions)(ctx);
+      expect(creem.subscriptions.cancel).toHaveBeenCalledWith({
+        id: "sub_second",
+        cancelSubscriptionRequestEntity: {},
+      });
+      expect(creem.subscriptions.get).not.toHaveBeenCalled();
+    },
+  );
+
+  it("retrieves the stored subscription named by the request", async () => {
+    const adapter = createMockAdapter();
+    adapter.findMany.mockResolvedValue([mockDbSubscription, secondSubscription]);
+    const creem = createMockCreem() as any;
+    const ctx = createMockContext({ body: { id: "sub_second" }, adapter });
+    await createRetrieveSubscriptionEndpoint(creem, defaultOptions)(ctx);
+    expect(creem.subscriptions.get).toHaveBeenCalledWith({ subscriptionId: "sub_second" });
+  });
+
+  it("accepts an unstored subscription that Creem records for the user, with one request", async () => {
+    const creem = createMockCreem() as any;
+    const ctx = createMockContext({ body: { id: "sub_test_789" } });
+    await createRetrieveSubscriptionEndpoint(creem, optionsNoPersist)(ctx);
+    expect(creem.subscriptions.get).toHaveBeenCalledTimes(1);
+    expect(ctx.json).toHaveBeenCalledWith(expect.objectContaining({ id: "sub_test_789" }));
   });
 });
 

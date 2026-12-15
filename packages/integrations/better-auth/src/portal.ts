@@ -2,6 +2,7 @@ import { APIError, createAuthEndpoint, getSessionFromCtx } from "better-auth/api
 import { type GenericEndpointContext, logger } from "better-auth";
 import { Creem } from "creem";
 import { z } from "zod";
+import { resolveOwnedCustomerId } from "./ownership.js";
 import type { CreemOptions } from "./types.js";
 import type { CreatePortalInput, CreatePortalResponse } from "./portal-types.js";
 
@@ -33,15 +34,11 @@ const createPortalHandler = (creem: Creem, options: CreemOptions) => {
         throw new APIError("BAD_REQUEST", { message: "User must be logged in" });
       }
 
-      if (!session?.user.creemCustomerId) {
-        throw new APIError("BAD_REQUEST", { message: "User must have a Creem customer ID" });
-      }
+      const customerId = resolveOwnedCustomerId(body.customerId, session.user.creemCustomerId);
 
-      logger.debug(`[creem] Portal: customer=${body.customerId || session.user.creemCustomerId}`);
+      logger.debug(`[creem] Portal: customer=${customerId}`);
 
-      const portal = await creem.customers.generateBillingLinks({
-        customerId: body.customerId || session.user.creemCustomerId,
-      });
+      const portal = await creem.customers.generateBillingLinks({ customerId });
 
       logger.debug(`[creem] Portal created: ${portal.customerPortalLink}`);
 
@@ -64,6 +61,7 @@ const createPortalHandler = (creem: Creem, options: CreemOptions) => {
  *
  * This endpoint generates a Creem customer portal URL where users can
  * manage their subscriptions, view invoices, and update payment methods.
+ * It always opens the portal of the signed-in user's own customer.
  *
  * @param creem - The Creem client instance
  * @param options - Plugin configuration options
@@ -76,11 +74,6 @@ const createPortalHandler = (creem: Creem, options: CreemOptions) => {
  * ```typescript
  * // Handle navigation yourself (redirect defaults to false)
  * const { data, error } = await authClient.creem.createPortal();
- *
- * // Or specify a custom customer ID
- * const { data, error } = await authClient.creem.createPortal({
- *   customerId: "cust_abc123"
- * });
  *
  * if (data?.url) {
  *   window.location.href = data.url;

@@ -6,15 +6,15 @@ import type { OpenValue } from "./retrieve-subscription-types.js";
  * @example
  * ```typescript
  * const { data, error } = await authClient.creem.searchTransactions({
- *   customerId: "cust_abc123",
  *   pageSize: 50
  * });
  * ```
  */
 export interface SearchTransactionsInput {
   /**
-   * Customer ID to filter transactions by.
-   * If not provided, uses the authenticated user's Creem customer ID from session.
+   * Results always belong to the signed-in user's Creem customer, so this can be
+   * omitted. An ID that is not the user's own is rejected with a 403. For other
+   * customers, use `searchTransactions` from `@creem_io/better-auth/server`.
    *
    * @example "cust_abc123"
    */

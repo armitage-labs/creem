@@ -241,7 +241,7 @@ Control placement with `groupSelector="auto" | "hidden" | "external"` (use `<Sub
 
 - `"proration-charge-immediately"` prorates and charges now. This is the default.
 - `"proration-charge"` prorates and puts the difference on the next invoice.
-- `"proration-none"` skips proration; the change applies next billing cycle.
+- `"proration-none"` skips proration: the customer gets the new plan or unit count now and pays its price from the next renewal. An upgrade is free for the rest of the period, so the server must [allow it](#set-the-policy-on-the-server).
 - `"period-end"` keeps the current subscription until `currentPeriodEnd`, then applies the change from a scheduled Convex job.
 
 A `"period-end"` plan or unit change is sent to Creem one hour before `currentPeriodEnd`, with `proration-none`, so the renewal at the period end already bills the new plan or unit count. Creem charges the renewal at the period end itself, and a change sent at that moment can miss it. The change charges and refunds nothing, the subscription shows the new plan or count from then on, and the pending change keeps the period end as its effective date. Set the lead time in milliseconds with `new Creem(components.creem, { periodEndUpdateLeadMs })`.
@@ -260,6 +260,42 @@ Pass a resolver to treat upgrades and downgrades differently:
   appPlanUpdateBehavior="period-end"
 />
 ```
+
+### Set the policy on the server
+
+The widget runs in the customer's browser, so the `updateBehavior` it sends is only a request. Pass the same value or resolver to `new Creem(...)` to enforce it:
+
+```ts title="src/updatePolicy.ts"
+import type { UpdateBehaviorResolver } from "@creem_io/convex/core";
+
+export const updatePolicy: UpdateBehaviorResolver = (intent) => {
+  if (intent.fromPrice != null && intent.toPrice != null && intent.toPrice < intent.fromPrice) {
+    return "period-end"; // downgrades apply at period end
+  }
+  return "proration-charge-immediately"; // upgrades prorate
+};
+```
+
+```ts title="convex/billing.ts"
+import { updatePolicy } from "../src/updatePolicy";
+
+const creem = new Creem(components.creem, { updateBehavior: updatePolicy });
+```
+
+```tsx title="Pricing page"
+<Subscription.Root
+  plans={plansOf(billingCatalog, ["basic", "premium"])}
+  updateBehavior={updatePolicy}
+/>
+```
+
+A request with a different behavior is rejected, because the dialog has told the customer something else. On the server, the resolver gets prices from the synced products and plans from the server's `billingCatalog`.
+
+Without a server policy, the widget's choice applies, except `"proration-none"`, which is rejected. Set a policy as well if your downgrades must wait for the period end: otherwise a customer can request an immediate downgrade, which refunds the unused time.
+
+With a `billingCatalog` on `new Creem(...)`, customers can only switch to its recurring plans, so list every plan you offer.
+
+`appPlanUpdateBehavior` has no server policy: both of its values only end the paid plan.
 
 Switches are confirmed in a dialog that spells out the effect of the behaviour you chose:
 
