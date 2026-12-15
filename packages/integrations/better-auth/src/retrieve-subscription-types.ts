@@ -14,6 +14,7 @@ export interface RetrieveSubscriptionInput {
   /**
    * The subscription ID to retrieve.
    * You can get this from webhook events or from your database.
+   * It must belong to the signed-in user.
    *
    * @example "sub_abc123"
    */
