@@ -6,7 +6,7 @@ const readSource = (path: string) =>
   readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 
 const librarySource = readSource("../../library.css");
-const svelteRootSource = readSource("./SubscriptionRoot.svelte");
+const svelteRootSource = readSource("./SubscriptionRootContent.svelte");
 const svelteGridSource = readSource("./SubscriptionGrid.svelte");
 const svelteSelectorSource = [
   readSource("./SubscriptionGroupSelector.svelte"),

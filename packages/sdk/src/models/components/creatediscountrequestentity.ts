@@ -20,17 +20,17 @@ import {
 
 export type CreateDiscountRequestEntity = {
   /**
-   * The name of the discount.
+   * The name of the discount. Required when creating a discount.
    */
-  name: string;
+  name?: string | undefined;
   /**
-   * Optional discount code. If left empty, a code will be generated.
+   * Optional discount code, case-insensitive (stored upper-cased). If left empty, a code will be generated. The code of an existing discount cannot change: a different code sent with its `external_id` is ignored with a `field_not_writable` warning.
    */
   code?: string | undefined;
   /**
-   * The type of the discount, either "percentage" or "fixed".
+   * The type of the discount. Fixed once the discount has been redeemed, or while a checkout confirmed with it in the last 7 days holds it (`409` `discount_redeemed`); the same applies to `amount`, `percentage`, `currency`, `duration` and `duration_in_months`. Changing it needs the new `amount` or `percentage`.
    */
-  type: DiscountType;
+  type?: DiscountType | undefined;
   /**
    * The fixed value for the discount. Only applicable if the type is "fixed".
    */
@@ -52,17 +52,25 @@ export type CreateDiscountRequestEntity = {
    */
   maxRedemptions?: number | undefined;
   /**
-   * The duration type for the discount.
+   * The duration type. Fixed once the discount has been redeemed.
    */
-  duration: CouponDurationType;
+  duration?: CouponDurationType | undefined;
   /**
    * The number of months the discount is valid for. Only applicable if the duration is "repeating" and the product is a subscription.
    */
   durationInMonths?: number | undefined;
   /**
-   * The list of product IDs to which this discount applies.
+   * The list of product IDs to which this discount applies. The discount covers these products and the ones in `applies_to_product_external_ids`; at least one product is required across both lists.
    */
-  appliesToProducts: Array<string>;
+  appliesToProducts?: Array<string> | undefined;
+  /**
+   * Products this discount applies to, named by their `external_id`, at most 100. Combined with `applies_to_products`; a key no product of your store has answers `400` with code `reference_not_found`.
+   */
+  appliesToProductExternalIds?: Array<string> | undefined;
+  /**
+   * Your own key for the discount, unique in your store: 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. Case-sensitive. With a key the call is an upsert: a new key creates the discount, and a key a discount of your store holds updates that discount. Deleting a discount frees its key.
+   */
+  externalId?: string | undefined;
 };
 
 /** @internal */
@@ -71,39 +79,45 @@ export const CreateDiscountRequestEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  name: z.string(),
+  name: z.string().optional(),
   code: z.string().optional(),
-  type: DiscountType$inboundSchema,
+  type: DiscountType$inboundSchema.optional(),
   amount: z.number().optional(),
   currency: z.string().optional(),
   percentage: z.number().optional(),
   expiry_date: z.string().datetime({ offset: true }).transform(v => new Date(v))
     .optional(),
   max_redemptions: z.number().optional(),
-  duration: CouponDurationType$inboundSchema,
+  duration: CouponDurationType$inboundSchema.optional(),
   duration_in_months: z.number().optional(),
-  applies_to_products: z.array(z.string()),
+  applies_to_products: z.array(z.string()).optional(),
+  applies_to_product_external_ids: z.array(z.string()).optional(),
+  external_id: z.string().optional(),
 }).transform((v) => {
   return remap$(v, {
     "expiry_date": "expiryDate",
     "max_redemptions": "maxRedemptions",
     "duration_in_months": "durationInMonths",
     "applies_to_products": "appliesToProducts",
+    "applies_to_product_external_ids": "appliesToProductExternalIds",
+    "external_id": "externalId",
   });
 });
 /** @internal */
 export type CreateDiscountRequestEntity$Outbound = {
-  name: string;
+  name?: string | undefined;
   code?: string | undefined;
-  type: string;
+  type?: string | undefined;
   amount?: number | undefined;
   currency?: string | undefined;
   percentage?: number | undefined;
   expiry_date?: string | undefined;
   max_redemptions?: number | undefined;
-  duration: string;
+  duration?: string | undefined;
   duration_in_months?: number | undefined;
-  applies_to_products: Array<string>;
+  applies_to_products?: Array<string> | undefined;
+  applies_to_product_external_ids?: Array<string> | undefined;
+  external_id?: string | undefined;
 };
 
 /** @internal */
@@ -112,23 +126,27 @@ export const CreateDiscountRequestEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   CreateDiscountRequestEntity
 > = z.object({
-  name: z.string(),
+  name: z.string().optional(),
   code: z.string().optional(),
-  type: DiscountType$outboundSchema,
+  type: DiscountType$outboundSchema.optional(),
   amount: z.number().optional(),
   currency: z.string().optional(),
   percentage: z.number().optional(),
   expiryDate: z.date().transform(v => v.toISOString()).optional(),
   maxRedemptions: z.number().optional(),
-  duration: CouponDurationType$outboundSchema,
+  duration: CouponDurationType$outboundSchema.optional(),
   durationInMonths: z.number().optional(),
-  appliesToProducts: z.array(z.string()),
+  appliesToProducts: z.array(z.string()).optional(),
+  appliesToProductExternalIds: z.array(z.string()).optional(),
+  externalId: z.string().optional(),
 }).transform((v) => {
   return remap$(v, {
     expiryDate: "expiry_date",
     maxRedemptions: "max_redemptions",
     durationInMonths: "duration_in_months",
     appliesToProducts: "applies_to_products",
+    appliesToProductExternalIds: "applies_to_product_external_ids",
+    externalId: "external_id",
   });
 });
 

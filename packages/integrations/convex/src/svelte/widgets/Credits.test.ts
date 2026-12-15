@@ -5,15 +5,15 @@ import { describe, expect, it } from "vitest";
 const readSource = (path: string) =>
   readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 
-const creditsSource = readSource("./Credits.svelte");
+const creditsSource = readSource("./CreditsContent.svelte");
 const creditsRefreshSource = readSource("./CreditsRefresh.svelte");
 const creditsAmountSource = readSource("./CreditsAmount.svelte");
 const convexActionErrorSources = [
-  readSource("./Credits.svelte"),
-  readSource("./BillingHistory.svelte"),
-  readSource("./ProductRoot.svelte"),
-  readSource("./SubscriptionRoot.svelte"),
-  readSource("../primitives/PaymentRecoveryButton.svelte"),
+  readSource("./CreditsContent.svelte"),
+  readSource("./BillingHistoryContent.svelte"),
+  readSource("./ProductRootContent.svelte"),
+  readSource("./SubscriptionRootContent.svelte"),
+  readSource("../primitives/PaymentRecoveryButtonContent.svelte"),
   readSource("../../core/billingEmail.ts"),
   readSource("../../react/widgets/CreditsRoot.tsx"),
   readSource("../../react/widgets/BillingHistory.tsx"),

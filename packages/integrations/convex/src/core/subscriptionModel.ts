@@ -420,6 +420,7 @@ export const cyclesForGroup = ({
   model,
   activePlanId,
   activeOrScheduledPlanIds,
+  cyclesOf = deriveAvailableCycles,
 }: {
   plans: readonly UIPlanEntry[];
   groupItems: readonly SubscriptionGroupItem[];
@@ -427,8 +428,10 @@ export const cyclesForGroup = ({
   model: ConnectedBillingModel | null;
   activePlanId: string | null;
   activeOrScheduledPlanIds: readonly string[];
+  /** The cycles a layout offers for some plans: the choice layout's differ. */
+  cyclesOf?: (plans: readonly UIPlanEntry[]) => RecurringCycle[];
 }): RecurringCycle[] =>
-  deriveAvailableCycles(
+  cyclesOf(
     filterVisiblePlans({
       groupedPlans: filterPlansByGroup({
         plans,

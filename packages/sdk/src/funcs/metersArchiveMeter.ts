@@ -11,7 +11,6 @@ import { safeParse } from "../lib/schemas.js";
 import { RequestOptions } from "../lib/sdks.js";
 import { extractSecurity, resolveGlobalSecurity } from "../lib/security.js";
 import { pathToFunc } from "../lib/url.js";
-import * as components from "../models/components/index.js";
 import { CreemError } from "../models/errors/creemerror.js";
 import {
   ConnectionError,
@@ -35,11 +34,11 @@ import { Result } from "../types/fp.js";
  */
 export function metersArchiveMeter(
   client: CreemCore,
-  id: string,
+  request: operations.ArchiveMeterRequest,
   options?: RequestOptions,
 ): APIPromise<
   Result<
-    components.MeterApiResponseDto,
+    operations.ArchiveMeterResponse,
     | errors.UsageMeteringErrorApiResponseDto
     | CreemError
     | ResponseValidationError
@@ -53,19 +52,19 @@ export function metersArchiveMeter(
 > {
   return new APIPromise($do(
     client,
-    id,
+    request,
     options,
   ));
 }
 
 async function $do(
   client: CreemCore,
-  id: string,
+  request: operations.ArchiveMeterRequest,
   options?: RequestOptions,
 ): Promise<
   [
     Result<
-      components.MeterApiResponseDto,
+      operations.ArchiveMeterResponse,
       | errors.UsageMeteringErrorApiResponseDto
       | CreemError
       | ResponseValidationError
@@ -79,12 +78,8 @@ async function $do(
     APICall,
   ]
 > {
-  const input: operations.ArchiveMeterRequest = {
-    id: id,
-  };
-
   const parsed = safeParse(
-    input,
+    request,
     (value) => operations.ArchiveMeterRequest$outboundSchema.parse(value),
     "Input validation failed",
   );
@@ -104,6 +99,10 @@ async function $do(
 
   const headers = new Headers(compactMap({
     Accept: "application/json",
+    "If-Match": encodeSimple("If-Match", payload["If-Match"], {
+      explode: false,
+      charEncoding: "none",
+    }),
   }));
 
   const secConfig = await extractSecurity(client._options.apiKey);
@@ -157,7 +156,7 @@ async function $do(
   };
 
   const [result] = await M.match<
-    components.MeterApiResponseDto,
+    operations.ArchiveMeterResponse,
     | errors.UsageMeteringErrorApiResponseDto
     | CreemError
     | ResponseValidationError
@@ -168,8 +167,14 @@ async function $do(
     | UnexpectedClientError
     | SDKValidationError
   >(
-    M.json(200, components.MeterApiResponseDto$inboundSchema),
-    M.jsonErr(409, errors.UsageMeteringErrorApiResponseDto$inboundSchema),
+    M.json(200, operations.ArchiveMeterResponse$inboundSchema, {
+      hdrs: true,
+      key: "Result",
+    }),
+    M.jsonErr(
+      [409, 412],
+      errors.UsageMeteringErrorApiResponseDto$inboundSchema,
+    ),
     M.fail([400, 401, 404, "4XX"]),
     M.fail("5XX"),
   )(response, req, { extraFields: responseFields });

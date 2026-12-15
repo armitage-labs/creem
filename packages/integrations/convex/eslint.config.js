@@ -114,7 +114,8 @@ export default [
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": [
         "warn",
-        { allowConstantExport: true },
+        // Widgets wrapped to render nothing in a purchase-only root.
+        { allowConstantExport: true, extraHOCs: ["hiddenInPurchaseOnlyRoot"] },
       ],
       "@typescript-eslint/no-explicit-any": "off",
       "no-unused-vars": "off",

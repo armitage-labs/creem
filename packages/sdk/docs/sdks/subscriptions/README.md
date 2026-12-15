@@ -9,6 +9,7 @@
 * [cancel](#cancel) - Cancel a subscription.
 * [update](#update) - Update a subscription.
 * [upgrade](#upgrade) - Upgrade a subscription to a different product
+* [endTrial](#endtrial) - End a trial now
 * [pause](#pause) - Pause a subscription.
 * [resume](#resume) - Resume a subscription.
 
@@ -27,7 +28,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.subscriptions.get("sub_1234567890");
+  const result = await creem.subscriptions.get({
+    subscriptionId: "sub_1234567890",
+  });
 
   console.log(result);
 }
@@ -50,7 +53,9 @@ const creem = new CreemCore({
 });
 
 async function run() {
-  const res = await subscriptionsGet(creem, "sub_1234567890");
+  const res = await subscriptionsGet(creem, {
+    subscriptionId: "sub_1234567890",
+  });
   if (res.ok) {
     const { value: result } = res;
     console.log(result);
@@ -64,12 +69,12 @@ run();
 
 ### Parameters
 
-| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    | Example                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `subscriptionId`                                                                                                                                                               | *string*                                                                                                                                                                       | :heavy_check_mark:                                                                                                                                                             | The unique identifier of the subscription                                                                                                                                      | sub_1234567890                                                                                                                                                                 |
-| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |                                                                                                                                                                                |
-| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |                                                                                                                                                                                |
-| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |                                                                                                                                                                                |
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.RetrieveSubscriptionRequest](../../models/operations/retrievesubscriptionrequest.md)                                                                               | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
 
 ### Response
 
@@ -83,7 +88,7 @@ run();
 
 ## search
 
-Search and retrieve a paginated list of subscriptions. View status, billing cycle, and customer info.
+Search and retrieve a paginated list of subscriptions, newest first. View status, billing cycle, and customer info. Filter by product, price version, status and customer: the filters combine with AND, several statuses with OR. To move one subscription to another price, send `items[].price_id` to `POST /v1/subscriptions/{id}`.
 
 ### Example Usage
 
@@ -96,7 +101,15 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.subscriptions.search();
+  const result = await creem.subscriptions.search({
+    productId: "prod_1234567890",
+    priceId: "pprice_1234567890",
+    status: [
+      "active",
+      "past_due",
+    ],
+    customerId: "cust_1234567890",
+  });
 
   for await (const page of result) {
     console.log(page);
@@ -121,7 +134,15 @@ const creem = new CreemCore({
 });
 
 async function run() {
-  const res = await subscriptionsSearch(creem);
+  const res = await subscriptionsSearch(creem, {
+    productId: "prod_1234567890",
+    priceId: "pprice_1234567890",
+    status: [
+      "active",
+      "past_due",
+    ],
+    customerId: "cust_1234567890",
+  });
   if (res.ok) {
     const { value: result } = res;
     for await (const page of result) {
@@ -137,13 +158,12 @@ run();
 
 ### Parameters
 
-| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    | Example                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pageNumber`                                                                                                                                                                   | *number*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | The page number for pagination.                                                                                                                                                | 1                                                                                                                                                                              |
-| `pageSize`                                                                                                                                                                     | *number*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | The number of items per page.                                                                                                                                                  | 10                                                                                                                                                                             |
-| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |                                                                                                                                                                                |
-| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |                                                                                                                                                                                |
-| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |                                                                                                                                                                                |
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.SearchSubscriptionsRequest](../../models/operations/searchsubscriptionsrequest.md)                                                                                 | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
 
 ### Response
 
@@ -157,7 +177,7 @@ run();
 
 ## cancel
 
-Cancel an active subscription immediately or schedule cancellation at period end.
+Cancel a subscription immediately or schedule cancellation at period end.
 
 ### Example Usage
 
@@ -170,9 +190,12 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.subscriptions.cancel("<id>", {
-    mode: "immediate",
-    onExecute: "cancel",
+  const result = await creem.subscriptions.cancel({
+    id: "<id>",
+    cancelSubscriptionRequestEntity: {
+      mode: "immediate",
+      onExecute: "cancel",
+    },
   });
 
   console.log(result);
@@ -196,9 +219,12 @@ const creem = new CreemCore({
 });
 
 async function run() {
-  const res = await subscriptionsCancel(creem, "<id>", {
-    mode: "immediate",
-    onExecute: "cancel",
+  const res = await subscriptionsCancel(creem, {
+    id: "<id>",
+    cancelSubscriptionRequestEntity: {
+      mode: "immediate",
+      onExecute: "cancel",
+    },
   });
   if (res.ok) {
     const { value: result } = res;
@@ -215,8 +241,7 @@ run();
 
 | Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                                                                                                                                                                           | *string*                                                                                                                                                                       | :heavy_check_mark:                                                                                                                                                             | The unique identifier of the subscription                                                                                                                                      |
-| `cancelSubscriptionRequestEntity`                                                                                                                                              | [components.CancelSubscriptionRequestEntity](../../models/components/cancelsubscriptionrequestentity.md)                                                                       | :heavy_check_mark:                                                                                                                                                             | Subscription cancellation options                                                                                                                                              |
+| `request`                                                                                                                                                                      | [operations.CancelSubscriptionRequest](../../models/operations/cancelsubscriptionrequest.md)                                                                                   | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
 | `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
 | `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
 | `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
@@ -246,7 +271,10 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.subscriptions.update("<id>", {});
+  const result = await creem.subscriptions.update({
+    id: "<id>",
+    updateSubscriptionRequestEntity: {},
+  });
 
   console.log(result);
 }
@@ -269,7 +297,10 @@ const creem = new CreemCore({
 });
 
 async function run() {
-  const res = await subscriptionsUpdate(creem, "<id>", {});
+  const res = await subscriptionsUpdate(creem, {
+    id: "<id>",
+    updateSubscriptionRequestEntity: {},
+  });
   if (res.ok) {
     const { value: result } = res;
     console.log(result);
@@ -285,8 +316,7 @@ run();
 
 | Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                                                                                                                                                                           | *string*                                                                                                                                                                       | :heavy_check_mark:                                                                                                                                                             | The unique identifier of the subscription                                                                                                                                      |
-| `updateSubscriptionRequestEntity`                                                                                                                                              | [components.UpdateSubscriptionRequestEntity](../../models/components/updatesubscriptionrequestentity.md)                                                                       | :heavy_check_mark:                                                                                                                                                             | Subscription update payload                                                                                                                                                    |
+| `request`                                                                                                                                                                      | [operations.UpdateSubscriptionRequest](../../models/operations/updatesubscriptionrequest.md)                                                                                   | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
 | `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
 | `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
 | `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
@@ -316,8 +346,11 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.subscriptions.upgrade("<id>", {
-    productId: "prod_123",
+  const result = await creem.subscriptions.upgrade({
+    id: "<id>",
+    upgradeSubscriptionRequestEntity: {
+      productId: "prod_123",
+    },
   });
 
   console.log(result);
@@ -341,8 +374,11 @@ const creem = new CreemCore({
 });
 
 async function run() {
-  const res = await subscriptionsUpgrade(creem, "<id>", {
-    productId: "prod_123",
+  const res = await subscriptionsUpgrade(creem, {
+    id: "<id>",
+    upgradeSubscriptionRequestEntity: {
+      productId: "prod_123",
+    },
   });
   if (res.ok) {
     const { value: result } = res;
@@ -359,8 +395,86 @@ run();
 
 | Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                                                                                                                                                                           | *string*                                                                                                                                                                       | :heavy_check_mark:                                                                                                                                                             | The unique identifier of the subscription                                                                                                                                      |
-| `upgradeSubscriptionRequestEntity`                                                                                                                                             | [components.UpgradeSubscriptionRequestEntity](../../models/components/upgradesubscriptionrequestentity.md)                                                                     | :heavy_check_mark:                                                                                                                                                             | Subscription upgrade payload                                                                                                                                                   |
+| `request`                                                                                                                                                                      | [operations.UpgradeSubscriptionRequest](../../models/operations/upgradesubscriptionrequest.md)                                                                                 | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+
+### Response
+
+**Promise\<[components.SubscriptionEntity](../../models/components/subscriptionentity.md)\>**
+
+### Errors
+
+| Error Type      | Status Code     | Content Type    |
+| --------------- | --------------- | --------------- |
+| errors.APIError | 4XX, 5XX        | \*/\*           |
+
+## endTrial
+
+End the trial of a trialing subscription now and charge the full price of the first period on the saved payment method. On success the subscription is active, its first paid period starts now, and the next renewal is one billing period from now; `subscription.active` and `subscription.paid` are sent as for a trial that ends on its date. A paid trial fee is not credited. If the payment is declined or needs the customer to authenticate, nothing changes and the trial ends on its date as before. Only Yuno subscriptions can end a trial early, not within the last hour of the trial.
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="endSubscriptionTrial" method="post" path="/v1/subscriptions/{id}/end-trial" -->
+```typescript
+import { Creem } from "creem";
+
+const creem = new Creem({
+  apiKey: process.env["CREEM_API_KEY"] ?? "",
+});
+
+async function run() {
+  const result = await creem.subscriptions.endTrial({
+    id: "<id>",
+    endTrialSubscriptionRequestEntity: {
+      chargeBehavior: "charge_immediately",
+    },
+  });
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { CreemCore } from "creem/core.js";
+import { subscriptionsEndTrial } from "creem/funcs/subscriptionsEndTrial.js";
+
+// Use `CreemCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const creem = new CreemCore({
+  apiKey: process.env["CREEM_API_KEY"] ?? "",
+});
+
+async function run() {
+  const res = await subscriptionsEndTrial(creem, {
+    id: "<id>",
+    endTrialSubscriptionRequestEntity: {
+      chargeBehavior: "charge_immediately",
+    },
+  });
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("subscriptionsEndTrial failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.EndSubscriptionTrialRequest](../../models/operations/endsubscriptiontrialrequest.md)                                                                               | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
 | `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
 | `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
 | `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
@@ -390,7 +504,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.subscriptions.pause("<id>");
+  const result = await creem.subscriptions.pause({
+    id: "<id>",
+  });
 
   console.log(result);
 }
@@ -413,7 +529,9 @@ const creem = new CreemCore({
 });
 
 async function run() {
-  const res = await subscriptionsPause(creem, "<id>");
+  const res = await subscriptionsPause(creem, {
+    id: "<id>",
+  });
   if (res.ok) {
     const { value: result } = res;
     console.log(result);
@@ -429,7 +547,7 @@ run();
 
 | Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                                                                                                                                                                           | *string*                                                                                                                                                                       | :heavy_check_mark:                                                                                                                                                             | The unique identifier of the subscription                                                                                                                                      |
+| `request`                                                                                                                                                                      | [operations.PauseSubscriptionRequest](../../models/operations/pausesubscriptionrequest.md)                                                                                     | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
 | `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
 | `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
 | `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
@@ -459,7 +577,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.subscriptions.resume("<id>");
+  const result = await creem.subscriptions.resume({
+    id: "<id>",
+  });
 
   console.log(result);
 }
@@ -482,7 +602,9 @@ const creem = new CreemCore({
 });
 
 async function run() {
-  const res = await subscriptionsResume(creem, "<id>");
+  const res = await subscriptionsResume(creem, {
+    id: "<id>",
+  });
   if (res.ok) {
     const { value: result } = res;
     console.log(result);
@@ -498,7 +620,7 @@ run();
 
 | Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                                                                                                                                                                           | *string*                                                                                                                                                                       | :heavy_check_mark:                                                                                                                                                             | The unique identifier of the subscription                                                                                                                                      |
+| `request`                                                                                                                                                                      | [operations.ResumeSubscriptionRequest](../../models/operations/resumesubscriptionrequest.md)                                                                                   | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
 | `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
 | `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
 | `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |

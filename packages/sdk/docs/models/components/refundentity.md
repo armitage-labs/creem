@@ -46,12 +46,26 @@ let value: RefundEntity = {
       features: [
         {
           id: "feat_abc123",
-          type: "customerCredits",
+          type: "githubRepository",
           description: "Access to premium course materials.",
+          externalId: "pro-credits",
           customerCredits: {
             amount: "100",
             unitLabel: "tokens",
             bucketName: "images",
+            requiresModeration: false,
+            resetsEachPeriod: false,
+          },
+          licenseKey: {
+            activationLimit: 3,
+            expiry: {
+              interval: "month",
+              intervalCount: 1,
+            },
+          },
+          privateNote: "Thanks for your purchase! Your access code is XYZ123.",
+          file: {
+            files: [],
           },
         },
       ],
@@ -62,7 +76,7 @@ let value: RefundEntity = {
           unitPrice: 0.002,
           freeAllowance: 1000,
           cap: 50000,
-          settlementMode: "postpaid",
+          settlementMode: "prepaid",
           targetAccount: "per_unit",
           targetAccountName: "images",
           trialUsageMode: "free",
@@ -76,17 +90,23 @@ let value: RefundEntity = {
       recurringIntervalCount: 3,
       trialPeriodDays: 7,
       trialPrice: 100,
+      suggestedPrice: 2500,
       status: "archived",
       taxMode: "exclusive",
       businessNetPricing: false,
       taxCategory: "saas",
       productUrl: "https://creem.io/product/prod_123123123123",
       defaultSuccessUrl: "https://example.com/?status=successful",
+      externalId: "pro-monthly",
+      metadata: {
+        "plan": "pro",
+      },
       createdAt: new Date("2023-01-01T00:00:00Z"),
       updatedAt: new Date("2023-01-01T00:00:00Z"),
     },
     units: 1,
     customPrice: 1500,
+    trialPeriodDays: 92,
     order: {
       id: "<id>",
       mode: "prod",
@@ -101,13 +121,14 @@ let value: RefundEntity = {
       amountDue: 1900,
       amountPaid: 1900,
       currency: "USD",
-      fxAmount: 15,
-      fxCurrency: "EUR",
-      fxRate: 1.2,
+      fxAmount: 128195,
+      fxCurrency: "SEK",
+      fxRate: 10.42,
       status: "paid",
       type: "recurring",
       createdAt: new Date("2023-09-13T00:00:00Z"),
       updatedAt: new Date("2023-09-13T00:00:00Z"),
+      recovered: false,
     },
     subscription: "<value>",
     customer: "<value>",
@@ -158,13 +179,14 @@ let value: RefundEntity = {
     amountDue: 1900,
     amountPaid: 1900,
     currency: "USD",
-    fxAmount: 15,
-    fxCurrency: "EUR",
-    fxRate: 1.2,
+    fxAmount: 128195,
+    fxCurrency: "SEK",
+    fxRate: 10.42,
     status: "paid",
     type: "recurring",
     createdAt: new Date("2023-09-13T00:00:00Z"),
     updatedAt: new Date("2023-09-13T00:00:00Z"),
+    recovered: false,
   },
   subscription: {
     id: "<id>",
@@ -218,6 +240,7 @@ let value: RefundEntity = {
       "userId": "user_123",
       "plan": "pro",
     },
+    recovered: false,
   },
   customer: "<value>",
   createdAt: 2376.46,
@@ -226,18 +249,18 @@ let value: RefundEntity = {
 
 ## Fields
 
-| Field                                                                                                   | Type                                                                                                    | Required                                                                                                | Description                                                                                             | Example                                                                                                 |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `id`                                                                                                    | *string*                                                                                                | :heavy_check_mark:                                                                                      | Unique identifier for the object.                                                                       |                                                                                                         |
-| `mode`                                                                                                  | [components.EnvironmentMode](../../models/components/environmentmode.md)                                | :heavy_check_mark:                                                                                      | String representing the environment.                                                                    |                                                                                                         |
-| `object`                                                                                                | *string*                                                                                                | :heavy_check_mark:                                                                                      | String representing the object’s type. Objects of the same type share the same value.                   |                                                                                                         |
-| `status`                                                                                                | [components.RefundStatus](../../models/components/refundstatus.md)                                      | :heavy_check_mark:                                                                                      | Status of the refund. `pending` and `requiresAction` represent non-terminal provider processing states. |                                                                                                         |
-| `refundAmount`                                                                                          | *number*                                                                                                | :heavy_check_mark:                                                                                      | The refunded amount in cents. 1000 = $10.00                                                             | 1000                                                                                                    |
-| `refundCurrency`                                                                                        | *string*                                                                                                | :heavy_check_mark:                                                                                      | Three-letter ISO currency code, in uppercase. Must be a supported currency.                             | USD                                                                                                     |
-| `reason`                                                                                                | [components.RefundReason](../../models/components/refundreason.md)                                      | :heavy_check_mark:                                                                                      | Reason for the refund.                                                                                  |                                                                                                         |
-| `transaction`                                                                                           | [components.TransactionEntity](../../models/components/transactionentity.md)                            | :heavy_check_mark:                                                                                      | The transaction associated with the refund.                                                             |                                                                                                         |
-| `checkout`                                                                                              | *components.Checkout*                                                                                   | :heavy_minus_sign:                                                                                      | The checkout associated with the refund.                                                                |                                                                                                         |
-| `order`                                                                                                 | *components.Order*                                                                                      | :heavy_minus_sign:                                                                                      | The order associated with the refund.                                                                   |                                                                                                         |
-| `subscription`                                                                                          | *components.RefundEntitySubscription*                                                                   | :heavy_minus_sign:                                                                                      | The subscription associated with the refund.                                                            |                                                                                                         |
-| `customer`                                                                                              | *components.RefundEntityCustomer*                                                                       | :heavy_minus_sign:                                                                                      | The customer associated with the refund.                                                                |                                                                                                         |
-| `createdAt`                                                                                             | *number*                                                                                                | :heavy_check_mark:                                                                                      | Creation date of the order as timestamp                                                                 |                                                                                                         |
+| Field                                                                                                                                   | Type                                                                                                                                    | Required                                                                                                                                | Description                                                                                                                             | Example                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                                                                                                    | *string*                                                                                                                                | :heavy_check_mark:                                                                                                                      | Unique identifier for the object.                                                                                                       |                                                                                                                                         |
+| `mode`                                                                                                                                  | [components.EnvironmentMode](../../models/components/environmentmode.md)                                                                | :heavy_check_mark:                                                                                                                      | String representing the environment.                                                                                                    |                                                                                                                                         |
+| `object`                                                                                                                                | *string*                                                                                                                                | :heavy_check_mark:                                                                                                                      | String representing the object’s type. Objects of the same type share the same value.                                                   |                                                                                                                                         |
+| `status`                                                                                                                                | [components.RefundStatus](../../models/components/refundstatus.md)                                                                      | :heavy_check_mark:                                                                                                                      | Status of the refund. `pending` and `requiresAction` represent non-terminal provider processing states.                                 |                                                                                                                                         |
+| `refundAmount`                                                                                                                          | *number*                                                                                                                                | :heavy_check_mark:                                                                                                                      | The refunded amount in `refund_currency` (the currency the buyer was charged in), in the smallest currency unit (cents: 1000 = $10.00). | 1000                                                                                                                                    |
+| `refundCurrency`                                                                                                                        | *string*                                                                                                                                | :heavy_check_mark:                                                                                                                      | Three-letter ISO currency code, in uppercase. Must be a supported currency.                                                             | USD                                                                                                                                     |
+| `reason`                                                                                                                                | [components.RefundReason](../../models/components/refundreason.md)                                                                      | :heavy_check_mark:                                                                                                                      | Reason for the refund.                                                                                                                  |                                                                                                                                         |
+| `transaction`                                                                                                                           | [components.TransactionEntity](../../models/components/transactionentity.md)                                                            | :heavy_check_mark:                                                                                                                      | The transaction associated with the refund.                                                                                             |                                                                                                                                         |
+| `checkout`                                                                                                                              | *components.Checkout*                                                                                                                   | :heavy_minus_sign:                                                                                                                      | The checkout associated with the refund.                                                                                                |                                                                                                                                         |
+| `order`                                                                                                                                 | *components.Order*                                                                                                                      | :heavy_minus_sign:                                                                                                                      | The order associated with the refund.                                                                                                   |                                                                                                                                         |
+| `subscription`                                                                                                                          | *components.RefundEntitySubscription*                                                                                                   | :heavy_minus_sign:                                                                                                                      | The subscription associated with the refund.                                                                                            |                                                                                                                                         |
+| `customer`                                                                                                                              | *components.RefundEntityCustomer*                                                                                                       | :heavy_minus_sign:                                                                                                                      | The customer associated with the refund.                                                                                                |                                                                                                                                         |
+| `createdAt`                                                                                                                             | *number*                                                                                                                                | :heavy_check_mark:                                                                                                                      | Creation date of the order as timestamp                                                                                                 |                                                                                                                                         |

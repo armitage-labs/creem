@@ -6,6 +6,7 @@ import { discountsCreate } from "../funcs/discountsCreate.js";
 import { discountsDelete } from "../funcs/discountsDelete.js";
 import { discountsGet } from "../funcs/discountsGet.js";
 import { discountsSearch } from "../funcs/discountsSearch.js";
+import { discountsUpdate } from "../funcs/discountsUpdate.js";
 import { ClientSDK, RequestOptions } from "../lib/sdks.js";
 import * as components from "../models/components/index.js";
 import * as operations from "../models/operations/index.js";
@@ -20,26 +21,14 @@ export class Discounts extends ClientSDK {
    * Search and list discount codes for a store with filters and pagination.
    */
   async search(
-    pageNumber?: number | undefined,
-    pageSize?: number | undefined,
-    productId?: string | undefined,
-    status?: operations.Status | undefined,
-    type?: operations.Type | undefined,
-    createdAfter?: string | undefined,
-    createdBefore?: string | undefined,
+    request: operations.SearchDiscountsRequest,
     options?: RequestOptions,
   ): Promise<
     PageIterator<operations.SearchDiscountsResponse, { page: number }>
   > {
     return unwrapResultIterator(discountsSearch(
       this,
-      pageNumber,
-      pageSize,
-      productId,
-      status,
-      type,
-      createdAfter,
-      createdBefore,
+      request,
       options,
     ));
   }
@@ -51,29 +40,44 @@ export class Discounts extends ClientSDK {
    * Retrieve discount code details by ID or code. Check usage limits, expiration, and discount amount.
    */
   async get(
-    discountId?: string | undefined,
-    discountCode?: string | undefined,
+    request: operations.RetrieveDiscountRequest,
     options?: RequestOptions,
   ): Promise<components.DiscountEntity> {
     return unwrapAsync(discountsGet(
       this,
-      discountId,
-      discountCode,
+      request,
       options,
     ));
   }
 
   /**
-   * Create a discount.
+   * Creates a discount, or updates the one with the same external_id.
    *
    * @remarks
-   * Create promotional discount codes for products. Set percentage or fixed amount discounts with expiration dates.
+   * Create promotional discount codes for products. Set percentage or fixed amount discounts with expiration dates. With an `external_id` the call is an upsert: it creates the discount when the key is new and updates the discount that holds the key otherwise. It matches by `external_id` only, never by `code`. Only the fields you send change, each with the meaning `PATCH /v1/discounts/{id}` gives it; the code cannot change, and a different code is ignored with a `field_not_writable` warning (a difference only in case is no change). A request that changes nothing answers `unchanged` and writes nothing, so retrying after a timeout is safe. The discount comes back with `write_result`. Send `If-None-Match: *` to create only.
    */
   async create(
-    request: components.CreateDiscountRequestEntity,
+    request: operations.CreateDiscountRequest,
     options?: RequestOptions,
-  ): Promise<components.DiscountEntity> {
+  ): Promise<components.DiscountWriteResponseEntity> {
     return unwrapAsync(discountsCreate(
+      this,
+      request,
+      options,
+    ));
+  }
+
+  /**
+   * Update a discount.
+   *
+   * @remarks
+   * Update a discount. Only supplied fields change; the code never does. Once redeemed, its amount, type, currency and duration are fixed. A discount with a Stripe coupon also keeps its expiry, redemption limit and products; a name change renames the coupon. A request that changes nothing answers `unchanged` and writes nothing; an `expiry_date` in the past answers `400`, even when it is the stored one, so leave it out once it has passed. The discount comes back with `write_result`.
+   */
+  async update(
+    request: operations.UpdateDiscountRequest,
+    options?: RequestOptions,
+  ): Promise<components.DiscountWriteResponseEntity> {
+    return unwrapAsync(discountsUpdate(
       this,
       request,
       options,
@@ -87,12 +91,12 @@ export class Discounts extends ClientSDK {
    * Permanently delete a discount code. Prevent further usage of the discount.
    */
   async delete(
-    id: string,
+    request: operations.DeleteDiscountRequest,
     options?: RequestOptions,
   ): Promise<components.DiscountEntity> {
     return unwrapAsync(discountsDelete(
       this,
-      id,
+      request,
       options,
     ));
   }

@@ -56,3 +56,13 @@ export const pendingCheckout = {
     }
   },
 };
+
+/**
+ * Whether a saved intent belongs to a root that bills `entityId` (`undefined`
+ * for the caller's default entity). An intent saved without `entityId`,
+ * including one saved before the field existed, belongs to the default entity.
+ */
+export const isCheckoutIntentFor = (
+  intent: CheckoutIntent,
+  entityId: string | undefined,
+): boolean => (intent.entityId ?? undefined) === entityId;

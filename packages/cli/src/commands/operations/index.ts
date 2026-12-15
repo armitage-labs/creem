@@ -1,4 +1,5 @@
 import { handlers as products } from "./products";
+import { handlers as productGroups } from "./product-groups";
 import { handlers as customers } from "./customers";
 import { handlers as subscriptions } from "./subscriptions";
 import { handlers as checkouts } from "./checkouts";
@@ -13,8 +14,11 @@ import { handlers as splits } from "./splits";
 import { handlers as events } from "./events";
 import { handlers as meters } from "./meters";
 import { handlers as webhooks } from "./webhooks";
+import { handlers as files } from "./files";
+import { handlers as catalog } from "./catalog";
 export const handlers = {
   ...products,
+  ...productGroups,
   ...customers,
   ...subscriptions,
   ...checkouts,
@@ -29,4 +33,6 @@ export const handlers = {
   ...events,
   ...meters,
   ...webhooks,
+  ...files,
+  ...catalog,
 };

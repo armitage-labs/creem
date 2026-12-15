@@ -26,9 +26,17 @@ export type UpdateCustomerRequestEntity = {
    */
   metadata?: { [k: string]: any } | undefined;
   /**
-   * Your own id for this customer. Unique per store; usage ingestion resolves `external_customer_id` against it. Omit to leave unchanged; send `null` to clear it. Trimmed; letters, digits, `_` and `-` only; at most 255 characters.
+   * Your own id for this customer. Unique per store; usage ingestion resolves `external_customer_id` against it. Omit to leave unchanged; send `null` to clear it. Trimmed; letters, digits, `_`, `-`, `.` and `:` only; at most 255 characters.
    */
   externalId?: string | null | undefined;
+  /**
+   * The customer’s country, as an ISO 3166-1 alpha-2 code. Case-insensitive; stored upper-case. The customer portal uses it as the country of the payment form when the customer adds or updates a card. Omit to leave unchanged. This endpoint changes it but never clears it, so `null` is refused. The next checkout that carries a billing country replaces it; a checkout without one keeps it.
+   */
+  country?: string | undefined;
+  /**
+   * Mark a customer you migrated from another platform, or one you made up for testing. While marked, Creem sends this customer no buyer email in test mode: no receipts, subscription notices, portal sign-in links, abandoned cart emails or the affiliate invite after a purchase. Other emails to the same address, such as affiliate, split or store invites, are still sent. It has no effect in live mode. The mark is not returned in the customer response. Omit to leave unchanged; `false` removes the mark.
+   */
+  suppressTestModeEmails?: boolean | undefined;
 };
 
 /** @internal */
@@ -42,10 +50,13 @@ export const UpdateCustomerRequestEntity$inboundSchema: z.ZodType<
   email: z.string().optional(),
   metadata: z.record(z.any()).optional(),
   external_id: z.nullable(z.string()).optional(),
+  country: z.string().optional(),
+  suppress_test_mode_emails: z.boolean().optional(),
 }).transform((v) => {
   return remap$(v, {
     "customer_id": "customerId",
     "external_id": "externalId",
+    "suppress_test_mode_emails": "suppressTestModeEmails",
   });
 });
 /** @internal */
@@ -55,6 +66,8 @@ export type UpdateCustomerRequestEntity$Outbound = {
   email?: string | undefined;
   metadata?: { [k: string]: any } | undefined;
   external_id?: string | null | undefined;
+  country?: string | undefined;
+  suppress_test_mode_emails?: boolean | undefined;
 };
 
 /** @internal */
@@ -68,10 +81,13 @@ export const UpdateCustomerRequestEntity$outboundSchema: z.ZodType<
   email: z.string().optional(),
   metadata: z.record(z.any()).optional(),
   externalId: z.nullable(z.string()).optional(),
+  country: z.string().optional(),
+  suppressTestModeEmails: z.boolean().optional(),
 }).transform((v) => {
   return remap$(v, {
     customerId: "customer_id",
     externalId: "external_id",
+    suppressTestModeEmails: "suppress_test_mode_emails",
   });
 });
 

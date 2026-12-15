@@ -1,5 +1,95 @@
 # Changelog
 
+## 2.3.0
+
+### Minor Changes
+
+- 608f47a: Regenerate the SDK from the live Creem API contract.
+  - `catalog.getRevision()` reads the store's catalog revision, an opaque value that changes after any write to its products, meters, discounts or product groups.
+  - Product and meter writes take `ifMatch` (`If-Match`). With a stale tag the write answers `412` and changes nothing.
+  - `products.create`, `get`, `update` and `archive`, and `meters.createMeter`, `getMeter`, `updateMeter`, `archiveMeter` and `unarchiveMeter` now return `{ headers, result }`. `headers.etag` is the `ETag` to send back in `ifMatch`, and `result` is the entity these methods returned before. Read the entity from `result`:
+
+    ```ts
+    const { result: product, headers } = await creem.products.get({ id });
+    await creem.products.update({
+      id,
+      ifMatch: headers.etag?.[0],
+      updateProductRequestEntity: { name: "Pro" },
+    });
+    ```
+
+  - Products answer `cancelReasonEmailEnabled`, and product writes accept it. Customer writes accept `suppressTestModeEmails`. `stats.getSummary()` answers `storeId`.
+  - `catalog.promote()` selects `productGroups` and `discounts` too, and its feature candidates carry the test feature's `externalId`.
+
+## 2.2.0
+
+### Minor Changes
+
+- 55674ee: Regenerate the SDK from the live Creem API contract.
+  - `catalog.getRevision()` reads the store's catalog revision, an opaque value that changes after any write to its products, meters, discounts or product groups.
+  - Product and meter writes take `ifMatch` (`If-Match`). With a stale tag the write answers `412` and changes nothing.
+  - `products.create`, `get`, `update` and `archive`, and `meters.createMeter`, `getMeter`, `updateMeter`, `archiveMeter` and `unarchiveMeter` now return `{ headers, result }`. `headers.etag` is the `ETag` to send back in `ifMatch`, and `result` is the entity these methods returned before. Read the entity from `result`:
+
+    ```ts
+    const { result: product, headers } = await creem.products.get({ id });
+    await creem.products.update({
+      id,
+      ifMatch: headers.etag?.[0],
+      updateProductRequestEntity: { name: "Pro" },
+    });
+    ```
+
+  - Products answer `cancelReasonEmailEnabled`, and product writes accept it. Customer writes accept `suppressTestModeEmails`. `stats.getSummary()` answers `storeId`.
+  - `catalog.promote()` selects `productGroups` and `discounts` too, and its feature candidates carry the test feature's `externalId`.
+
+## 2.1.0
+
+### Minor Changes
+
+- 478df02: New method `catalog.promote` copies the store's test catalog (meters and products) into live, paired by `externalId` (`POST /v1/catalog/promote`). Send `dryRun: true` to preview it, follow `nextCursor` until it is `null`, and send `force: true` to write even when the check before the first write refused an item. Each item reports a `result` (`created`, `updated`, `unchanged`, `needs_key`, `conflict`, `failed`, `blocked`, `not_written`), with `candidates`, `proposedExternalId` and `featureCandidates` for pairing. The MCP server gets a `catalog-promote` tool. The select unions and the response's `validation` have their own names (`CatalogPromoteSelectRequestDtoMeters`, `CatalogPromoteSelectRequestDtoProducts`, their `…All` enums, `CatalogPromoteValidationResponseDto`). A meter write's `changes` can now carry `status`, only on a write promote makes.
+- 7fe9f96: The SDK follows the catalog-as-code API: keyed upserts, the dry run and batch validation.
+  - `products.create`, `discounts.create` and `meters.createMeter` are upserts when the body carries an `externalId`: a new key creates the object, a key the store already has updates it with only the fields sent. They take `ifNoneMatch: "*"` to create only (a held key answers `412` `precondition_failed`). Because an upsert may name only the fields to change, `name`, `price`, `currency` and the other create fields are optional in `CreateProductRequestEntity`; a create without them still answers `400`.
+  - Every create and update of products, discounts, meters and product groups takes `dryRun: true`: the request runs as it would and is rolled back, and the response's `writeResult.dryRun` is `true`. `discounts.create`, `discounts.update`, `meters.createMeter` and `meters.updateMeter` return the object with `writeResult` (`DiscountWriteResponseEntity`, `MeterWriteApiResponseDto`), and `writeResult` on products gains `result` (`created`, `updated`, `unchanged`), `dryRun`, `changes` and `priceVersion`.
+  - New methods: `productGroups.create` (an upsert by `externalId`), `productGroups.update`, `productGroups.delete`, `productGroups.addProduct` and `productGroups.removeProduct` write product groups, and `catalog.validate({ items })` checks a batch of up to 100 meter and product writes in one rolled-back transaction and answers one result per item.
+  - `subscriptions.search` takes `productId`, `priceId`, `customerId` and `status`, a list of `SearchSubscriptionsStatus`. Existing exports keep their meaning: `Status` stays the discount search's status and `QueryParamStatus` the transaction search's, `ProductWriteWarningEntity.impact` stays a `ProductWriteImpactEntity`, and `UpgradeBehavior` stays the type of `ProductGroupEntity.upgradeBehavior`; the product group write requests take `CreateProductGroupRequestEntityUpgradeBehavior` and `UpdateProductGroupRequestEntityUpgradeBehavior`.
+
+### Patch Changes
+
+- 7fe9f96: `products.create` no longer sends `abandonedCartRecoveryEnabled: false` when the caller leaves it out. With an `externalId` the call is an upsert that changes only the fields sent, so the default switched abandoned cart recovery off on every upsert of a product that had it on. A create without the field still gets the API's default, off.
+
+## 2.0.0
+
+### Major Changes
+
+- 2020a54: `creem` 2.0 follows the current API:
+  - New methods: `productGroups.list({ limit, startingAfter, endingBefore, externalId })` and `productGroups.get({ id })` read product groups, `products.listPrices({ id })` lists a product's price versions, `discounts.update({ id, updateDiscountRequestEntity })` changes a discount, and `files.createUpload(request)` and `files.confirmUpload({ id })` upload a file a product's `file` feature can deliver.
+  - `discounts.create` and `meters.createMeter` take an optional `idempotencyKey`, sent as the `Idempotency-Key` header. A create with a key that is still in progress, or failed with an unclear outcome less than 5 minutes ago, answers `429`: `discounts.create` throws `TooManyRequestsErrorEntity`, and `meters.createMeter` throws `UsageMeteringErrorApiResponseDto`. Neither `TooManyRequestsErrorEntity` nor `UsageMeteringErrorApiResponseDto` is an `APIError`, so a 1.x `catch` that checks `instanceof APIError` for a 429 from either method no longer matches; catch `CreemError` and read `statusCode` to handle a 429 from any method. Because both methods gained a parameter, their body moves under its name: `discounts.create({ createDiscountRequestEntity, idempotencyKey })` and `meters.createMeter({ createMeterApiRequestDto, idempotencyKey })`. The migration guide lists them.
+  - Discounts can name their products by `external_id` (`appliesToProductExternalIds`) and carry their own `externalId`; `appliesToProducts` is no longer required when the other list names a product. Features carry an `externalId`, and products return `abandonedCartRecoveryEnabled`, which `products.update` also takes, along with `customFields`.
+  - Products take `licenseKey`, `custom` (private note) and `file` features on create and update; an update entry with `deleted: true` removes one feature (typed as `{ id, deleted: true }`; an untyped entry with more fields is still sent as a deletion), and `status` archives or unarchives. `products.update` returns a `ProductWriteResponseEntity`, the product plus `writeResult.warnings`. Customers take `country`, and `name` is optional on create; checkouts take and return `trialPeriodDays`; meters return `locked`.
+  - A feature entry's `type` is its string literal, such as `"customerCredits"`; the 1.x enum `ProductFeatureRequestType` is removed.
+  - In the `marketplace.grant.requested` webhook, `deadlineAt`, `order.transactionId` and `order.paidAt` are `string | null`. The empty `DeadlineAt`, `TransactionId` and `PaidAt` types they had in 1.x are removed; 1.x failed to parse an event with a value in one of them.
+  - The `credits.reversed` webhook event: `parseWebhookEventEntity` and `constructWebhookEventEntity` parse it into its own shape, with a `CustomerCreditsReversalEntity` as `object`.
+
+  The CLI's `discounts create` and `meters create` take `--idempotency-key`, and `discounts create` accepts a discount whose products are named only in `appliesToProductExternalIds`. New read-only commands: `product-groups list` (cursor pagination with `--limit`, `--starting-after`, `--ending-before` and `--all`, filtered by `--external-id`), `product-groups get <id>` and `products prices <id>`, which lists a product's price versions. `discounts update <id>` changes a discount (body flags as on `discounts create`, or `--data`), and `files create-upload` and `files confirm-upload <id>` create and confirm a file upload. `customers create` no longer requires `--name`. `discounts create` and `discounts update` take a fractional `--percentage`, such as `12.5`, as the API does; the CLI refused one before.
+
+- 2020a54: Every SDK method now takes one request object, then the optional `RequestOptions`: `creem.products.update({ id, updateProductRequestEntity }, options)` instead of `creem.products.update(id, body, options)`. The HTTP API doesn't change. Why: with positional arguments, a new optional API parameter was inserted before `options`, so existing calls stopped compiling (and in JavaScript sent the options object as that parameter). With a request object, a new parameter of an operation that already has one is a new optional property and no call changes, so upcoming parameters such as `dry_run`, `If-None-Match` and `If-Match` on those operations arrive in minor releases. The 17 methods that take only a body keep taking it; the migration guide says what changes if one of them gains a parameter.
+  - A method whose parameters are all optional still takes the object: `creem.products.search()` becomes `creem.products.search({})`.
+  - The bundled MCP server's tools take the same request object (`{ "request": { … } }`).
+  - The CLI moves to the new signatures; its existing commands and flags don't change. `subscriptions list --status` accepts any status, and a billing type the CLI doesn't know is shown as it is instead of as recurring.
+  - Response enums are open: a value the API adds later comes through as a string instead of failing the response. The same holds for webhook payloads parsed with `parseWebhookEventEntity` / `constructWebhookEventEntity`, and an unknown event type comes back as the unknown variant (`eventType: "UNKNOWN"`, the payload in `raw`) instead of throwing. A known event type whose payload doesn't match its schema, or a payload without an `eventType`, still throws. So new values and new webhook event types are minor releases from now on. A `switch` over the known values is no longer exhaustive: a `never` exhaustiveness check no longer compiles, and neither does a function that returns from every case when its return type is declared or `noImplicitReturns` is on (with an inferred return type it compiles and its return type gains `undefined`). Add a `default` branch.
+  - `@creem_io/convex` calls the new signatures and now needs `creem` 2 as its peer dependency (`^2.0.0`); its component API doesn't change, except that a credit entry's `side` is typed as a string, because the SDK now passes a side the API adds later through. The webhook route acknowledges an event type it doesn't know with `202` instead of answering `400`, so Creem stops retrying it. A malformed payload of a known event type, or one without an `eventType`, still gets `400`, and the route and the `parseSubscription` / `parseCheckout` / `parseProduct` / `parseRefund` helpers log only what failed, not the payload. `parseGeneratedWebhookEvent` now parses with the SDK's `parseWebhookEventEntity`, so it follows the same rules.
+
+  `packages/sdk/MIGRATION.md` lists every changed method next to its new form.
+
+## 1.14.0
+
+### Minor Changes
+
+- d7a4947: Regenerate from the current OpenAPI document.
+  - Customer credits: `customerCredits.debitAccount` takes an optional `moderationId`, required when debiting a `generation` account. `postTransaction` accepts it too, and transactions return it.
+  - Products: credit features accept `requiresModeration` and `resetsEachPeriod`. Products and meters accept `externalId`, and products accept `metadata`.
+  - Orders and subscriptions return `recovered`. Product, transaction and meter searches take new filters.
+
 ## 1.13.0
 
 ### Minor Changes

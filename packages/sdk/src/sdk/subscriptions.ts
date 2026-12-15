@@ -3,6 +3,7 @@
  */
 
 import { subscriptionsCancel } from "../funcs/subscriptionsCancel.js";
+import { subscriptionsEndTrial } from "../funcs/subscriptionsEndTrial.js";
 import { subscriptionsGet } from "../funcs/subscriptionsGet.js";
 import { subscriptionsPause } from "../funcs/subscriptionsPause.js";
 import { subscriptionsResume } from "../funcs/subscriptionsResume.js";
@@ -23,12 +24,12 @@ export class Subscriptions extends ClientSDK {
    * Retrieve subscription details by ID. View status, billing cycle, customer info, and payment history.
    */
   async get(
-    subscriptionId: string,
+    request: operations.RetrieveSubscriptionRequest,
     options?: RequestOptions,
   ): Promise<components.SubscriptionEntity> {
     return unwrapAsync(subscriptionsGet(
       this,
-      subscriptionId,
+      request,
       options,
     ));
   }
@@ -37,19 +38,17 @@ export class Subscriptions extends ClientSDK {
    * List all subscriptions
    *
    * @remarks
-   * Search and retrieve a paginated list of subscriptions. View status, billing cycle, and customer info.
+   * Search and retrieve a paginated list of subscriptions, newest first. View status, billing cycle, and customer info. Filter by product, price version, status and customer: the filters combine with AND, several statuses with OR. To move one subscription to another price, send `items[].price_id` to `POST /v1/subscriptions/{id}`.
    */
   async search(
-    pageNumber?: number | undefined,
-    pageSize?: number | undefined,
+    request: operations.SearchSubscriptionsRequest,
     options?: RequestOptions,
   ): Promise<
     PageIterator<operations.SearchSubscriptionsResponse, { page: number }>
   > {
     return unwrapResultIterator(subscriptionsSearch(
       this,
-      pageNumber,
-      pageSize,
+      request,
       options,
     ));
   }
@@ -58,17 +57,15 @@ export class Subscriptions extends ClientSDK {
    * Cancel a subscription.
    *
    * @remarks
-   * Cancel an active subscription immediately or schedule cancellation at period end.
+   * Cancel a subscription immediately or schedule cancellation at period end.
    */
   async cancel(
-    id: string,
-    cancelSubscriptionRequestEntity: components.CancelSubscriptionRequestEntity,
+    request: operations.CancelSubscriptionRequest,
     options?: RequestOptions,
   ): Promise<components.SubscriptionEntity> {
     return unwrapAsync(subscriptionsCancel(
       this,
-      id,
-      cancelSubscriptionRequestEntity,
+      request,
       options,
     ));
   }
@@ -80,14 +77,12 @@ export class Subscriptions extends ClientSDK {
    * Modify subscription details like units, seats, or add-ons. Support proration and immediate billing options.
    */
   async update(
-    id: string,
-    updateSubscriptionRequestEntity: components.UpdateSubscriptionRequestEntity,
+    request: operations.UpdateSubscriptionRequest,
     options?: RequestOptions,
   ): Promise<components.SubscriptionEntity> {
     return unwrapAsync(subscriptionsUpdate(
       this,
-      id,
-      updateSubscriptionRequestEntity,
+      request,
       options,
     ));
   }
@@ -99,15 +94,29 @@ export class Subscriptions extends ClientSDK {
    * Upgrade a subscription to a different product or plan. Handle proration and plan changes seamlessly.
    */
   async upgrade(
-    id: string,
-    upgradeSubscriptionRequestEntity:
-      components.UpgradeSubscriptionRequestEntity,
+    request: operations.UpgradeSubscriptionRequest,
     options?: RequestOptions,
   ): Promise<components.SubscriptionEntity> {
     return unwrapAsync(subscriptionsUpgrade(
       this,
-      id,
-      upgradeSubscriptionRequestEntity,
+      request,
+      options,
+    ));
+  }
+
+  /**
+   * End a trial now
+   *
+   * @remarks
+   * End the trial of a trialing subscription now and charge the full price of the first period on the saved payment method. On success the subscription is active, its first paid period starts now, and the next renewal is one billing period from now; `subscription.active` and `subscription.paid` are sent as for a trial that ends on its date. A paid trial fee is not credited. If the payment is declined or needs the customer to authenticate, nothing changes and the trial ends on its date as before. Only Yuno subscriptions can end a trial early, not within the last hour of the trial.
+   */
+  async endTrial(
+    request: operations.EndSubscriptionTrialRequest,
+    options?: RequestOptions,
+  ): Promise<components.SubscriptionEntity> {
+    return unwrapAsync(subscriptionsEndTrial(
+      this,
+      request,
       options,
     ));
   }
@@ -119,12 +128,12 @@ export class Subscriptions extends ClientSDK {
    * Temporarily pause a subscription. Stop billing while retaining the subscription for later resumption.
    */
   async pause(
-    id: string,
+    request: operations.PauseSubscriptionRequest,
     options?: RequestOptions,
   ): Promise<components.SubscriptionEntity> {
     return unwrapAsync(subscriptionsPause(
       this,
-      id,
+      request,
       options,
     ));
   }
@@ -136,12 +145,12 @@ export class Subscriptions extends ClientSDK {
    * Resume a subscription. Subscription must be in paused or scheduled_cancel status.
    */
   async resume(
-    id: string,
+    request: operations.ResumeSubscriptionRequest,
     options?: RequestOptions,
   ): Promise<components.SubscriptionEntity> {
     return unwrapAsync(subscriptionsResume(
       this,
-      id,
+      request,
       options,
     ));
   }

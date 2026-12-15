@@ -176,7 +176,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.products.search();
+  const result = await creem.products.search({
+    externalId: "pro-monthly",
+  });
 
   for await (const page of result) {
     console.log(page);
@@ -208,7 +210,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.products.search();
+  const result = await creem.products.search({
+    externalId: "pro-monthly",
+  });
 
   for await (const page of result) {
     console.log(page);
@@ -233,6 +237,12 @@ run();
 * [list](docs/sdks/affiliates/README.md#list) - List all affiliates
 * [retrieve](docs/sdks/affiliates/README.md#retrieve) - Retrieve an affiliate
 * [listCommissions](docs/sdks/affiliates/README.md#listcommissions) - List affiliate commissions
+
+### [Catalog](docs/sdks/catalog/README.md)
+
+* [getRevision](docs/sdks/catalog/README.md#getrevision) - Get the revision of the store's catalog
+* [validate](docs/sdks/catalog/README.md#validate) - Validate a batch of catalog writes together, without writing anything.
+* [promote](docs/sdks/catalog/README.md#promote) - Promote the test catalog to live (meters, products, product groups and discounts).
 
 ### [Checkouts](docs/sdks/checkouts/README.md)
 
@@ -272,7 +282,8 @@ run();
 
 * [search](docs/sdks/discounts/README.md#search) - Search discounts
 * [get](docs/sdks/discounts/README.md#get) - Retrieve discount
-* [create](docs/sdks/discounts/README.md#create) - Create a discount.
+* [create](docs/sdks/discounts/README.md#create) - Creates a discount, or updates the one with the same external_id.
+* [update](docs/sdks/discounts/README.md#update) - Update a discount.
 * [delete](docs/sdks/discounts/README.md#delete) - Delete a discount.
 
 ### [Events](docs/sdks/events/README.md)
@@ -280,6 +291,11 @@ run();
 * [ingestEvents](docs/sdks/events/README.md#ingestevents) - Ingest usage events
 * [previewEvents](docs/sdks/events/README.md#previewevents) - Preview usage events
 * [listEvents](docs/sdks/events/README.md#listevents) - List usage events
+
+### [Files](docs/sdks/files/README.md)
+
+* [createUpload](docs/sdks/files/README.md#createupload) - Upload a file
+* [confirmUpload](docs/sdks/files/README.md#confirmupload) - Confirm an uploaded file
 
 ### [Licenses](docs/sdks/licenses/README.md)
 
@@ -304,13 +320,24 @@ run();
 
 * [screenPrompt](docs/sdks/moderation/README.md#screenprompt) - Screen a prompt
 
+### [ProductGroups](docs/sdks/productgroups/README.md)
+
+* [create](docs/sdks/productgroups/README.md#create) - Create a product group
+* [list](docs/sdks/productgroups/README.md#list) - List product groups
+* [get](docs/sdks/productgroups/README.md#get) - Retrieve a product group
+* [update](docs/sdks/productgroups/README.md#update) - Update a product group
+* [delete](docs/sdks/productgroups/README.md#delete) - Delete a product group
+* [addProduct](docs/sdks/productgroups/README.md#addproduct) - Add a product to a product group
+* [removeProduct](docs/sdks/productgroups/README.md#removeproduct) - Remove a product from a product group
+
 ### [Products](docs/sdks/products/README.md)
 
 * [search](docs/sdks/products/README.md#search) - List all products
-* [create](docs/sdks/products/README.md#create) - Creates a new product.
+* [create](docs/sdks/products/README.md#create) - Creates a product, or updates the one with the same external_id.
 * [get](docs/sdks/products/README.md#get) - Get a product by ID
 * [update](docs/sdks/products/README.md#update) - Update a product
 * [archive](docs/sdks/products/README.md#archive) - Archive a product
+* [listPrices](docs/sdks/products/README.md#listprices) - List the price versions of a product
 
 ### [Splits](docs/sdks/splits/README.md)
 
@@ -330,6 +357,7 @@ run();
 * [cancel](docs/sdks/subscriptions/README.md#cancel) - Cancel a subscription.
 * [update](docs/sdks/subscriptions/README.md#update) - Update a subscription.
 * [upgrade](docs/sdks/subscriptions/README.md#upgrade) - Upgrade a subscription to a different product
+* [endTrial](docs/sdks/subscriptions/README.md#endtrial) - End a trial now
 * [pause](docs/sdks/subscriptions/README.md#pause) - Pause a subscription.
 * [resume](docs/sdks/subscriptions/README.md#resume) - Resume a subscription.
 
@@ -373,6 +401,9 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`affiliatesListCommissions`](docs/sdks/affiliates/README.md#listcommissions) - List affiliate commissions
 - [`affiliatesListInvites`](docs/sdks/affiliates/README.md#listinvites) - List affiliate invitations
 - [`affiliatesRetrieve`](docs/sdks/affiliates/README.md#retrieve) - Retrieve an affiliate
+- [`catalogGetRevision`](docs/sdks/catalog/README.md#getrevision) - Get the revision of the store's catalog
+- [`catalogPromote`](docs/sdks/catalog/README.md#promote) - Promote the test catalog to live (meters, products, product groups and discounts).
+- [`catalogValidate`](docs/sdks/catalog/README.md#validate) - Validate a batch of catalog writes together, without writing anything.
 - [`checkoutsCreate`](docs/sdks/checkouts/README.md#create) - Creates a new checkout session.
 - [`checkoutsRetrieve`](docs/sdks/checkouts/README.md#retrieve) - Retrieve a checkout session.
 - [`customerCreditsCloseAccount`](docs/sdks/customercredits/README.md#closeaccount) - Close an account
@@ -398,13 +429,16 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`customersListSubscriptions`](docs/sdks/customers/README.md#listsubscriptions) - List customer subscriptions
 - [`customersRetrieve`](docs/sdks/customers/README.md#retrieve) - Retrieve a customer
 - [`customersUpdate`](docs/sdks/customers/README.md#update) - Update a customer
-- [`discountsCreate`](docs/sdks/discounts/README.md#create) - Create a discount.
+- [`discountsCreate`](docs/sdks/discounts/README.md#create) - Creates a discount, or updates the one with the same external_id.
 - [`discountsDelete`](docs/sdks/discounts/README.md#delete) - Delete a discount.
 - [`discountsGet`](docs/sdks/discounts/README.md#get) - Retrieve discount
 - [`discountsSearch`](docs/sdks/discounts/README.md#search) - Search discounts
+- [`discountsUpdate`](docs/sdks/discounts/README.md#update) - Update a discount.
 - [`eventsIngestEvents`](docs/sdks/events/README.md#ingestevents) - Ingest usage events
 - [`eventsListEvents`](docs/sdks/events/README.md#listevents) - List usage events
 - [`eventsPreviewEvents`](docs/sdks/events/README.md#previewevents) - Preview usage events
+- [`filesConfirmUpload`](docs/sdks/files/README.md#confirmupload) - Confirm an uploaded file
+- [`filesCreateUpload`](docs/sdks/files/README.md#createupload) - Upload a file
 - [`licensesActivate`](docs/sdks/licenses/README.md#activate) - Activates a license key.
 - [`licensesDeactivate`](docs/sdks/licenses/README.md#deactivate) - Deactivate a license key instance.
 - [`licensesListInstances`](docs/sdks/licenses/README.md#listinstances) - List license instances.
@@ -419,9 +453,17 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`metersUnarchiveMeter`](docs/sdks/meters/README.md#unarchivemeter) - Unarchive a meter
 - [`metersUpdateMeter`](docs/sdks/meters/README.md#updatemeter) - Update a meter
 - [`moderationScreenPrompt`](docs/sdks/moderation/README.md#screenprompt) - Screen a prompt
+- [`productGroupsAddProduct`](docs/sdks/productgroups/README.md#addproduct) - Add a product to a product group
+- [`productGroupsCreate`](docs/sdks/productgroups/README.md#create) - Create a product group
+- [`productGroupsDelete`](docs/sdks/productgroups/README.md#delete) - Delete a product group
+- [`productGroupsGet`](docs/sdks/productgroups/README.md#get) - Retrieve a product group
+- [`productGroupsList`](docs/sdks/productgroups/README.md#list) - List product groups
+- [`productGroupsRemoveProduct`](docs/sdks/productgroups/README.md#removeproduct) - Remove a product from a product group
+- [`productGroupsUpdate`](docs/sdks/productgroups/README.md#update) - Update a product group
 - [`productsArchive`](docs/sdks/products/README.md#archive) - Archive a product
-- [`productsCreate`](docs/sdks/products/README.md#create) - Creates a new product.
+- [`productsCreate`](docs/sdks/products/README.md#create) - Creates a product, or updates the one with the same external_id.
 - [`productsGet`](docs/sdks/products/README.md#get) - Get a product by ID
+- [`productsListPrices`](docs/sdks/products/README.md#listprices) - List the price versions of a product
 - [`productsSearch`](docs/sdks/products/README.md#search) - List all products
 - [`productsUpdate`](docs/sdks/products/README.md#update) - Update a product
 - [`splitsCreate`](docs/sdks/splits/README.md#create) - Create a split
@@ -430,6 +472,7 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 - [`splitsRetrieve`](docs/sdks/splits/README.md#retrieve) - Retrieve a split
 - [`statsGetSummary`](docs/sdks/stats/README.md#getsummary) - Get store metrics summary
 - [`subscriptionsCancel`](docs/sdks/subscriptions/README.md#cancel) - Cancel a subscription.
+- [`subscriptionsEndTrial`](docs/sdks/subscriptions/README.md#endtrial) - End a trial now
 - [`subscriptionsGet`](docs/sdks/subscriptions/README.md#get) - Retrieve a subscription
 - [`subscriptionsPause`](docs/sdks/subscriptions/README.md#pause) - Pause a subscription.
 - [`subscriptionsResume`](docs/sdks/subscriptions/README.md#resume) - Resume a subscription.
@@ -471,7 +514,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.products.search();
+  const result = await creem.products.search({
+    externalId: "pro-monthly",
+  });
 
   for await (const page of result) {
     console.log(page);
@@ -497,7 +542,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.products.search(undefined, undefined, undefined, {
+  const result = await creem.products.search({
+    externalId: "pro-monthly",
+  }, {
     retries: {
       strategy: "backoff",
       backoff: {
@@ -538,7 +585,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.products.search();
+  const result = await creem.products.search({
+    externalId: "pro-monthly",
+  });
 
   for await (const page of result) {
     console.log(page);
@@ -575,9 +624,25 @@ const creem = new Creem({
 
 async function run() {
   try {
-    const result = await creem.customerCredits.createAccount({
-      customerId: "cust_abc123",
-      initialBalance: "300",
+    const result = await creem.discounts.create({
+      createDiscountRequestEntity: {
+        name: "Holiday Sale",
+        code: "HOLIDAY2024",
+        amount: 20,
+        currency: "USD",
+        percentage: 15,
+        expiryDate: new Date("2024-12-31T23:59:59Z"),
+        maxRedemptions: 100,
+        durationInMonths: 6,
+        appliesToProducts: [
+          "prod_123",
+          "prod_456",
+        ],
+        appliesToProductExternalIds: [
+          "pro-monthly",
+        ],
+        externalId: "spring-2026",
+      },
     });
 
     console.log(result);
@@ -590,8 +655,12 @@ async function run() {
       console.log(error.headers);
 
       // Depending on the method different errors may be thrown
-      if (error instanceof errors.CustomerCreditsErrorResponseDto) {
-        console.log(error.data$.error); // components.CustomerCreditsErrorDetailDto
+      if (error instanceof errors.TooManyRequestsErrorEntity) {
+        console.log(error.data$.traceId); // string
+        console.log(error.data$.status); // number
+        console.log(error.data$.error); // string
+        console.log(error.data$.message); // string[]
+        console.log(error.data$.timestamp); // number
       }
     }
   }
@@ -605,7 +674,7 @@ run();
 **Primary error:**
 * [`CreemError`](./src/models/errors/creemerror.ts): The base class for HTTP error responses.
 
-<details><summary>Less common errors (8)</summary>
+<details><summary>Less common errors (10)</summary>
 
 <br />
 
@@ -618,8 +687,10 @@ run();
 
 
 **Inherit from [`CreemError`](./src/models/errors/creemerror.ts)**:
-* [`CustomerCreditsErrorResponseDto`](./src/models/errors/customercreditserrorresponsedto.ts): Applicable to 8 of 79 methods.*
-* [`UsageMeteringErrorApiResponseDto`](./src/models/errors/usagemeteringerrorapiresponsedto.ts): Applicable to 6 of 79 methods.*
+* [`CustomerCreditsErrorResponseDto`](./src/models/errors/customercreditserrorresponsedto.ts): Applicable to 9 of 94 methods.*
+* [`UsageMeteringErrorApiResponseDto`](./src/models/errors/usagemeteringerrorapiresponsedto.ts): Applicable to 7 of 94 methods.*
+* [`CatalogValidationResponseDto`](./src/models/errors/catalogvalidationresponsedto.ts): Every item passes. One answer per item, in the order of the request. Status code `422`. Applicable to 1 of 94 methods.*
+* [`TooManyRequestsErrorEntity`](./src/models/errors/toomanyrequestserrorentity.ts): A create with this `Idempotency-Key` is in progress, or failed with an unclear outcome less than 5 minutes ago. Retry later. Status code `429`. Applicable to 1 of 94 methods.*
 * [`ResponseValidationError`](./src/models/errors/responsevalidationerror.ts): Type mismatch between the data returned from the server and the structure expected by the SDK. See `error.rawValue` for the raw value and `error.pretty()` for a nicely formatted multi-line string.
 
 </details>
@@ -650,7 +721,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.products.search();
+  const result = await creem.products.search({
+    externalId: "pro-monthly",
+  });
 
   for await (const page of result) {
     console.log(page);
@@ -673,7 +746,9 @@ const creem = new Creem({
 });
 
 async function run() {
-  const result = await creem.products.search();
+  const result = await creem.products.search({
+    externalId: "pro-monthly",
+  });
 
   for await (const page of result) {
     console.log(page);

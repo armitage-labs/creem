@@ -5,6 +5,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
+import {
+  ENTITY_CHANGED_ERROR_CODE,
+  expectedEntityArg,
+} from "../../core/billingGate.js";
 import { useConvex } from "convex/react";
 import {
   requireCreemConvexApi,
@@ -18,9 +23,12 @@ import {
   CreditsTitle,
 } from "./CreditsSlots.js";
 import { resolveBillingI18n } from "../../core/i18n.js";
-import { getConvexErrorMessage } from "../../core/convexError.js";
+import {
+  getConvexErrorCode,
+  getConvexErrorMessage,
+} from "../../core/convexError.js";
 
-export const CreditsRoot = ({
+const CreditsRootContent = ({
   unitLabel = "credits",
   className,
   class: classProp,
@@ -41,6 +49,11 @@ export const CreditsRoot = ({
   const getBalanceRef = resolvedApi.credits?.getBalance;
 
   const [balance, setBalance] = useState<string | null>(null);
+  // The entity of the balance shown: a refresh expects that one, so the server
+  // refuses one that would read (and provision) another entity's credits.
+  const [balanceEntityId, setBalanceEntityId] = useState<string | undefined>(
+    undefined,
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +64,7 @@ export const CreditsRoot = ({
   // `isCurrent()` call — including the ones in `catch` and `finally` — would
   // throw a TypeError, surfacing as an unhandled rejection with no error UI.
   const loadBalance = useCallback(
-    async (isCurrent: () => boolean) => {
+    async (isCurrent: () => boolean, expectedEntityId?: string) => {
       if (!getBalanceRef) {
         setError(i18n.labels.credits.apiNotConfigured);
         return;
@@ -59,11 +72,21 @@ export const CreditsRoot = ({
       setLoading(true);
       setError(null);
       try {
-        const result = await client.action(getBalanceRef, {});
+        const result = await client.action(
+          getBalanceRef,
+          expectedEntityArg(expectedEntityId),
+        );
         if (!isCurrent()) return;
         setBalance(result?.balance ?? "0");
+        setBalanceEntityId(result?.entityId);
       } catch (cause) {
         if (!isCurrent()) return;
+        // The balance shown is another entity's now: drop it, so the next
+        // refresh loads the current entity's instead of retrying the old one.
+        if (getConvexErrorCode(cause) === ENTITY_CHANGED_ERROR_CODE) {
+          setBalance(null);
+          setBalanceEntityId(undefined);
+        }
         setError(getConvexErrorMessage(cause, i18n.labels.credits.loadFailed));
       } finally {
         if (isCurrent()) setLoading(false);
@@ -72,7 +95,11 @@ export const CreditsRoot = ({
     [client, getBalanceRef, i18n.labels.credits],
   );
 
-  const refresh = useCallback(() => loadBalance(() => true), [loadBalance]);
+  // The first load expects nothing; a refresh expects the entity shown.
+  const refresh = useCallback(
+    () => loadBalance(() => true, balanceEntityId),
+    [balanceEntityId, loadBalance],
+  );
 
   useEffect(() => {
     let active = true;
@@ -118,3 +145,8 @@ export const CreditsRoot = ({
     </CreditsContext.Provider>
   );
 };
+
+export const CreditsRoot = hiddenInPurchaseOnlyRoot(
+  "Credits.Root",
+  CreditsRootContent,
+);

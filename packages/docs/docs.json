@@ -80,7 +80,19 @@
     },
     {
       "source": "/code/mcp",
-      "destination": "/ai/for-agents/mcp-server"
+      "destination": "/ai/for-agents/hosted-mcp"
+    },
+    {
+      "source": "/ai/for-agents/mcp-server",
+      "destination": "/ai/for-agents/hosted-mcp"
+    },
+    {
+      "source": "/getting-started/introduction",
+      "destination": "/"
+    },
+    {
+      "source": "/getting-started/migrate",
+      "destination": "/getting-started/migrate/lemon-squeezy"
     }
   ],
   "theme": "mint",
@@ -100,7 +112,7 @@
             "group": "Get Started",
             "icon": "rocket",
             "pages": [
-              "getting-started/introduction",
+              "index",
               "getting-started/quickstart",
               "getting-started/test-mode",
               {
@@ -109,11 +121,28 @@
                   "merchant-of-record/account-reviews/account-reviews",
                   "merchant-of-record/account-reviews/re-review-guide",
                   "merchant-of-record/account-reviews/rejected-accounts",
-                  "merchant-of-record/account-reviews/ai-wrapper-compliance"
+                  {
+                    "group": "Gen AI Compliance",
+                    "pages": [
+                      "merchant-of-record/account-reviews/gen-ai-requirements",
+                      "merchant-of-record/account-reviews/gen-ai-technical-integration-guide",
+                      "merchant-of-record/account-reviews/ai-wrapper-compliance"
+                    ]
+                  }
                 ]
               },
               "getting-started/dashboard-overview",
-              "getting-started/migrate"
+              "getting-started/mobile-app",
+              {
+                "group": "Migrate to Creem",
+                "pages": [
+                  "getting-started/migrate/lemon-squeezy",
+                  "getting-started/migrate/lemon-squeezy/technical-guide",
+                  "getting-started/migrate/paddle",
+                  "getting-started/migrate/polar",
+                  "getting-started/migrate/stripe"
+                ]
+              }
             ]
           },
           {
@@ -123,13 +152,18 @@
               "ai/introduction",
               {
                 "group": "For Humans",
-                "pages": ["ai/for-humans/getting-started", "ai/for-humans/cli"]
+                "pages": [
+                  "ai/for-humans/getting-started",
+                  "ai/for-humans/ai-assistants",
+                  "ai/for-humans/cli"
+                ]
               },
               {
                 "group": "For Agents",
                 "pages": [
+                  "ai/for-agents/sandbox",
+                  "ai/for-agents/hosted-mcp",
                   "ai/for-agents/skill-files",
-                  "ai/for-agents/mcp-server",
                   "ai/for-agents/cli",
                   "ai/for-agents/store-monitoring"
                 ]
@@ -161,11 +195,13 @@
                   "features/subscriptions/refunds-and-cancellations"
                 ]
               },
+              "features/card-on-file-charges",
               "features/seat-based-billing",
               "features/split-payments",
               "features/affiliate-program",
               "features/referral-program",
               "features/storefronts",
+              "features/agentic-marketplace",
               "features/custom-domains",
               "features/short-links",
               "features/discounts",
@@ -211,6 +247,7 @@
                   "features/addons/licenses",
                   "features/addons/private-notes",
                   "features/addons/file-downloads",
+                  "features/addons/github-repository-access",
                   "features/addons/abandoned-cart-recovery"
                 ]
               }
@@ -255,6 +292,7 @@
                 ]
               },
               "code/cli",
+              "code/cli-promote",
               "code/webhooks"
             ]
           },
@@ -268,6 +306,7 @@
                   "integrations/affonso",
                   "integrations/linkjolt",
                   "integrations/referly",
+                  "integrations/refgrow",
                   "integrations/rekomi"
                 ]
               },
@@ -355,7 +394,38 @@
               "api-reference/endpoint/get-product",
               "api-reference/endpoint/search-products",
               "api-reference/endpoint/update-product",
-              "api-reference/endpoint/archive-product"
+              "api-reference/endpoint/archive-product",
+              "api-reference/endpoint/list-product-prices"
+            ]
+          },
+          {
+            "group": "Product Groups",
+            "icon": "layer-group",
+            "pages": [
+              "api-reference/endpoint/create-product-group",
+              "api-reference/endpoint/list-product-groups",
+              "api-reference/endpoint/get-product-group",
+              "api-reference/endpoint/update-product-group",
+              "api-reference/endpoint/delete-product-group",
+              "api-reference/endpoint/add-product-to-product-group",
+              "api-reference/endpoint/remove-product-from-product-group"
+            ]
+          },
+          {
+            "group": "Catalog",
+            "icon": "list-check",
+            "pages": [
+              "api-reference/endpoint/validate-catalog",
+              "api-reference/endpoint/promote-catalog",
+              "api-reference/endpoint/get-catalog-revision"
+            ]
+          },
+          {
+            "group": "Files",
+            "icon": "file",
+            "pages": [
+              "api-reference/endpoint/create-file-upload",
+              "api-reference/endpoint/confirm-file-upload"
             ]
           },
           {
@@ -365,7 +435,8 @@
               "api-reference/endpoint/get-customer",
               "api-reference/endpoint/update-customer",
               "api-reference/endpoint/list-customers",
-              "api-reference/endpoint/create-customer-billing"
+              "api-reference/endpoint/create-customer-billing",
+              "api-reference/charge-customer"
             ]
           },
           {
@@ -403,6 +474,7 @@
             "icon": "tag",
             "pages": [
               "api-reference/endpoint/create-discount-code",
+              "api-reference/endpoint/update-discount-code",
               "api-reference/endpoint/delete-discount-code",
               "api-reference/endpoint/get-discount-code",
               "api-reference/endpoint/search-discounts"
@@ -418,6 +490,7 @@
               "api-reference/endpoint/upgrade-subscription",
               "api-reference/endpoint/pause-subscription",
               "api-reference/endpoint/resume-subscription",
+              "api-reference/endpoint/end-subscription-trial",
               "api-reference/endpoint/cancel-subscription"
             ]
           },

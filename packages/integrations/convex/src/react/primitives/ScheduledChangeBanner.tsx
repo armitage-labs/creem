@@ -3,15 +3,16 @@ import {
   type BillingDateFormatInput,
   type BillingLabels,
 } from "../../core/i18n.js";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 
 /**
  * Notice for a scheduled cancellation or an app-side period-end update.
  *
- * Inside a connected provider, pass `subscriptionId` and the widget derives the
- * period, the pending update, its label, and the undo/resume handlers from the
- * billing model. The remaining props are overrides for unconnected use.
+ * Reads no provider: it shows the state it's given and calls only the
+ * `onResume` and `onUndoUpdate` handlers you pass. (The Svelte banner can
+ * derive them from the billing model for a `subscriptionId`.)
  */
-export const ScheduledChangeBanner = ({
+const ScheduledChangeBannerContent = ({
   cancelAtPeriodEnd = false,
   currentPeriodEnd = null,
   scheduledUpdate = null,
@@ -96,3 +97,8 @@ export const ScheduledChangeBanner = ({
     </div>
   );
 };
+
+export const ScheduledChangeBanner = hiddenInPurchaseOnlyRoot(
+  "ScheduledChangeBanner",
+  ScheduledChangeBannerContent,
+);

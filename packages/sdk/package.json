@@ -1,6 +1,6 @@
 {
   "name": "creem",
-  "version": "1.13.0",
+  "version": "2.3.0",
   "author": "Speakeasy",
   "bugs": {
     "url": "https://github.com/armitage-labs/creem/issues"
@@ -13,6 +13,7 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
+    "MIGRATION.md",
     "RELEASES.md"
   ],
   "homepage": "https://github.com/armitage-labs/creem/tree/main/packages/sdk",
@@ -20,11 +21,6 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/armitage-labs/creem.git",
-    "directory": "packages/sdk"
   },
   "type": "module",
   "bin": {
@@ -46,15 +42,20 @@
     }
   },
   "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/armitage-labs/creem.git",
+    "directory": "packages/sdk"
+  },
   "scripts": {
     "lint": "eslint --cache --max-warnings=0 src",
     "build:mcp": "bun src/mcp-server/build.mts",
     "build": "npm run build:mcp && tshy",
     "prepublishOnly": "npm run build",
-    "check:package": "publint --strict --pack pnpm && attw --pack .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:package": "publint --strict --pack pnpm && attw --pack ."
   },
   "peerDependencies": {},
   "devDependencies": {

@@ -1,4 +1,5 @@
 import { useMemo, useState, type PropsWithChildren } from "react";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useQuery, useConvex } from "convex/react";
 import { CustomerPortalButton } from "../primitives/CustomerPortalButton.js";
 import {
@@ -19,7 +20,7 @@ import {
  * Renders nothing when the billing entity has no Creem customer record yet
  * (customers are created on first checkout) or when `canAccessPortal` is false.
  */
-export const BillingPortal = ({
+const BillingPortalContent = ({
   permissions,
   className,
   class: classProp,
@@ -102,3 +103,8 @@ export const BillingPortal = ({
     </>
   );
 };
+
+export const BillingPortal = hiddenInPurchaseOnlyRoot(
+  "BillingPortal",
+  BillingPortalContent,
+);

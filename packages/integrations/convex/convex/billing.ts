@@ -66,7 +66,8 @@ export const creem = new Creem(components.creem, {
 // ⚠️ DEMO ONLY — DO NOT COPY THIS RESOLVER INTO A REAL APP. ⚠️
 // It returns the first row of the "users" table, so every caller is treated as
 // that same user. In a real app this would let anyone cancel or change anyone
-// else's subscription. Replace the body with your own auth lookup, e.g.:
+// else's subscription. Replace it with your own auth lookup in an internal
+// query, since the resolver itself only has `runQuery`. Its handler would do:
 //
 //   const identity = await ctx.auth.getUserIdentity();
 //   if (!identity) return null;

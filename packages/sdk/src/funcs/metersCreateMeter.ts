@@ -3,7 +3,7 @@
  */
 
 import { CreemCore } from "../core.js";
-import { encodeJSON } from "../lib/encodings.js";
+import { encodeFormQuery, encodeJSON, encodeSimple } from "../lib/encodings.js";
 import { matchStatusCode } from "../lib/http.js";
 import * as M from "../lib/matchers.js";
 import { compactMap } from "../lib/primitives.js";
@@ -11,7 +11,6 @@ import { safeParse } from "../lib/schemas.js";
 import { RequestOptions } from "../lib/sdks.js";
 import { extractSecurity, resolveGlobalSecurity } from "../lib/security.js";
 import { pathToFunc } from "../lib/url.js";
-import * as components from "../models/components/index.js";
 import { CreemError } from "../models/errors/creemerror.js";
 import {
   ConnectionError,
@@ -23,6 +22,7 @@ import {
 import * as errors from "../models/errors/index.js";
 import { ResponseValidationError } from "../models/errors/responsevalidationerror.js";
 import { SDKValidationError } from "../models/errors/sdkvalidationerror.js";
+import * as operations from "../models/operations/index.js";
 import { APICall, APIPromise } from "../types/async.js";
 import { Result } from "../types/fp.js";
 
@@ -30,15 +30,15 @@ import { Result } from "../types/fp.js";
  * Create a meter
  *
  * @remarks
- * Define how a stream of usage events is aggregated into billable units. The unit label doubles as the display unit and as the credit bucket the meter settles into. A duplicate name within the store is rejected with 409 meter_name_taken.
+ * Define how a stream of usage events is aggregated into billable units. The unit label doubles as the display unit and as the credit bucket the meter settles into. A duplicate name within the store is rejected with 409 meter_name_taken. With an `external_id` the call is an upsert: it creates the meter when the key is new (201) and updates the meter that holds the key otherwise (200), archived meters included, which stay archived. Only the fields you send change, each with the meaning `PATCH /v1/meters/{id}` gives it; `event_name` and `unit_label` cannot change after create, and a different value is ignored with a `field_not_writable` warning. The request is compared with the stored meter first, so a request that changes nothing answers `unchanged` and writes nothing, also on a locked meter, and retrying after a timeout is safe; only a real change of a locked meter's filter or aggregation answers 409 `meter_immutable`. The meter comes back with `write_result`. Send `If-None-Match: *` to create only.
  */
 export function metersCreateMeter(
   client: CreemCore,
-  request: components.CreateMeterApiRequestDto,
+  request: operations.CreateMeterRequest,
   options?: RequestOptions,
 ): APIPromise<
   Result<
-    components.MeterApiResponseDto,
+    operations.CreateMeterResponse,
     | errors.UsageMeteringErrorApiResponseDto
     | CreemError
     | ResponseValidationError
@@ -59,12 +59,12 @@ export function metersCreateMeter(
 
 async function $do(
   client: CreemCore,
-  request: components.CreateMeterApiRequestDto,
+  request: operations.CreateMeterRequest,
   options?: RequestOptions,
 ): Promise<
   [
     Result<
-      components.MeterApiResponseDto,
+      operations.CreateMeterResponse,
       | errors.UsageMeteringErrorApiResponseDto
       | CreemError
       | ResponseValidationError
@@ -80,20 +80,39 @@ async function $do(
 > {
   const parsed = safeParse(
     request,
-    (value) => components.CreateMeterApiRequestDto$outboundSchema.parse(value),
+    (value) => operations.CreateMeterRequest$outboundSchema.parse(value),
     "Input validation failed",
   );
   if (!parsed.ok) {
     return [parsed, { status: "invalid" }];
   }
   const payload = parsed.value;
-  const body = encodeJSON("body", payload, { explode: true });
+  const body = encodeJSON("body", payload.CreateMeterApiRequestDto, {
+    explode: true,
+  });
 
   const path = pathToFunc("/v1/meters")();
+
+  const query = encodeFormQuery({
+    "dry_run": payload.dry_run,
+  });
 
   const headers = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "application/json",
+    "Idempotency-Key": encodeSimple(
+      "Idempotency-Key",
+      payload["Idempotency-Key"],
+      { explode: false, charEncoding: "none" },
+    ),
+    "If-Match": encodeSimple("If-Match", payload["If-Match"], {
+      explode: false,
+      charEncoding: "none",
+    }),
+    "If-None-Match": encodeSimple("If-None-Match", payload["If-None-Match"], {
+      explode: false,
+      charEncoding: "none",
+    }),
   }));
 
   const secConfig = await extractSecurity(client._options.apiKey);
@@ -121,6 +140,7 @@ async function $do(
     baseURL: options?.serverURL,
     path: path,
     headers: headers,
+    query: query,
     body: body,
     userAgent: client._options.userAgent,
     timeoutMs: options?.timeoutMs || client._options.timeoutMs || -1,
@@ -147,7 +167,7 @@ async function $do(
   };
 
   const [result] = await M.match<
-    components.MeterApiResponseDto,
+    operations.CreateMeterResponse,
     | errors.UsageMeteringErrorApiResponseDto
     | CreemError
     | ResponseValidationError
@@ -158,9 +178,12 @@ async function $do(
     | UnexpectedClientError
     | SDKValidationError
   >(
-    M.json(201, components.MeterApiResponseDto$inboundSchema),
+    M.json([200, 201], operations.CreateMeterResponse$inboundSchema, {
+      hdrs: true,
+      key: "Result",
+    }),
     M.jsonErr(
-      [409, 422],
+      [409, 412, 422, 429],
       errors.UsageMeteringErrorApiResponseDto$inboundSchema,
     ),
     M.fail([400, 401, 404, "4XX"]),

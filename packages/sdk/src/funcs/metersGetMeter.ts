@@ -11,7 +11,6 @@ import { safeParse } from "../lib/schemas.js";
 import { RequestOptions } from "../lib/sdks.js";
 import { extractSecurity, resolveGlobalSecurity } from "../lib/security.js";
 import { pathToFunc } from "../lib/url.js";
-import * as components from "../models/components/index.js";
 import { CreemError } from "../models/errors/creemerror.js";
 import {
   ConnectionError,
@@ -34,11 +33,11 @@ import { Result } from "../types/fp.js";
  */
 export function metersGetMeter(
   client: CreemCore,
-  id: string,
+  request: operations.GetMeterRequest,
   options?: RequestOptions,
 ): APIPromise<
   Result<
-    components.MeterApiResponseDto,
+    operations.GetMeterResponse,
     | CreemError
     | ResponseValidationError
     | ConnectionError
@@ -51,19 +50,19 @@ export function metersGetMeter(
 > {
   return new APIPromise($do(
     client,
-    id,
+    request,
     options,
   ));
 }
 
 async function $do(
   client: CreemCore,
-  id: string,
+  request: operations.GetMeterRequest,
   options?: RequestOptions,
 ): Promise<
   [
     Result<
-      components.MeterApiResponseDto,
+      operations.GetMeterResponse,
       | CreemError
       | ResponseValidationError
       | ConnectionError
@@ -76,12 +75,8 @@ async function $do(
     APICall,
   ]
 > {
-  const input: operations.GetMeterRequest = {
-    id: id,
-  };
-
   const parsed = safeParse(
-    input,
+    request,
     (value) => operations.GetMeterRequest$outboundSchema.parse(value),
     "Input validation failed",
   );
@@ -149,8 +144,12 @@ async function $do(
   }
   const response = doResult.value;
 
+  const responseFields = {
+    HttpMeta: { Response: response, Request: req },
+  };
+
   const [result] = await M.match<
-    components.MeterApiResponseDto,
+    operations.GetMeterResponse,
     | CreemError
     | ResponseValidationError
     | ConnectionError
@@ -160,10 +159,13 @@ async function $do(
     | UnexpectedClientError
     | SDKValidationError
   >(
-    M.json(200, components.MeterApiResponseDto$inboundSchema),
+    M.json(200, operations.GetMeterResponse$inboundSchema, {
+      hdrs: true,
+      key: "Result",
+    }),
     M.fail([400, 401, 404, "4XX"]),
     M.fail("5XX"),
-  )(response, req);
+  )(response, req, { extraFields: responseFields });
   if (!result.ok) {
     return [result, { status: "complete", request: req, response }];
   }
