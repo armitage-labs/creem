@@ -12,7 +12,7 @@ export interface CancelSubscriptionInput {
   /**
    * The CREEM subscription ID to cancel.
    * You can get this from the subscription object returned by retrieveSubscription
-   * or from webhook events.
+   * or from webhook events. It must belong to the signed-in user.
    *
    * @example "sub_abc123"
    */

@@ -85,9 +85,10 @@ if (!error && data?.url) {
 To redirect automatically, use `await authClient.creem.createPortal({ redirect: true })`.
 The default is `redirect: false`, which returns the URL for manual navigation.
 
-With persistence enabled, omit `customerId` so the plugin uses the current user's stored
-`creemCustomerId`. The endpoint also accepts an explicit customer ID, but it does not verify that
-the ID belongs to the signed-in user. Do not pass a value obtained from untrusted client input.
+The portal always opens for the signed-in user's stored `creemCustomerId`, so omit `customerId`. Any
+other customer ID returns `403`, and a user without a stored customer gets `400`. To open a portal
+for a customer you have authorized yourself, use the
+[server helper](/code/sdks/better-auth/server#open-the-customer-portal).
 
 ## Check access
 
@@ -117,9 +118,12 @@ const { data, error } = await authClient.creem.cancelSubscription({
 });
 ```
 
-The published client type requires the subscription ID. The endpoint does not consistently verify
-ownership of caller-supplied IDs, so derive the ID from billing state already authorized for the
-signed-in user. Use the returned `success` and `message` fields to update the interface.
+The client type requires the subscription ID. The endpoint cancels that subscription only if it
+belongs to the signed-in user, and returns `404` otherwise. It belongs to the user when the plugin
+stored it for them, or when its `referenceId` metadata is their user ID. The checkout endpoint sets
+that metadata for signed-in users; set it yourself if you create checkouts with the server helper.
+
+Use the returned `success` and `message` fields to update the interface.
 
 ## Retrieve a subscription
 
@@ -133,8 +137,7 @@ The result includes the subscription status, customer, product, billing dates, a
 Customer and product values can be IDs or expanded objects; narrow their types before reading
 object properties. Dates returned over HTTP are serialized values, so convert them with `new Date()`
 when you need date methods instead of assuming a JavaScript `Date` instance.
-As with cancellation, do not accept the subscription ID from an untrusted caller without checking
-that it belongs to the signed-in account.
+The same ownership check applies as for cancellation.
 
 ## Search transactions
 
@@ -152,9 +155,9 @@ for (const transaction of data?.items ?? []) {
 
 The response contains `data.items` and `data.pagination`; it does not expose the SDK page iterator.
 
-Available filters are `customerId`, `productId`, `orderId`, `pageNumber`, and `pageSize`. When
-`customerId` is omitted, the endpoint uses the customer associated with the signed-in user. Prefer
-that default: an explicit customer ID is not checked against the current user.
+Available filters are `productId`, `orderId`, `pageNumber`, and `pageSize`. Results always belong to
+the signed-in user's stored `creemCustomerId`. The endpoint also accepts `customerId`, but any other
+customer returns `403`.
 
 ## Type exports
 
