@@ -226,6 +226,23 @@ export function formatCurrency(amount: number, currency = "USD"): string {
 }
 
 /**
+ * Labels a custom billing cadence, e.g. "Every 2 weeks".
+ * Undefined for presets, or when the interval or count is missing.
+ */
+export function formatCustomCadence(billing: {
+  billingPeriod?: string | null;
+  recurringInterval?: string | null;
+  recurringIntervalCount?: number | null;
+}): string | undefined {
+  const { billingPeriod, recurringInterval, recurringIntervalCount } = billing;
+  if (billingPeriod !== "custom" || !recurringInterval || recurringIntervalCount == null)
+    return undefined;
+  return recurringIntervalCount === 1
+    ? `Every ${recurringInterval}`
+    : `Every ${recurringIntervalCount} ${recurringInterval}s`;
+}
+
+/**
  * Truncates a string with ellipsis
  */
 export function truncate(str: string, maxLength: number): string {

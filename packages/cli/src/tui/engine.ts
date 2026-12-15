@@ -282,9 +282,9 @@ export async function launchInteractiveMode<T>(descriptor: TuiModuleDescriptor<T
 
         case "backspace_input": {
           if (state.mode === "command") {
-            state.commandInput = state.commandInput.slice(0, -1);
+            state.commandInput = [...state.commandInput].slice(0, -1).join("");
           } else if (state.mode === "search") {
-            state.searchQuery = state.searchQuery.slice(0, -1);
+            state.searchQuery = [...state.searchQuery].slice(0, -1).join("");
             applySearchFilter();
             state.cursorIndex = 0;
             state.scrollOffset = 0;
