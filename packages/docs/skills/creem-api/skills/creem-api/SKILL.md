@@ -1,12 +1,12 @@
 ---
 name: creem-api
-description: Integrate Creem payment infrastructure for checkouts, subscriptions, free products, licenses, and webhooks. Supports one-time payments, recurring billing, free products, and MoR compliance. Use when the user mentions Creem, or asks to add payments, billing, subscriptions, checkout, license keys, or a customer portal to their app.
+description: Integrate CREEM payment infrastructure for checkouts, subscriptions, free products, licenses, and webhooks. Supports one-time payments, recurring billing, free products, and MoR compliance. Use when the user mentions CREEM, or asks to add payments, billing, subscriptions, checkout, license keys, or a customer portal to their app.
 noindex: true
 ---
 
-# Creem API Integration Skill
+# CREEM API Integration Skill
 
-Creem is a Merchant of Record (MoR) payment platform. Creem is the legal seller,
+CREEM is a Merchant of Record (MoR) payment platform. CREEM is the legal seller,
 so it owns tax compliance, payment processing, chargebacks, and refunds.
 
 ## Non-obvious rules
@@ -15,7 +15,7 @@ so it owns tax compliance, payment processing, chargebacks, and refunds.
 - **Test API**: `https://test-api.creem.io`
 - **Authentication**: `x-api-key` header. The key is a merchant credential:
   it must never reach a browser, mobile app, or desktop binary. Client apps call
-  your backend, which calls Creem.
+  your backend, which calls CREEM.
 - **Prices**: integers in **cents** (`1000` = $10.00). Use `0` for free products.
 - **Currencies**: uppercase three-letter ISO codes (`USD`, `EUR`).
 - **Access is granted by webhook, not by the success redirect.** The redirect can
@@ -60,7 +60,7 @@ if (!verifyWebhookSignature(rawBody, signature!, process.env.CREEM_WEBHOOK_SECRE
 }
 ```
 
-Events that drive access decisions. Creem emits 13 event types in total;
+Events that drive access decisions. CREEM emits 13 event types in total;
 `WEBHOOKS.md` documents all of them with their payloads:
 
 | Event                   | Action                                           |
@@ -94,7 +94,7 @@ Develop against `https://test-api.creem.io` with a test API key.
 
 ## Integration checklist
 
-When implementing Creem:
+When implementing CREEM:
 
 1. **Environment setup**
    - [ ] Store API key in environment variables

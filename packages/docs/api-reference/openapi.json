@@ -3677,7 +3677,7 @@
             "description": "Not Found - Resource does not exist"
           },
           "422": {
-            "description": "`paid_grant_not_reversible`: credits Creem granted for a payment (order, subscription or auto-refill) into a `generation` account cannot be reversed",
+            "description": "`paid_grant_not_reversible`: credits CREEM granted for a payment (order, subscription or auto-refill) into a `generation` account cannot be reversed",
             "content": {
               "application/json": {
                 "schema": {
@@ -3958,7 +3958,7 @@
             }
           },
           "422": {
-            "description": "`paid_grant_not_reversible`: credits Creem granted for a payment (order, subscription or auto-refill) into a `generation` account cannot be reversed",
+            "description": "`paid_grant_not_reversible`: credits CREEM granted for a payment (order, subscription or auto-refill) into a `generation` account cannot be reversed",
             "content": {
               "application/json": {
                 "schema": {
@@ -6200,11 +6200,11 @@
     }
   },
   "info": {
-    "title": "Creem API",
-    "description": "Creem is an all-in-one platform for managing subscriptions and recurring revenue, tailored specifically for today's SaaS companies. It enables you to boost revenue, enhance customer retention, and scale your operations seamlessly.",
+    "title": "CREEM API",
+    "description": "CREEM is an all-in-one platform for managing subscriptions and recurring revenue, tailored specifically for today's SaaS companies. It enables you to boost revenue, enhance customer retention, and scale your operations seamlessly.",
     "version": "v1",
     "contact": {
-      "name": "Creem Support",
+      "name": "CREEM Support",
       "url": "https://creem.io",
       "email": "support@creem.io"
     },
@@ -6233,7 +6233,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "x-api-key",
-        "description": "API key for authentication. You can find your API key in the Creem dashboard under Settings > API Keys."
+        "description": "API key for authentication. You can find your API key in the CREEM dashboard under Settings > API Keys."
       }
     },
     "schemas": {
@@ -6767,7 +6767,7 @@
           },
           "external_id": {
             "type": "string",
-            "description": "Your own key for this product, such as your SKU or internal product id. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. `null` when the product has no key.",
+            "description": "Your own key for this product, such as your SKU or internal product id. CREEM never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. `null` when the product has no key.",
             "example": "pro-monthly",
             "nullable": true
           },
@@ -7097,7 +7097,7 @@
       },
       "ProductCurrency": {
         "type": "string",
-        "description": "Three-letter uppercase ISO 4217 currency code. Must be one of Creem's supported currencies.",
+        "description": "Three-letter uppercase ISO 4217 currency code. Must be one of CREEM's supported currencies.",
         "enum": ["EUR", "USD"]
       },
       "ProductRequestBillingType": {
@@ -7340,7 +7340,7 @@
           },
           "external_id": {
             "type": "string",
-            "description": "Your own key for this product, such as your SKU or internal product id. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. With a key, this call creates the product when the key is new and updates the product that holds it otherwise, archived or not: only the fields you send change, each with the meaning `PATCH /v1/products/{id}` gives it, and a request that changes nothing answers `write_result.result` `unchanged` and writes nothing, so a retry after a timeout is safe. Send `If-None-Match: *` to create only: an existing key then answers `412` with code `precondition_failed`. Omit it for a product without a key; every call then creates a product.",
+            "description": "Your own key for this product, such as your SKU or internal product id. CREEM never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. With a key, this call creates the product when the key is new and updates the product that holds it otherwise, archived or not: only the fields you send change, each with the meaning `PATCH /v1/products/{id}` gives it, and a request that changes nothing answers `write_result.result` `unchanged` and writes nothing, so a retry after a timeout is safe. Send `If-None-Match: *` to create only: an existing key then answers `412` with code `precondition_failed`. Omit it for a product without a key; every call then creates a product.",
             "example": "pro-monthly"
           },
           "metadata": {
@@ -7789,7 +7789,7 @@
           },
           "external_id": {
             "type": "string",
-            "description": "Your own key for this product, such as your SKU or internal product id. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. `null` when the product has no key.",
+            "description": "Your own key for this product, such as your SKU or internal product id. CREEM never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. `null` when the product has no key.",
             "example": "pro-monthly",
             "nullable": true
           },
@@ -8021,7 +8021,7 @@
           },
           "external_id": {
             "type": "string",
-            "description": "Your own key for this product, such as your SKU or internal product id. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. Omit it to leave the key unchanged; send `null` to clear it. A key another product of your store already uses answers `409` with code `external_id_taken`.",
+            "description": "Your own key for this product, such as your SKU or internal product id. CREEM never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. Omit it to leave the key unchanged; send `null` to clear it. A key another product of your store already uses answers `409` with code `external_id_taken`.",
             "example": "pro-monthly",
             "nullable": true
           },
@@ -8954,7 +8954,7 @@
           },
           "suppress_test_mode_emails": {
             "type": "boolean",
-            "description": "Mark a customer you migrated from another platform, or one you made up for testing. While marked, Creem sends this customer no buyer email in test mode: no receipts, subscription notices, portal sign-in links, abandoned cart emails or the affiliate invite after a purchase. Other emails to the same address, such as affiliate, split or store invites, are still sent. It has no effect in live mode. The mark is not returned in the customer response. Omit to leave an existing customer as it is; a new customer starts unmarked.",
+            "description": "Mark a customer you migrated from another platform, or one you made up for testing. While marked, CREEM sends this customer no buyer email in test mode: no receipts, subscription notices, portal sign-in links, abandoned cart emails or the affiliate invite after a purchase. Other emails to the same address, such as affiliate, split or store invites, are still sent. It has no effect in live mode. The mark is not returned in the customer response. Omit to leave an existing customer as it is; a new customer starts unmarked.",
             "example": true
           }
         },
@@ -8999,7 +8999,7 @@
           },
           "suppress_test_mode_emails": {
             "type": "boolean",
-            "description": "Mark a customer you migrated from another platform, or one you made up for testing. While marked, Creem sends this customer no buyer email in test mode: no receipts, subscription notices, portal sign-in links, abandoned cart emails or the affiliate invite after a purchase. Other emails to the same address, such as affiliate, split or store invites, are still sent. It has no effect in live mode. The mark is not returned in the customer response. Omit to leave unchanged; `false` removes the mark.",
+            "description": "Mark a customer you migrated from another platform, or one you made up for testing. While marked, CREEM sends this customer no buyer email in test mode: no receipts, subscription notices, portal sign-in links, abandoned cart emails or the affiliate invite after a purchase. Other emails to the same address, such as affiliate, split or store invites, are still sent. It has no effect in live mode. The mark is not returned in the customer response. Omit to leave unchanged; `false` removes the mark.",
             "example": true
           }
         },
@@ -9485,7 +9485,7 @@
           },
           "instance_name": {
             "type": "string",
-            "description": "A label for the new instance to identify it in Creem."
+            "description": "A label for the new instance to identify it in CREEM."
           }
         },
         "required": ["key", "instance_name"]
@@ -11291,7 +11291,7 @@
           },
           "external_id": {
             "type": "string",
-            "description": "Your own key for this meter. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. With a key the call is an upsert: it creates the meter when no meter of your store has the key, and otherwise updates the meter that has it (archived meters too, which stay archived). Send `If-None-Match: *` to create only.",
+            "description": "Your own key for this meter. CREEM never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. With a key the call is an upsert: it creates the meter when no meter of your store has the key, and otherwise updates the meter that has it (archived meters too, which stay archived). Send `If-None-Match: *` to create only.",
             "example": "image-generations"
           }
         }
@@ -11839,7 +11839,7 @@
           },
           "external_id": {
             "type": "string",
-            "description": "Your own key for this meter. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. Not part of the definition, so it can change also after the meter has processed usage. Omit to leave unchanged; send `null` to clear it. A key another meter of your store already uses answers `409` with code `external_id_taken`.",
+            "description": "Your own key for this meter. CREEM never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. Not part of the definition, so it can change also after the meter has processed usage. Omit to leave unchanged; send `null` to clear it. A key another meter of your store already uses answers `409` with code `external_id_taken`.",
             "example": "image-generations",
             "nullable": true
           }
@@ -11894,12 +11894,12 @@
           },
           "customer_id": {
             "type": "string",
-            "description": "The Creem customer this usage is attributed to. Exactly one of `customer_id` / `external_customer_id` is required per event; the id must belong to an existing customer of your store or the whole batch is rejected. Trimmed; letters, digits, `_`, `-`, `.` and `:` only; at most 255 characters.",
+            "description": "The CREEM customer this usage is attributed to. Exactly one of `customer_id` / `external_customer_id` is required per event; the id must belong to an existing customer of your store or the whole batch is rejected. Trimmed; letters, digits, `_`, `-`, `.` and `:` only; at most 255 characters.",
             "example": "cust_abc123"
           },
           "external_customer_id": {
             "type": "string",
-            "description": "Your own id for this customer, resolved to the Creem customer it was registered for via the customers API. Exactly one of `customer_id` / `external_customer_id` is required per event; an id no customer carries rejects the whole batch. Trimmed; letters, digits, `_`, `-`, `.` and `:` only; at most 255 characters.",
+            "description": "Your own id for this customer, resolved to the CREEM customer it was registered for via the customers API. Exactly one of `customer_id` / `external_customer_id` is required per event; an id no customer carries rejects the whole batch. Trimmed; letters, digits, `_`, `-`, `.` and `:` only; at most 255 characters.",
             "example": "user-42"
           },
           "event_id": {
@@ -12036,7 +12036,7 @@
           },
           "customer_id": {
             "type": "string",
-            "description": "The Creem customer the usage would be attributed to — resolved from your `external_customer_id` where you sent one. Null when the event is invalid or the reference does not resolve.",
+            "description": "The CREEM customer the usage would be attributed to — resolved from your `external_customer_id` where you sent one. Null when the event is invalid or the reference does not resolve.",
             "nullable": true,
             "example": "cust_abc123"
           },
@@ -12679,7 +12679,7 @@
           },
           "url": {
             "type": "string",
-            "description": "The HTTPS URL Creem delivers events to. For `cli` endpoints this is a placeholder that is never called.",
+            "description": "The HTTPS URL CREEM delivers events to. For `cli` endpoints this is a placeholder that is never called.",
             "example": "https://example.com/webhooks/creem"
           },
           "delivery_mode": {
@@ -12741,7 +12741,7 @@
         "properties": {
           "url": {
             "type": "string",
-            "description": "The HTTPS URL Creem will deliver events to. Required unless `delivery_mode` is `cli`, in which case it is ignored.",
+            "description": "The HTTPS URL CREEM will deliver events to. Required unless `delivery_mode` is `cli`, in which case it is ignored.",
             "example": "https://example.com/webhooks/creem"
           },
           "delivery_mode": {
@@ -12767,7 +12767,7 @@
         "properties": {
           "url": {
             "type": "string",
-            "description": "The HTTPS URL Creem will deliver events to.",
+            "description": "The HTTPS URL CREEM will deliver events to.",
             "example": "https://example.com/webhooks/creem"
           },
           "name": {
@@ -14774,7 +14774,7 @@
         "x-speakeasy-include": true
       },
       "WebhookEventEntity": {
-        "description": "Webhook event delivered by Creem. The eventType property determines the shape of object.",
+        "description": "Webhook event delivered by CREEM. The eventType property determines the shape of object.",
         "oneOf": [
           {
             "$ref": "#/components/schemas/WebhookCheckoutCompletedEventEntity"
@@ -14863,7 +14863,7 @@
     }
   },
   "externalDocs": {
-    "description": "Creem Documentation",
+    "description": "CREEM Documentation",
     "url": "https://docs.creem.io"
   }
 }

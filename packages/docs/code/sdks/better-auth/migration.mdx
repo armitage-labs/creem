@@ -1,6 +1,6 @@
 ---
 title: "Migration"
-description: "Upgrade the Creem Better Auth plugin from 1.x to 2.0: redirects, native clients, errors, persistence, and cancellation access."
+description: "Upgrade the CREEM Better Auth plugin from 1.x to 2.0: redirects, native clients, errors, persistence, and cancellation access."
 ---
 
 Use this guide when upgrading an existing `@creem_io/better-auth` integration. For a new
@@ -57,7 +57,7 @@ if (error) {
 ### Migrate to the native client
 
 `createCreemAuthClient` is deprecated but remains exported. Replace it with the standard Better Auth
-client for your framework and keep the Creem client plugin:
+client for your framework and keep the CREEM client plugin:
 
 ```typescript
 import { createAuthClient } from "better-auth/react";
@@ -68,7 +68,7 @@ export const authClient = createAuthClient({
 });
 ```
 
-The native client infers inputs and successful responses for all six Creem methods, plus
+The native client infers inputs and successful responses for all six CREEM methods, plus
 `session.user.creemCustomerId` and `session.user.hadTrial` when persistence is enabled. Error
 payloads no longer appear as alternatives inside the successful `data` type, so checks such as
 `"url" in data` are unnecessary after handling `error`.
@@ -120,7 +120,7 @@ Better Auth endpoints and retain their own behavior.
 ### Match persistence configuration and review schema mappings
 
 The full persistence opt-out remains supported. A server configured with
-`persistSubscriptions: false` registers neither subscription models nor Creem user fields and
+`persistSubscriptions: false` registers neither subscription models nor CREEM user fields and
 performs no plugin customer, trial, or subscription writes. Mirror that setting in the client so
 its session types match the server:
 
@@ -132,7 +132,7 @@ const authClient = createAuthClient({
 
 This client option controls inference only; it does not change the server's behavior. Leave both
 plugins at their defaults when using persistence. If you store billing data yourself, read it
-through your own typed data layer instead of expecting Creem fields on the plugin session.
+through your own typed data layer instead of expecting CREEM fields on the plugin session.
 
 The `schema` option now correctly types physical name mappings for existing plugin models and
 fields. Field overrides are column-name strings, not Better Auth field definition objects:
@@ -192,7 +192,7 @@ replay webhooks or invoke `onRevokeAccess` for records already stored as `cancel
 Before deploying:
 
 1. Review local canceled records that currently grant access and compare them with the
-   subscription's current state in Creem. Correct stale local state from that source; do not
+   subscription's current state in CREEM. Correct stale local state from that source; do not
    relabel a canceled subscription as scheduled solely because its stored period end is in the future.
 2. If you store entitlements separately, reconcile them with the current subscription state.
    Do not rely on a new revoke callback arriving solely because you upgraded the package.

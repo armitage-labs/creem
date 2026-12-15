@@ -1,9 +1,9 @@
 {
   "name": "creem-api",
   "version": "1.0.0",
-  "description": "Integrate Creem payment infrastructure for checkouts, subscriptions, licenses, and webhooks. Complete API reference with implementation patterns for SaaS and digital businesses.",
+  "description": "Integrate CREEM payment infrastructure for checkouts, subscriptions, licenses, and webhooks. Complete API reference with implementation patterns for SaaS and digital businesses.",
   "author": {
-    "name": "Creem",
+    "name": "CREEM",
     "email": "support@creem.io"
   },
   "homepage": "https://docs.creem.io/code/sdks/ai-agents",

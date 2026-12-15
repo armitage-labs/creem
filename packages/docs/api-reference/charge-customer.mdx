@@ -6,12 +6,12 @@ authMethod: "none"
 tag: "NEW"
 ---
 
-Charges the card a customer saved at checkout, plus tax. Creem opens an order for the product, charges the card and answers with the result. See [Card-on-file Charges](/features/card-on-file-charges) for how a card gets saved.
+Charges the card a customer saved at checkout, plus tax. CREEM opens an order for the product, charges the card and answers with the result. See [Card-on-file Charges](/features/card-on-file-charges) for how a card gets saved.
 
 <Note>
   **When this works.** Card-on-file charges must be enabled for your store, the product must have
   Auto top-ups switched on, and the customer must have paid for an Auto top-ups product through a
-  Creem checkout with a card. Cards saved by a subscription checkout can't be charged yet. Otherwise
+  CREEM checkout with a card. Cards saved by a subscription checkout can't be charged yet. Otherwise
   the request is refused and nothing is charged.
 </Note>
 
@@ -64,7 +64,7 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
 ## Path parameters
 
 <ParamField path="customer_id" type="string" required>
-  The Creem customer ID, for example `cust_123`.
+  The CREEM customer ID, for example `cust_123`.
 </ParamField>
 
 ## Body
@@ -139,7 +139,7 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
   The amount you sent, before tax.
 </ResponseField>
 <ResponseField name="tax_amount" type="integer">
-  The tax Creem added.
+  The tax CREEM added.
 </ResponseField>
 <ResponseField name="amount" type="integer">
   The total charged to the card, tax included.
@@ -161,7 +161,7 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
 | Status | Meaning                                                                                            |
 | ------ | -------------------------------------------------------------------------------------------------- |
 | `201`  | Charged. The order is paid.                                                                        |
-| `202`  | Still processing. Creem settles it; follow it with the endpoint below or wait for the webhook.     |
+| `202`  | Still processing. CREEM settles it; follow it with the endpoint below or wait for the webhook.     |
 | `402`  | Not charged. The charge is `declined` or `expired`; `decline_category` says why.                   |
 | `400`  | Invalid request, a missing `Idempotency-Key` (`idempotency_key_required`), or `currency_mismatch`. |
 | `403`  | `saved_card_charges_unavailable`: card-on-file charges are not enabled for your store.             |
@@ -181,7 +181,7 @@ A `422` writes nothing and never touches the card. The response carries one of t
 | `card_unavailable`                                                                     | The saved card can't be used (replaced, expired, or saved by a subscription). Send a new checkout. |
 | `card_do_not_retry`                                                                    | The bank said never to charge this card again. Send the customer a new checkout.                   |
 | `reattempt_limit`                                                                      | Too many recent declines on this card. Wait before trying again.                                   |
-| `over_per_charge_ceiling`, `over_customer_monthly_ceiling`, `over_store_daily_ceiling` | The charge would pass a Creem limit. Charge less, or wait for the window to reset.                 |
+| `over_per_charge_ceiling`, `over_customer_monthly_ceiling`, `over_store_daily_ceiling` | The charge would pass a CREEM limit. Charge less, or wait for the window to reset.                 |
 | `credits_required`                                                                     | The product grants credits and the amount isn't its price. Pass `credits`.                         |
 | `credits_account_required`                                                             | The product has no single credits delivery. Pass `credits.account_id`.                             |
 | `credits_account_not_found`, `credits_account_frozen`, `credits_account_closed`        | The credits account can't receive credits.                                                         |

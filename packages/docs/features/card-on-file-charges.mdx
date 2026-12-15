@@ -6,7 +6,7 @@ tag: "NEW"
 
 ## What are Card-on-file Charges?
 
-Card-on-file charges let you charge a customer again on the card they already paid with. The customer buys once through a normal Creem checkout, their card is saved, and from then on your app can charge it with one API call.
+Card-on-file charges let you charge a customer again on the card they already paid with. The customer buys once through a normal CREEM checkout, their card is saved, and from then on your app can charge it with one API call.
 
 You decide when to charge and how much. Use it to top up a credit balance when it runs low, to sell an extra pack from inside your app, or to charge for a one-off add-on.
 
@@ -25,7 +25,7 @@ You decide when to charge and how much. Use it to top up a credit balance when i
   </Card>
 </CardGroup>
 
-Every charge is a full Creem order. Tax, invoices, receipts, fraud checks, payouts and refunds work exactly as they do for a checkout payment.
+Every charge is a full CREEM order. Tax, invoices, receipts, fraud checks, payouts and refunds work exactly as they do for a checkout payment.
 
 ## When can you charge a customer?
 
@@ -33,8 +33,8 @@ A charge works only when all of these are true:
 
 1. **Card-on-file charges are enabled for your store.** The feature is available on request. Contact [support@creem.io](mailto:support@creem.io) to turn it on.
 2. **The product has Auto top-ups switched on.** It must be a one-time product with a fixed price. Subscriptions, pay what you want and usage pricing can't use it.
-3. **The customer has a card on file for that store.** They paid for an Auto top-ups product through a Creem checkout with a card, and saw the notice above the Pay button.
-4. **The customer hasn't stopped it.** Charges stop when the customer asks Creem to stop them, when the card is replaced or can no longer be used, or when the customer's data is erased.
+3. **The customer has a card on file for that store.** They paid for an Auto top-ups product through a CREEM checkout with a card, and saw the notice above the Pay button.
+4. **The customer hasn't stopped it.** Charges stop when the customer asks CREEM to stop them, when the card is replaced or can no longer be used, or when the customer's data is erased.
 
 <Warning>
   Cards saved by a subscription checkout can't be charged yet. Today, a card is on file only after
@@ -73,7 +73,7 @@ sequenceDiagram
 
   </Step>
   <Step title="Sell the product once through checkout">
-    Send the customer to a normal checkout for that product. Above the Pay button, Creem shows one
+    Send the customer to a normal checkout for that product. Above the Pay button, CREEM shows one
     line with your store's name, for example:
 
     > By paying, you allow Acme to save this card and charge it later for top-ups. To stop, contact support@creem.io.
@@ -83,7 +83,7 @@ sequenceDiagram
   </Step>
   <Step title="Charge the card from your app">
     Call [Charge a customer](/api-reference/charge-customer) with the customer ID, the product, the
-    currency and the amount. Creem adds tax, charges the saved card, and answers with the result.
+    currency and the amount. CREEM adds tax, charges the saved card, and answers with the result.
   </Step>
 </Steps>
 
@@ -129,7 +129,7 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
 </CodeGroup>
 
 - **The amount is yours to set.** Any amount from 100 (1.00 in the currency) upwards, within the limits below. The currency must be the currency of the product's price.
-- **Tax is added on top.** Creem calculates it from the billing address of the checkout where the card was saved, the same way it taxes a checkout payment.
+- **Tax is added on top.** CREEM calculates it from the billing address of the checkout where the card was saved, the same way it taxes a checkout payment.
 - **Credits follow the amount.** If the product delivers credits, pass `credits` to grant the number of credits this charge pays for. It replaces the product's fixed credit grant for this charge. It is required when you charge a credits product at an amount other than its price. Add `account_id` to grant into a specific credits account.
 
 See the [API reference](/api-reference/charge-customer) for every field, response and error.
@@ -140,7 +140,7 @@ See the [API reference](/api-reference/charge-customer) for every field, respons
 | ------ | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `201`  | `charged`                                   | The card was charged. The order is paid and any credits are granted.                                           |
 | `402`  | `declined` or `expired`                     | Nothing was charged. `decline_category` says why.                                                              |
-| `202`  | `reserved`, `charging` or `needs_attention` | The payment is still processing, for example while the bank confirms it. Creem settles it and sends a webhook. |
+| `202`  | `reserved`, `charging` or `needs_attention` | The payment is still processing, for example while the bank confirms it. CREEM settles it and sends a webhook. |
 
 A `202` charge settles on its own. Follow it with [Get a card-on-file charge](/api-reference/charge-customer#get-a-card-on-file-charge) or wait for the webhook.
 
@@ -155,12 +155,12 @@ A `202` charge settles on its own. Follow it with [Get a card-on-file charge](/a
 
 ## Limits and declines
 
-Creem caps card-on-file charges to protect your customers and your store:
+CREEM caps card-on-file charges to protect your customers and your store:
 
 - **Per charge**, **per customer per calendar month (UTC)** and **per store in any 24 hours**, all including tax. A charge over a limit is refused before the card is touched. Contact [support@creem.io](mailto:support@creem.io) to learn your store's limits or to change them.
 - **Repeated declines pause a card.** After 5 declines in 24 hours, or 15 in 30 days, new charges on that card are refused with `reattempt_limit` until the window passes.
 - **Some declines end a card for good.** When the bank says the card must never be charged again (for example a lost, stolen or closed card), further charges are refused with `card_do_not_retry`. Send the customer a new checkout to save a new card.
-- **Creem never retries a declined charge.** Your app decides whether and when to try again.
+- **CREEM never retries a declined charge.** Your app decides whether and when to try again.
 
 ## Good to know
 

@@ -1,7 +1,7 @@
 ---
 title: "Rekomi Affiliate Program Integration"
 sidebarTitle: "Rekomi"
-description: "Set up an affiliate program on your Creem store. One webhook connects the two, and Rekomi tracks every sale, then pays your affiliates in 150+ countries."
+description: "Set up an affiliate program on your CREEM store. One webhook connects the two, and Rekomi tracks every sale, then pays your affiliates in 150+ countries."
 ---
 
 import NativeAffiliateProgram from "/snippets/native-affiliate-program.mdx";
@@ -10,39 +10,39 @@ import NativeAffiliateProgram from "/snippets/native-affiliate-program.mdx";
 
 ## Overview
 
-[Rekomi](https://rekomi.com) is affiliate tracking and management software that plugs straight into Creem. Someone shares an affiliate link, Rekomi records the click, and when that visitor buys, the sale arrives from Creem and the right affiliate is credited automatically. Rekomi works out the commission and pays your affiliates for you, in 150+ countries.
+[Rekomi](https://rekomi.com) is affiliate tracking and management software that plugs straight into CREEM. Someone shares an affiliate link, Rekomi records the click, and when that visitor buys, the sale arrives from CREEM and the right affiliate is credited automatically. Rekomi works out the commission and pays your affiliates for you, in 150+ countries.
 
-Setup is small on purpose. You add one webhook in Creem, paste two values into Rekomi, and pass one extra field through your checkout. There is no relay service to build and nothing to host. From then on, sales, subscription renewals, refunds, and chargebacks all arrive through that single webhook.
+Setup is small on purpose. You add one webhook in CREEM, paste two values into Rekomi, and pass one extra field through your checkout. There is no relay service to build and nothing to host. From then on, sales, subscription renewals, refunds, and chargebacks all arrive through that single webhook.
 
 <Accordion title="What you'll learn">
 
-How to connect your Creem store to Rekomi, how to carry the affiliate referral through Creem checkout, and how to confirm that commissions and clawbacks are tracking correctly.
+How to connect your CREEM store to Rekomi, how to carry the affiliate referral through CREEM checkout, and how to confirm that commissions and clawbacks are tracking correctly.
 
 </Accordion>
 
 <Card title="What you'll need" icon="gears">
 
-- A Creem account in production mode
+- A CREEM account in production mode
 - A Rekomi account ([start a free trial](https://app.rekomi.com/sign-up))
-- A Creem API key with the `products:read` scope
+- A CREEM API key with the `products:read` scope
 
 </Card>
 
 ## How It Works
 
-Creem hosts checkout on its own domain, so the affiliate referral needs a way to travel from your site into the sale. That is the one piece you wire up yourself, and it is a single metadata field.
+CREEM hosts checkout on its own domain, so the affiliate referral needs a way to travel from your site into the sale. That is the one piece you wire up yourself, and it is a single metadata field.
 
 Here is the whole flow:
 
 - A visitor clicks an affiliate link and lands on your site, and the Rekomi script stores the referral in their browser.
-- They go to checkout, and you attach that referral to the Creem checkout as `rekomi_ref` metadata.
-- Creem processes the payment and sends a signed webhook to Rekomi.
+- They go to checkout, and you attach that referral to the CREEM checkout as `rekomi_ref` metadata.
+- CREEM processes the payment and sends a signed webhook to Rekomi.
 - Rekomi matches the referral to the affiliate, calculates the commission, and records it.
 
 Your API key is only used to validate the connection and run a periodic read-only health check. Sales never come through the API, they arrive on the signed webhook, which is why a `products:read` key is all you need to hand over.
 
 <Note>
-  Rekomi reads `rekomi_ref` from checkout metadata. Creem's [built-in affiliate
+  Rekomi reads `rekomi_ref` from checkout metadata. CREEM's [built-in affiliate
   feature](/features/affiliate-program) uses its own `creem_ref` URL token, which never ends up in
   your metadata, so you can run both side by side.
 </Note>
@@ -51,11 +51,11 @@ Your API key is only used to validate the connection and run a periodic read-onl
 
 Five steps, about ten minutes.
 
-### 1. Open the Creem setup page in Rekomi
+### 1. Open the CREEM setup page in Rekomi
 
 <Accordion title="Get your webhook URL">
 
-In Rekomi, open **Setup > Connect payment processor** and choose Creem. The page gives you a webhook URL that is unique to your workspace, plus the two fields you will fill in shortly.
+In Rekomi, open **Setup > Connect payment processor** and choose CREEM. The page gives you a webhook URL that is unique to your workspace, plus the two fields you will fill in shortly.
 
 Keep this tab open, you will come back to it in step 3.
 
@@ -65,15 +65,15 @@ Keep this tab open, you will come back to it in step 3.
   <img
     style={{ borderRadius: "0.5rem", maxWidth: "640px" }}
     src="/images/rekomi/webhook-url.png"
-    alt="Rekomi showing the per-workspace Creem webhook URL to copy, with a reminder to select all events"
+    alt="Rekomi showing the per-workspace CREEM webhook URL to copy, with a reminder to select all events"
   />
 </Frame>
 
-### 2. Add the webhook in Creem
+### 2. Add the webhook in CREEM
 
 <Accordion title="Create the endpoint">
 
-In your Creem dashboard, go to **Developers > Webhooks** and click **Add Webhook**, then:
+In your CREEM dashboard, go to **Developers > Webhooks** and click **Add Webhook**, then:
 
 - Give it a name you will recognize later, for example "Rekomi"
 - Paste the webhook URL from step 1
@@ -81,11 +81,11 @@ In your Creem dashboard, go to **Developers > Webhooks** and click **Add Webhook
 
 </Accordion>
 
-<Frame caption="Step 2 in Creem: use Select All so the counter reads 13 of 13 events selected.">
+<Frame caption="Step 2 in CREEM: use Select All so the counter reads 13 of 13 events selected.">
   <img
     style={{ borderRadius: "0.5rem" }}
     src="/images/rekomi/webhook-events.png"
-    alt="Creem's Create Webhook form with the name and URL fields and all 13 event types selected"
+    alt="CREEM's Create Webhook form with the name and URL fields and all 13 event types selected"
   />
 </Frame>
 
@@ -100,18 +100,18 @@ In your Creem dashboard, go to **Developers > Webhooks** and click **Add Webhook
 
 <Accordion title="Create the key">
 
-In Creem, go to **Developers > API Keys** and create a key with the `products:read` scope.
+In CREEM, go to **Developers > API Keys** and create a key with the `products:read` scope.
 
 Use a production key. If you paste a `creem_test_` key into a production connection, Rekomi tells you
 so before anything is saved.
 
 </Accordion>
 
-<Frame caption="Step 3 in Creem: tick READ on Products. Nothing else is needed.">
+<Frame caption="Step 3 in CREEM: tick READ on Products. Nothing else is needed.">
   <img
     style={{ borderRadius: "0.5rem" }}
     src="/images/rekomi/api-key-scopes.png"
-    alt="Creem's Create API Key dialog showing the resource permission matrix with read and write columns"
+    alt="CREEM's Create API Key dialog showing the resource permission matrix with read and write columns"
   />
 </Frame>
 
@@ -119,11 +119,11 @@ so before anything is saved.
 
 Back on the Rekomi setup page:
 
-- Paste the **webhook signing secret** from Creem's webhook page, including its prefix
+- Paste the **webhook signing secret** from CREEM's webhook page, including its prefix
 - Paste the **API key**
-- Click **Connect Creem**
+- Click **Connect CREEM**
 
-Rekomi checks the key against Creem before accepting it, so you find out straight away if something
+Rekomi checks the key against CREEM before accepting it, so you find out straight away if something
 is off.
 
 </Accordion>
@@ -132,7 +132,7 @@ is off.
   <img
     style={{ borderRadius: "0.5rem", maxWidth: "640px" }}
     src="/images/rekomi/connect-form.png"
-    alt="The Rekomi connect form with fields for the Creem webhook signing secret and API key"
+    alt="The Rekomi connect form with fields for the CREEM webhook signing secret and API key"
   />
 </Frame>
 
@@ -188,7 +188,7 @@ If you create checkout sessions on your server, read the referral in the browser
 </Accordion>
 
 <Tip>
-  Creem carries checkout metadata onto the subscription, so renewals keep crediting the same
+  CREEM carries checkout metadata onto the subscription, so renewals keep crediting the same
   affiliate without you doing anything extra.
 </Tip>
 
@@ -204,7 +204,7 @@ Once you are connected, these all happen on their own:
 | Refund               | Commission clawed back proportionally, never past the original amount  |
 | Chargeback           | Disputed amount clawed back, without double counting a matching refund |
 
-Commissions are calculated on the pre-tax sale amount, in both of Creem's tax modes. As Merchant of Record, Creem collects the tax, and your affiliates earn on the sale rather than on the tax. With `tax_mode: exclusive` the tax sits on top of your price, and with `tax_mode: inclusive` your price already contains it. Rekomi works out the net from what the customer paid less the tax line, so an inclusive-priced product never pays commission on its own VAT.
+Commissions are calculated on the pre-tax sale amount, in both of CREEM's tax modes. As Merchant of Record, CREEM collects the tax, and your affiliates earn on the sale rather than on the tax. With `tax_mode: exclusive` the tax sits on top of your price, and with `tax_mode: inclusive` your price already contains it. Rekomi works out the net from what the customer paid less the tax line, so an inclusive-priced product never pays commission on its own VAT.
 
 Everything is de-duplicated by the underlying order, transaction, refund, and dispute ID, so redeliveries and manual resends never count twice.
 
@@ -213,9 +213,9 @@ Everything is de-duplicated by the underlying order, transaction, refund, and di
 - **Check the event selection first.** A webhook saved with only some events ticked is the most common problem, and it fails quietly. It is worth a look before anything else.
 - **Try a real purchase.** Click an affiliate link, buy something, confirm the conversion shows up in Rekomi within a minute, then refund it and watch the commission come back off.
 - **Watch the event state, not just the key check.** Rekomi's key only has `products:read`, so Rekomi can confirm the key works but cannot see whether your endpoint still exists. The setup page handles this for you: it stays amber until a real delivery lands, and says so again if events go quiet.
-- **Re-created the webhook? Update the signing secret.** Deleting and re-creating the endpoint in Creem gives you a new secret. Until you paste it in, deliveries fail their signature check even though the API key still looks fine.
-- **After an outage, resend from Creem.** Creem retries with increasing delays for several hours. Past that, resend the delivery from your Creem dashboard, and Rekomi will record it without duplicating anything.
+- **Re-created the webhook? Update the signing secret.** Deleting and re-creating the endpoint in CREEM gives you a new secret. Until you paste it in, deliveries fail their signature check even though the API key still looks fine.
+- **After an outage, resend from CREEM.** CREEM retries with increasing delays for several hours. Past that, resend the delivery from your CREEM dashboard, and Rekomi will record it without duplicating anything.
 
 <Card title="Full setup guide" icon="book-open" href="https://rekomi.com/docs/brands/install/creem">
-  Troubleshooting, security details, and the complete Creem reference in Rekomi's own docs.
+  Troubleshooting, security details, and the complete CREEM reference in Rekomi's own docs.
 </Card>

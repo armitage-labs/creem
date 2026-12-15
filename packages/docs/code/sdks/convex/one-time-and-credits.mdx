@@ -1,6 +1,6 @@
 ---
 title: "One-Time Products & Credits"
-description: "Sell owned products, consumables, and credit packs with the Creem Convex component, including refund-safe credit grants."
+description: "Sell owned products, consumables, and credit packs with the CREEM Convex component, including refund-safe credit grants."
 ---
 
 import SetupPrerequisites from "/snippets/convex-setup-prerequisites.mdx";
@@ -221,13 +221,13 @@ Two transition kinds:
 <Note>
   **Handled in your frontend today.** Transition rules are declared on `Product.Root` and applied by
   the widget. One effect worth knowing: a checkout started outside the widget sells the target
-  product at full price, since the grouping lives in your app rather than in Creem. Prefer this
-  handled by Creem directly? Vote for [grouping non-subscription
+  product at full price, since the grouping lives in your app rather than in CREEM. Prefer this
+  handled by CREEM directly? Vote for [grouping non-subscription
   products](https://creem.featurebase.app/p/group-non-subscription-products-and-expose-via-creem-api).
 </Note>
 
 ## What to keep in mind
 
 - `type="one-time"` is ownable, `type="recurring"` is repeatable. Choose per product. Both can live in the same `Product.Root`.
-- Subscription checkouts also create Creem orders, but the billing snapshot only exposes one-time orders as owned access. See [Concepts](/code/sdks/convex/concepts#the-billing-state-model).
+- Subscription checkouts also create CREEM orders, but the billing snapshot only exposes one-time orders as owned access. See [Concepts](/code/sdks/convex/concepts#the-billing-state-model).
 - Full `Product.Root` / `Product.Item` prop tables live in the [Reference](/code/sdks/convex/reference#component-reference).

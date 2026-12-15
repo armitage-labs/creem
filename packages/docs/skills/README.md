@@ -1,17 +1,17 @@
 # CREEM Skills for AI Coding Assistants
 
-Official Creem payment integration skills for AI coding assistants like Claude Code, Cursor, and Windsurf.
+Official CREEM payment integration skills for AI coding assistants like Claude Code, Cursor, and Windsurf.
 
 ## Quick Install for Claude Code
 
-Install the Creem skill with two simple commands:
+Install the CREEM skill with two simple commands:
 
 ```bash
 /plugin marketplace add armitage-labs/creem
 /plugin install creem-api@creem-skills
 ```
 
-That's it! Claude Code now has complete knowledge of the Creem API.
+That's it! Claude Code now has complete knowledge of the CREEM API.
 
 ## What is a Skill?
 
