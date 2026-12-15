@@ -44,7 +44,8 @@ describe("Credits.svelte styling", () => {
 describe("Convex action error handling", () => {
   it("reads user-facing messages from ConvexError data", () => {
     for (const source of convexActionErrorSources) {
-      expect(source).toContain("getConvexErrorMessage");
+      // `getBillingErrorMessage` adds the app's labels for an error's code.
+      expect(source).toMatch(/getConvexErrorMessage|getBillingErrorMessage/);
       expect(source).not.toContain(
         'import { ConvexError } from "convex/values"',
       );

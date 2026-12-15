@@ -43,11 +43,6 @@
     );
   }
 
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--et-color-border-default);
-  }
-
   &:disabled,
   &[aria-disabled="true"] {
     cursor: not-allowed;
@@ -77,6 +72,17 @@
         var(--et-color-foreground-default-dark) 10%,
         transparent
       );
+    }
+  }
+
+  &:focus-visible {
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @variant dark {
+    &:focus-visible {
+      outline-color: var(--et-color-focus-ring-dark);
     }
   }
 }

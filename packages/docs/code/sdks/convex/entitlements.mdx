@@ -219,6 +219,8 @@ When a subscription is past due or a payment failed, surface it and route the us
 
 The banner derives its state from `snapshot.paymentRecoveryState` (or accepts an explicit state). The button reads `customers.portalUrl` from the provider like every other connected widget, and renders nothing when no portal action is wired.
 
+The banner uses the warning colour roles, and the error roles once access is blocked; the button is the primary action. Their defaults are `creem-base:` classes, so a class you pass wins over them: `class` (React: `className`) on the banner and the button, and `errorClass` (React: `errorClassName`) on the button's error message. With `unstyled`, each keeps only your classes. `PaymentWarningBanner` takes `className` and `unstyled` the same way.
+
 ### Checkout success
 
 Show a confirmation banner when the user returns from checkout. Creem's query parameters are parsed for you:

@@ -1,5 +1,13 @@
-import { findPlanById, shouldShowPlan } from "./catalog.js";
-import type { ConnectedBillingModel, ConnectedProduct } from "./model.js";
+import {
+  findPlanById,
+  normalizeRecurringCycle,
+  shouldShowPlan,
+} from "./catalog.js";
+import type {
+  ConnectedActiveSubscription,
+  ConnectedBillingModel,
+  ConnectedProduct,
+} from "./model.js";
 import type {
   SubscriptionGroupRegistration,
   SubscriptionPlanRegistration,
@@ -243,6 +251,67 @@ export const resolveEffectiveCycle = ({
   return availableCycles[0] ?? requestedCycle;
 };
 
+/**
+ * The cycle the cards start on while the person has not picked one.
+ *
+ * An explicit `defaultCycle` (widget prop, then provider) wins. Without one,
+ * the cards start on the cycle of the root's current subscription, so a yearly
+ * subscriber sees the yearly tab with their current plan's card. Otherwise
+ * they start on `every-month`.
+ *
+ * The subscription's cycle is the one under which a plan of this root sells
+ * the subscribed product, because that is the tab whose card shows the
+ * subscription as current; the subscription's own billing interval is the
+ * fallback. Either counts only when the visible plans offer it.
+ */
+export const resolveStartingCycle = ({
+  defaultCycle,
+  subscription,
+  plans,
+  availableCycles,
+}: {
+  defaultCycle: RecurringCycle | undefined;
+  subscription: Pick<
+    ConnectedActiveSubscription,
+    "productId" | "recurringInterval"
+  > | null;
+  plans: readonly UIPlanEntry[];
+  availableCycles: readonly RecurringCycle[];
+}): RecurringCycle => {
+  if (defaultCycle) return defaultCycle;
+  if (subscription) {
+    const offered = (cycle: string | undefined): cycle is RecurringCycle =>
+      cycle !== undefined &&
+      (availableCycles as readonly string[]).includes(cycle);
+    for (const plan of plans) {
+      for (const [cycle, productId] of Object.entries(
+        plan.creemProductIds ?? {},
+      )) {
+        if (productId === subscription.productId && offered(cycle)) {
+          return cycle;
+        }
+      }
+    }
+    const interval = normalizeRecurringCycle(subscription.recurringInterval);
+    if (offered(interval)) return interval;
+  }
+  return "every-month";
+};
+
+/**
+ * The cycle the cards render while the person has not picked one: the
+ * starting cycle, clamped to the cycles the given plans offer. A root reads it
+ * for the group a group change goes to, so it can report the cycle that group
+ * will render without storing it as a pick.
+ */
+export const resolveFollowedCycle = (
+  input: Parameters<typeof resolveStartingCycle>[0],
+): RecurringCycle =>
+  resolveEffectiveCycle({
+    availableCycles: input.availableCycles,
+    requestedCycle: resolveStartingCycle(input),
+  });
+
 /** Every Creem product ID owned by this root's plans. */
 export const deriveOwnProductIds = (
   plans: readonly UIPlanEntry[],
@@ -254,6 +323,29 @@ export const deriveOwnProductIds = (
     }
   }
   return ids;
+};
+
+/**
+ * What a root does with a checkout saved before sign-in, by the cards' rule:
+ * it resumes the checkout when a plan it shows sells the saved product, and
+ * drops it when that plan's card is a switch, because the entity subscribes
+ * to one of the root's plans. A root that shows no plan with the product, such
+ * as one whose group hides it, leaves the intent for a root that shows it.
+ */
+export const resolveSavedCheckout = ({
+  visiblePlans,
+  productId,
+  subscribed,
+}: {
+  visiblePlans: readonly UIPlanEntry[];
+  productId: string;
+  subscribed: boolean;
+}): "resume" | "drop" | "leave" => {
+  const shown = visiblePlans.some((plan) =>
+    Object.values(plan.creemProductIds ?? {}).includes(productId),
+  );
+  if (!shown) return "leave";
+  return subscribed ? "drop" : "resume";
 };
 
 const findPlanIdByProductId = (
@@ -420,7 +512,6 @@ export const cyclesForGroup = ({
   model,
   activePlanId,
   activeOrScheduledPlanIds,
-  cyclesOf = deriveAvailableCycles,
 }: {
   plans: readonly UIPlanEntry[];
   groupItems: readonly SubscriptionGroupItem[];
@@ -428,10 +519,8 @@ export const cyclesForGroup = ({
   model: ConnectedBillingModel | null;
   activePlanId: string | null;
   activeOrScheduledPlanIds: readonly string[];
-  /** The cycles a layout offers for some plans: the choice layout's differ. */
-  cyclesOf?: (plans: readonly UIPlanEntry[]) => RecurringCycle[];
 }): RecurringCycle[] =>
-  cyclesOf(
+  deriveAvailableCycles(
     filterVisiblePlans({
       groupedPlans: filterPlansByGroup({
         plans,

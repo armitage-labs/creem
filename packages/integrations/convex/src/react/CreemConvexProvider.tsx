@@ -31,6 +31,8 @@ export interface CreemConvexContextValue {
   catalog?: PlanCatalog;
   /**
    * Billing cycle subscription widgets start on when they do not set their own.
+   * Without one, they start on the cycle of the current subscription, then
+   * `every-month`.
    */
   defaultCycle?: RecurringCycle;
   /**

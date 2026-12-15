@@ -91,10 +91,6 @@
     background: transparent;
   }
 
-  &[data-focus-visible] {
-    box-shadow: 0 0 0 2px var(--et-color-border-default);
-  }
-
   &[data-disabled] {
     cursor: not-allowed;
     opacity: 0.5;
@@ -130,9 +126,18 @@
         transparent
       );
     }
+  }
 
+  /* No offset: the ring fills the track's 2 px padding, so a track with
+     overflow hidden doesn't clip it. */
+  &[data-focus-visible] {
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
+    outline-offset: 0;
+  }
+
+  @variant dark {
     &[data-focus-visible] {
-      box-shadow: 0 0 0 2px var(--et-color-border-default-dark);
+      outline-color: var(--et-color-focus-ring-dark);
     }
   }
 }
@@ -242,10 +247,6 @@
     background: transparent;
   }
 
-  &[data-focus-visible] {
-    box-shadow: 0 0 0 2px var(--et-color-border-default);
-  }
-
   &[data-disabled] {
     cursor: not-allowed;
     opacity: 0.5;
@@ -281,9 +282,18 @@
         transparent
       );
     }
+  }
 
+  /* No offset: the ring fills the track's 2 px padding, so a track with
+     overflow hidden doesn't clip it. */
+  &[data-focus-visible] {
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
+    outline-offset: 0;
+  }
+
+  @variant dark {
     &[data-focus-visible] {
-      box-shadow: 0 0 0 2px var(--et-color-border-default-dark);
+      outline-color: var(--et-color-focus-ring-dark);
     }
   }
 }

@@ -6,6 +6,7 @@
   Requires `transactions.search` in the connected API.
 -->
 <script lang="ts">
+  import { actionErrorClasses } from "../../core/planCardClasses.js";
   import { getContext } from "svelte";
   import { useConvexClient } from "convex-svelte";
   import { Pagination } from "@ark-ui/svelte/pagination";
@@ -20,7 +21,7 @@
   } from "./types.js";
   import { formatPrice } from "../../core/display.js";
   import { resolveBillingI18n } from "../../core/i18n.js";
-  import { getConvexErrorMessage } from "../../core/convexError.js";
+  import { getBillingErrorMessage } from "../../core/convexError.js";
   import {
     CREEM_CONVEX_CONTEXT_KEY,
     type CreemConvexContextValue,
@@ -109,10 +110,7 @@
       result = next;
     } catch (cause) {
       if (currentRequest !== requestId) return;
-      error = getConvexErrorMessage(
-        cause,
-        i18n.labels.billingHistory.loadError,
-      );
+      error = getBillingErrorMessage(cause, i18n.labels.billingHistory.loadError, i18n.labels.subscription);
     } finally {
       if (currentRequest === requestId) isLoading = false;
     }
@@ -174,7 +172,7 @@
     </div>
 
     {#if error}
-      <div class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+      <div role="alert" class={actionErrorClasses}>
         {error}
       </div>
     {/if}
