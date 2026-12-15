@@ -1,28 +1,28 @@
 ---
 title: "Sequenzy Email Marketing Integration"
 sidebarTitle: "Sequenzy"
-description: "Sync Creem customers, subscriptions, and revenue into Sequenzy to trigger lifecycle emails and segment subscribers by MRR and LTV."
+description: "Sync CREEM customers, subscriptions, and revenue into Sequenzy to trigger lifecycle emails and segment subscribers by MRR and LTV."
 ---
 
 ## Overview
 
-[Sequenzy](https://www.sequenzy.com) is an email marketing platform for SaaS teams that sends campaigns, automated sequences, and transactional email. The Creem integration connects your store to Sequenzy over the Creem API and a signed webhook, so every checkout, renewal, cancellation, and refund in Creem updates the matching subscriber in Sequenzy.
+[Sequenzy](https://www.sequenzy.com) is an email marketing platform for SaaS teams that sends campaigns, automated sequences, and transactional email. The CREEM integration connects your store to Sequenzy over the CREEM API and a signed webhook, so every checkout, renewal, cancellation, and refund in CREEM updates the matching subscriber in Sequenzy.
 
 Once connected, you can send onboarding emails when someone buys, win-back sequences when a subscription ends, and target campaigns at customers by plan, billing interval, MRR, or lifetime value.
 
 <Card title="What you'll need" icon="gears">
 
-- A Creem account
+- A CREEM account
 - A Sequenzy account ([sign up](https://www.sequenzy.com))
-- A Creem API key with read access to customers, subscriptions, and transactions, and your Store ID
+- A CREEM API key with read access to customers, subscriptions, and transactions, and your Store ID
 
 </Card>
 
 ## How It Works
 
-- Sequenzy uses your API key to read your Creem customers and subscriptions.
-- Creem sends subscription and payment events to a webhook URL unique to your Sequenzy workspace.
-- Sequenzy matches each Creem customer to a subscriber by email address (case-insensitive), then updates their revenue attributes and tags and records an event you can use as an automation trigger.
+- Sequenzy uses your API key to read your CREEM customers and subscriptions.
+- CREEM sends subscription and payment events to a webhook URL unique to your Sequenzy workspace.
+- Sequenzy matches each CREEM customer to a subscriber by email address (case-insensitive), then updates their revenue attributes and tags and records an event you can use as an automation trigger.
 
 ## Integration Steps
 
@@ -30,7 +30,7 @@ Once connected, you can send onboarding emails when someone buys, win-back seque
 
 <Step title="Create a restricted API key and copy your Store ID">
 
-In your Creem dashboard, go to **Developers > API Keys** and create a key. Switch **Full access** off and grant only the read permissions Sequenzy uses:
+In your CREEM dashboard, go to **Developers > API Keys** and create a key. Switch **Full access** off and grant only the read permissions Sequenzy uses:
 
 - `customers:read`
 - `subscriptions:read`
@@ -40,15 +40,15 @@ Then open **Settings** and copy your **Store ID**. It starts with `sto_`.
 
 </Step>
 
-<Step title="Add the webhook in Creem">
+<Step title="Add the webhook in CREEM">
 
-In Sequenzy, go to **Settings > Integrations** and click **Connect** next to Creem. The connection dialog shows your workspace's webhook URL:
+In Sequenzy, go to **Settings > Integrations** and click **Connect** next to CREEM. The connection dialog shows your workspace's webhook URL:
 
 ```
 https://api.sequenzy.com/api/webhooks/creem/{your-company-id}
 ```
 
-In Creem, go to **Developers > Webhooks**, create a new endpoint with that URL, and keep all events selected. Sequenzy uses these events:
+In CREEM, go to **Developers > Webhooks**, create a new endpoint with that URL, and keep all events selected. Sequenzy uses these events:
 
 - `checkout.completed`
 - `subscription.active`
@@ -72,16 +72,16 @@ Back in the Sequenzy connection dialog, enter:
 - **API Key** from step 1
 - **Webhook Secret** from step 2
 
-Click **Connect Creem**. Sequenzy starts receiving webhook events immediately.
+Click **Connect CREEM**. Sequenzy starts receiving webhook events immediately.
 
 </Step>
 
 </Steps>
 
 <Tip>
-  Try it in Test Mode first. Connect your Creem Test Mode store with a test API key (it starts with
+  Try it in Test Mode first. Connect your CREEM Test Mode store with a test API key (it starts with
   `creem_test_`) and the signing secret of a Test Mode webhook. When everything works, reconnect
-  Creem in Sequenzy with your live key and the live webhook's secret.
+  CREEM in Sequenzy with your live key and the live webhook's secret.
 </Tip>
 
 ## What Gets Synced
@@ -118,10 +118,10 @@ Only `active` subscriptions count toward MRR. Yearly, weekly, and daily prices a
 | `saas.refund`           | A refund or dispute is created                                           |
 
 <Note>
-  In Creem, `subscription.canceled` means the subscription has ended. A customer who cancels at the
+  In CREEM, `subscription.canceled` means the subscription has ended. A customer who cancels at the
   end of the billing period keeps access until `current_period_end_date`, and the subscription moves
   to `canceled` then. `subscription.expired` fires when a period ends without a new payment, and
-  Creem can still retry that payment, so an expired subscription can become active again. See
+  CREEM can still retry that payment, so an expired subscription can become active again. See
   [webhook events](/code/webhooks) for the full lifecycle.
 </Note>
 
@@ -134,10 +134,10 @@ Only `active` subscriptions count toward MRR. Yearly, weekly, and daily prices a
 
 ## Good to Know
 
-- **Matching is by email.** Events for a Creem customer with no matching Sequenzy subscriber are acknowledged but not applied.
-- **Check the event selection first.** If data stops arriving, confirm the Creem webhook still has the events above selected and review Creem's webhook delivery logs.
-- **Re-created the webhook? Update the secret.** A new Creem endpoint has a new signing secret. Paste it into Sequenzy or deliveries will fail signature verification.
+- **Matching is by email.** Events for a CREEM customer with no matching Sequenzy subscriber are acknowledged but not applied.
+- **Check the event selection first.** If data stops arriving, confirm the CREEM webhook still has the events above selected and review CREEM's webhook delivery logs.
+- **Re-created the webhook? Update the secret.** A new CREEM endpoint has a new signing secret. Paste it into Sequenzy or deliveries will fail signature verification.
 
 <Card title="Full setup guide" icon="book-open" href="https://docs.sequenzy.com/integrations/creem">
-  Troubleshooting and the complete Creem reference in Sequenzy's docs.
+  Troubleshooting and the complete CREEM reference in Sequenzy's docs.
 </Card>

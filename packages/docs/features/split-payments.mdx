@@ -1,6 +1,6 @@
 ---
 title: "Revenue Splits"
-description: "Revenue Splits in Creem allow you to automatically distribute payments between multiple recipients. This documentation will guide you through the key concepts and answer most common questions."
+description: "Revenue Splits in CREEM allow you to automatically distribute payments between multiple recipients. This documentation will guide you through the key concepts and answer most common questions."
 ---
 
 <Frame>
@@ -31,11 +31,11 @@ This is specially useful for businesses with co-founders, affiliate programs, bu
 
 To create a revenue split, you'll need to:
 
-1. Have an active and verified store in Creem
+1. Have an active and verified store in CREEM
 2. Your store needs to be in good standing (no pending charges, low amount of chargebacks, etc.)
 3. Have a product or products in your store
 
-With the above requirements met, you will then be able to create revenue splits in the Creem dashboard. For that, simply go to the Splits hub and go to the splits overview page.
+With the above requirements met, you will then be able to create revenue splits in the CREEM dashboard. For that, simply go to the Splits hub and go to the splits overview page.
 Once on the splits overview page, you will see a button to create a new split.
 
 <Frame>
@@ -47,7 +47,7 @@ Once on the splits overview page, you will see a button to create a new split.
 
 When creating a new split, you will be able to define the name of the split, the recipients and the percentage or fixed amount of the revenue to be distributed to each recipient.
 When adding a recipient, you will be able to send an invite either through their StoreID, which can be found in the dashboard under the "Settings" tab, or through their email address.
-In both scenarios, the recipient will need to onboard and verify their account and store into Creem to ensure they are able to receive the funds that are related to the commission payments of the split.
+In both scenarios, the recipient will need to onboard and verify their account and store into CREEM to ensure they are able to receive the funds that are related to the commission payments of the split.
 
 <Frame>
   <img
@@ -65,11 +65,11 @@ Once the split is created, you will be able to see the split in the splits overv
 Each split recipients who receive their portion of the revenue gets paid out on the same schedule as the Merchant.
 Recipients can receive their funds via bank transfer, e-wallet payments, or stablecoin (USDC) payouts.
 
-Recipients can also see their commission payments in the splits overview page or in their Activity tab under their Store account on the main Creem dashboard.
+Recipients can also see their commission payments in the splits overview page or in their Activity tab under their Store account on the main CREEM dashboard.
 
 ## Managing Revenue Splits
 
-Creem provides comprehensive tools for managing your revenue splits:
+CREEM provides comprehensive tools for managing your revenue splits:
 
 - **Real-time Dashboard:** Monitor split performance and recipient payments
 - **Automated Distribution:** Funds are automatically distributed according to your split rules
@@ -78,7 +78,7 @@ Creem provides comprehensive tools for managing your revenue splits:
 
 ## Refunds and chargebacks
 
-When you refund a split sale — or lose a chargeback on one — Creem can reverse each recipient's share alongside your own, so a reversal is shared the same way the sale was. This is controlled by a per-split **Split refunds** setting:
+When you refund a split sale — or lose a chargeback on one — CREEM can reverse each recipient's share alongside your own, so a reversal is shared the same way the sale was. This is controlled by a per-split **Split refunds** setting:
 
 - **New splits** have it **on** by default — if the sale was split, the refund is split.
 - **Existing splits** stay **off**, so nothing about your current payouts changes unless you opt in.
@@ -88,13 +88,13 @@ The setting is applied as it stood **at the time of each sale**: changing it onl
 
 If you later **win** a disputed chargeback, any amount clawed back from your recipients is automatically put back, so everyone ends up where they started.
 
-> Note: As with any Creem refund, fees are not returned — this includes the 2% split fee. Only the distributed revenue is reversed.
+> Note: As with any CREEM refund, fees are not returned — this includes the 2% split fee. Only the distributed revenue is reversed.
 
 ## Managing Splits via API
 
 You can also create and manage revenue splits programmatically. A split applies either to your whole store (`type: store`) or to a single product (`type: product`), and can have up to 10 recipients with whole-percentage shares (1 to 100) summing to at most 100.
 
-Recipients are either existing Creem stores (added by store ID) or email invitees. A split created with any email invitee starts disabled and activates once the first invitee accepts.
+Recipients are either existing CREEM stores (added by store ID) or email invitees. A split created with any email invitee starts disabled and activates once the first invitee accepts.
 
 ```bash
 # Create a split: 25% of every store payment goes to a partner store

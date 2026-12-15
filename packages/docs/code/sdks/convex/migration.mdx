@@ -1,6 +1,6 @@
 ---
 title: "Migration"
-description: "Upgrade the Creem Convex component from 0.3.x, and retire a previous billing provider safely."
+description: "Upgrade the CREEM Convex component from 0.3.x, and retire a previous billing provider safely."
 ---
 
 Two one-time jobs. Neither is needed for a new integration.
@@ -24,7 +24,7 @@ reject at compile time.
 
 If you share a billing catalog between server and browser code, import the
 helpers from `@creem_io/convex/core` rather than the root entry — the root is
-the server client and pulls the Creem Node SDK into your browser bundle:
+the server client and pulls the CREEM Node SDK into your browser bundle:
 
 ```ts
 import { defineBillingCatalog } from "@creem_io/convex/core";
@@ -78,7 +78,7 @@ rethrown instead of silently degrading a signed-in user to the logged-out view.
 
 Those combinations no longer typecheck, and `parseSubscriptionUpdateArgs`
 re-checks them for calls arriving over the wire. A plan switch no longer accepts
-`units`: Creem applies a product upgrade and a quantity change as separate
+`units`: CREEM applies a product upgrade and a quantity change as separate
 operations, so send a second `kind: "units"` update instead. Unit counts are
 validated server-side (integer, 1 – 1,000,000).
 
@@ -140,8 +140,8 @@ at runtime, so review any entitlement code you wrote against 0.3.x.
 | Only `canceled` subscriptions were closed out with `endedAt`               | `expired` is closed out too, so it stops counting as the current subscription |
 | An expired subscription was still returned by `getCurrent` indefinitely    | It is no longer returned once closed out                                      |
 | A lapsed trial stayed "active" until some unrelated write re-ran the query | A scheduled mutation closes it at `trialEnd`, so clients update on time       |
-| A changed Creem customer ID left the entity mapped to the old customer     | The mapping is re-pointed, so subscriptions and orders resolve again          |
-| Orders without a customer ID were stored unreachable                       | The webhook fails loudly and Creem retries                                    |
+| A changed CREEM customer ID left the entity mapped to the old customer     | The mapping is re-pointed, so subscriptions and orders resolve again          |
+| Orders without a customer ID were stored unreachable                       | The webhook fails loudly and CREEM retries                                    |
 
 <Warning>
   If your app granted access by checking that a subscription merely **exists**,
@@ -180,7 +180,7 @@ instead of repeating Convex function references throughout the UI.
 
 #### Unit-based billing rename
 
-The UI widget API now follows Creem's unit-based pricing language. There are no
+The UI widget API now follows CREEM's unit-based pricing language. There are no
 backward-compatible aliases for the previous seat-specific names.
 
 | Previous API                              | New API                                   |
@@ -292,7 +292,7 @@ const owned = orders.filter((order) => order.status === "paid");
 | `api.freePlans.activate` in provider config  | `api.plans.activate` in provider config |
 
 Use the new plan-based API for free, trial, or other app-owned catalog plans.
-Convex-Creem writes `snapshot.appPlanAssignments` for the current app-owned
+Convex-CREEM writes `snapshot.appPlanAssignments` for the current app-owned
 plan; host apps only need a custom `activePlanId` projection when they
 intentionally want to override the component-managed assignment. Price interval
 suffixes now come from `labels.priceInterval`, so override those labels instead
@@ -368,4 +368,4 @@ Moving from another billing integration (Stripe, LemonSqueezy, a custom setup)? 
 3. **Server env vars**: old API keys, webhook secrets, portal config, and price IDs. These hide in several places at once, including local `.env*` files, hosting provider settings, CI secrets, and the old dashboard.
 4. **Background jobs**: scheduled syncs or functions still reading old billing env vars or processing old webhook events.
 
-Switch traffic only after the Creem webhook is verifiably receiving events, and don't delete old secrets before rollback and data-retention requirements are clear. The [Integration Guide](/code/sdks/convex/integration) includes this checklist in an agent-executable form.
+Switch traffic only after the CREEM webhook is verifiably receiving events, and don't delete old secrets before rollback and data-retention requirements are clear. The [Integration Guide](/code/sdks/convex/integration) includes this checklist in an agent-executable form.

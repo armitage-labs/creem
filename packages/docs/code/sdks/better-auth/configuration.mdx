@@ -1,6 +1,6 @@
 ---
 title: "Configuration"
-description: "Configure the Creem Better Auth server and client plugins, persistence, and database schema."
+description: "Configure the CREEM Better Auth server and client plugins, persistence, and database schema."
 ---
 
 ## Server options
@@ -9,8 +9,8 @@ Pass these options to `creem()` in your Better Auth configuration:
 
 | Option                 | Type                   | Default  | Description                                                                                                      |
 | ---------------------- | ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `apiKey`               | `string`               | Required | Creem API key for the selected environment. Keep it on the server.                                               |
-| `webhookSecret`        | `string`               | —        | Signing secret used to verify Creem webhooks. The webhook endpoint is omitted when this is not set.              |
+| `apiKey`               | `string`               | Required | CREEM API key for the selected environment. Keep it on the server.                                               |
+| `webhookSecret`        | `string`               | —        | Signing secret used to verify CREEM webhooks. The webhook endpoint is omitted when this is not set.              |
 | `testMode`             | `boolean`              | `false`  | Uses `https://test-api.creem.io` instead of the production API.                                                  |
 | `defaultSuccessUrl`    | `string`               | —        | Checkout return URL used when a request does not provide `successUrl`. Relative and absolute URLs are supported. |
 | `persistSubscriptions` | `boolean`              | `true`   | Adds the plugin schema and synchronizes customer and subscription data from webhooks.                            |
@@ -48,7 +48,7 @@ export const auth = betterAuth({
 Persistence is enabled unless you explicitly set `persistSubscriptions: false`. The plugin then:
 
 - adds its models and fields to the Better Auth schema;
-- associates a Creem customer ID with the signed-in user;
+- associates a CREEM customer ID with the signed-in user;
 - writes subscription state received through verified webhooks;
 - checks local subscription records in `hasAccessGranted()`;
 - records whether a user has already received a trial.
@@ -73,11 +73,11 @@ The `creem_subscription` model contains:
 
 | Field                 | Type              | Notes                                                                                                                   |
 | --------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `productId`           | string            | Creem product ID                                                                                                        |
+| `productId`           | string            | CREEM product ID                                                                                                        |
 | `referenceId`         | string            | Better Auth user ID or another application reference                                                                    |
-| `creemCustomerId`     | string, optional  | Creem customer ID                                                                                                       |
-| `creemSubscriptionId` | string, optional  | Creem subscription ID                                                                                                   |
-| `creemOrderId`        | string, optional  | Creem order ID                                                                                                          |
+| `creemCustomerId`     | string, optional  | CREEM customer ID                                                                                                       |
+| `creemSubscriptionId` | string, optional  | CREEM subscription ID                                                                                                   |
+| `creemOrderId`        | string, optional  | CREEM order ID                                                                                                          |
 | `status`              | string            | Defaults to `pending`                                                                                                   |
 | `periodStart`         | date, optional    | Current billing period start                                                                                            |
 | `periodEnd`           | date, optional    | Current billing period end                                                                                              |
@@ -99,7 +99,7 @@ Only the plugin's webhook handler writes these fields. Users cannot set them thr
 <Warning>
   Up to version 3.0.0, users could set both fields themselves. After upgrading, compare each user's
   `creemCustomerId` with the `creemCustomerId` on their `creem_subscription` records, and check
-  users without a subscription against the customer's email in Creem. Clear values that don't match.
+  users without a subscription against the customer's email in CREEM. Clear values that don't match.
 </Warning>
 
 ### Without persistence
@@ -115,7 +115,7 @@ creem({
 });
 ```
 
-No plugin schema is added: neither subscription models nor Creem user fields are registered.
+No plugin schema is added: neither subscription models nor CREEM user fields are registered.
 No plugin customer, trial, or subscription data is written. `hasAccessGranted()` cannot
 determine access in this mode, so implement access checks in your own data layer.
 
@@ -159,7 +159,7 @@ has its own schema, so overrides do not affect other instances.
 
 ## Client options
 
-The standard Better Auth client infers the Creem endpoints from `creemClient()`:
+The standard Better Auth client infers the CREEM endpoints from `creemClient()`:
 
 ```typescript lib/auth-client.ts
 import { creemClient } from "@creem_io/better-auth/client";
@@ -174,7 +174,7 @@ export const authClient = createAuthClient({
 `baseURL` is optional when the client calls the same origin. Use Better Auth's client import for
 your framework, such as `better-auth/react` for React.
 
-The standard client infers Creem endpoint inputs and successful responses. With persistence enabled
+The standard client infers CREEM endpoint inputs and successful responses. With persistence enabled
 (the default), it also infers `session.user.creemCustomerId` and `session.user.hadTrial`. The client
 option `persistSubscriptions` must match the server option; it controls types only and cannot enable
 server persistence.

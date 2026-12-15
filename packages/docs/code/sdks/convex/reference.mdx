@@ -1,6 +1,6 @@
 ---
 title: "Component Reference"
-description: "Full reference for the Creem Convex component: backend namespaces, generated functions, the billing snapshot, and every widget prop."
+description: "Full reference for the CREEM Convex component: backend namespaces, generated functions, the billing snapshot, and every widget prop."
 ---
 
 This page is the exhaustive reference. For task-shaped guides start with the
@@ -20,12 +20,12 @@ functions, or let `creem.api({ resolve })` generate ready-to-export wrappers.
 | `.getCurrent(ctx, { entityId })`                             | Convex DB                    | Current active subscription with product join                                                                                                                                                                                                                                  |
 | `.list(ctx, { entityId })`                                   | Convex DB                    | Active subscriptions (excludes ended + expired trials)                                                                                                                                                                                                                         |
 | `.listAll(ctx, { entityId })`                                | Convex DB                    | All subscriptions including ended                                                                                                                                                                                                                                              |
-| `.update(ctx, { entityId, ...SubscriptionUpdateArgs })`      | Creem API / Convex scheduler | Takes the `SubscriptionUpdateArgs` union, discriminated on `kind`: `"plan"` (paid switch), `"units"` (quantity change), or `"app-plan"` (paid → free/trial/custom). Pass `subscriptionId` when several subscriptions are active. `"immediate"` is only valid for `"app-plan"`. |
-| `.updateFromClient(ctx, { entityId, ...args })`              | Creem API / Convex scheduler | `.update()` for args a client sent (`subscriptionUpdateArgs`). Applies the `updateBehavior` policy and `billingCatalog` of `new Creem(...)` first. `.update()` applies neither                                                                                                 |
-| `.cancelScheduledUpdate(ctx, { entityId, subscriptionId? })` | Convex DB / Creem API        | Undo a pending app-side period-end update. If the pending update was a paid-to-free switch, the Creem scheduled cancellation is resumed.                                                                                                                                       |
-| `.cancel(ctx, { entityId, revokeImmediately? })`             | Creem API                    | Cancel subscription                                                                                                                                                                                                                                                            |
-| `.pause(ctx, { entityId })`                                  | Creem API                    | Pause an active subscription                                                                                                                                                                                                                                                   |
-| `.resume(ctx, { entityId })`                                 | Creem API                    | Resume a paused or scheduled-cancel subscription                                                                                                                                                                                                                               |
+| `.update(ctx, { entityId, ...SubscriptionUpdateArgs })`      | CREEM API / Convex scheduler | Takes the `SubscriptionUpdateArgs` union, discriminated on `kind`: `"plan"` (paid switch), `"units"` (quantity change), or `"app-plan"` (paid → free/trial/custom). Pass `subscriptionId` when several subscriptions are active. `"immediate"` is only valid for `"app-plan"`. |
+| `.updateFromClient(ctx, { entityId, ...args })`              | CREEM API / Convex scheduler | `.update()` for args a client sent (`subscriptionUpdateArgs`). Applies the `updateBehavior` policy and `billingCatalog` of `new Creem(...)` first. `.update()` applies neither                                                                                                 |
+| `.cancelScheduledUpdate(ctx, { entityId, subscriptionId? })` | Convex DB / CREEM API        | Undo a pending app-side period-end update. If the pending update was a paid-to-free switch, the CREEM scheduled cancellation is resumed.                                                                                                                                       |
+| `.cancel(ctx, { entityId, revokeImmediately? })`             | CREEM API                    | Cancel subscription                                                                                                                                                                                                                                                            |
+| `.pause(ctx, { entityId })`                                  | CREEM API                    | Pause an active subscription                                                                                                                                                                                                                                                   |
+| `.resume(ctx, { entityId })`                                 | CREEM API                    | Resume a paused or scheduled-cancel subscription                                                                                                                                                                                                                               |
 
 Set `new Creem(components.creem, { cancelMode: "scheduled" })` to make normal
 cancel actions end at the paid period boundary and surface
@@ -36,7 +36,7 @@ cancel call when you need to override that default.
 
 | Method                                                                                                              | Data source | Description                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------- |
-| `.create(ctx, { entityId, userId, email, productId, successUrl?, fallbackSuccessUrl?, units?, metadata?, theme? })` | Creem API   | Create checkout URL with 3-tier `successUrl` resolution and optional `theme` |
+| `.create(ctx, { entityId, userId, email, productId, successUrl?, fallbackSuccessUrl?, units?, metadata?, theme? })` | CREEM API   | Create checkout URL with 3-tier `successUrl` resolution and optional `theme` |
 
 **`creem.products.*`**
 
@@ -50,10 +50,10 @@ cancel call when you need to override that default.
 | Method                                          | Data source | Description                                                                                                                                                                                                                                                                                            |
 | ----------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `.retrieve(ctx, { entityId })`                  | Convex DB   | Customer record by entity                                                                                                                                                                                                                                                                              |
-| `.portalUrl(ctx, { entityId })`                 | Creem API   | Customer billing portal URL. Throws a `ConvexError` with `code: "shared-customer"` while other billing entities share the customer                                                                                                                                                                     |
-| `.billingEmail(ctx, { entityId })`              | Creem API   | Email Creem sends invoices and receipts to: `{ status: "ok", email }` or `{ status: "no-customer" }`                                                                                                                                                                                                   |
-| `.updateBillingEmail(ctx, { entityId, email })` | Creem API   | Change that email; same result shape, plus `{ status: "shared-customer" }` without calling Creem while other entities share the customer. Reads the customer back from Creem and stores that address on the Convex customer record unless a newer readback is already stored (by Creem's `updated_at`) |
-| `.isShared(ctx, { entityId })`                  | Convex DB   | Whether another billing entity is or was mapped to the entity's Creem customer, or owns one of its subscriptions or orders (Creem keeps one customer per store and email address)                                                                                                                      |
+| `.portalUrl(ctx, { entityId })`                 | CREEM API   | Customer billing portal URL. Throws a `ConvexError` with `code: "shared-customer"` while other billing entities share the customer                                                                                                                                                                     |
+| `.billingEmail(ctx, { entityId })`              | CREEM API   | Email CREEM sends invoices and receipts to: `{ status: "ok", email }` or `{ status: "no-customer" }`                                                                                                                                                                                                   |
+| `.updateBillingEmail(ctx, { entityId, email })` | CREEM API   | Change that email; same result shape, plus `{ status: "shared-customer" }` without calling CREEM while other entities share the customer. Reads the customer back from CREEM and stores that address on the Convex customer record unless a newer readback is already stored (by CREEM's `updated_at`) |
+| `.isShared(ctx, { entityId })`                  | Convex DB   | Whether another billing entity is or was mapped to the entity's CREEM customer, or owns one of its subscriptions or orders (CREEM keeps one customer per store and email address)                                                                                                                      |
 
 **`creem.orders.*`**
 
@@ -256,11 +256,11 @@ snapshot:
 
 Mental model:
 
-- `subscriptions` mirrors Creem recurring subscriptions and supports multiple
+- `subscriptions` mirrors CREEM recurring subscriptions and supports multiple
   simultaneous rows, such as a base subscription plus add-ons.
-- `orders` mirrors Creem orders. Subscription checkouts also create orders, but
+- `orders` mirrors CREEM orders. Subscription checkouts also create orders, but
   the snapshot only exposes one-time orders as owned one-time access.
-- `appPlanAssignments` stores Convex-Creem-owned current or scheduled app-owned
+- `appPlanAssignments` stores Convex-CREEM-owned current or scheduled app-owned
   plans such as free plans, no-card trials, and custom internal plans.
 - `access` is a derived read model that combines active subscriptions, paid
   one-time orders, and active app-plan assignments. It is not a separate table
@@ -270,15 +270,15 @@ Mental model:
 
 | Method                                           | Description                                 |
 | ------------------------------------------------ | ------------------------------------------- |
-| `creem.syncProducts(ctx)`                        | Pull products from Creem API into Convex DB |
+| `creem.syncProducts(ctx)`                        | Pull products from CREEM API into Convex DB |
 | `creem.registerRoutes(http, { path?, events? })` | Register webhook HTTP routes                |
 
 ### Direct API access with `creem.sdk.*`
 
 The resource namespaces above cover all **billing features that stay in sync**
-with Convex via webhooks. Some Creem API resources have no webhook support, so
+with Convex via webhooks. Some CREEM API resources have no webhook support, so
 the component cannot mirror them in Convex DB. For these, use `creem.sdk.*`
-directly inside your own Convex actions. It is the same Creem SDK client,
+directly inside your own Convex actions. It is the same CREEM SDK client,
 already configured with your API key:
 
 | Resource         | Synced to Convex?    | Access                     |
@@ -382,7 +382,7 @@ plan switching, cancellation, and unit management.
 | `permissions`            | `BillingPermissions`                                                                        | provider permissions                         | Local UI permission overrides                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `class`/`className`      | `string`                                                                                    | `""`                                         | Wrapper CSS class                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `entityId`               | `string`                                                                                    | caller's default entity                      | Bill this entity instead of the one your resolver returns by default, for example an organization the user administers without having switched to it. `uiModel` and `checkouts.create` pass it to your resolver, which must authorize it. The root is then purchase-only: it offers only new checkouts, no plan switch, cancellation, resume, unit update or scheduled-change banner, and billing widgets nested in it (`Product.Root`, `BillingEmail`, `Credits.Root`, `BillingPortal`, `BillingHistory`, `PaymentRecoveryButton`, `ScheduledChangeBanner`, a `Subscription.Root` without `entityId`) render nothing. See [Billing a named entity](/code/sdks/convex/advanced#billing-a-named-entity) |
-| `successUrl`             | `string`                                                                                    | product's `defaultSuccessUrl` → current page | Override redirect after checkout. When omitted, uses the product's `defaultSuccessUrl` from Creem; if that is also unset, falls back to the current page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `successUrl`             | `string`                                                                                    | product's `defaultSuccessUrl` → current page | Override redirect after checkout. When omitted, uses the product's `defaultSuccessUrl` from CREEM; if that is also unset, falls back to the current page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `units`                  | `number`                                                                                    | —                                            | Auto-derived unit count for unit-based plans. Their checkouts send it in both layouts; with `showUnitPicker`, the card's picker starts at it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `showUnitPicker`         | `boolean`                                                                                   | `false`                                      | Show quantity picker on unit-based cards                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `columns`                | `"auto" \| 1 \| 2 \| 3 \| 4`                                                                | `"auto"`                                     | Preferred pricing card columns. `"auto"` derives the layout from visible plan count and plan type.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -435,29 +435,29 @@ names and an example.
   [Set the policy on the server](/code/sdks/convex/subscriptions#set-the-policy-on-the-server).
 - `"period-end"` keeps the current subscription active until
   `currentPeriodEnd`, then applies the target plan or unit count from a
-  scheduled Convex job. The job sends the change to Creem with
+  scheduled Convex job. The job sends the change to CREEM with
   `proration-none` one hour before `currentPeriodEnd`, so the renewal bills
   the new plan or count; set `periodEndUpdateLeadMs` on `new Creem(...)` to
   change that lead time. The pending change's `effectiveAt` stays the period
   end.
 
-The first three values map directly to Creem's paid subscription update
+The first three values map directly to CREEM's paid subscription update
 behavior. `updateBehavior` intentionally does not include `"immediate"` because
-Creem paid-to-paid switches cannot be immediate cancellation.
+CREEM paid-to-paid switches cannot be immediate cancellation.
 
 **`AppPlanUpdateBehavior`** controls paid-to-app-owned target switches:
 
-- `"period-end"` schedules Creem cancellation for the billing period boundary,
+- `"period-end"` schedules CREEM cancellation for the billing period boundary,
   then activates the app-owned target plan at that time. This is the default.
-- `"immediate"` calls Creem cancellation with `mode: "immediate"` and assigns
+- `"immediate"` calls CREEM cancellation with `mode: "immediate"` and assigns
   the app-owned plan straight away.
 
 Paid-to-app-owned is a cancellation flow because the target entitlement is
-fulfilled by your app rather than Creem. Use `appPlanUpdateBehavior`, not
+fulfilled by your app rather than CREEM. Use `appPlanUpdateBehavior`, not
 `updateBehavior`, when you want to choose between period-end and immediate
 cancellation.
 
-Until Creem supports native scheduled subscription updates, the Creem customer
+Until CREEM supports native scheduled subscription updates, the CREEM customer
 portal will still show the current subscription as active and will not know
 about pending app-side paid-to-free assignment.
 
@@ -491,11 +491,11 @@ part reads this item's context; a part placed outside an item throws.
 | `planId`            | `string`                                             | first product ID or `type` | Unique plan identifier                                                                        |
 | `groupId`           | `string`                                             | —                          | Optional pricing audience/group such as `"individual"` or `"teams"`                           |
 | `groupTitle`        | `string`                                             | formatted `groupId`        | Optional label for the root group selector                                                    |
-| `title`             | `string`                                             | from Creem product data    | Plan display title                                                                            |
-| `description`       | `string`                                             | from Creem product data    | Plan subtitle (Markdown; raw HTML shows as text)                                              |
+| `title`             | `string`                                             | from CREEM product data    | Plan display title                                                                            |
+| `description`       | `string`                                             | from CREEM product data    | Plan subtitle (Markdown; raw HTML shows as text)                                              |
 | `contactUrl`        | `string`                                             | —                          | "Contact sales" link. **Required when `type="enterprise"`**.                                  |
 | `recommended`       | `boolean`                                            | `false`                    | Highlight as recommended plan                                                                 |
-| `productIds`        | `Partial<Record<RecurringCycle, string>>`            | —                          | Creem product IDs keyed by billing cycle. Migration escape hatch when no catalog is provided. |
+| `productIds`        | `Partial<Record<RecurringCycle, string>>`            | —                          | CREEM product IDs keyed by billing cycle. Migration escape hatch when no catalog is provided. |
 | `class`/`className` | `string`                                             | `""`                       | Card frame CSS class, over the frame's defaults.                                              |
 | `children`          | `Snippet` / `ReactNode`                              | default parts              | The card's parts and markup of your own, in the card frame.                                   |
 
@@ -658,7 +658,7 @@ upgrade transitions, and checkout.
 | `styleVariant`      | `"legacy" \| "pricing"`                                   | `"legacy"`                                   | Visual style variant                                                                                                                                      |
 | `showImages`        | `boolean`                                                 | `false`                                      | Show product images on cards                                                                                                                              |
 | `pricingCtaVariant` | `"filled" \| "faded"`                                     | `"faded"`                                    | Call-to-action button style                                                                                                                               |
-| `successUrl`        | `string`                                                  | product's `defaultSuccessUrl` → current page | Override redirect after checkout. When omitted, uses the product's `defaultSuccessUrl` from Creem; if that is also unset, falls back to the current page. |
+| `successUrl`        | `string`                                                  | product's `defaultSuccessUrl` → current page | Override redirect after checkout. When omitted, uses the product's `defaultSuccessUrl` from CREEM; if that is also unset, falls back to the current page. |
 | `onBeforeCheckout`  | `(intent: CheckoutIntent) => Promise<boolean> \| boolean` | —                                            | Gate checkout (auth, terms, etc.). Return `false` to abort.                                                                                               |
 | `children`          | `Snippet` / `ReactNode`                                   | —                                            | `<Product.Item>` children                                                                                                                                 |
 
@@ -676,15 +676,15 @@ Registers a product inside `<Product.Root>`.
 
 | Prop          | Type                        | Default                 | Description                                               |
 | ------------- | --------------------------- | ----------------------- | --------------------------------------------------------- |
-| `productId`   | `string`                    | —                       | **Required.** Creem product ID                            |
+| `productId`   | `string`                    | —                       | **Required.** CREEM product ID                            |
 | `type`        | `"one-time" \| "recurring"` | —                       | **Required.** One-time shows "Owned" badge after purchase |
-| `title`       | `string`                    | from Creem product data | Card display title                                        |
-| `description` | `string`                    | from Creem product data | Card subtitle (Markdown; raw HTML shows as text)          |
+| `title`       | `string`                    | from CREEM product data | Card display title                                        |
+| `description` | `string`                    | from CREEM product data | Card subtitle (Markdown; raw HTML shows as text)          |
 
 ### `<BillingPortal>`
 
-Button that opens the Creem customer billing portal. Auto-hides when the billing
-entity has no Creem customer record, or when `canAccessPortal` is `false`.
+Button that opens the CREEM customer billing portal. Auto-hides when the billing
+entity has no CREEM customer record, or when `canAccessPortal` is `false`.
 
 | Prop                | Type                    | Default              | Description                                               |
 | ------------------- | ----------------------- | -------------------- | --------------------------------------------------------- |
@@ -694,8 +694,8 @@ entity has no Creem customer record, or when `canAccessPortal` is `false`.
 
 ### `<BillingEmail>`
 
-Form that shows and changes the email address Creem sends invoices and receipts
-to. Auto-hides when the billing entity has no Creem customer record, when
+Form that shows and changes the email address CREEM sends invoices and receipts
+to. Auto-hides when the billing entity has no CREEM customer record, when
 `canManageBillingEmail` is `false`, or when `customers.billingEmail` and
 `customers.updateBillingEmail` are not both in the connected API. Save stays
 disabled until the input holds a valid address that differs from the current
@@ -704,10 +704,10 @@ in the i18n labels.
 
 The widget sends the entity it displays (`uiModel.snapshot.entityId`) as
 `expectedEntityId`. When the resolver has moved to another entity in the
-meantime, the actions answer `"entity-changed"` without touching Creem, and the
+meantime, the actions answer `"entity-changed"` without touching CREEM, and the
 widget reloads instead of saving one organization's address into another.
 
-When other billing entities share the entity's Creem customer, a save is refused
+When other billing entities share the entity's CREEM customer, a save is refused
 with `"shared-customer"` and the form shows the `sharedCustomer` label instead
 of changing an address the other entities use.
 
@@ -746,7 +746,7 @@ own component, use `useBillingEmail()` (React) or `getBillingEmailContext()`
 
 ### `<BillingHistory>`
 
-Paginated transaction history backed by Creem's transaction search endpoint.
+Paginated transaction history backed by CREEM's transaction search endpoint.
 This renders transaction rows only. Invoice and receipt documents are not
 included in this component.
 
@@ -832,7 +832,7 @@ Conditionally renders children based on available billing actions.
 
 #### `<CheckoutSuccessSummary>`
 
-Displays a success banner after checkout. Parses Creem query params
+Displays a success banner after checkout. Parses CREEM query params
 automatically.
 
 | Prop        | Type                    | Description                                                  |
@@ -907,7 +907,7 @@ anywhere; you supply the product and handle the checkout call.
 
 | Prop                | Type                    | Default      | Description                                             |
 | ------------------- | ----------------------- | ------------ | ------------------------------------------------------- |
-| `productId`         | `string`                | —            | Creem product to check out, passed back to `onCheckout` |
+| `productId`         | `string`                | —            | CREEM product to check out, passed back to `onCheckout` |
 | `onCheckout`        | `(payload) => void`     | —            | Callback mode: receives `{ productId }`                 |
 | `href`              | `string`                | —            | Link mode: navigate straight to a pre-made checkout URL |
 | `disabled`          | `boolean`               | `false`      | Disable the button, for example while one is in flight  |

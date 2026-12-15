@@ -1,13 +1,13 @@
 ---
 title: "Auto-refill"
-description: "Refill a customer's credits automatically when their balance runs low: charge their card on file from your app, or let Creem re-purchase a top-up for prepaid usage."
+description: "Refill a customer's credits automatically when their balance runs low: charge their card on file from your app, or let CREEM re-purchase a top-up for prepaid usage."
 tag: "NEW"
 ---
 
 There are two ways to refill credits automatically:
 
-- **Auto top-ups.** When a customer's balance drops below a threshold you set, their card on file is charged and credits are added. Set the threshold on the product in the dashboard and Creem does it for you, or trigger each top-up from your app with one API call. Most stores want this one.
-- **Automatic refill for prepaid usage.** When usage that Creem settles for you through a prepaid usage price runs a bucket dry, Creem re-purchases the top-up the customer opted into.
+- **Auto top-ups.** When a customer's balance drops below a threshold you set, their card on file is charged and credits are added. Set the threshold on the product in the dashboard and CREEM does it for you, or trigger each top-up from your app with one API call. Most stores want this one.
+- **Automatic refill for prepaid usage.** When usage that CREEM settles for you through a prepaid usage price runs a bucket dry, CREEM re-purchases the top-up the customer opted into.
 
 ## Auto top-ups
 
@@ -17,7 +17,7 @@ Auto top-ups use [Card-on-file Charges](/features/card-on-file-charges). The cus
 
 - **Card-on-file charges enabled for your store.** Contact [support@creem.io](mailto:support@creem.io) to turn it on.
 - **A credits product with Auto top-ups switched on.** A one-time product with a fixed price that delivers credits. Switch on **Auto top-ups** in its Pricing section, or send `top_ups_enabled: true` through the API.
-- **A first purchase by the customer.** They pay for that product through a Creem checkout with a card. The checkout shows a one-line notice above the Pay button, and paying saves the card for your store.
+- **A first purchase by the customer.** They pay for that product through a CREEM checkout with a card. The checkout shows a one-line notice above the Pay button, and paying saves the card for your store.
 
 <Warning>
   The card must have been saved by paying for an Auto top-ups product. Cards saved by a subscription
@@ -55,10 +55,10 @@ Auto top-ups use [Card-on-file Charges](/features/card-on-file-charges). The cus
     </Frame>
 
   </Step>
-  <Step title="Creem tops up automatically">
-    When a debit takes a customer's balance below the threshold, Creem charges their saved card and
+  <Step title="CREEM tops up automatically">
+    When a debit takes a customer's balance below the threshold, CREEM charges their saved card and
     adds the credits. You receive `checkout.completed` and `credits.granted`, as for any top-up.
-    One drop below the threshold triggers one top-up. If it is declined, Creem doesn't try again
+    One drop below the threshold triggers one top-up. If it is declined, CREEM doesn't try again
     until credits reach the account another way.
   </Step>
 </Steps>
@@ -146,19 +146,19 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
 | `402` or `422` with `card_do_not_retry`, `card_unavailable` or `consent_revoked` | The card can't be charged any more. Send the customer a new checkout to save a card.                  |
 | `202`                                                                            | Still processing. The credits arrive when it settles; don't send a second charge for the same refill. |
 
-Creem never retries a declined charge on its own. Limits per charge, per customer per month and per store per day apply; see [Limits and declines](/features/card-on-file-charges#limits-and-declines).
+CREEM never retries a declined charge on its own. Limits per charge, per customer per month and per store per day apply; see [Limits and declines](/features/card-on-file-charges#limits-and-declines).
 
 ## Automatic refill for prepaid usage
 
 When you bill usage against [Customer Credits](/features/customer-credits/introduction) with a prepaid usage price, a customer's bucket eventually runs dry. Auto-refill is what happens next:
 
 1. **Exhaustion notice.** The first settlement that a bucket cannot cover emails the customer and sends you a `customer_credits.exhausted` webhook, once per exhaustion rather than once per refused request.
-2. **Automatic top-up.** If the customer has opted in, Creem re-purchases the credit top-up product they chose, using the payment method saved from their earlier checkout. The product's own fulfilment grants the credits, and settlement resumes.
+2. **Automatic top-up.** If the customer has opted in, CREEM re-purchases the credit top-up product they chose, using the payment method saved from their earlier checkout. The product's own fulfilment grants the credits, and settlement resumes.
 
 Both parts are built for a usage flow where thousands of events can arrive between one human action and the next. You do not get a flood of notices, and a customer is never charged twice for one refill.
 
 <Note>
-  Auto-refill applies to usage that Creem settles for you through a prepaid usage price, described
+  Auto-refill applies to usage that CREEM settles for you through a prepaid usage price, described
   in [Step 5 of Usage-based Billing](/features/usage-based-billing). Debits you make yourself
   through the API that exceed the balance simply fail with `422` and the error code
   `insufficient_balance`, so your own code decides what to do.
@@ -166,9 +166,9 @@ Both parts are built for a usage flow where thousands of events can arrive betwe
 
 ### Prepaid usage requirements
 
-- **A credit top-up product.** A product with a `customerCredits` feature that grants credits into the bucket your usage price debits. This is the product Creem re-purchases. Its price at the time of the refill is what the customer pays, so re-pricing it applies to future refills automatically.
+- **A credit top-up product.** A product with a `customerCredits` feature that grants credits into the bucket your usage price debits. This is the product CREEM re-purchases. Its price at the time of the refill is what the customer pays, so re-pricing it applies to future refills automatically.
 - **A prepaid usage price on the customer's plan** that debits the same bucket.
-- **A previous checkout by the customer** on your store. The refill is charged to the payment method saved during that checkout, and the customer's tax location comes from their most recent checkout as well. Without both, Creem does not attempt a charge.
+- **A previous checkout by the customer** on your store. The refill is charged to the payment method saved during that checkout, and the customer's tax location comes from their most recent checkout as well. Without both, CREEM does not attempt a charge.
 - **The customer's consent**, described below. Auto-refill is opt-in per customer and per bucket, and never charges anyone who has not agreed to it.
 
 ### Exhaustion Notices
@@ -185,7 +185,7 @@ Consent belongs to the customer. It names the credit top-up product to re-purcha
 
 | Setting                 | What it does                                                                                                                | Default  |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------- |
-| **Top-up product**      | The product Creem re-purchases. It must be a live product of your store that grants credits into the bucket being refilled. | Required |
+| **Top-up product**      | The product CREEM re-purchases. It must be a live product of your store that grants credits into the bucket being refilled. | Required |
 | **Enabled**             | Turns automatic refills on or off without discarding the limits below.                                                      | Off      |
 | **Threshold**           | The balance at or below which a refill may trigger, recorded as part of what the customer agreed to.                        | `0`      |
 | **Max refills per day** | Refills allowed in any rolling 24 hours. `0` disables refills entirely.                                                     | `1`      |
@@ -202,7 +202,7 @@ Consent belongs to the customer. It names the credit top-up product to re-purcha
 A refill that would break a guardrail is skipped and nothing is charged. The exhaustion notice still goes out, so the customer knows to top up by hand.
 
 <Info>
-  Consent is stored per customer and bucket on Creem. The switch for customers to opt in from the
+  Consent is stored per customer and bucket on CREEM. The switch for customers to opt in from the
   hosted [customer portal](/features/customer-portal) is not available yet. If you want to offer
   auto-refill to your customers today, contact [support@creem.io](mailto:support@creem.io).
 </Info>

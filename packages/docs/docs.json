@@ -4,7 +4,7 @@
     "indexing": "all",
     "metatags": {
       "twitter:site": "@creem_io",
-      "og:site_name": "Creem Documentation",
+      "og:site_name": "CREEM Documentation",
       "keywords": "merchant of record, payment api, saas billing, subscription management, global payments, MoR, affiliate program, affiliate marketing, referral program"
     }
   },
@@ -96,7 +96,7 @@
     }
   ],
   "theme": "mint",
-  "name": "Creem",
+  "name": "CREEM",
   "colors": {
     "primary": "#FFBE98",
     "light": "#FFBE98",
@@ -134,7 +134,7 @@
               "getting-started/dashboard-overview",
               "getting-started/mobile-app",
               {
-                "group": "Migrate to Creem",
+                "group": "Migrate to CREEM",
                 "pages": [
                   "getting-started/migrate/lemon-squeezy",
                   "getting-started/migrate/lemon-squeezy/technical-guide",
@@ -588,7 +588,7 @@
     ],
     "primary": {
       "type": "button",
-      "label": "Creem",
+      "label": "CREEM",
       "href": "https://creem.io"
     }
   },

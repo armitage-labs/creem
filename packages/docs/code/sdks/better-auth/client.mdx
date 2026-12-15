@@ -1,6 +1,6 @@
 ---
 title: "Client API"
-description: "Create checkouts, open the billing portal, and manage Creem subscriptions through Better Auth."
+description: "Create checkouts, open the billing portal, and manage CREEM subscriptions through Better Auth."
 ---
 
 The client plugin exposes billing methods under `authClient.creem`. Requests include the current
@@ -16,7 +16,7 @@ export const authClient = createAuthClient({
 });
 ```
 
-The plugin infers endpoint inputs, successful responses, and Creem session fields through Better Auth. The
+The plugin infers endpoint inputs, successful responses, and CREEM session fields through Better Auth. The
 `createCreemAuthClient` wrapper remains exported for compatibility but is deprecated.
 
 Every method returns the Better Auth `{ data, error }` result shape. Handle `error` before using
@@ -33,7 +33,7 @@ if (error) {
 }
 ```
 
-Creem session fields are inferred when persistence is enabled. If the server uses
+CREEM session fields are inferred when persistence is enabled. If the server uses
 `persistSubscriptions: false`, configure `creemClient({ persistSubscriptions: false })` too.
 The client option controls inference; it does not change the server configuration.
 
@@ -61,7 +61,7 @@ if (!error && data?.url) {
 | `productId`      | Yes      | Product to purchase.                                                   |
 | `requestId`      | No       | Idempotency key for retrying checkout creation.                        |
 | `units`          | No       | Positive unit count; defaults to `1`.                                  |
-| `discountCode`   | No       | Active Creem discount code.                                            |
+| `discountCode`   | No       | Active CREEM discount code.                                            |
 | `customer.email` | No       | Defaults to the signed-in user's email.                                |
 | `customFields`   | No       | Up to three text or checkbox fields shown during checkout.             |
 | `successUrl`     | No       | Overrides `defaultSuccessUrl` for this checkout.                       |

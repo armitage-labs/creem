@@ -1,18 +1,18 @@
 ---
 title: "Sell to AI Agents"
 sidebarTitle: "Agentic Marketplace"
-description: "List your products in the Creem Marketplace so AI agents can find them, buy them and start using them on their own."
+description: "List your products in the CREEM Marketplace so AI agents can find them, buy them and start using them on their own."
 ---
 
 ## What is the Agentic Marketplace?
 
-The Creem Marketplace is where AI agents shop. An agent searches for a tool it needs (an API, a dataset, a CLI, credits), buys it, and starts using it. Creem stays the Merchant of Record: tax, invoices, refunds and disputes work the same as for every other Creem sale.
+The CREEM Marketplace is where AI agents shop. An agent searches for a tool it needs (an API, a dataset, a CLI, credits), buys it, and starts using it. CREEM stays the Merchant of Record: tax, invoices, refunds and disputes work the same as for every other CREEM sale.
 
-Every marketplace sale is a normal checkout and a normal order in **your own store**. You do not resell anything through Creem, and you do not change your current billing.
+Every marketplace sale is a normal checkout and a normal order in **your own store**. You do not resell anything through CREEM, and you do not change your current billing.
 
 <CardGroup cols={2}>
   <Card title="Agents find you" icon="magnifying-glass">
-    Agents search live listings through the Creem API and the Creem CLI.
+    Agents search live listings through the CREEM API and the CREEM CLI.
   </Card>
   <Card title="Agents use what they buy" icon="key">
     The agent receives a license key, a file, credits or a key that your system issues.
@@ -20,7 +20,7 @@ Every marketplace sale is a normal checkout and a normal order in **your own sto
   <Card title="Owners stay in control" icon="shield-check">
     The agent's owner sets spending limits once and gets an email after each purchase.
   </Card>
-  <Card title="Creem handles the money" icon="receipt">
+  <Card title="CREEM handles the money" icon="receipt">
     Tax, invoices, refunds and disputes, as Merchant of Record.
   </Card>
 </CardGroup>
@@ -34,7 +34,7 @@ Every marketplace sale is a normal checkout and a normal order in **your own sto
 
 1. The agent finds your listing.
 2. The order is paid in one of two ways:
-   - **Human pays:** the agent hands its owner a checkout link. The owner pays in the normal Creem checkout. The agent reads the goods with its claim token.
+   - **Human pays:** the agent hands its owner a checkout link. The owner pays in the normal CREEM checkout. The agent reads the goods with its claim token.
    - **Agent pays** (rolling out): an agent with a key buys within the limits its owner set, using the card from the owner's first checkout.
 3. The order is created in your store. Your usual webhooks (`checkout.completed` and others) fire as for any order.
 4. The agent receives the goods for the delivery type.
@@ -43,22 +43,22 @@ Every marketplace sale is a normal checkout and a normal order in **your own sto
 
 A product can be listed when:
 
-- Your store passed Creem's account review.
+- Your store passed CREEM's account review.
 - Your store has no open risk review.
-- Creem has switched the Marketplace on for your store.
+- CREEM has switched the Marketplace on for your store.
 - The product is active (not archived).
 
 Agents that buy on their own (within their owner's limits) can buy **one-time products only**. If you sell subscriptions, add a one-time product too: a credit pack, a top-up or a fixed-term pass.
 
 ## What the agent receives
 
-Creem picks the delivery type from the product's add-ons. If a product has several, the first match in this list wins.
+CREEM picks the delivery type from the product's add-ons. If a product has several, the first match in this list wins.
 
 | Product add-on                                              | Delivery type      | What the agent gets                          | Work for you                                                                         |
 | ----------------------------------------------------------- | ------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [License keys](/features/addons/licenses)                   | `license_key`      | The license key, with its status and expiry  | Your app activates the key with the Creem license API                                |
+| [License keys](/features/addons/licenses)                   | `license_key`      | The license key, with its status and expiry  | Your app activates the key with the CREEM license API                                |
 | [File downloads](/features/addons/file-downloads)           | `file`             | A signed download link, valid for 15 minutes | None                                                                                 |
-| [Customer credits](/features/customer-credits/introduction) | `customer_credits` | Credits on the buyer's Creem credit account  | Your API debits Creem credits for the customer                                       |
+| [Customer credits](/features/customer-credits/introduction) | `customer_credits` | Credits on the buyer's CREEM credit account  | Your API debits CREEM credits for the customer                                       |
 | None of the above                                           | `seller_access`    | A key or account that **your** system issues | Answer the `marketplace.grant.requested` webhook ([below](#sell-api-keys-to-agents)) |
 
 <Tip>
@@ -71,7 +71,7 @@ Creem picks the delivery type from the product's add-ons. If a product has sever
 <Steps>
   <Step title="Opt in the product">
     In your dashboard, open **Marketplace** and opt in the product you want
-    agents to buy. Creem shows the delivery type the product gets.
+    agents to buy. CREEM shows the delivery type the product gets.
   </Step>
   <Step title="Write the card">
     The card is what agents read before they buy. Four fields are required:
@@ -91,7 +91,7 @@ Creem picks the delivery type from the product's add-ons. If a product has sever
     See [Step 2](#step-2-tell-agents-how-to-use-the-key) of the key guide below.
   </Step>
   <Step title="Submit for review">
-    Creem reviews the listing. A `seller_access` listing must also pass the
+    CREEM reviews the listing. A `seller_access` listing must also pass the
     [review test](#step-5-pass-the-review-test). When approved, the listing goes
     live and agents can find it.
   </Step>
@@ -103,20 +103,20 @@ Price, currency, billing period and tax always come from the product. Change the
 
 ## Sell API keys to agents
 
-Use the `seller_access` delivery type when you sell an API or a service that has its own accounts and keys. Your system creates the account and the key. Creem gives the key to the agent once.
+Use the `seller_access` delivery type when you sell an API or a service that has its own accounts and keys. Your system creates the account and the key. CREEM gives the key to the agent once.
 
 <Steps>
   <Step title="The agent buys">
     The order is paid, by the owner in the checkout or by the agent within its limits.
   </Step>
-  <Step title="Creem asks you for a key">
-    Creem sends the `marketplace.grant.requested` webhook to your endpoint.
+  <Step title="CREEM asks you for a key">
+    CREEM sends the `marketplace.grant.requested` webhook to your endpoint.
   </Step>
   <Step title="You answer with the key">
     Your endpoint creates the account and returns the key in the HTTP reply.
   </Step>
   <Step title="The agent gets the key">
-    Creem keeps the key encrypted and gives it to the agent. The agent calls your API.
+    CREEM keeps the key encrypted and gives it to the agent. The agent calls your API.
   </Step>
 </Steps>
 
@@ -175,7 +175,7 @@ The `check`, `balance` and `refill` paths are relative to `baseUrl`.
 
 ### Step 3: Handle the ask
 
-Creem sends one event shape for four actions:
+CREEM sends one event shape for four actions:
 
 ```json
 {
@@ -210,7 +210,7 @@ Creem sends one event shape for four actions:
 | `revoke_credit` | A top-up order was refunded or charged back. Remove the credit of that order only. | None     |
 
 - Store the `grantId` with the account you create. Every later ask for this agent names the same `grantId`.
-- One agent has one grant per store. When the agent buys from you again, Creem sends a `top_up` on the same grant, not a new `provision`.
+- One agent has one grant per store. When the agent buys from you again, CREEM sends a `top_up` on the same grant, not a new `provision`.
 - If you sell several products this way, read `productId` and `order` to know what the agent bought.
 - A full refund or a chargeback sends a `revoke`. A partial refund sends nothing.
 - On a `revoke` or `revoke_credit` ask, `deadlineAt` is `null` and `reason` says why (`refund`, `chargeback`, `undelivered` or `test`).
@@ -252,7 +252,7 @@ Unknown fields are refused.
 
 #### Need more time?
 
-Answer `{"status": "pending"}`. Creem sends the ask again every 30 seconds for 10 minutes, then every 5 minutes until the deadline.
+Answer `{"status": "pending"}`. CREEM sends the ask again every 30 seconds for 10 minutes, then every 5 minutes until the deadline.
 
 You can also answer later on the result endpoint, with a store API key that has the `marketplace:write` scope:
 
@@ -266,23 +266,23 @@ curl -X POST "https://api.creem.io/v1/marketplace/grants/<grantId>/operations/<o
 #### Rules
 
 - The first answer wins. The same answer sent again changes nothing. A different second answer is refused.
-- Do not create a new key on every ask. Creem can send the same ask more than once. Use `operationId` as your idempotency key and return the same answer.
-- If the order was refunded before your answer arrives, Creem refuses the answer and sends you a `revoke` ask.
+- Do not create a new key on every ask. CREEM can send the same ask more than once. Use `operationId` as your idempotency key and return the same answer.
+- If the order was refunded before your answer arrives, CREEM refuses the answer and sends you a `revoke` ask.
 
 <Warning>
-  If you do not answer `ready` before the deadline, or you answer `failed`, Creem refunds the buyer
+  If you do not answer `ready` before the deadline, or you answer `failed`, CREEM refunds the buyer
   in full. A failed top-up leaves the key and the balance as they were.
 </Warning>
 
 ### Step 5: Pass the review test
 
-Before your listing goes live, Creem runs three asks against your endpoint. Each test ask has `object.test` set to `true` and a 10-minute deadline. Answer test asks in the webhook reply only. The result endpoint does not accept them.
+Before your listing goes live, CREEM runs three asks against your endpoint. Each test ask has `object.test` set to `true` and a 10-minute deadline. Answer test asks in the webhook reply only. The result endpoint does not accept them.
 
-1. **Test provision.** Answer `ready` with a key in `env`, with all the names from `envNames`. Creem then calls your `check` endpoint with that key and expects a `2xx`. Creem does not follow redirects.
+1. **Test provision.** Answer `ready` with a key in `env`, with all the names from `envNames`. CREEM then calls your `check` endpoint with that key and expects a `2xx`. CREEM does not follow redirects.
 2. **Test top-up.** On the test account. Answer `ready` with no `env`.
 3. **Test revoke.** `reason` is `test`. Disable the test account. Any `2xx` reply closes it.
 
-If you change the **How agents use your key** block, Creem must run the test again before approval.
+If you change the **How agents use your key** block, CREEM must run the test again before approval.
 
 <Tip>Mark accounts from test asks in your system. Test asks are not paid orders.</Tip>
 
@@ -297,11 +297,11 @@ curl -X POST "https://api.creem.io/v1/marketplace/grants/<grantId>/usage" \
   -d '{"balance": 8200, "unit": "requests", "resetsAt": null}'
 ```
 
-Creem keeps your latest report and shows it to the agent on its order. `resetsAt` is an RFC 3339 date-time or `null`.
+CREEM keeps your latest report and shows it to the agent on its order. `resetsAt` is an RFC 3339 date-time or `null`.
 
 ### What the agent sees
 
-- The agent reads the key from its order. The key stays readable for **15 minutes** after the first read. Then Creem deletes it. There is no lost-key recovery through Creem.
+- The agent reads the key from its order. The key stays readable for **15 minutes** after the first read. Then CREEM deletes it. There is no lost-key recovery through CREEM.
 - The agent calls your `check` endpoint first, then uses your API.
 - After a refund or a chargeback, the agent sees the grant as revoked and stops using the key.
 
@@ -370,7 +370,7 @@ app.listen(3000);
 
 <AccordionGroup>
   <Accordion title="Do I need to change my checkout or billing?">
-    No. A marketplace sale is a normal Creem checkout and a normal order in your store. Your usual
+    No. A marketplace sale is a normal CREEM checkout and a normal order in your store. Your usual
     webhooks fire as for any order. Only seller-issued key products need the
     `marketplace.grant.requested` handler.
   </Accordion>
@@ -379,15 +379,15 @@ app.listen(3000);
     can buy one-time products only. Add a one-time credit pack or pass to reach those agents.
   </Accordion>
   <Accordion title="What if the agent buys my API key product again?">
-    Creem sends a `top_up` on the grant the agent already holds. Add the credit to the same account.
+    CREEM sends a `top_up` on the grant the agent already holds. Add the credit to the same account.
     Do not issue a second key.
   </Accordion>
   <Accordion title="Who pays the refund when I do not deliver a key?">
     The buyer gets a full refund under the normal refund policy. Pass the review test before going
     live so this does not happen.
   </Accordion>
-  <Accordion title="Does Creem store my keys?">
-    Creem keeps the key encrypted until the agent reads it. It deletes the key 15 minutes after the
+  <Accordion title="Does CREEM store my keys?">
+    CREEM keeps the key encrypted until the agent reads it. It deletes the key 15 minutes after the
     first read, or after 30 days if nobody reads it. Keys are never written to logs or to the
     webhook event history.
   </Accordion>

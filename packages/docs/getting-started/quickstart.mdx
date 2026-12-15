@@ -1,6 +1,6 @@
 ---
 title: "Quickstart"
-description: "Start accepting payments in minutes with Creem."
+description: "Start accepting payments in minutes with CREEM."
 ---
 
 import { Copy } from "/snippets/copy.jsx";
@@ -9,7 +9,7 @@ Choose the path that works best for you:
 
 <CardGroup cols={2}>
   <Card title="Code Integration" icon="code" href="#code-integration">
-    Integrate Creem into your application with our SDKs and APIs
+    Integrate CREEM into your application with our SDKs and APIs
   </Card>
   <Card title="No-Code Solution" icon="link" href="#no-code-solution">
     Create a payment link and start selling without writing code
@@ -20,7 +20,7 @@ Choose the path that works best for you:
 
 ## Code Integration
 
-Integrate Creem directly into your application. It's as easy as the following:
+Integrate CREEM directly into your application. It's as easy as the following:
 
 ### 1. Get access & your API key
 
@@ -156,7 +156,7 @@ console.log(checkout.checkoutUrl);
   </Tab>
 
   <Tab title="Better Auth">
-    Integrate Creem with Better Auth for seamless authentication and billing.
+    Integrate CREEM with Better Auth for seamless authentication and billing.
 
 ```bash
 npm install @creem_io/better-auth better-auth
@@ -174,7 +174,7 @@ CREEM_API_KEY=your_api_key_here
   information.
 </Tip>
 
-Configure Better Auth with the Creem plugin:
+Configure Better Auth with the CREEM plugin:
 
 ```ts
 // auth.ts
@@ -226,7 +226,7 @@ const { data, error } = await authClient.creem.createCheckout({
   </Tab>
 
   <Tab title="Convex">
-    Building on [Convex](https://convex.dev)? The Creem Convex component syncs billing state into your Convex database and ships React and Svelte widgets.
+    Building on [Convex](https://convex.dev)? The CREEM Convex component syncs billing state into your Convex database and ships React and Svelte widgets.
 
 ```bash
 npm install @creem_io/convex convex creem
@@ -373,7 +373,7 @@ CREEM_WEBHOOK_SECRET=whsec_your_webhook_secret
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-### 2. Creem Client Setup
+### 2. CREEM Client Setup
 
 ```typescript
 // lib/creem.ts
@@ -548,7 +548,7 @@ export default function SuccessPage({ searchParams }: { searchParams: { checkout
 npm install creem
 ```
 
-2. Create a product in the [Creem dashboard](https://creem.io/dashboard/products)
+2. Create a product in the [CREEM dashboard](https://creem.io/dashboard/products)
 
 3. Copy the product ID (starts with `prod_`) and update `app/page.tsx`
 
