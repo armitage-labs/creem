@@ -22,6 +22,10 @@ overrides:
   "@creem_io/framer>@types/react-dom": "18.3.7"
   "@strapi/design-system>@types/react": "18.3.28"
   "@strapi/icons>@types/react": "18.3.28"
+  # creem accepts zod 3 and 4, but its MCP server is published as one bundled
+  # file, so the version installed here is the one users run. Zod fixed
+  # GHSA-mrhx-c7xc-m3w5 in 4.6.6 only.
+  "creem>zod": "^4.6.6"
 
 allowBuilds:
   "@prisma/engines": true
