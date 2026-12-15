@@ -96,9 +96,9 @@ export function parseKeyValue(values: string[]): Record<string, string> {
 export function parseInput(name: string, value: unknown, schema: InputSchema): unknown {
   if (schema.enum) return parseEnum(name, value, schema.enum);
   if (schema.type === "integer" || schema.type === "number") {
-    // Percentages may be fractional (split amounts, discount percentages);
-    // usage unit prices may also be fractional in minor currency units.
-    if (name.includes("recipients") && name.endsWith("amount")) return parsePercentage(name, value);
+    // Discount percentages may be fractional; usage unit prices may also be
+    // fractional in minor currency units. Everything else, split shares
+    // included, is a whole number.
     if (/(?:^|\.)percentage$/.test(name))
       return parsePercentage(name, value, { min: schema.minimum, max: schema.maximum });
     if (schema.type === "number" && /^body\.usagePrices\[\d+\]\.unitPrice$/.test(name)) {
