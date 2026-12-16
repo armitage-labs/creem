@@ -5,10 +5,11 @@ import { vi } from "vitest";
  *
  * Gumroad has no test mode and the migrator never calls the live API in tests:
  * these objects are hand-written from the Gumroad API v2 reference (response
- * field definitions, Products, Offer codes, offer_code.rb `as_json_for_api`),
- * one product per mapping rule. `gumroadFetch` serves them as the API would,
- * paged with `next_page_key`, and refuses every non-GET request and every read
- * of sales, subscribers or licenses.
+ * field definitions, Products, Variants, Offer codes, offer_code.rb
+ * `as_json_for_api`, variant.rb `recurrence_price_values`), one product per
+ * mapping rule. `gumroadFetch` serves them as the API would, paged with
+ * `next_page_key`, and refuses every non-GET request and every read of sales,
+ * subscribers or licenses.
  */
 
 export const GUMROAD_TOKEN = "gumroad_fixture_secret_token";
@@ -18,6 +19,8 @@ export const FILE_BYTES = Buffer.from("Gumroad fixture file for ENG-4281.\n");
 export const ID = {
   oneTime: "A-m3CDDC5dlrSdKZp0RFhA==",
   variant: "Vr+one/cat==",
+  variantAmbiguous: "Vr-dupe==",
+  variantNoCategory: "Vr-nocat==",
   twoCategories: "Vr2-cats_x==",
   membership: "Mb-monthly==",
   tiered: "Mb-tiered==",
@@ -35,12 +38,24 @@ export const ID = {
   eur: "Eu-wall==",
   fileZip: "Fl-zip+1==",
   fileLink: "Fl-link==",
+  fileGuide: "Fl-guide==",
+  categoryLicense: "Vc-license==",
+  optionPersonal: "Vv-personal==",
+  optionCommercial: "Vv-comm+rcl/==",
+  categoryTier: "Vc-tier==",
+  tierBasic: "Tv-basic==",
+  tierPro: "Tv-pro/x==",
+  categorySize: "Vc-size==",
+  optionSmall: "Sv-small1==",
+  optionSmallAgain: "Sv-small2==",
   codePercent: "Oc-pct20==",
   codeFixed: "Oc-fix5==",
   codeScheduled: "Oc-later==",
   codeMinimum: "Oc-min==",
   codeFull: "Oc-full==",
   codeBundle: "Oc-bundle==",
+  codeVariant: "Oc-font10==",
+  codeTier: "Oc-studio==",
 } as const;
 
 type Json = Record<string, any>;
@@ -78,6 +93,15 @@ const option = (name: string, extra: Json = {}): Json => ({
   ...extra,
 });
 
+/** A variant as GET /products/:id/variant_categories/:id/variants answers it. */
+const variant = (id: string, name: string, priceDifference = 0): Json => ({
+  id,
+  name,
+  description: null,
+  price_difference_cents: priceDifference,
+  max_purchase_count: null,
+});
+
 const code = (id: string, fields: Json): Json => ({
   id,
   amount_cents: null,
@@ -111,7 +135,13 @@ export function gumroadDocs() {
       variants: [
         {
           title: "License",
-          options: [option("Personal"), option("Commercial", { price_difference: 3000 })],
+          options: [
+            option("Personal"),
+            option("Commercial", {
+              price_difference: 3000,
+              purchasing_power_parity_prices: { IN: 1700 },
+            }),
+          ],
         },
       ],
     }),
@@ -134,11 +164,30 @@ export function gumroadDocs() {
           title: "Tier",
           options: [
             option("Basic", {
-              recurrence_prices: { monthly: { price_cents: 500 }, yearly: { price_cents: 5000 } },
+              recurrence_prices: {
+                monthly: { price_cents: 500, suggested_price_cents: null },
+                yearly: { price_cents: 5000, suggested_price_cents: null },
+              },
+            }),
+            option("Pro", {
+              recurrence_prices: {
+                monthly: { price_cents: 1500, suggested_price_cents: null },
+                yearly: { price_cents: 15000, suggested_price_cents: null },
+              },
             }),
           ],
         },
       ],
+    }),
+    product(ID.variantAmbiguous, {
+      name: "Sticker pack",
+      price: 1000,
+      variants: [{ title: "Size", options: [option("Small"), option("Small")] }],
+    }),
+    product(ID.variantNoCategory, {
+      name: "Sound kit",
+      price: 1200,
+      variants: [{ title: "Edition", options: [option("Digital")] }],
     }),
     product(ID.twoYears, {
       name: "Archive access",
@@ -198,6 +247,37 @@ export function gumroadDocs() {
       code(ID.codeMinimum, { name: "BIGBUY", percent_off: 15, minimum_amount_cents: 2000 }),
     ],
     [ID.bundle]: [code(ID.codeBundle, { name: "BUNDLE10", percent_off: 10 })],
+    [ID.variant]: [code(ID.codeVariant, { name: "FONT10", percent_off: 10 })],
+    [ID.tiered]: [code(ID.codeTier, { name: "STUDIO", percent_off: 25 })],
+  };
+  /** The Variants API's categories and variants, with their ids, by product id. */
+  const variantCategories: Record<string, Json[]> = {
+    [ID.variant]: [
+      {
+        id: ID.categoryLicense,
+        title: "License",
+        variants: [
+          variant(ID.optionPersonal, "Personal"),
+          variant(ID.optionCommercial, "Commercial", 3000),
+        ],
+      },
+    ],
+    [ID.tiered]: [
+      {
+        id: ID.categoryTier,
+        title: "Tier",
+        variants: [variant(ID.tierBasic, "Basic"), variant(ID.tierPro, "Pro")],
+      },
+    ],
+    [ID.variantAmbiguous]: [
+      {
+        id: ID.categorySize,
+        title: "Size",
+        variants: [variant(ID.optionSmall, "Small"), variant(ID.optionSmallAgain, "Small")],
+      },
+    ],
+    // The product list names the category "Edition"; the Variants API answers none.
+    [ID.variantNoCategory]: [],
   };
   return {
     user: GUMROAD_USER,
@@ -223,6 +303,16 @@ export function gumroadDocs() {
           url: "https://figma.example/file/abc",
         },
       ],
+      [ID.tiered]: [
+        {
+          id: ID.fileGuide,
+          name: "guide.pdf",
+          size: FILE_BYTES.length,
+          filetype: "pdf",
+          filegroup: "document",
+          stream_only: false,
+        },
+      ],
     } as Record<string, Json[]>,
     richContent: { [ID.oneTime]: [{ title: "Welcome", description: { type: "doc" } }] } as Record<
       string,
@@ -231,12 +321,13 @@ export function gumroadDocs() {
     /** Each product's own codes; the universal ones are added to every list. */
     codes,
     universal: [universal],
+    variantCategories,
   };
 }
 
 export function gumroadFetch(
   docs = gumroadDocs(),
-  options: { pageSize?: number; codePageSize?: number } = {},
+  options: { pageSize?: number; codePageSize?: number; variantPageSize?: number } = {},
 ) {
   const requests: { url: string; authorization: string | null }[] = [];
   const downloads: { url: string; authorization: string | null }[] = [];
@@ -292,6 +383,24 @@ export function gumroadFetch(
     if (path === "/user") return Response.json({ success: true, user: docs.user });
     if (path === "/products") return page(docs.products, "products", url, options.pageSize ?? 10);
     // Ids hold `/`, `+` and `=`: the client sends them percent-encoded.
+    const variants = /^\/products\/([^/]+)\/variant_categories(?:\/([^/]+)\/variants)?$/.exec(raw);
+    if (variants) {
+      const categories = docs.variantCategories[decodeURIComponent(variants[1])];
+      if (!categories)
+        return Response.json({ success: false, message: "Not found" }, { status: 404 });
+      const size = options.variantPageSize ?? 10;
+      if (!variants[2])
+        return page(
+          categories.map(({ id, title }) => ({ id, title })),
+          "variant_categories",
+          url,
+          size,
+        );
+      const category = categories.find((c) => c.id === decodeURIComponent(variants[2]));
+      if (!category)
+        return Response.json({ success: false, message: "Not found" }, { status: 404 });
+      return page(category.variants, "variants", url, size);
+    }
     const match = /^\/products\/([^/]+)(\/offer_codes)?$/.exec(raw);
     const found = match && docs.products.find((p) => p.id === decodeURIComponent(match[1]));
     if (!found) return Response.json({ success: false, message: "Not found" }, { status: 404 });

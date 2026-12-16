@@ -21,6 +21,7 @@ import {
   fromGumroad,
   offerKey,
   productKey,
+  variantKey,
 } from "../src/lib/migration/gumroad/map";
 import type { MigrationPlan, MigrationRequest } from "../src/lib/migration/plan";
 
@@ -31,7 +32,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 async function gumroadObjects(
   docs = gumroadDocs(),
-  options: { pageSize?: number; codePageSize?: number; includeArchived?: boolean } = {},
+  options: {
+    pageSize?: number;
+    codePageSize?: number;
+    variantPageSize?: number;
+    includeArchived?: boolean;
+  } = {},
 ) {
   const gumroad = gumroadFetch(docs, options);
   const client = new GumroadClient(GUMROAD_TOKEN, { fetch: gumroad.fetcher, delayMs: 0 });
@@ -50,10 +56,13 @@ const item = (p: Pick<MigrationPlan, "report">, key: string) =>
   p.report.items.find((i) => i.key === key)!;
 const request = (p: MigrationPlan, key: string, type?: MigrationRequest["type"]) =>
   p.requests.find((r) => r.key === key && (!type || r.type === type))!;
-const body = (p: MigrationPlan, id: string) => {
-  const r = request(p, productKey(id), "upsert_product");
+const body = (p: MigrationPlan, id: string) => bodyOf(p, productKey(id));
+const bodyOf = (p: MigrationPlan, key: string) => {
+  const r = request(p, key, "upsert_product");
   return r?.type === "upsert_product" ? r.request.createProductRequestEntity : undefined;
 };
+/** The keys of the Creem products a tiered membership tier makes, monthly then yearly. */
+const tierKeys = (id: string) => [variantKey(id, "monthly"), variantKey(id, "yearly")];
 const discount = (p: MigrationPlan, id: string) => {
   const r = request(p, offerKey(id), "upsert_discount");
   return r?.type === "upsert_discount" ? r.request.createDiscountRequestEntity : undefined;
@@ -84,7 +93,7 @@ describe("Gumroad source", () => {
       codePageSize: 1,
     });
     expect(failures).toEqual([]);
-    expect(objects.products).toHaveLength(17);
+    expect(objects.products).toHaveLength(19);
     const products = gumroad.requests.filter((r) => new URL(r.url).pathname === "/v2/products");
     expect(products.map((r) => new URL(r.url).searchParams.get("page_key"))).toEqual([
       null,
@@ -103,6 +112,64 @@ describe("Gumroad source", () => {
     expect(oneTimeCodes).toHaveLength(3);
   });
 
+  it("makes GET requests only, to Gumroad and its file downloads", async () => {
+    const { gumroad } = await gumroadObjects();
+    expect(gumroad.fetcher).toHaveBeenCalled();
+    for (const [input, init] of gumroad.fetcher.mock.calls) {
+      const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+      expect(method).toBe("GET");
+    }
+  });
+
+  it("reads the variant ids page by page, only for products with variants the plan may write", async () => {
+    const { objects, failures, gumroad } = await gumroadObjects(gumroadDocs(), {
+      variantPageSize: 1,
+    });
+    expect(failures).toEqual([]);
+    const paths = gumroad.requests.map((r) => {
+      const url = new URL(r.url);
+      return `${decodeURIComponent(url.pathname)}${url.search}`;
+    });
+    const tiered = `/v2/products/${ID.tiered}/variant_categories`;
+    expect(paths.filter((p) => p.startsWith(tiered))).toEqual([
+      tiered,
+      `${tiered}/${ID.categoryTier}/variants`,
+      `${tiered}/${ID.categoryTier}/variants?page_key=1`,
+    ]);
+    const read = objects.products.find((p) => p.id === ID.tiered)!.variant_categories;
+    expect(read).toEqual([
+      {
+        id: ID.categoryTier,
+        title: "Tier",
+        variants: [
+          { id: ID.tierBasic, name: "Basic", price_difference_cents: 0, max_purchase_count: null },
+          { id: ID.tierPro, name: "Pro", price_difference_cents: 0, max_purchase_count: null },
+        ],
+      },
+    ]);
+    // Products skipped as a whole cost no variant read.
+    const variantReads = paths.filter((p) => p.includes("/variant_categories"));
+    for (const id of [ID.twoCategories, ID.oneTime, ID.bundle, ID.deleted])
+      expect(variantReads.some((p) => p.includes(`/products/${id}/`))).toBe(false);
+  });
+
+  it("reports a failed variant read and skips that product", async () => {
+    const gumroad = gumroadFetch();
+    gumroad.fail(`/products/${ID.tiered}/variant_categories`, 500);
+    const client = new GumroadClient(GUMROAD_TOKEN, { fetch: gumroad.fetcher, delayMs: 0 });
+    const { objects, failures } = await fetchGumroadCatalog(client, {
+      user: GUMROAD_USER,
+      downloadDir: mkdtempSync(join(tmpdir(), "creem-gumroad-test-")),
+    });
+    expect(failures).toEqual([
+      { kind: `variants of product ${ID.tiered}`, message: expect.stringContaining("(500)") },
+    ]);
+    const p = fromGumroad(objects, emptyCatalog, { now: NOW });
+    expect(item(p, productKey(ID.tiered)).reason?.code).toBe("variants_not_read");
+    // Its files aren't read either.
+    expect(objects.details[ID.tiered]).toBeUndefined();
+  });
+
   it("reads files only for products the plan writes, downloads them without the token, and keeps no URL", async () => {
     const { objects, gumroad } = await gumroadObjects();
     const detailed = gumroad.requests
@@ -112,7 +179,8 @@ describe("Gumroad source", () => {
     expect(detailed).not.toContain(`/v2/products/${ID.unpublished}`);
     expect(detailed).toContain(`/v2/products/${ID.oneTime}`);
     expect(gumroad.downloads).toEqual([
-      { url: expect.stringContaining("files.gumroad.test"), authorization: null },
+      { url: expect.stringContaining(encodeURIComponent(ID.fileZip)), authorization: null },
+      { url: expect.stringContaining(encodeURIComponent(ID.fileGuide)), authorization: null },
     ]);
     expect(objects.fileDigests[ID.fileZip]).toMatchObject({ size: FILE_BYTES.length });
     expect(JSON.stringify(objects)).not.toContain("X-Amz-Signature");
@@ -138,7 +206,7 @@ describe("Gumroad source", () => {
       downloadDir: mkdtempSync(join(tmpdir(), "creem-gumroad-test-")),
     });
     expect(Date.now() - started).toBeGreaterThanOrEqual(900);
-    expect(objects.products).toHaveLength(17);
+    expect(objects.products).toHaveLength(19);
     expect(failures).toEqual([
       { kind: `product ${ID.membership}`, message: expect.stringContaining("(500)") },
     ]);
@@ -169,8 +237,17 @@ describe("fromGumroad against an empty Creem store", () => {
     expect(encodeGumroadId("x.3D")).not.toBe(encodeGumroadId("x="));
     const p = await plan();
     const keys = new Set([
-      ...Object.values(ID).flatMap((id) => [productKey(id), offerKey(id), fileKey(id)]),
+      ...Object.values(ID).flatMap((id) => [
+        productKey(id),
+        offerKey(id),
+        fileKey(id),
+        variantKey(id),
+        ...tierKeys(id),
+      ]),
     ]);
+    expect(variantKey("Tv-pro/x==", "every_two_years")).toBe(
+      "gumroad_variant_Tv-pro.2Fx.3D.3D.every_two_years",
+    );
     for (const i of p.report.items) {
       expect(keys.has(i.key), i.key).toBe(true);
       expect(i.key).toMatch(/^[A-Za-z0-9_.:-]{1,255}$/);
@@ -196,12 +273,125 @@ describe("fromGumroad against an empty Creem store", () => {
     ]);
   });
 
-  it("skips variant products and tiered memberships: Gumroad answers their options without an id", async () => {
+  it("maps a product with one variant category to one product per option, keyed by its variant id", async () => {
     const p = await plan();
-    expect(item(p, productKey(ID.variant)).reason?.code).toBe("variant_ids_unavailable");
-    expect(item(p, productKey(ID.tiered)).reason?.code).toBe("variant_ids_unavailable");
+    expect(item(p, productKey(ID.variant))).toBeUndefined();
+    expect(bodyOf(p, variantKey(ID.optionPersonal))).toMatchObject({
+      externalId: variantKey(ID.optionPersonal),
+      name: "Font - Personal",
+      description: "Font",
+      price: 2000,
+      billingType: "onetime",
+    });
+    expect(bodyOf(p, variantKey(ID.optionCommercial))).toMatchObject({
+      name: "Font - Commercial",
+      price: 5000,
+      billingType: "onetime",
+    });
+    expect(item(p, variantKey(ID.optionCommercial)).source).toEqual({
+      type: "variant",
+      id: ID.optionCommercial,
+      product_id: ID.variant,
+    });
+    // The option's purchasing power parity prices are reported, not migrated.
+    expect(codes(p, variantKey(ID.optionCommercial))).toEqual(["ppp_prices_not_migrated"]);
+    expect(codes(p, variantKey(ID.optionPersonal))).toEqual([]);
+    // One-time products make no product group.
+    expect(item(p, productKey(ID.variant))).toBeUndefined();
+    expect(p.requests.some((r) => r.key === productKey(ID.variant))).toBe(false);
+  });
+
+  it("maps a tiered membership to one recurring product per tier and recurrence, in one product group", async () => {
+    const p = await plan();
+    const [basicMonthly, basicYearly] = tierKeys(ID.tierBasic);
+    const [proMonthly, proYearly] = tierKeys(ID.tierPro);
+    expect(bodyOf(p, basicMonthly)).toMatchObject({
+      name: "Studio membership - Basic - Monthly",
+      price: 500,
+      billingType: "recurring",
+      billingPeriod: "every-month",
+    });
+    expect(bodyOf(p, basicYearly)).toMatchObject({
+      name: "Studio membership - Basic - Yearly",
+      price: 5000,
+      billingPeriod: "every-year",
+    });
+    expect(bodyOf(p, proMonthly)).toMatchObject({ price: 1500, billingPeriod: "every-month" });
+    expect(bodyOf(p, proYearly)).toMatchObject({ price: 15000, billingPeriod: "every-year" });
+    expect(request(p, productKey(ID.tiered), "upsert_product_group")).toEqual({
+      type: "upsert_product_group",
+      key: productKey(ID.tiered),
+      request: {
+        createProductGroupRequestEntity: {
+          externalId: productKey(ID.tiered),
+          name: "Studio membership",
+          products: [basicMonthly, proMonthly, basicYearly, proYearly].map((externalId) => ({
+            externalId,
+          })),
+        },
+      },
+    });
+    const group = p.report.items.find((i) => i.kind === "product_group")!;
+    expect(group).toMatchObject({
+      key: productKey(ID.tiered),
+      action: "create",
+      members: [basicMonthly, proMonthly, basicYearly, proYearly],
+    });
+    expect(p.report.items.filter((i) => i.kind === "product_group")).toHaveLength(1);
+    // The group is written after its products and before the discounts.
+    const types = p.requests.map((r) => r.type);
+    expect(types.lastIndexOf("upsert_product")).toBeLessThan(types.indexOf("upsert_product_group"));
+    expect(types.indexOf("upsert_product_group")).toBeLessThan(types.indexOf("upsert_discount"));
+  });
+
+  it("applies the pay-what-you-want rules to each option and tier", async () => {
+    const docs = gumroadDocs();
+    const [font, tiered] = [ID.variant, ID.tiered].map(
+      (id) => docs.products.find((p) => p.id === id)!,
+    );
+    font.variants[0].options[0].is_pay_what_you_want = true;
+    tiered.variants[0].options[1].is_pay_what_you_want = true;
+    tiered.variants[0].options[1].recurrence_prices.monthly.suggested_price_cents = 2000;
+    const { objects } = await gumroadObjects(docs);
+    const p = fromGumroad(objects, emptyCatalog, { now: NOW });
+    expect(bodyOf(p, variantKey(ID.optionPersonal))).toMatchObject({
+      price: 2000,
+      payWhatYouWant: true,
+    });
+    expect(bodyOf(p, variantKey(ID.optionCommercial))?.payWhatYouWant).toBeUndefined();
+    const [proMonthly] = tierKeys(ID.tierPro);
+    expect(bodyOf(p, proMonthly)).toMatchObject({ price: 1500, billingType: "recurring" });
+    expect(bodyOf(p, proMonthly)?.payWhatYouWant).toBeUndefined();
+    expect(codes(p, proMonthly)).toEqual(["pwyw_recurring_unsupported"]);
+    expect(codes(p, tierKeys(ID.tierBasic)[0])).toEqual([]);
+  });
+
+  it("skips a product whose options can't be joined to their variant ids, and never guesses", async () => {
+    const p = await plan();
+    expect(item(p, productKey(ID.variantAmbiguous)).reason).toMatchObject({
+      code: "variant_join_ambiguous",
+      message: expect.stringContaining('"Small"'),
+    });
+    expect(item(p, productKey(ID.variantNoCategory)).reason).toMatchObject({
+      code: "variant_join_missing",
+      message: expect.stringContaining('no variant category titled "Edition"'),
+    });
+    for (const id of [ID.optionSmall, ID.optionSmallAgain])
+      expect(p.report.items.some((i) => i.key === variantKey(id))).toBe(false);
     expect(item(p, productKey(ID.twoCategories)).reason?.code).toBe("multiple_variant_categories");
-    expect(p.report.items.some((i) => i.kind === "product_group")).toBe(false);
+  });
+
+  it("skips an option whose name the Variants API answers differently", async () => {
+    const docs = gumroadDocs();
+    docs.variantCategories[ID.variant][0].variants[1].name = "Commercial license";
+    const { objects } = await gumroadObjects(docs);
+    const p = fromGumroad(objects, emptyCatalog, { now: NOW });
+    expect(item(p, productKey(ID.variant)).reason).toMatchObject({
+      code: "variant_join_missing",
+      message: expect.stringMatching(
+        /no variant named "Commercial".*no option named "Commercial license"/,
+      ),
+    });
   });
 
   it("maps memberships to recurring products, every two years as a custom 24 months", async () => {
@@ -296,6 +486,45 @@ describe("fromGumroad against an empty Creem store", () => {
     ]);
   });
 
+  it("applies a code of a product with variants to every product made from it", async () => {
+    const p = await plan();
+    expect(discount(p, ID.codeVariant)?.appliesToProductExternalIds).toEqual([
+      variantKey(ID.optionPersonal),
+      variantKey(ID.optionCommercial),
+    ]);
+    expect(discount(p, ID.codeTier)?.appliesToProductExternalIds).toEqual([
+      ...tierKeys(ID.tierBasic),
+      ...tierKeys(ID.tierPro),
+    ]);
+    // A universal code covers them too.
+    expect(discount(p, ID.codeFixed)?.appliesToProductExternalIds).toEqual(
+      expect.arrayContaining([variantKey(ID.optionPersonal), ...tierKeys(ID.tierPro)]),
+    );
+  });
+
+  it("attaches a product's files to every product made from it, uploaded once", async () => {
+    const p = await plan();
+    const keys = [...tierKeys(ID.tierBasic), ...tierKeys(ID.tierPro)];
+    for (const key of keys)
+      expect(bodyOf(p, key)?.features).toEqual([
+        {
+          type: "file",
+          externalId: fileKey(ID.fileGuide),
+          description: "guide.pdf",
+          file: { files: [{ id: `upload:${fileKey(ID.fileGuide)}` }] },
+        },
+      ]);
+    expect(p.requests.filter((r) => r.key === fileKey(ID.fileGuide))).toEqual([
+      expect.objectContaining({ type: "upload_file", lsFileId: ID.fileGuide }),
+    ]);
+    expect(p.report.items.filter((i) => i.key === fileKey(ID.fileGuide))).toEqual([
+      expect.objectContaining({
+        action: "create",
+        source: expect.objectContaining({ product_id: ID.tiered }),
+      }),
+    ]);
+  });
+
   it("makes a 100% code repeating, and skips scheduled, minimum-amount and unmigrated-product codes", async () => {
     const p = await plan();
     expect(discount(p, ID.codeFull)).toMatchObject({
@@ -333,12 +562,32 @@ describe("fromGumroad against a Creem store", () => {
     const first = await migrate(creem);
     expect(first.report.summary.failed).toBe(0);
     expect(item({ report: first.report }, fileKey(ID.fileZip)).status).toBe("done");
-    expect(first.slotPosts.map((s) => s.file.toString())).toEqual([FILE_BYTES.toString()]);
+    expect(item({ report: first.report }, fileKey(ID.fileGuide)).status).toBe("done");
+    expect(first.slotPosts.map((s) => s.file.toString())).toEqual([
+      FILE_BYTES.toString(),
+      FILE_BYTES.toString(),
+    ]);
+    const group = creem.state.productGroups.find((g) => g.external_id === productKey(ID.tiered));
+    expect(group?.products.map((m: { external_id: string }) => m.external_id)).toEqual([
+      variantKey(ID.tierBasic, "monthly"),
+      variantKey(ID.tierPro, "monthly"),
+      variantKey(ID.tierBasic, "yearly"),
+      variantKey(ID.tierPro, "yearly"),
+    ]);
+    // The four tier products hold the one uploaded copy of the guide.
+    const guideIds = creem.state.products
+      .filter((p) => p.external_id?.startsWith("gumroad_variant_Tv-"))
+      .map((p) => p.features[0].file.files[0].id);
+    expect(guideIds).toHaveLength(4);
+    expect(new Set(guideIds).size).toBe(1);
     const writes = creem.writes().length;
     const second = await migrate(creem);
     const planned = second.checked.report.items.filter((i) => i.action !== "skip");
     expect(planned.length).toBeGreaterThan(0);
     expect(planned.filter((i) => i.action !== "unchanged")).toEqual([]);
+    expect(planned.filter((i) => i.kind === "product_group").map((i) => i.key)).toEqual([
+      productKey(ID.tiered),
+    ]);
     expect(second.slotPosts).toEqual([]);
     expect(creem.writes()).toHaveLength(writes);
   });

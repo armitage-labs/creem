@@ -3,7 +3,7 @@ import { createWriteStream } from "node:fs";
 import { join } from "node:path";
 import { redact } from "../../errors";
 import { contentTypeFor, type FetchFailure, type FileDigest } from "../lemon-squeezy/source";
-import { encodeGumroadId, productSkip } from "./map";
+import { encodeGumroadId, productSkip, variantsNeeded } from "./map";
 
 /**
  * The Gumroad side of `creem migrate gumroad`: the Gumroad API v2 types the
@@ -14,7 +14,10 @@ import { encodeGumroadId, productSkip } from "./map";
  * Field notes (Gumroad API v2 reference, 2026-12): Gumroad has no test mode.
  * Every answer has `success`; an error answers `success: false` and `message`.
  * Ids are base64-like strings (`A-m3CDDC5dlrSdKZp0RFhA==`). Prices are in
- * cents, currencies lowercase. Variant options carry no id. `files` is only in
+ * cents, currencies lowercase. The product list answers variant options
+ * (`variants[].options[]`) without an id; their ids come from the read-only
+ * Variants API (GET /products/:id/variant_categories and
+ * GET /products/:id/variant_categories/:id/variants). `files` is only in
  * GET /products/:id, with signed download URLs. Offer codes answer neither
  * their duration in billing cycles nor excluded products.
  */
@@ -25,11 +28,36 @@ export interface GumroadUser {
   name?: string | null;
 }
 
+/** A membership tier's price for one recurrence (`monthly`, `yearly`, …). */
+export interface GumroadRecurrencePrice {
+  price_cents: number;
+  suggested_price_cents?: number | null;
+  purchasing_power_parity_prices?: Record<string, number> | null;
+}
+
+/** A variant option as the product list answers it: without an id. */
 export interface GumroadVariantOption {
   name: string;
   price_difference?: number | null;
+  purchasing_power_parity_prices?: Record<string, number> | null;
   is_pay_what_you_want?: boolean;
-  recurrence_prices?: Record<string, { price_cents: number }> | null;
+  /** Membership products only: the prices by recurrence. */
+  recurrence_prices?: Record<string, GumroadRecurrencePrice> | null;
+}
+
+/** A variant as GET /products/:id/variant_categories/:id/variants answers it. */
+export interface GumroadVariant {
+  id: string;
+  name: string;
+  price_difference_cents?: number | null;
+  max_purchase_count?: number | null;
+}
+
+/** A variant category (GET /products/:id/variant_categories) with its variants. */
+export interface GumroadVariantCategory {
+  id: string;
+  title: string;
+  variants: GumroadVariant[];
 }
 
 export interface GumroadProduct {
@@ -43,6 +71,12 @@ export interface GumroadProduct {
   subscription_duration?: string | null;
   is_tiered_membership?: boolean;
   variants?: { title: string; options: GumroadVariantOption[] }[];
+  /**
+   * Not in Gumroad's product: the variant categories and variants the source
+   * read from the Variants API, with their ids. Read only for a product with
+   * variants that the plan may write; `undefined` when not read.
+   */
+  variant_categories?: GumroadVariantCategory[];
   published: boolean;
   deleted?: boolean;
   require_shipping?: boolean;
@@ -229,10 +263,12 @@ function gumroadMessage(text: string): string | undefined {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * Reads the catalog: the products, the files of each product the plan writes
- * (downloaded into `downloadDir`, as for Lemon Squeezy), and the offer codes
- * of every product that isn't deleted. Only GETs; customers, sales,
- * subscribers and license keys are never read.
+ * Reads the catalog: the products, the variant categories and variants of each
+ * product with variants that the plan may write (their ids, which the product
+ * list doesn't answer), the files of each product the plan writes (downloaded
+ * into `downloadDir`, as for Lemon Squeezy), and the offer codes of every
+ * product that isn't deleted. Only GETs; customers, sales, subscribers and
+ * license keys are never read.
  */
 export async function fetchGumroadCatalog(
   client: GumroadClient,
@@ -256,6 +292,33 @@ export async function fetchGumroadCatalog(
   for (const product of objects.products) {
     if (product.deleted) continue;
     const path = `/products/${encodeURIComponent(product.id)}`;
+    if (variantsNeeded(product, Boolean(options.includeArchived))) {
+      try {
+        const categories: GumroadVariantCategory[] = [];
+        for (const { id, title } of await client.list<{ id: string; title: string }>(
+          `${path}/variant_categories`,
+          "variant_categories",
+        ))
+          categories.push({
+            id,
+            title,
+            variants: (
+              await client.list<GumroadVariant>(
+                `${path}/variant_categories/${encodeURIComponent(id)}/variants`,
+                "variants",
+              )
+            ).map((v) => ({
+              id: v.id,
+              name: v.name,
+              price_difference_cents: v.price_difference_cents ?? null,
+              max_purchase_count: v.max_purchase_count ?? null,
+            })),
+          });
+        product.variant_categories = categories;
+      } catch (error) {
+        failures.push({ kind: `variants of product ${product.id}`, message: message(error) });
+      }
+    }
     if (!productSkip(product, Boolean(options.includeArchived))) {
       try {
         const { product: detail } = await client.get<{

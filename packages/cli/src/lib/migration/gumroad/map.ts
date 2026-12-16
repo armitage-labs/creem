@@ -1,4 +1,4 @@
-import type { DiscountEntity, ProductEntity } from "creem/models/components";
+import type { DiscountEntity, ProductEntity, ProductGroupEntity } from "creem/models/components";
 import type {
   CreateDiscountRequest,
   CreateProductRequest,
@@ -7,6 +7,7 @@ import type {
 import { billing, FULL_DISCOUNT_CYCLES } from "../billing";
 import type { CreemCatalog } from "../catalog";
 import { htmlToText } from "../lemon-squeezy/map";
+import { periodDays } from "../paddle/map";
 import { guardPeriodChanges } from "../period-guard";
 import {
   UPLOAD_PREFIX,
@@ -27,7 +28,13 @@ import {
   type MigrationItem,
   type MigrationReport,
 } from "../report";
-import type { GumroadObjects, GumroadOfferCode, GumroadProduct } from "./source";
+import type {
+  GumroadObjects,
+  GumroadOfferCode,
+  GumroadProduct,
+  GumroadVariant,
+  GumroadVariantOption,
+} from "./source";
 
 type ProductBody = CreateProductRequest["createProductRequestEntity"];
 type Feature = NonNullable<ProductBody["features"]>[number];
@@ -62,6 +69,14 @@ export function encodeGumroadId(id: string): string {
 export const productKey = (id: string) => `gumroad_product_${encodeGumroadId(id)}`;
 export const offerKey = (id: string) => `gumroad_offer_${encodeGumroadId(id)}`;
 export const fileKey = (id: string) => `gumroad_file_${encodeGumroadId(id)}`;
+/**
+ * A variant option's Creem product (`gumroad_variant_<id>`), or one recurrence
+ * of a membership tier (`gumroad_variant_<id>.<recurrence>`, e.g. `.monthly`).
+ * The encoded id writes `.` only before two uppercase hex digits, and every
+ * recurrence starts with a lowercase letter, so the key stays reversible.
+ */
+export const variantKey = (id: string, recurrence?: string) =>
+  `gumroad_variant_${encodeGumroadId(id)}${recurrence ? `.${recurrence}` : ""}`;
 
 const NOT_MIGRATED: [string, string][] = [
   ["customers", "Customers are not migrated: the migrator reads no customers."],
@@ -72,7 +87,7 @@ const NOT_MIGRATED: [string, string][] = [
   ["webhooks", "Webhooks (resource subscriptions) are not migrated; add your endpoint in Creem."],
 ];
 
-/** Gumroad's membership recurrences as Creem billing periods. */
+/** Gumroad's membership recurrences as Creem billing periods, in Gumroad's order. */
 const RECURRENCES: Record<string, [string, number]> = {
   monthly: ["month", 1],
   quarterly: ["month", 3],
@@ -80,74 +95,107 @@ const RECURRENCES: Record<string, [string, number]> = {
   yearly: ["year", 1],
   every_two_years: ["month", 24],
 };
+/** A recurrence as a product name shows it. */
+const RECURRENCE_NAMES: Record<string, string> = {
+  monthly: "Monthly",
+  quarterly: "Quarterly",
+  biannually: "Every 6 months",
+  yearly: "Yearly",
+  every_two_years: "Every 2 years",
+};
 
 const DISCOUNT_CODE_MAX = 14;
 
-/**
- * A Gumroad product as a Creem product body, or why it is skipped. Pure and
- * without the Creem catalog, so the source reads files only for products the
- * plan writes.
- */
-export function mapProduct(
+/** A Creem product the plan makes from a Gumroad product, or why it is skipped. */
+export interface MappedGumroadProduct {
+  key: string;
+  name: string;
+  source: MigrationItem["source"];
+  body?: ProductBody;
+  skip?: MigrationIssue;
+  warnings: MigrationIssue[];
+}
+
+const hasPrices = (prices: Record<string, number> | null | undefined) =>
+  Object.keys(prices ?? {}).length > 0;
+const quoted = (names: string[]) => names.map((n) => `"${n}"`).join(", ");
+
+/** Why a whole Gumroad product is skipped, known before its variants are read. */
+function productGate(
   product: GumroadProduct,
   includeArchived: boolean,
-): { body: ProductBody; warnings: MigrationIssue[] } | { skip: MigrationIssue } {
-  const skip = (code: string, message: string) => ({ skip: issue(code, message) });
-  if (product.deleted) return skip("deleted", "The product is deleted in Gumroad.");
+): MigrationIssue | undefined {
+  if (product.deleted) return issue("deleted", "The product is deleted in Gumroad.");
   if (!product.published && !includeArchived)
-    return skip(
+    return issue(
       "unpublished",
       "The product is unpublished in Gumroad (--include-archived writes it archived).",
     );
   if (product.bundle_products?.length)
-    return skip("bundle_unsupported", "The product is a bundle; Creem has no bundles.");
+    return issue("bundle_unsupported", "The product is a bundle; Creem has no bundles.");
   if (product.require_shipping)
-    return skip("physical_unsupported", "The product is physical; Creem sells digital products.");
+    return issue("physical_unsupported", "The product is physical; Creem sells digital products.");
   if (product.is_in_preorder_state)
-    return skip(
+    return issue(
       "preorder_unsupported",
       "The product is a preorder that isn't released; run the migration again once it is.",
     );
   const categories = product.variants ?? [];
   if (categories.length > 1)
-    return skip(
+    return issue(
       "multiple_variant_categories",
       `The product has ${categories.length} variant categories; a Creem product has one price.`,
     );
-  if (categories.length || product.is_tiered_membership)
-    return skip(
-      "variant_ids_unavailable",
-      "Gumroad's API answers variant options and membership tiers without an id, and the migrator keys every Creem product by a Gumroad id, never by a name. Create the products in Creem.",
-    );
   const currency = product.currency.toUpperCase();
   if (currency !== "USD" && currency !== "EUR")
-    return skip(
+    return issue(
       "currency_unsupported",
       `The product is priced in ${currency}; Creem prices are in USD or EUR, and the migrator converts no currency.`,
     );
-  const warnings: MigrationIssue[] = [];
-  const amount = product.price;
-  const pwyw = Boolean(product.customizable_price);
-  const body: ProductBody = {
-    externalId: productKey(product.id),
-    name: product.name,
-    description: htmlToText(product.description) || product.name,
+  return undefined;
+}
+
+/**
+ * Whether the source reads the product's variant ids from the Variants API: it
+ * has a variant category or tiers, and nothing skips the whole product.
+ */
+export function variantsNeeded(product: GumroadProduct, includeArchived: boolean): boolean {
+  return (
+    !productGate(product, includeArchived) &&
+    Boolean(product.variants?.length || product.is_tiered_membership)
+  );
+}
+
+/**
+ * The price fields of one Creem product, or why it is skipped: `amount` in
+ * cents, billed every `recurrence` (one-time without one), pay what you want
+ * from `amount` when `pwyw`. The rules of every Gumroad product, option and tier.
+ */
+function priceFields(
+  product: GumroadProduct,
+  price: { amount: number; recurrence?: string | null; pwyw: boolean; ppp: boolean },
+  warnings: MigrationIssue[],
+): { fields: Omit<ProductBody, "externalId" | "name" | "description"> } | { skip: MigrationIssue } {
+  const skip = (code: string, message: string) => ({ skip: issue(code, message) });
+  const { amount, recurrence, pwyw } = price;
+  const fields: Omit<ProductBody, "externalId" | "name" | "description"> = {
     price: amount,
-    currency,
-    billingType: product.subscription_duration ? "recurring" : "onetime",
+    // `productGate` skips every product not in USD or EUR.
+    currency: product.currency.toUpperCase() as "USD" | "EUR",
+    billingType: recurrence ? "recurring" : "onetime",
   };
-  if (product.subscription_duration) {
-    const [unit, count] = RECURRENCES[product.subscription_duration] ?? [];
+  if (recurrence) {
+    const [unit, count] = RECURRENCES[recurrence] ?? [];
     if (!unit)
       return skip(
         "billing_interval_unsupported",
-        `Gumroad bills the membership "${product.subscription_duration}", which the migrator doesn't know.`,
+        `Gumroad bills the membership "${recurrence}", which the migrator doesn't know.`,
       );
     if (amount === 0)
       return skip("free_recurring_unsupported", "Creem refuses a recurring product at price 0.");
     const period = billing(unit, count);
     if ("skip" in period) return period;
-    Object.assign(body, period);
+    Object.assign(fields, period);
     if (pwyw)
       warnings.push(
         issue(
@@ -168,49 +216,283 @@ export function mapProduct(
         "pwyw_minimum_below_100",
         `Creem's pay what you want starts at a minimum of 100; this one is ${amount}. Set the product up in Creem.`,
       );
-    body.payWhatYouWant = true;
+    fields.payWhatYouWant = true;
   }
   if (amount !== 0 && amount < 100)
     return skip(
       "price_below_minimum",
       `Creem prices are 0 or at least 100 (one whole unit); this one is ${amount}.`,
     );
-  if (!product.published) body.status = "archived";
-  if (Object.keys(product.purchasing_power_parity_prices ?? {}).length)
+  if (!product.published) fields.status = "archived";
+  if (price.ppp)
     warnings.push(
       issue(
         "ppp_prices_not_migrated",
         "Gumroad's purchasing power parity prices are not migrated: every buyer pays the base price.",
       ),
     );
-  if (product.custom_fields?.length)
-    warnings.push(
-      issue(
-        "custom_fields_not_migrated",
-        "The checkout custom fields are not migrated; add them in Creem.",
-      ),
-    );
-  if (product.max_purchase_count != null)
-    warnings.push(
-      issue(
-        "purchase_limit_not_migrated",
-        `Gumroad limits the product to ${product.max_purchase_count} sales; Creem has no such limit.`,
-      ),
-    );
-  if (product.thumbnail_url || product.covers?.length)
-    warnings.push(
-      issue("image_not_migrated", "The product images are not migrated; add them in Creem."),
-    );
-  return { body, warnings };
+  return { fields };
 }
 
-/** Why the plan skips a product, before it reads the product's files. */
+/**
+ * Each option of the product's one variant category with its Gumroad variant:
+ * the category by its title, the option by its name in that category. The
+ * product list answers options without an id and the Variants API answers ids,
+ * so a title or name missing on either side, or not unique, skips the product.
+ */
+function joinVariants(
+  product: GumroadProduct,
+):
+  | { skip: MigrationIssue }
+  | { pairs: { option: GumroadVariantOption; variant: GumroadVariant }[] } {
+  const rule =
+    "The migrator keys each Creem product by its Gumroad variant id, which it finds by the category's title and the option's name, and never guesses.";
+  const missing = (what: string) => ({
+    skip: issue(
+      "variant_join_missing",
+      `${what} ${rule} Make the names match in Gumroad and run the migration again, or create these products in Creem.`,
+    ),
+  });
+  const ambiguous = (what: string) => ({
+    skip: issue(
+      "variant_join_ambiguous",
+      `${what} ${rule} Give each a unique name in Gumroad and run the migration again, or create these products in Creem.`,
+    ),
+  });
+  const read = product.variant_categories;
+  if (!read)
+    return {
+      skip: issue(
+        "variants_not_read",
+        "The product's variant ids couldn't be read from Gumroad; run the migration again.",
+      ),
+    };
+  const [category] = product.variants ?? [];
+  if (!category)
+    return missing("Gumroad's product list answers the tiered membership without its tiers.");
+  const titled = read.filter((c) => c.title === category.title);
+  if (titled.length > 1)
+    return ambiguous(
+      `Gumroad's Variants API answers ${titled.length} variant categories titled "${category.title}".`,
+    );
+  if (!titled.length)
+    return missing(
+      `Gumroad's Variants API answers no variant category titled "${category.title}".`,
+    );
+  const others = read.filter((c) => c !== titled[0]);
+  if (others.length)
+    return missing(
+      `Gumroad's Variants API answers variant categories the product list doesn't: ${quoted(others.map((c) => c.title))}.`,
+    );
+  const { variants } = titled[0];
+  const repeated = (names: string[]) => names.filter((n, i) => names.indexOf(n) !== i);
+  const duplicates = [
+    ...new Set([
+      ...repeated(category.options.map((o) => o.name)),
+      ...repeated(variants.map((v) => v.name)),
+    ]),
+  ];
+  if (duplicates.length)
+    return ambiguous(
+      `The category "${category.title}" has more than one option named ${quoted(duplicates)}.`,
+    );
+  const unread = category.options.filter((o) => !variants.some((v) => v.name === o.name));
+  const unlisted = variants.filter((v) => !category.options.some((o) => o.name === v.name));
+  if (unread.length || unlisted.length)
+    return missing(
+      [
+        unread.length
+          ? `Gumroad's Variants API answers no variant named ${quoted(unread.map((o) => o.name))} in "${category.title}".`
+          : "",
+        unlisted.length
+          ? `Gumroad's product list answers no option named ${quoted(unlisted.map((v) => v.name))} in "${category.title}".`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  if (!category.options.length) return missing(`The category "${category.title}" has no options.`);
+  return {
+    pairs: category.options.map((option) => ({
+      option,
+      variant: variants.find((v) => v.name === option.name)!,
+    })),
+  };
+}
+
+/**
+ * A Gumroad product as Creem product bodies, or why it is skipped as a whole.
+ * Pure and without the Creem catalog, so the source reads files only for
+ * products the plan writes.
+ *
+ * - Without variants: one Creem product, keyed by the product id.
+ * - With one variant category: one Creem product per option, keyed by its
+ *   variant id, at the base price plus the option's price difference.
+ * - A tiered membership: one recurring Creem product per tier and recurrence
+ *   the tier has a price for, keyed by the variant id and the recurrence.
+ *
+ * Products made from one Gumroad product are named `<product> - <option>` (and
+ * ` - <recurrence>` for a tier) when it makes two or more, as for Lemon Squeezy
+ * variants and Polar prices.
+ */
+export function mapProduct(
+  product: GumroadProduct,
+  includeArchived: boolean,
+): { skip: MigrationIssue } | { products: MappedGumroadProduct[] } {
+  const gate = productGate(product, includeArchived);
+  if (gate) return { skip: gate };
+  const description = htmlToText(product.description) || product.name;
+  const make = (
+    key: string,
+    label: string,
+    source: MigrationItem["source"],
+    price: Parameters<typeof priceFields>[1],
+    limits: { of: string; count: number | null | undefined }[],
+  ): MappedGumroadProduct & { label: string } => {
+    const warnings: MigrationIssue[] = [];
+    const priced = priceFields(product, price, warnings);
+    if ("skip" in priced)
+      return { key, label, name: product.name, source, skip: priced.skip, warnings: [] };
+    if (product.custom_fields?.length)
+      warnings.push(
+        issue(
+          "custom_fields_not_migrated",
+          "The checkout custom fields are not migrated; add them in Creem.",
+        ),
+      );
+    for (const limit of limits)
+      if (limit.count != null)
+        warnings.push(
+          issue(
+            "purchase_limit_not_migrated",
+            `Gumroad limits the ${limit.of} to ${limit.count} sales; Creem has no such limit.`,
+          ),
+        );
+    if (product.thumbnail_url || product.covers?.length)
+      warnings.push(
+        issue("image_not_migrated", "The product images are not migrated; add them in Creem."),
+      );
+    return {
+      key,
+      label,
+      name: product.name,
+      source,
+      body: { externalId: key, name: product.name, description, ...priced.fields },
+      warnings,
+    };
+  };
+  const productLimit = { of: "product", count: product.max_purchase_count };
+  if (!product.variants?.length && !product.is_tiered_membership)
+    return {
+      products: [
+        make(
+          productKey(product.id),
+          product.name,
+          { type: "product", id: product.id },
+          {
+            amount: product.price,
+            recurrence: product.subscription_duration,
+            pwyw: Boolean(product.customizable_price),
+            ppp: hasPrices(product.purchasing_power_parity_prices),
+          },
+          [productLimit],
+        ),
+      ],
+    };
+  const joined = joinVariants(product);
+  if ("skip" in joined) return joined;
+  const made: (MappedGumroadProduct & { label: string })[] = [];
+  for (const { option, variant } of joined.pairs) {
+    const source = { type: "variant", id: variant.id, product_id: product.id };
+    const limits = [productLimit, { of: "variant", count: variant.max_purchase_count }];
+    if (!product.is_tiered_membership) {
+      made.push(
+        make(
+          variantKey(variant.id),
+          option.name,
+          source,
+          {
+            amount:
+              product.price + (option.price_difference ?? variant.price_difference_cents ?? 0),
+            recurrence: product.subscription_duration,
+            pwyw: option.is_pay_what_you_want ?? Boolean(product.customizable_price),
+            ppp:
+              hasPrices(option.purchasing_power_parity_prices) ||
+              hasPrices(product.purchasing_power_parity_prices),
+          },
+          limits,
+        ),
+      );
+      continue;
+    }
+    const prices = option.recurrence_prices ?? {};
+    const unknown = Object.keys(prices).filter((r) => !(r in RECURRENCES));
+    if (unknown.length)
+      return {
+        skip: issue(
+          "billing_interval_unsupported",
+          `Gumroad bills the tier "${option.name}" ${quoted(unknown)}, which the migrator doesn't know.`,
+        ),
+      };
+    const recurrences = Object.keys(RECURRENCES).filter((r) => prices[r]);
+    if (!recurrences.length)
+      made.push({
+        key: variantKey(variant.id),
+        label: option.name,
+        name: product.name,
+        source,
+        skip: issue(
+          "tier_prices_missing",
+          `Gumroad answers no price for the tier "${option.name}".`,
+        ),
+        warnings: [],
+      });
+    for (const recurrence of recurrences)
+      made.push(
+        make(
+          variantKey(variant.id, recurrence),
+          `${option.name} - ${RECURRENCE_NAMES[recurrence]}`,
+          source,
+          {
+            amount: prices[recurrence].price_cents,
+            recurrence,
+            pwyw: Boolean(option.is_pay_what_you_want),
+            ppp: hasPrices(prices[recurrence].purchasing_power_parity_prices),
+          },
+          limits,
+        ),
+      );
+  }
+  // As for Lemon Squeezy: the option's name is added when the product makes
+  // two or more Creem products (the migrated ones, for a migrated one).
+  const migrated = made.filter((m) => m.body).length;
+  return {
+    products: made.map(({ label, ...m }) => {
+      if ((m.body ? migrated : made.length) > 1) m.name = `${product.name} - ${label}`;
+      if (m.body) m.body.name = m.name;
+      return m;
+    }),
+  };
+}
+
+/**
+ * Why the plan skips a product, before it reads the product's files: its own
+ * reason, or the first one when none of the Creem products made from it is written.
+ */
 export function productSkip(
   product: GumroadProduct,
   includeArchived: boolean,
 ): MigrationIssue | undefined {
   const mapped = mapProduct(product, includeArchived);
-  return "skip" in mapped ? mapped.skip : undefined;
+  if ("skip" in mapped) return mapped.skip;
+  return mapped.products.some((p) => p.body) ? undefined : mapped.products[0]?.skip;
+}
+
+/** A Creem product the plan writes, by the Gumroad product it is made from. */
+interface MigratedProduct {
+  key: string;
+  currency: string;
+  body: ProductBody;
 }
 
 function differences(p: ProductEntity, body: ProductBody): string[] {
@@ -229,13 +511,14 @@ function differences(p: ProductEntity, body: ProductBody): string[] {
 
 /**
  * The Creem discount for an offer code, or `undefined` with the skip reason on
- * the item. `migrated` are the migrated products by Gumroad id; `productIds`
- * the products under whose list the code appeared.
+ * the item. `migrated` are the migrated Creem products by Gumroad product id
+ * (every option and tier of a product with variants); `productIds` the
+ * products under whose list the code appeared.
  */
 function planDiscount(
   code: GumroadOfferCode,
   productIds: string[],
-  migrated: Map<string, { key: string; currency: string }>,
+  migrated: Map<string, MigratedProduct[]>,
   now: Date,
   item: MigrationItem,
 ): (DiscountBody & { code: string }) | undefined {
@@ -352,10 +635,13 @@ function planDiscount(
 
 /**
  * The migration plan for a Gumroad catalog: one Creem product per published
- * product without variants, one file feature per uploaded file, and one
- * discount per offer code. Every object is keyed by its Gumroad id and sent
- * whole as a keyed upsert; Creem's dry run says which fields an update
- * changes, or that it is unchanged.
+ * product without variants, per option of a product with one variant
+ * category, and per tier and recurrence of a tiered membership; one product
+ * group per Gumroad product that makes two or more recurring Creem products;
+ * one file feature per uploaded file, on every Creem product made from its
+ * product; and one discount per offer code. Every object is keyed by its
+ * Gumroad id and sent whole as a keyed upsert; Creem's dry run says which
+ * fields an update changes, or that it is unchanged.
  */
 export function fromGumroad(
   objects: GumroadObjects,
@@ -367,25 +653,28 @@ export function fromGumroad(
     new Map(list.filter((o) => o.externalId).map((o) => [o.externalId as string, o]));
   const productsByKey = byKey<ProductEntity>(creemCatalog.products);
   const discountsByKey = byKey<DiscountEntity>(creemCatalog.discounts);
+  const groupsByKey = byKey<ProductGroupEntity>(creemCatalog.productGroups);
   const requests: MigrationRequest[] = [];
   const uploads: MigrationRequest[] = [];
   const productItems: MigrationItem[] = [];
+  const groupItems: MigrationItem[] = [];
   const discountItems: MigrationItem[] = [];
   const fileItems = new Map<string, MigrationItem>();
-  /** The migrated products, by Gumroad id. */
-  const migrated = new Map<string, { key: string; currency: string }>();
+  /** The migrated Creem products, by Gumroad product id. */
+  const migrated = new Map<string, MigratedProduct[]>();
 
   /**
-   * One file feature per uploaded Gumroad file, keyed by the file id. A stored
-   * file with the same name and SHA-256 is kept; any other is uploaded from the
-   * downloaded copy in the real run.
+   * The Creem file each uploaded Gumroad file of a product is, for every Creem
+   * product made from it (`existing` are the stored ones): a stored file with
+   * the same name and SHA-256 in any of them is kept; any other is uploaded
+   * once from the downloaded copy in the real run. `id` is unset when there is
+   * none to attach.
    */
-  const fileFeatures = (
+  const planFiles = (
     product: GumroadProduct,
-    existing: ProductEntity | undefined,
-    warnings: MigrationIssue[],
-  ): Feature[] => {
-    const features: Feature[] = [];
+    existing: (ProductEntity | undefined)[],
+  ): { key: string; name: string; id?: string }[] => {
+    const planned: { key: string; name: string; id?: string }[] = [];
     for (const file of objects.details[product.id]?.files ?? []) {
       const key = fileKey(file.id);
       const name = file.name || file.id;
@@ -411,17 +700,20 @@ export function fromGumroad(
             "Gumroad lets buyers only stream or read this file; Creem buyers download it.",
           ),
         );
-      const stored = existing?.features?.find((f) => f.type === "file" && f.externalId === key);
-      const storedFiles = stored?.file?.files ?? [];
       const digest = objects.fileDigests[file.id];
       const same =
-        digest && storedFiles.find((f) => f.fileName === name && f.sha256 === digest.sha256);
-      const files: { id: string }[] = [];
+        digest &&
+        existing
+          .flatMap((p) => p?.features ?? [])
+          .filter((f) => f.type === "file" && f.externalId === key)
+          .flatMap((f) => f.file?.files ?? [])
+          .find((f) => f.fileName === name && f.sha256 === digest.sha256);
+      let id: string | undefined;
       if (same) {
-        files.push({ id: same.id });
+        id = same.id;
         Object.assign(item, { action: "unchanged", creem_id: same.id });
       } else if (digest) {
-        files.push({ id: `${UPLOAD_PREFIX}${key}` });
+        id = `${UPLOAD_PREFIX}${key}`;
         Object.assign(item, { action: "create", status: "pending" });
         uploads.push({
           type: "upload_file",
@@ -440,9 +732,24 @@ export function fromGumroad(
           "file_not_downloaded",
           `The file couldn't be downloaded from Gumroad: ${objects.fileFailures[file.id] ?? "no download"}.`,
         );
+      planned.push({ key, name, id });
+    }
+    return planned;
+  };
+
+  /** One file feature per planned file, keyed by the file id, for one Creem product. */
+  const fileFeatures = (
+    planned: { key: string; name: string; id?: string }[],
+    existing: ProductEntity | undefined,
+    warnings: MigrationIssue[],
+  ): Feature[] => {
+    const features: Feature[] = [];
+    for (const { key, name, id } of planned) {
+      const stored = existing?.features?.find((f) => f.type === "file" && f.externalId === key);
+      const files: { id: string }[] = id ? [{ id }] : [];
       // A stored file Gumroad no longer lists stays, so past buyers keep their download.
-      for (const f of storedFiles)
-        if (f.id !== same?.id) {
+      for (const f of stored?.file?.files ?? [])
+        if (f.id !== id) {
           files.push({ id: f.id });
           warnings.push(
             issue(
@@ -463,91 +770,126 @@ export function fromGumroad(
   };
 
   for (const product of objects.products) {
-    const key = productKey(product.id);
-    const item = newItem({
-      kind: "product",
-      key,
-      name: product.name,
-      source: { type: "product", id: product.id },
-      action: "skip",
-    });
-    productItems.push(item);
     const mapped = mapProduct(product, Boolean(options.includeArchived));
     if ("skip" in mapped) {
-      item.reason = mapped.skip;
-      continue;
-    }
-    const { body } = mapped;
-    item.warnings.push(...mapped.warnings);
-    if (objects.details[product.id]?.richContent)
-      item.warnings.push(
-        issue(
-          "rich_content_not_migrated",
-          "The product's rich content (the page buyers get after purchase) is not migrated; add it in Creem.",
-        ),
+      productItems.push(
+        newItem({
+          kind: "product",
+          key: productKey(product.id),
+          name: product.name,
+          source: { type: "product", id: product.id },
+          action: "skip",
+          reason: mapped.skip,
+        }),
       );
-    const found = adoption.match(
-      "product",
-      key,
-      productsByKey,
-      creemCatalog.products,
-      creemCatalog.products
-        .filter((p) => sameName(p.name, product.name))
-        .sort(
-          (a, b) =>
-            Number(a.billingType !== body.billingType) -
-              Number(b.billingType !== body.billingType) ||
-            Number(a.status === "archived") - Number(b.status === "archived") ||
-            Math.abs(a.price - body.price!) - Math.abs(b.price - body.price!),
-        ),
-      (p) => differences(p, body),
-      item,
-    );
-    if (found.rejected || found.pending) {
-      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? adoption.unconfirmed("product", key, found.pending!);
       continue;
     }
-    const existing = found.existing;
-    const features = fileFeatures(product, existing, item.warnings);
-    if (features.length) {
-      // `features` replaces the stored file features: the merchant's own are sent back.
-      const keys = new Set(features.map((f) => f.externalId));
-      for (const stored of existing?.features ?? []) {
-        if (stored.type !== "file" || keys.has(stored.externalId ?? undefined)) continue;
-        const kept = keepFeature(stored);
-        if (kept) features.push(kept);
-      }
-      body.features = features;
-      item.features = features.flatMap((f) => (f.externalId ? [f.externalId] : []));
-    }
-    if (existing?.payWhatYouWant && !body.payWhatYouWant && body.billingType === "onetime")
-      body.payWhatYouWant = false;
-    if (existing?.status === "archived" && product.published)
-      item.warnings.push(
-        issue("creem_product_archived", "The Creem product is archived; it stays archived."),
-      );
-    migrated.set(product.id, { key, currency: product.currency.toUpperCase() });
-    item.status = "pending";
-    if (!existing) {
-      item.action = "create";
-      requests.push({ type: "upsert_product", key, request: { createProductRequestEntity: body } });
-      continue;
-    }
-    item.creem_id = existing.id;
-    item.action = "update";
-    if (item.adopted_from) {
-      const { externalId: _key, ...update } = body;
-      requests.push({
-        type: "adopt_product",
+    const writes: { item: MigrationItem; body: ProductBody; existing?: ProductEntity }[] = [];
+    for (const planned of mapped.products) {
+      const { key, body } = planned;
+      const item = newItem({
+        kind: "product",
         key,
-        request: { id: existing.id, updateProductRequestEntity: { externalId: key, ...update } },
+        name: planned.name,
+        source: planned.source,
+        action: "skip",
       });
-    } else
-      requests.push({ type: "upsert_product", key, request: { createProductRequestEntity: body } });
+      productItems.push(item);
+      if (!body) {
+        item.reason = planned.skip ?? null;
+        continue;
+      }
+      item.warnings.push(...planned.warnings);
+      if (objects.details[product.id]?.richContent)
+        item.warnings.push(
+          issue(
+            "rich_content_not_migrated",
+            "The product's rich content (the page buyers get after purchase) is not migrated; add it in Creem.",
+          ),
+        );
+      const found = adoption.match(
+        "product",
+        key,
+        productsByKey,
+        creemCatalog.products,
+        creemCatalog.products
+          .filter((p) => sameName(p.name, planned.name))
+          .sort(
+            (a, b) =>
+              Number(a.billingType !== body.billingType) -
+                Number(b.billingType !== body.billingType) ||
+              Number(a.status === "archived") - Number(b.status === "archived") ||
+              Math.abs(a.price - body.price!) - Math.abs(b.price - body.price!),
+          ),
+        (p) => differences(p, body),
+        item,
+      );
+      if (found.rejected || found.pending) {
+        item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
+        item.reason = found.rejected ?? adoption.unconfirmed("product", key, found.pending!);
+        continue;
+      }
+      writes.push({ item, body, existing: found.existing });
+    }
+    if (!writes.length) continue;
+    // A product's files go on every Creem product made from it, uploaded once.
+    const files = planFiles(
+      product,
+      writes.map((w) => w.existing),
+    );
+    for (const { item, body, existing } of writes) {
+      const { key } = item;
+      const features = fileFeatures(files, existing, item.warnings);
+      if (features.length) {
+        // `features` replaces the stored file features: the merchant's own are sent back.
+        const keys = new Set(features.map((f) => f.externalId));
+        for (const stored of existing?.features ?? []) {
+          if (stored.type !== "file" || keys.has(stored.externalId ?? undefined)) continue;
+          const kept = keepFeature(stored);
+          if (kept) features.push(kept);
+        }
+        body.features = features;
+        item.features = features.flatMap((f) => (f.externalId ? [f.externalId] : []));
+      }
+      if (existing?.payWhatYouWant && !body.payWhatYouWant && body.billingType === "onetime")
+        body.payWhatYouWant = false;
+      if (existing?.status === "archived" && product.published)
+        item.warnings.push(
+          issue("creem_product_archived", "The Creem product is archived; it stays archived."),
+        );
+      migrated.set(product.id, [
+        ...(migrated.get(product.id) ?? []),
+        { key, currency: product.currency.toUpperCase(), body },
+      ]);
+      item.status = "pending";
+      if (!existing) {
+        item.action = "create";
+        requests.push({
+          type: "upsert_product",
+          key,
+          request: { createProductRequestEntity: body },
+        });
+        continue;
+      }
+      item.creem_id = existing.id;
+      item.action = "update";
+      if (item.adopted_from) {
+        const { externalId: _key, ...update } = body;
+        requests.push({
+          type: "adopt_product",
+          key,
+          request: { id: existing.id, updateProductRequestEntity: { externalId: key, ...update } },
+        });
+      } else
+        requests.push({
+          type: "upsert_product",
+          key,
+          request: { createProductRequestEntity: body },
+        });
+    }
   }
 
-  // ---- discounts
+  // A Creem product's key after this run: its own, or the one its adoption gives it.
   const keyOfProductId = new Map([
     ...creemCatalog.products
       .filter((p) => p.externalId)
@@ -556,6 +898,74 @@ export function fromGumroad(
       .filter((i) => i.adopted_from && i.action !== "skip")
       .map((i) => [i.adopted_from as string, i.key] as const),
   ]);
+
+  // The Creem product each adoption gives a key, by that key.
+  const adoptedIdOfKey = new Map(
+    productItems
+      .filter((i) => i.adopted_from && i.action !== "skip")
+      .map((i) => [i.key, i.adopted_from as string] as const),
+  );
+
+  // ---- product groups: two or more migrated recurring products of one Gumroad
+  // product (its tiers and recurrences), keyed by the product, as for Lemon
+  // Squeezy, Paddle and Polar.
+  for (const product of objects.products) {
+    const members = (migrated.get(product.id) ?? [])
+      .filter(({ body }) => body.billingType === "recurring" && body.status !== "archived")
+      .sort((a, b) => periodDays(a.body) - periodDays(b.body) || a.body.price! - b.body.price!)
+      .map(({ key }) => key);
+    if (members.length < 2) continue;
+    const key = productKey(product.id);
+    const existing = groupsByKey.get(key);
+    const item = newItem({
+      kind: "product_group",
+      key,
+      name: product.name,
+      source: { type: "product", id: product.id },
+      action: existing ? "update" : "create",
+      status: "pending",
+      creem_id: existing?.id ?? null,
+      members,
+    });
+    groupItems.push(item);
+    // Creem's group names have at least 3 characters (the API doesn't trim them).
+    if (!existing && product.name.length < 3) {
+      Object.assign(item, { action: "skip", status: null });
+      item.reason = issue(
+        "group_name_too_short",
+        `Creem product group names have at least 3 characters; "${product.name}" has ${product.name.length}. Its products are migrated; group them in Creem.`,
+      );
+      continue;
+    }
+    // A stored member this run adopts is named by its id: it stays in the group
+    // whether its adoption works or not. The members only grow: the API keeps
+    // no record of which members the migrator added, so the merchant's other
+    // members stay after these, by id. Creem's dry run says when it is unchanged.
+    const storedIds = new Set(existing?.products.map((p) => p.id));
+    const wanted = new Set(members);
+    const others = (existing?.products ?? []).filter(
+      (p) => !wanted.has(p.externalId ?? keyOfProductId.get(p.id) ?? ""),
+    );
+    requests.push({
+      type: "upsert_product_group",
+      key,
+      request: {
+        createProductGroupRequestEntity: {
+          externalId: key,
+          ...(existing ? {} : { name: product.name }),
+          products: [
+            ...members.map((externalId) => {
+              const adopted = adoptedIdOfKey.get(externalId);
+              return adopted && storedIds.has(adopted) ? { id: adopted } : { externalId };
+            }),
+            ...others.map((p) => ({ id: p.id })),
+          ],
+        },
+      },
+    });
+  }
+
+  // ---- discounts
   for (const { code, productIds } of objects.offerCodes) {
     const key = offerKey(code.id);
     const item = newItem({
@@ -662,8 +1072,8 @@ export function fromGumroad(
         );
 
   adoption.finish();
-  const items = [...productItems, ...fileItems.values(), ...discountItems];
-  const currencies = [...migrated.values()].map((p) => p.currency);
+  const items = [...productItems, ...groupItems, ...fileItems.values(), ...discountItems];
+  const currencies = [...migrated.values()].flat().map((p) => p.currency);
   const count = (c: string) => currencies.filter((x) => x === c).length;
   const report: MigrationReport = {
     schema: MIGRATION_REPORT_SCHEMA,
