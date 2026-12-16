@@ -18,6 +18,10 @@ export type UpsertSubscriptionItemEntity = {
    */
   productId?: string | undefined;
   /**
+   * The `external_id` of the product, instead of `product_id`; an item may carry one of the two, not both. The key is resolved to a product of your store, archived products included, and the item then runs as it does with that product's id. A key no product of the store has answers `400` with code `reference_not_found` (`details.field` `items[<index>].product_external_id`, `details.key`).
+   */
+  productExternalId?: string | undefined;
+  /**
    * The ID of the price associated with the subscription item.
    */
   priceId?: string | undefined;
@@ -35,11 +39,13 @@ export const UpsertSubscriptionItemEntity$inboundSchema: z.ZodType<
 > = z.object({
   id: z.string().optional(),
   product_id: z.string().optional(),
+  product_external_id: z.string().optional(),
   price_id: z.string().optional(),
   units: z.number().optional(),
 }).transform((v) => {
   return remap$(v, {
     "product_id": "productId",
+    "product_external_id": "productExternalId",
     "price_id": "priceId",
   });
 });
@@ -47,6 +53,7 @@ export const UpsertSubscriptionItemEntity$inboundSchema: z.ZodType<
 export type UpsertSubscriptionItemEntity$Outbound = {
   id?: string | undefined;
   product_id?: string | undefined;
+  product_external_id?: string | undefined;
   price_id?: string | undefined;
   units?: number | undefined;
 };
@@ -59,11 +66,13 @@ export const UpsertSubscriptionItemEntity$outboundSchema: z.ZodType<
 > = z.object({
   id: z.string().optional(),
   productId: z.string().optional(),
+  productExternalId: z.string().optional(),
   priceId: z.string().optional(),
   units: z.number().optional(),
 }).transform((v) => {
   return remap$(v, {
     productId: "product_id",
+    productExternalId: "product_external_id",
     priceId: "price_id",
   });
 });

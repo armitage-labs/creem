@@ -29,7 +29,7 @@ import { Result } from "../types/fp.js";
  * Generate Customer Links
  *
  * @remarks
- * Generate a customer portal link for managing billing, subscriptions, and payment methods.
+ * Generate a customer portal link for managing billing, subscriptions, and payment methods. Pass `subscription_id` to open one of the customer's subscriptions, where the customer can update the payment method, for example after a failed payment. `expires_at` states when the link stops signing the customer in. Request the link when the customer clicks, on your server, and redirect to it.
  */
 export function customersGenerateBillingLinks(
   client: CreemCore,

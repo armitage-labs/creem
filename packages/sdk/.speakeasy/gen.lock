@@ -123,6 +123,9 @@ trackedFiles:
   docs/models/components/checkoutentityproduct.md: {}
   docs/models/components/checkoutentitystatus.md: {}
   docs/models/components/checkoutentitytype.md: {}
+  docs/models/components/clientlicenseentity.md: {}
+  docs/models/components/clientlicenseentityinstance.md: {}
+  docs/models/components/clientlicenseentitystatus.md: {}
   docs/models/components/code.md: {}
   docs/models/components/commissionentity.md: {}
   docs/models/components/commissionlistentity.md: {}
@@ -562,6 +565,7 @@ trackedFiles:
   docs/models/errors/toomanyrequestserrorentity.md: {}
   docs/models/errors/usagemeteringerrorapiresponsedto.md: {}
   docs/models/operations/acknowledgewebhookeventrequest.md: {}
+  docs/models/operations/activateclientlicenseresponse.md: {}
   docs/models/operations/addproducttoproductgrouprequest.md: {}
   docs/models/operations/addproducttoproductgrouprequestbody.md: {}
   docs/models/operations/archivemeterrequest.md: {}
@@ -581,6 +585,7 @@ trackedFiles:
   docs/models/operations/createproductresponse.md: {}
   docs/models/operations/creditcustomercreditsaccountrequest.md: {}
   docs/models/operations/currency.md: {}
+  docs/models/operations/deactivateclientlicenseresponse.md: {}
   docs/models/operations/debitcustomercreditsaccountrequest.md: {}
   docs/models/operations/deletediscountrequest.md:
     id: a531c39a8944
@@ -695,11 +700,13 @@ trackedFiles:
   docs/models/operations/upgradesubscriptionrequest.md:
     id: 345ea726fc03
     pristine_git_object: 05718ded2b06e4de3e1722d41e4052c6a2f66ea3
+  docs/models/operations/validateclientlicenseresponse.md: {}
   docs/sdks/affiliates/README.md: {}
   docs/sdks/catalog/README.md: {}
   docs/sdks/checkouts/README.md:
     id: 4fb6631c9f7a
     pristine_git_object: 576619253f2ac8dfc4b648dbd3c2bacd02c78618
+  docs/sdks/clientlicenses/README.md: {}
   docs/sdks/customercredits/README.md: {}
   docs/sdks/customers/README.md:
     id: 9332759cffc2
@@ -759,6 +766,9 @@ trackedFiles:
   src/funcs/catalogValidate.ts: {}
   src/funcs/checkoutsCreate.ts: {}
   src/funcs/checkoutsRetrieve.ts: {}
+  src/funcs/clientLicensesActivate.ts: {}
+  src/funcs/clientLicensesDeactivate.ts: {}
+  src/funcs/clientLicensesValidate.ts: {}
   src/funcs/customerCreditsCloseAccount.ts: {}
   src/funcs/customerCreditsCreateAccount.ts: {}
   src/funcs/customerCreditsCreditAccount.ts: {}
@@ -906,9 +916,6 @@ trackedFiles:
   src/mcp-server/cli/start/command.ts:
     id: b3e53408ccb4
     pristine_git_object: 48902d11677f5e8ffcb72b4186bac3f791d02d65
-  src/mcp-server/cli/start/impl.ts:
-    id: 37494f674015
-    pristine_git_object: a7f843d25820b1089d6a0956bc35cb9f063ecb49
   src/mcp-server/console-logger.ts:
     id: 57aff4ff2e15
     pristine_git_object: d65a295b9545bee0599e46f2a75f2ab5a03c4ae4
@@ -946,6 +953,9 @@ trackedFiles:
   src/mcp-server/tools/catalogValidate.ts: {}
   src/mcp-server/tools/checkoutsCreate.ts: {}
   src/mcp-server/tools/checkoutsRetrieve.ts: {}
+  src/mcp-server/tools/clientLicensesActivate.ts: {}
+  src/mcp-server/tools/clientLicensesDeactivate.ts: {}
+  src/mcp-server/tools/clientLicensesValidate.ts: {}
   src/mcp-server/tools/customerCreditsCloseAccount.ts: {}
   src/mcp-server/tools/customerCreditsCreateAccount.ts: {}
   src/mcp-server/tools/customerCreditsCreditAccount.ts: {}
@@ -1063,6 +1073,7 @@ trackedFiles:
   src/models/components/checkoutentity.ts:
     id: 9375d8731949
     pristine_git_object: dffb33e7306cb4455729933c528202db25b4067f
+  src/models/components/clientlicenseentity.ts: {}
   src/models/components/commissionentity.ts: {}
   src/models/components/commissionlistentity.ts: {}
   src/models/components/commissionstatus.ts: {}
@@ -1347,6 +1358,7 @@ trackedFiles:
   src/models/errors/toomanyrequestserrorentity.ts: {}
   src/models/errors/usagemeteringerrorapiresponsedto.ts: {}
   src/models/operations/acknowledgewebhookevent.ts: {}
+  src/models/operations/activateclientlicense.ts: {}
   src/models/operations/addproducttoproductgroup.ts: {}
   src/models/operations/archivemeter.ts: {}
   src/models/operations/archiveproduct.ts: {}
@@ -1360,6 +1372,7 @@ trackedFiles:
   src/models/operations/createproduct.ts: {}
   src/models/operations/createproductgroup.ts: {}
   src/models/operations/creditcustomercreditsaccount.ts: {}
+  src/models/operations/deactivateclientlicense.ts: {}
   src/models/operations/debitcustomercreditsaccount.ts: {}
   src/models/operations/deletediscount.ts:
     id: 026f15ee4bfa
@@ -1451,11 +1464,13 @@ trackedFiles:
   src/models/operations/upgradesubscription.ts:
     id: e806bbbebb75
     pristine_git_object: ce7cec3529f6961a54c8aec665dc504749feea68
+  src/models/operations/validateclientlicense.ts: {}
   src/sdk/affiliates.ts: {}
   src/sdk/catalog.ts: {}
   src/sdk/checkouts.ts:
     id: cd7ce1658f32
     pristine_git_object: 370e322a6e6d1432ef69474203fccc0cdffa716a
+  src/sdk/clientlicenses.ts: {}
   src/sdk/customercredits.ts: {}
   src/sdk/customers.ts:
     id: d33e193e0c00
@@ -1730,6 +1745,15 @@ examples:
       responses:
         "200":
           application/json: {"id": "evt_5Xb2mQ7vN1pLk9RtYw3zA", "object": "webhook_event", "success": true}
+  activateClientLicense:
+    speakeasy-default-activate-client-license:
+      requestBody:
+        application/json: {"key": "<key>", "instance_name": "<value>"}
+      responses:
+        "200":
+          application/json: {"id": "<id>", "mode": "prod", "object": "<value>", "product_id": "prod_abc123", "status": "inactive", "key": "ABC123-XYZ456-XYZ456-XYZ456", "activation": 5, "activation_limit": 1, "expires_at": "2023-09-13T00:00:00Z", "created_at": "2023-09-13T00:00:00Z", "instance": null, "store_id": "sto_abc123"}
+        "429":
+          application/json: {"trace_id": "<id>", "status": 429, "error": "Too Many Requests", "message": ["A discount create with this idempotency key is already in progress. Please retry."], "timestamp": 1288.39}
   activateLicense:
     speakeasy-default-activate-license:
       parameters:
@@ -1811,7 +1835,7 @@ examples:
         header:
           x-api-key: "<value>"
       requestBody:
-        application/json: {"product_id": "prod_1234567890", "units": 1, "custom_price": 1500, "trial_period_days": 92, "discount_code": "SUMMER2024", "affiliate_code": "aff_abc123", "customer": {"id": "cust_1234567890", "email": "user@example.com", "name": "John Doe"}, "custom_fields": [{"type": "text", "key": "companyName", "label": "Company Name", "text": {"max_length": 200, "min_length": 1}, "checkbox": {"label": "I agree to the [terms and conditions](https://example.com/terms)"}}], "metadata": {"userId": "user_123", "visitCount": 42, "lastVisit": "2023-04-01"}}
+        application/json: {"product_id": "prod_1234567890", "product_external_id": "pro-monthly", "units": 1, "custom_price": 1500, "trial_period_days": 92, "discount_code": "SUMMER2024", "affiliate_code": "aff_abc123", "customer": {"id": "cust_1234567890", "email": "user@example.com", "name": "John Doe"}, "custom_fields": [{"type": "text", "key": "companyName", "label": "Company Name", "text": {"max_length": 200, "min_length": 1}, "checkbox": {"label": "I agree to the [terms and conditions](https://example.com/terms)"}}], "metadata": {"userId": "user_123", "visitCount": 42, "lastVisit": "2023-04-01"}}
       responses:
         "200":
           application/json: {"id": "<id>", "mode": "prod", "object": "{}", "status": "completed", "product": "Generic Bronze Bike", "units": 1, "custom_price": 1500, "trial_period_days": 92, "order": {"id": "<id>", "mode": "sandbox", "object": "{}", "product": "Recycled Frozen Keyboard", "transaction": "tx_1234567890", "discount": "dis_1234567890", "amount": 2000, "sub_total": 1800, "tax_amount": 200, "discount_amount": 100, "amount_due": 1900, "amount_paid": 1900, "currency": "USD", "fx_amount": 15, "fx_currency": "EUR", "fx_rate": 1.2, "status": "pending", "type": "recurring", "created_at": "2023-09-13T00:00:00Z", "updated_at": "2023-09-13T00:00:00Z", "recovered": false}, "subscription": "<value>", "customer": "<value>", "success_url": "https://example.com/return", "license_keys": [{"id": "<id>", "mode": "prod", "object": "<value>", "product_id": "prod_abc123", "status": "active", "key": "ABC123-XYZ456-XYZ456-XYZ456", "activation": 5, "activation_limit": 1, "expires_at": "2023-09-13T00:00:00Z", "created_at": "2023-09-13T00:00:00Z", "instance": {"id": "<id>", "mode": "test", "object": "license-instance", "name": "My Customer License Instance", "status": "active", "created_at": "2023-09-13T00:00:00Z"}}], "metadata": {"userId": "user_123", "visitCount": 42, "lastVisit": "2023-04-01"}, "discount": {"id": "dis_3e6Z6TzvHKdsjEgXnGDEp0", "discountCode": "HOLIDAY2024"}}
@@ -1911,6 +1935,15 @@ examples:
           application/json: {"id": "cct_abc123", "store_id": "<id>", "reference": "order_xyz", "idempotency_key": "<value>", "reversal_of": "{}", "moderation_id": "3f1c2b9e-8d4a-4c7e-9b1a-2e5f6d7c8a90", "entries": [{"id": "cce_abc123", "transaction_id": "cct_abc123", "account_id": "cca_abc123", "side": "debit", "amount": "1000", "created_at": "1709237874487"}], "created_at": "1724504322214"}
         "409":
           application/json: {"error": {"type": "invalid_request_error", "code": "{}", "message": "Total debits must equal total credits", "param": "{}", "request_id": "req_abc123def456"}}
+  deactivateClientLicense:
+    speakeasy-default-deactivate-client-license:
+      requestBody:
+        application/json: {"key": "<key>", "instance_id": "<id>"}
+      responses:
+        "200":
+          application/json: {"id": "<id>", "mode": "test", "object": "<value>", "product_id": "prod_abc123", "status": "expired", "key": "ABC123-XYZ456-XYZ456-XYZ456", "activation": 5, "activation_limit": 1, "expires_at": "2023-09-13T00:00:00Z", "created_at": "2023-09-13T00:00:00Z", "instance": {"id": "<id>", "mode": "prod", "object": "license-instance", "name": "My Customer License Instance", "status": "active", "created_at": "2023-09-13T00:00:00Z"}, "store_id": "sto_abc123"}
+        "429":
+          application/json: {"trace_id": "<id>", "status": 429, "error": "Too Many Requests", "message": ["A discount create with this idempotency key is already in progress. Please retry."], "timestamp": 4721.61}
   deactivateLicense:
     speakeasy-default-deactivate-license:
       parameters:
@@ -2000,7 +2033,7 @@ examples:
         application/json: {"customer_id": "<id>"}
       responses:
         "200":
-          application/json: {"customer_portal_link": "<value>"}
+          application/json: {"customer_portal_link": "<value>", "expires_at": "2025-02-24T09:17:48.832Z"}
   getCatalogRevision:
     speakeasy-default-get-catalog-revision:
       responses:
@@ -2351,7 +2384,7 @@ examples:
         application/json: {"transaction_id": "tran_1234567890"}
       responses:
         "200":
-          application/json: {"status": "failed"}
+          application/json: {"status": "failed", "transaction_id": "tran_1234567890", "amount": 1000, "currency": "USD"}
   removeProductFromProductGroup:
     speakeasy-default-remove-product-from-product-group:
       parameters:
@@ -2604,7 +2637,7 @@ examples:
         header:
           x-api-key: "<value>"
       requestBody:
-        application/json: {"update_behavior": "proration-charge"}
+        application/json: {"items": [{"product_external_id": "pro-monthly"}], "update_behavior": "proration-charge"}
       responses:
         "200":
           application/json: {"id": "<id>", "mode": "prod", "object": "subscription", "product": {"id": "<id>", "mode": "prod", "object": "{}", "name": "<value>", "description": "This is a sample product description.", "image_url": "https://example.com/image.jpg", "image_urls": ["https://example.com/image.jpg"], "features": [{"id": "<id>", "type": "file", "description": "Get access to discord server.", "external_id": "pro-credits"}], "usage_prices": [{"id": "price_abc123", "meter_id": "mtr_abc123", "unit_price": 0.002, "free_allowance": 1000, "cap": 50000, "settlement_mode": "postpaid", "target_account": "per_unit", "target_account_name": "images", "trial_usage_mode": "accrue"}], "price": 400, "currency": "USD", "billing_type": "recurring", "billing_period": "every-month", "recurring_interval": "month", "recurring_interval_count": 3, "trial_period_days": 7, "trial_price": 100, "status": "archived", "tax_mode": "inclusive", "business_net_pricing": false, "tax_category": "ebooks", "product_url": "https://creem.io/product/prod_123123123123", "default_success_url": "https://example.com/?status=successful", "external_id": "pro-monthly", "metadata": {"plan": "pro"}, "created_at": "2023-01-01T00:00:00Z", "updated_at": "2023-01-01T00:00:00Z"}, "customer": "{\"id\":\"<id>\",\"mode\":\"test\",\"object\":{},\"email\":\"user@example.com\",\"name\":\"John Doe\",\"country\":\"US\",\"created_at\":\"2023-01-01T00:00:00Z\",\"updated_at\":\"2023-01-01T00:00:00Z\"}", "collection_method": "charge_automatically", "status": "active", "last_transaction_id": "tran_3e6Z6TzvHKdsjEgXnGDEp0", "last_transaction": {"id": "<id>", "mode": "test", "object": "transaction", "amount": 2000, "amount_paid": 2000, "discount_amount": 2000, "currency": "USD", "type": "invoice", "tax_country": "US", "tax_amount": 2000, "status": "void", "refunded_amount": 2000, "created_at": 8102.12}, "last_transaction_date": "2024-09-12T12:34:56Z", "next_transaction_date": "2024-09-12T12:34:56Z", "current_period_start_date": "2024-09-12T12:34:56Z", "current_period_end_date": "2024-09-12T12:34:56Z", "canceled_at": "2024-09-12T12:34:56Z", "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-09-12T12:34:56Z", "discount": {"id": "dis_3e6Z6TzvHKdsjEgXnGDEp0", "discountCode": "HOLIDAY2024"}, "metadata": {"userId": "user_123", "plan": "pro"}, "recovered": false}
@@ -2626,7 +2659,7 @@ examples:
         header:
           x-api-key: "<value>"
       requestBody:
-        application/json: {"product_id": "prod_123", "update_behavior": "proration-charge-immediately"}
+        application/json: {"product_id": "prod_123", "product_external_id": "pro-monthly", "update_behavior": "proration-charge-immediately"}
       responses:
         "200":
           application/json: {"id": "<id>", "mode": "prod", "object": "subscription", "product": "{\"id\":\"<id>\",\"mode\":\"prod\",\"object\":{},\"name\":\"<value>\",\"description\":\"This is a sample product description.\",\"image_url\":\"https://example.com/image.jpg\",\"features\":[{\"id\":\"<id>\",\"type\":\"file\",\"description\":\"Get access to discord server.\"}],\"price\":400,\"currency\":\"USD\",\"billing_type\":\"recurring\",\"billing_period\":\"every-three-months\",\"status\":\"archived\",\"tax_mode\":\"exclusive\",\"tax_category\":\"saas\",\"product_url\":\"https://creem.io/product/prod_123123123123\",\"default_success_url\":\"https://example.com/?status=successful\",\"created_at\":\"2023-01-01T00:00:00Z\",\"updated_at\":\"2023-01-01T00:00:00Z\"}", "customer": "{\"id\":\"<id>\",\"mode\":\"test\",\"object\":{},\"email\":\"user@example.com\",\"name\":\"John Doe\",\"country\":\"US\",\"created_at\":\"2023-01-01T00:00:00Z\",\"updated_at\":\"2023-01-01T00:00:00Z\"}", "collection_method": "charge_automatically", "status": "active", "last_transaction_id": "tran_3e6Z6TzvHKdsjEgXnGDEp0", "last_transaction": {"id": "<id>", "mode": "test", "object": "transaction", "amount": 2000, "amount_paid": 2000, "discount_amount": 2000, "currency": "USD", "type": "invoice", "tax_country": "US", "tax_amount": 2000, "status": "declined", "refunded_amount": 2000, "created_at": 1773.86}, "last_transaction_date": "2024-09-12T12:34:56Z", "next_transaction_date": "2024-09-12T12:34:56Z", "current_period_start_date": "2024-09-12T12:34:56Z", "current_period_end_date": "2024-09-12T12:34:56Z", "canceled_at": "2024-09-12T12:34:56Z", "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-09-12T12:34:56Z", "discount": {"id": "dis_3e6Z6TzvHKdsjEgXnGDEp0", "discountCode": "HOLIDAY2024"}, "metadata": {"userId": "user_123", "plan": "pro"}, "recovered": false}
@@ -2639,13 +2672,22 @@ examples:
           application/json: {"object": "<value>", "valid": false, "items": []}
         "422":
           application/json: {"object": "<value>", "valid": false, "items": [{"kind": "<value>", "id": "<id>", "valid": false, "status": 7279.86, "response": {"key": "<value>", "key1": "<value>", "key2": "<value>"}, "error": {"key": "<value>", "key1": "<value>", "key2": "<value>"}}]}
+  validateClientLicense:
+    speakeasy-default-validate-client-license:
+      requestBody:
+        application/json: {"key": "<key>"}
+      responses:
+        "200":
+          application/json: {"id": "<id>", "mode": "sandbox", "object": "<value>", "product_id": "prod_abc123", "status": "active", "key": "ABC123-XYZ456-XYZ456-XYZ456", "activation": 5, "activation_limit": 1, "expires_at": "2023-09-13T00:00:00Z", "created_at": "2023-09-13T00:00:00Z", "instance": null, "store_id": "sto_abc123"}
+        "429":
+          application/json: {"trace_id": "<id>", "status": 429, "error": "Too Many Requests", "message": ["A discount create with this idempotency key is already in progress. Please retry."], "timestamp": 7258.83}
   validateLicense:
     speakeasy-default-validate-license:
       parameters:
         header:
           x-api-key: "<value>"
       requestBody:
-        application/json: {"key": "<key>", "instance_id": "<id>"}
+        application/json: {"key": "<key>"}
       responses:
         "200":
           application/json: {"id": "<id>", "mode": "sandbox", "object": "{}", "product_id": "prod_abc123", "status": "active", "key": "ABC123-XYZ456-XYZ456-XYZ456", "activation": 5, "activation_limit": 1, "expires_at": "2023-09-13T00:00:00Z", "created_at": "2023-09-13T00:00:00Z", "instance": {"id": "<id>", "mode": "prod", "object": "license-instance", "name": "My Customer License Instance", "status": "active", "created_at": "2023-09-13T00:00:00Z"}}
