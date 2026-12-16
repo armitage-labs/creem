@@ -466,7 +466,10 @@
               "api-reference/endpoint/validate-license",
               "api-reference/endpoint/activate-license",
               "api-reference/endpoint/deactivate-license",
-              "api-reference/endpoint/list-license-instances"
+              "api-reference/endpoint/list-license-instances",
+              "api-reference/endpoint/validate-client-license",
+              "api-reference/endpoint/activate-client-license",
+              "api-reference/endpoint/deactivate-client-license"
             ]
           },
           {
