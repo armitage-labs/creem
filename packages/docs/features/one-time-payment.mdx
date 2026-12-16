@@ -1,6 +1,6 @@
 ---
 title: "One Time Payments"
-description: "One Time Payments in Creem allow you to accept single, non-recurring payments, including free products with a 0 price."
+description: "One Time Payments in CREEM allow you to accept single, non-recurring payments, including free products with a 0 price."
 ---
 
 ## Understanding One Time Payments
@@ -25,7 +25,7 @@ A payment can be in different states throughout its lifecycle:
 
 To create a one time payment:
 
-1. Create a one-time product in your Creem dashboard (set billing type to "one-time")
+1. Create a one-time product in your CREEM dashboard (set billing type to "one-time")
 2. Generate a checkout session for the payment
 3. Direct your customer to the checkout URL
 
@@ -179,7 +179,7 @@ https://yoursite.com/success?checkout_id=ch_xxx&order_id=ord_xxx&customer_id=cus
 | `customer_id`   | The customer ID, based on the email that executed the successful payment.      |
 | `product_id`    | The product ID that the payment is related to.                                 |
 | `request_id`    | Optional. The request/reference ID you provided when creating this checkout.   |
-| `signature`     | All previous parameters signed by Creem using your API-key, verifiable by you. |
+| `signature`     | All previous parameters signed by CREEM using your API-key, verifiable by you. |
 
 <Warning>
   For production applications, we recommend using [Webhooks](/code/webhooks) to handle payment
@@ -188,9 +188,9 @@ https://yoursite.com/success?checkout_id=ch_xxx&order_id=ord_xxx&customer_id=cus
 
 ## Managing Payments
 
-Creem provides several payment management features:
+CREEM provides several payment management features:
 
-- **Refund payments:** Process full or partial refunds directly through the Creem Dashboard
+- **Refund payments:** Process full or partial refunds directly through the CREEM Dashboard
 - **Payment history:** View detailed transaction history
 - **Payment metadata:** Add custom data to payments for tracking
 - **Custom fields:** Collect additional information during checkout

@@ -1,6 +1,6 @@
 ---
-title: "Build a Safe, Metered AI Image and Video Generator with Creem"
-description: "Moderate every prompt, charge prepaid credits per generation, and auto-refund failed jobs with Creem's Moderation and Customer Credits APIs in a Next.js application."
+title: "Build a Safe, Metered AI Image and Video Generator with CREEM"
+description: "Moderate every prompt, charge prepaid credits per generation, and auto-refund failed jobs with CREEM's Moderation and Customer Credits APIs in a Next.js application."
 ---
 
 <Note>
@@ -13,7 +13,7 @@ description: "Moderate every prompt, charge prepaid credits per generation, and 
 
 Charging for AI generations in a way that meets [MoR or PSP guidelines](/merchant-of-record/account-reviews/ai-wrapper-compliance) is hard with unmoderated prompts, failed generations and incorrect customer credits deduction. For e.g., Adobe Firefly users [report failed video jobs that produce nothing yet still deduct credits](https://community.adobe.com/t5/adobe-firefly-bugs/credits-are-being-deducted-even-when-video-generation-fails/idi-p/15659871), with one person losing 680 credits across 17 error-filled attempts. Users are bound to get frustrated if charges are made before the provider is sure that the model worked, or before the prompt has been screened. The fix is in the order of generation steps: moderate the prompt, charge the credits with the moderation result attached, generate, and refund automatically if the model fails.
 
-In this guide you build [Aperture](https://github.com/armitage-labs/creem/tree/main/packages/examples/safe-metered-ai-generator), a reference image and video generator that uses Creem for billing and moderation. Each user gets a `generation` credit wallet in the [Customer Credits API](/features/customer-credits/introduction#quick-start) when they sign up and verify their email, Creem adds purchased credits to it, and every prompt is validated through the [Moderation API](/features/moderation). Each debit carries the ID of the moderation result that cleared its prompt.
+In this guide you build [Aperture](https://github.com/armitage-labs/creem/tree/main/packages/examples/safe-metered-ai-generator), a reference image and video generator that uses CREEM for billing and moderation. Each user gets a `generation` credit wallet in the [Customer Credits API](/features/customer-credits/introduction#quick-start) when they sign up and verify their email, CREEM adds purchased credits to it, and every prompt is validated through the [Moderation API](/features/moderation). Each debit carries the ID of the moderation result that cleared its prompt.
 
 ## Demo
 
@@ -60,12 +60,12 @@ A prompt containing `#force-moderation-error`, which forces the moderation call 
 ## Prerequisites
 
 - Node.js 22 or newer, and pnpm 11
-- A [Creem](https://creem.io) account
+- A [CREEM](https://creem.io) account
 - A [Neon](https://console.neon.tech) account
 
 ## Clone the project
 
-Since there's a lot to cover in this application, the better way is to clone the project, install its dependencies, and then learn the core parts around moderation and billing with Creem.
+Since there's a lot to cover in this application, the better way is to clone the project, install its dependencies, and then learn the core parts around moderation and billing with CREEM.
 
 Run the following commands to clone and install the project:
 
@@ -78,7 +78,7 @@ pnpm install
 It installs the following important dependencies:
 
 - `creem` is the official SDK (version 1.14.0 or later) through which the Customer Credits and Moderation are managed.
-- `@creem_io/better-auth` is the Better Auth plugin of Creem.
+- `@creem_io/better-auth` is the Better Auth plugin of CREEM.
 - `better-auth` handles email and password sign-in.
 - `@neondatabase/serverless` to query Postgres in serverless functions over HTTP requests.
 
@@ -100,14 +100,14 @@ postgresql://<user>:<password>@<endpoint_hostname>.neon.tech:<port>/<dbname>?ssl
 
 Use this connection string as an environment variable designated as `DATABASE_URL` in the `.env.local` file.
 
-## Configure Creem credentials
+## Configure CREEM credentials
 
 <Steps>
 <Step title="Copy your API key">
 Grab your API key from the [Developers section](https://creem.io/dashboard/developers) of the dashboard and set it as `CREEM_API_KEY`. The app picks test vs production mode from the key prefix (`creem_test_` is test mode).
 </Step>
 <Step title="Create the three credit packs">
-Each pack (Starter, Pro, and Studio) maps to a one-time Creem product with an **AI generation credits** feature. The feature holds the number of credits the pack grants: when a user pays, Creem adds them to that user's generation wallet. With `CREEM_API_KEY` set, run the setup script to create all three at once:
+Each pack (Starter, Pro, and Studio) maps to a one-time CREEM product with an **AI generation credits** feature. The feature holds the number of credits the pack grants: when a user pays, CREEM adds them to that user's generation wallet. With `CREEM_API_KEY` set, run the setup script to create all three at once:
 
 ```bash
 pnpm products:setup
@@ -136,7 +136,7 @@ pnpm dev
 
 Press `CTRL-C` to stop the server and now let's move to understanding the codebase.
 
-## Initialize the Creem SDK client
+## Initialize the CREEM SDK client
 
 Every call in the app reuses a single SDK instance from [`src/lib/creem/client.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/creem/client.ts):
 
@@ -154,7 +154,7 @@ The SDK picks the host from the `server` option (`api.creem.io` for production, 
 
 ## Set up the database schema
 
-Creem is the source of truth for balances, so the schema in [`db/schema.sql`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/db/schema.sql) only has the Better Auth tables and a few application tables. Two of them related to billing are as follows:
+CREEM is the source of truth for balances, so the schema in [`db/schema.sql`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/db/schema.sql) only has the Better Auth tables and a few application tables. Two of them related to billing are as follows:
 
 ```sql
 -- maps one app user to one Creem credit wallet.
@@ -183,8 +183,8 @@ CREATE TABLE IF NOT EXISTS "credit_ledger_cache" (
 );
 ```
 
-- `credit_account` is a lookup table. It does not store a balance. It only remembers which Creem customer (`cust_…`) and generation wallet (`cca_…`) belong to which user, so a request can ask Creem for the live balance of the customer.
-- `credit_ledger_cache` is a read model. It mirrors every credit and debit. It enables fetching the transaction history page without a round trip to Creem on every page load. It also keeps an audit trail after an account is closed.
+- `credit_account` is a lookup table. It does not store a balance. It only remembers which CREEM customer (`cust_…`) and generation wallet (`cca_…`) belong to which user, so a request can ask CREEM for the live balance of the customer.
+- `credit_ledger_cache` is a read model. It mirrors every credit and debit. It enables fetching the transaction history page without a round trip to CREEM on every page load. It also keeps an audit trail after an account is closed.
 
 Now, apply the schema in your database with the following command:
 
@@ -194,7 +194,7 @@ pnpm db:migrate
 
 ## Screen the prompt before generation
 
-Creem [requires moderation on AI generation products](/features/moderation#why-moderation-matters), so the wrapper in [`src/lib/creem/moderation.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/creem/moderation.ts) follows three rules:
+CREEM [requires moderation on AI generation products](/features/moderation#why-moderation-matters), so the wrapper in [`src/lib/creem/moderation.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/creem/moderation.ts) follows three rules:
 
 1. Screen the prompt before anything else.
 2. Block on both `deny` and `flag`.
@@ -229,16 +229,16 @@ export async function screenPrompt(prompt: string, externalId?: string): Promise
 
 ## Implement the wallet layer
 
-Every balance change goes through one module, [`src/lib/wallet.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/wallet.ts) and is used by the routes and the email verification hook. It calls the Creem API on every generation, and then it mirrors the actions into Postgres for history and auditing.
+Every balance change goes through one module, [`src/lib/wallet.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/wallet.ts) and is used by the routes and the email verification hook. It calls the CREEM API on every generation, and then it mirrors the actions into Postgres for history and auditing.
 
 The wallet layer is comprised of two files:
 
 - [`src/lib/wallet.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/wallet.ts): exposes wallet controls, such as `ensureWalletForUser`, `debitForGeneration`, `refundDebit`, `getBalance`, `listHistory`, and the account controls (`freeze`, `unfreeze`, `close`).
-- [`src/lib/creem/credits-creem.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/creem/credits-creem.ts): adapter over `creemClient.customerCredits.*`. It makes the Creem calls and maps the camelCase responses onto the application's snake_case types.
+- [`src/lib/creem/credits-creem.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/creem/credits-creem.ts): adapter over `creemClient.customerCredits.*`. It makes the CREEM calls and maps the camelCase responses onto the application's snake_case types.
 
 ### Create the wallet at sign-up
 
-Every user gets a Creem customer and a credit wallet as soon as they sign up and verify their email. The wallet has to be named `generation`: that name makes it the AI generation wallet, so purchased credits land in it and every debit from it requires a moderation result.
+Every user gets a CREEM customer and a credit wallet as soon as they sign up and verify their email. The wallet has to be named `generation`: that name makes it the AI generation wallet, so purchased credits land in it and every debit from it requires a moderation result.
 
 ```ts
 export const GENERATION_WALLET = "generation";
@@ -273,7 +273,7 @@ In the code above:
 - Creating a wallet has no idempotency key, so the function serializes per-user creation behind a transaction-scoped advisory lock (`pg_advisory_xact_lock`) and re-checks the table inside the lock. Exactly one wallet is created per user.
 
 <Warning>
-  Only create the wallet for a verified email. Creem keeps one customer per email and store, so the
+  Only create the wallet for a verified email. CREEM keeps one customer per email and store, so the
   email is what ties a user to a customer and to its wallet. If you look a customer up by an email
   nobody has proven they own, anyone who signs up with an existing customer's email gets that
   customer's wallet and balance.
@@ -322,12 +322,12 @@ export async function debitForGeneration(args: {
 }
 ```
 
-- **The idempotency key.** Retries happen for ordinary reasons: a user double-clicks, or a network blip makes a client resend a request that already succeeded. An [idempotency key](/features/customer-credits/transactions#what-is-an-idempotency_key) means Creem treats the retry as the same operation and does not change the balance a second time.
-- **The moderation ID.** Creem refuses a debit from the generation wallet unless it carries the ID of an `allow` result from your store that is at most 24 hours old and has not paid for another debit.
+- **The idempotency key.** Retries happen for ordinary reasons: a user double-clicks, or a network blip makes a client resend a request that already succeeded. An [idempotency key](/features/customer-credits/transactions#what-is-an-idempotency_key) means CREEM treats the retry as the same operation and does not change the balance a second time.
+- **The moderation ID.** CREEM refuses a debit from the generation wallet unless it carries the ID of an `allow` result from your store that is at most 24 hours old and has not paid for another debit.
 
 `cacheMovement` mirrors the same entry into `credit_ledger_cache` so the history page can show its `reference`.
 
-The adapter turns Creem's error codes into typed errors for the route:
+The adapter turns CREEM's error codes into typed errors for the route:
 
 ```ts
 async debit(accountId, input) {
@@ -343,11 +343,11 @@ async debit(accountId, input) {
 }
 ```
 
-In the code above, `insufficient_balance` lets the application show the user a clean "you need N credits" (instead of a raw API error). A `moderation_*` code, such as `moderation_id_required` or `moderation_result_already_used`, means Creem refused the debit because of its moderation result. In both cases nothing was debited.
+In the code above, `insufficient_balance` lets the application show the user a clean "you need N credits" (instead of a raw API error). A `moderation_*` code, such as `moderation_id_required` or `moderation_result_already_used`, means CREEM refused the debit because of its moderation result. In both cases nothing was debited.
 
 ### Read current and point-in-time balances
 
-The balance read passes an optional `at` timestamp to Creem:
+The balance read passes an optional `at` timestamp to CREEM:
 
 ```ts
 async getBalance(accountId: string, at?: string): Promise<Balance> {
@@ -363,7 +363,7 @@ In the code above:
 
 ### Reverse a debit
 
-Creem has a reversal operation enabling you to skip manual re-credits. When a generation fails after you've charged, you can reverse the exact debit transaction:
+CREEM has a reversal operation enabling you to skip manual re-credits. When a generation fails after you've charged, you can reverse the exact debit transaction:
 
 ```ts
 export async function refundDebit(args: {
@@ -409,7 +409,7 @@ if (imageDataUrl) {
 
 ### Replay a completed request
 
-The route then checks whether this idempotency key already produced a finished generation. If it did, it returns that result and runs nothing else. That includes a generation that failed and was refunded: one key is one generation, and Creem refuses a second debit under the same key, so a client that wants to try again sends a new key.
+The route then checks whether this idempotency key already produced a finished generation. If it did, it returns that result and runs nothing else. That includes a generation that failed and was refunded: one key is one generation, and CREEM refuses a second debit under the same key, so a client that wants to try again sends a new key.
 
 ```ts
 // Idempotency: if this key already produced a completed or refunded generation, replay it.
@@ -449,7 +449,7 @@ if (!moderation.allowed || !moderation.id) {
 
 ### Step 2: debit
 
-The user is then charged (before the model runs). A separate idempotency key derived from the request key keeps the debit itself safe to retry, and `moderationId` links the debit to the result from step 1. One moderation ID pays for one debit. An insufficient balance is caught as a 402, and a debit Creem refuses because of its moderation result is returned as a blocked prompt. In both cases nothing was charged, and the generation is recorded so the attempt is not lost.
+The user is then charged (before the model runs). A separate idempotency key derived from the request key keeps the debit itself safe to retry, and `moderationId` links the debit to the result from step 1. One moderation ID pays for one debit. An insufficient balance is caught as a 402, and a debit CREEM refuses because of its moderation result is returned as a blocked prompt. In both cases nothing was charged, and the generation is recorded so the attempt is not lost.
 
 ```ts
 let debitTxnId: string;
@@ -588,7 +588,7 @@ In the code above:
 
 ## Sell credit packs
 
-The pricing page lists three packs, defined in [`src/lib/packs.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/packs.ts), and each one maps to a Creem product through the env vars you set earlier. The `credits` number here is display copy for the pricing card. The amount a purchase grants is the one set on the product's AI generation credits feature, so keep the two in sync:
+The pricing page lists three packs, defined in [`src/lib/packs.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/lib/packs.ts), and each one maps to a CREEM product through the env vars you set earlier. The `credits` number here is display copy for the pricing card. The amount a purchase grants is the one set on the product's AI generation credits feature, so keep the two in sync:
 
 ```ts
 export const PACKS: Pack[] = [
@@ -605,7 +605,7 @@ export const PACKS: Pack[] = [
 ];
 ```
 
-Clicking "Buy" calls [`src/app/api/checkout/route.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/app/api/checkout/route.ts), which opens a Creem checkout for that product and returns the URL. The important line is `customer.id`: the checkout runs as the Creem customer created for the user, so the credits land in that user's generation wallet.
+Clicking "Buy" calls [`src/app/api/checkout/route.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/app/api/checkout/route.ts), which opens a CREEM checkout for that product and returns the URL. The important line is `customer.id`: the checkout runs as the CREEM customer created for the user, so the credits land in that user's generation wallet.
 
 ```ts
 const wallet = await ensureWalletForUser(user);
@@ -618,12 +618,12 @@ const checkout = await creemClient.checkouts.create({
 });
 ```
 
-## Creem credits the wallet
+## CREEM credits the wallet
 
-When the payment succeeds, Creem adds the product's credits to the buyer's generation wallet as part of the payment. The app has no credit call and no webhook handler for purchases, so there is no double crediting, retry or failed webhook to handle. The balance widget reads the new balance from Creem on the next refresh.
+When the payment succeeds, CREEM adds the product's credits to the buyer's generation wallet as part of the payment. The app has no credit call and no webhook handler for purchases, so there is no double crediting, retry or failed webhook to handle. The balance widget reads the new balance from CREEM on the next refresh.
 
 <Warning>
-  Don't also add credits from a webhook such as `checkout.completed`. Creem already adds them, so
+  Don't also add credits from a webhook such as `checkout.completed`. CREEM already adds them, so
   your users would get the credits twice. To refresh the balance in your UI as soon as credits
   arrive, listen for the `credits.granted` webhook instead.
 </Warning>
@@ -672,7 +672,7 @@ try {
 
 While freeze operations are reversible, closing an account can not be reversed. Closing an account, though, preserves its ledger with the `credit_ledger_cache` table in the database.
 
-The transaction history itself comes from [`src/app/api/credits/history/route.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/app/api/credits/history/route.ts) where the wallet reads the live entries from Creem and populates each one with the `reference` and `kind` from the cache (database) mirror, because Creem's `/entries` endpoint leaves the reference off.
+The transaction history itself comes from [`src/app/api/credits/history/route.ts`](https://github.com/armitage-labs/creem/blob/main/packages/examples/safe-metered-ai-generator/src/app/api/credits/history/route.ts) where the wallet reads the live entries from CREEM and populates each one with the `reference` and `kind` from the cache (database) mirror, because CREEM's `/entries` endpoint leaves the reference off.
 
 ## Swap in a real model
 
@@ -708,4 +708,4 @@ Then, add a `case 'fal'` in `getGenerator()` and set `GENERATOR=fal` as the envi
 
 ## Summary
 
-You now have a safe, metered AI image and video generator built with Next.js and Creem. Creem holds the credits, adds purchased ones to each user's generation wallet and screens the prompts, and Postgres keeps a mirror for history and auditing. Every generation runs in the same order: moderate, debit with the moderation ID, generate, then return or reverse. When you're ready for a real model, simply swap the `StubGenerator` behind its interface.
+You now have a safe, metered AI image and video generator built with Next.js and CREEM. CREEM holds the credits, adds purchased ones to each user's generation wallet and screens the prompts, and Postgres keeps a mirror for history and auditing. Every generation runs in the same order: moderate, debit with the moderation ID, generate, then return or reverse. When you're ready for a real model, simply swap the `StubGenerator` behind its interface.

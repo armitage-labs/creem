@@ -17,7 +17,9 @@ const svelteFiles = readdirSync(fileURLToPath(svelteDir)).filter(
 const svelteSources = svelteFiles.map((file) =>
   readFileSync(fileURLToPath(new URL(file, svelteDir)), "utf8"),
 );
-const svelteRoot = readSource("../../svelte/widgets/BillingEmail.svelte");
+const svelteRoot = readSource(
+  "../../svelte/widgets/BillingEmailContent.svelte",
+);
 const svelteIndex = readSource("../../svelte/widgets/index.ts");
 
 const PARTS = [

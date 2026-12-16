@@ -12,6 +12,10 @@
   } from "../../core/types.js";
   import { derivePaymentRecoveryState } from "../../core/selectors.js";
   import {
+    partClass,
+    paymentBannerClasses,
+  } from "../../core/planCardClasses.js";
+  import {
     defaultBillingLabels,
     type BillingLabels,
   } from "../../core/i18n.js";
@@ -25,7 +29,10 @@
       | BillingSnapshotSubscription[]
       | null;
     recoveryState?: PaymentRecoveryState;
+    /** Wins over the default classes: they sit in the `creem-base:` layer. */
     class?: string;
+    /** Drop the default classes, keeping only `class`. */
+    unstyled?: boolean;
     labels?: BillingLabels;
   }
 
@@ -34,6 +41,7 @@
     subscriptions = undefined,
     recoveryState: externalState = undefined,
     class: className = "",
+    unstyled = false,
     labels = defaultBillingLabels,
   }: Props = $props();
 
@@ -55,11 +63,13 @@
 {#if show}
   <div
     role="alert"
-    class={`body-m radius-m border px-4 py-3 ${
-      isBlocked
-        ? "border-error-border-subtle bg-error-surface-subtle text-error-foreground-default"
-        : "border-warning-border-subtle bg-warning-surface-subtle text-warning-foreground-default"
-    } ${className}`}
+    class={partClass(
+      unstyled,
+      `${paymentBannerClasses.root} ${
+        isBlocked ? paymentBannerClasses.blocked : paymentBannerClasses.warning
+      }`,
+      className,
+    )}
   >
     {#if isBlocked}
       {labels.paymentRecovery.blocked}

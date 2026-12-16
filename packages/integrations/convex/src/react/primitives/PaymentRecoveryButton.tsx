@@ -1,13 +1,17 @@
 import { useState, useCallback, type PropsWithChildren } from "react";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useConvex } from "convex/react";
 import { defaultBillingLabels, type BillingLabels } from "../../core/i18n.js";
 import {
-  getConvexErrorCode,
-  getConvexErrorMessage,
+  getBillingErrorMessage,
   SHARED_CUSTOMER_ERROR_CODE,
 } from "../../core/convexError.js";
 import { useCreemConvex } from "../CreemConvexProvider.js";
 import type { CustomerPortalUrlFunction } from "../../core/connectedApi.js";
+import {
+  partClass,
+  paymentRecoveryButtonClasses,
+} from "../../core/planCardClasses.js";
 
 /**
  * Button that opens the Creem customer portal for payment recovery.
@@ -21,15 +25,22 @@ import type { CustomerPortalUrlFunction } from "../../core/connectedApi.js";
  * <PaymentRecoveryButton>Update payment method</PaymentRecoveryButton>
  * ```
  */
-export const PaymentRecoveryButton = ({
+const PaymentRecoveryButtonContent = ({
   portalUrl,
   className = "",
+  errorClassName = "",
+  unstyled = false,
   labels = defaultBillingLabels,
   children,
 }: PropsWithChildren<{
   /** Override the provider's `customers.portalUrl` action. */
   portalUrl?: CustomerPortalUrlFunction;
+  /** The button's classes; they win over its defaults. */
   className?: string;
+  /** The error message's classes; they win over its defaults. */
+  errorClassName?: string;
+  /** Drop the default classes, keeping only `className` and `errorClassName`. */
+  unstyled?: boolean;
   labels?: BillingLabels;
 }>) => {
   const provider = useCreemConvex();
@@ -47,9 +58,14 @@ export const PaymentRecoveryButton = ({
       window.location.href = result.url;
     } catch (err) {
       setError(
-        getConvexErrorCode(err) === SHARED_CUSTOMER_ERROR_CODE
-          ? labels.portal.sharedCustomer
-          : getConvexErrorMessage(err, labels.portal.failedToOpen),
+        getBillingErrorMessage(
+          err,
+          labels.portal.failedToOpen,
+          labels.subscription,
+          {
+            [SHARED_CUSTOMER_ERROR_CODE]: labels.portal.sharedCustomer,
+          },
+        ),
       );
       setIsLoading(false);
     }
@@ -57,6 +73,7 @@ export const PaymentRecoveryButton = ({
     client,
     labels.portal.failedToOpen,
     labels.portal.sharedCustomer,
+    labels.subscription,
     resolvedPortalUrl,
   ]);
 
@@ -66,7 +83,11 @@ export const PaymentRecoveryButton = ({
     <>
       <button
         type="button"
-        className={`button-faded border border-error-border-subtle bg-error-surface-subtle text-error-foreground-default hover:bg-error-surface-tonal disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={partClass(
+          unstyled,
+          paymentRecoveryButtonClasses.button,
+          className,
+        )}
         disabled={isLoading}
         onClick={handleClick}
       >
@@ -75,8 +96,22 @@ export const PaymentRecoveryButton = ({
           : (children ?? labels.paymentRecovery.updatePaymentMethod)}
       </button>
       {error && (
-        <p className="label-s mt-1 text-error-foreground-muted">{error}</p>
+        <p
+          role="alert"
+          className={partClass(
+            unstyled,
+            paymentRecoveryButtonClasses.error,
+            errorClassName,
+          )}
+        >
+          {error}
+        </p>
       )}
     </>
   );
 };
+
+export const PaymentRecoveryButton = hiddenInPurchaseOnlyRoot(
+  "PaymentRecoveryButton",
+  PaymentRecoveryButtonContent,
+);

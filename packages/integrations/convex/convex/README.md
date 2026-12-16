@@ -105,20 +105,32 @@ side effects such as analytics, email, or audit logging.
 ## Auth Resolver
 
 The example resolver calls the internal `billing.getUserInfo` query, which reads
-the first row from the demo `users` table. Replace this with production auth:
+the first row from the demo `users` table. Replace this with production auth.
+The resolver gets a context with only `runQuery`, so it reads the caller through
+an internal query:
 
 ```ts
-const resolve: ApiResolver = async (ctx) => {
-  const identity = await ctx.auth.getUserIdentity();
-  // `null` means "no authenticated caller". Public pricing pages depend on it.
-  if (!identity) return null;
+export const billingIdentity = internalQuery({
+  args: {},
+  returns: v.union(
+    v.object({ userId: v.string(), email: v.string(), entityId: v.string() }),
+    v.null(),
+  ),
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    // `null` means "no authenticated caller". Public pricing pages depend on it.
+    if (!identity) return null;
 
-  return {
-    userId: identity.subject,
-    email: identity.email!,
-    entityId: identity.subject, // or the active org/team ID
-  };
-};
+    return {
+      userId: identity.subject,
+      email: identity.email!,
+      entityId: identity.subject, // or the active org/team ID
+    };
+  },
+});
+
+const resolve: ApiResolver = (ctx) =>
+  ctx.runQuery(internal.billing.billingIdentity);
 ```
 
 Return `null` for an anonymous caller. Anything thrown here counts as a real

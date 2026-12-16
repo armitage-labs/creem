@@ -3,7 +3,7 @@ title: "Refunds and Cancellations"
 description: "Handle subscription cancellations and process refunds with flexible options for immediate or end-of-period cancellation."
 ---
 
-Creem provides flexible options for managing subscription cancellations and processing refunds. You can cancel subscriptions immediately or at the end of the billing period, and process full or partial refunds through the dashboard or API.
+CREEM provides flexible options for managing subscription cancellations and processing refunds. You can cancel subscriptions immediately or at the end of the billing period, and process full or partial refunds through the dashboard or API.
 
 ## Canceling Subscriptions
 
@@ -30,8 +30,11 @@ const creem = new Creem({
 });
 
 // Cancel subscription
-const canceled = await creem.subscriptions.cancel("sub_YOUR_SUBSCRIPTION_ID", {
-  mode: "immediate",
+const canceled = await creem.subscriptions.cancel({
+  id: "sub_YOUR_SUBSCRIPTION_ID",
+  cancelSubscriptionRequestEntity: {
+    mode: "immediate",
+  },
 });
 
 console.log("Subscription canceled:", canceled);
@@ -181,7 +184,7 @@ export function ManageSubscriptionButton() {
 
 ### Dashboard Refunds
 
-The easiest way to process refunds is through the Creem Dashboard:
+The easiest way to process refunds is through the CREEM Dashboard:
 
 1. Navigate to **Transactions** or **Subscriptions**
 2. Find the transaction you want to refund
@@ -252,8 +255,11 @@ async function handleCancellation(subscriptionId: string, reason?: string) {
     console.log(`Canceling subscription: ${subscriptionId}`, { reason });
 
     // Cancel the subscription
-    const canceled = await creem.subscriptions.cancel(subscriptionId, {
-      mode: "immediate",
+    const canceled = await creem.subscriptions.cancel({
+      id: subscriptionId,
+      cancelSubscriptionRequestEntity: {
+        mode: "immediate",
+      },
     });
 
     // Send cancellation email to customer when the response includes expanded customer data
@@ -377,7 +383,7 @@ switch (event.eventType) {
 
 When a subscription payment fails:
 
-1. **Automatic retries** - Creem automatically retries failed payments
+1. **Automatic retries** - CREEM automatically retries failed payments
 2. **Status changes** - Subscription moves to "unpaid" status
 3. **Customer notification** - Customer receives email to update payment method
 4. **Grace period** - Subscription remains active during retry period

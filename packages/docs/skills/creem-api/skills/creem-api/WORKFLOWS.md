@@ -457,13 +457,13 @@ App calls your backend (which holds the API key)
 Creem licenses API (activate / validate / deactivate)
 ```
 
-The Creem API key is a merchant credential and must never ship inside the
+The CREEM API key is a merchant credential and must never ship inside the
 desktop binary — anyone can extract it from the app bundle. The desktop app
-calls your backend; only your backend calls Creem.
+calls your backend; only your backend calls CREEM.
 
 ### How you receive the key
 
-Creem generates the key and delivers it to you on the `checkout.completed`
+CREEM generates the key and delivers it to you on the `checkout.completed`
 webhook, in the `license_keys` array on the checkout object. You do not have to
 poll or call the Licenses API to discover what was issued:
 
@@ -966,7 +966,7 @@ Track conversions from marketing campaigns or affiliates.
 
 **Two different things — pick the right one:**
 
-- **Creem Affiliate Program (managed).** If you use Creem's built-in [Affiliate Program](https://docs.creem.io/features/affiliate-program), tracking and attribution are automatic. An affiliate link (`creem.io/affiliate?code=…`) redirects the visitor to your site and appends an opaque, signed **`creem_ref`** token. Creem attributes the sale via its own cookie (hosted checkout) or by forwarding `creem_ref` into the iframe (embedded checkout). You do **not** parse `creem_ref` or pass it to the checkout API — it identifies the click, not the affiliate, and seeing `?creem_ref=` on your site after an affiliate link is expected. See [Embedded checkout → Affiliate attribution](https://docs.creem.io/features/checkout/embedded-checkout#affiliate-attribution).
+- **CREEM Affiliate Program (managed).** If you use CREEM's built-in [Affiliate Program](https://docs.creem.io/features/affiliate-program), tracking and attribution are automatic. An affiliate link (`creem.io/affiliate?code=…`) redirects the visitor to your site and appends an opaque, signed **`creem_ref`** token. CREEM attributes the sale via its own cookie (hosted checkout) or by forwarding `creem_ref` into the iframe (embedded checkout). You do **not** parse `creem_ref` or pass it to the checkout API — it identifies the click, not the affiliate, and seeing `?creem_ref=` on your site after an affiliate link is expected. See [Embedded checkout → Affiliate attribution](https://docs.creem.io/features/checkout/embedded-checkout#affiliate-attribution).
 - **Custom tracking (the pattern below).** Use this only to roll your own campaign/affiliate tracking with your own `?ref=` / `?aff=` / `utm_*` params — stored in your own cookie and passed as checkout `metadata`. It's independent of the managed Affiliate Program above.
 
 ### Step 1: Pass Tracking Data

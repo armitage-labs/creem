@@ -1,6 +1,6 @@
 ---
 title: "Concepts"
-description: "How the Creem Convex component models billing: the entity that owns it, the four sources of billing state, and the API contract the widgets consume."
+description: "How the CREEM Convex component models billing: the entity that owns it, the four sources of billing state, and the API contract the widgets consume."
 ---
 
 Three ideas explain most of the component's behaviour. Read this once and the
@@ -13,16 +13,28 @@ Every subscription, order, and credit balance belongs to one billing entity, ide
 For personal billing, return the user ID. For organization or team billing, return the org ID. Checkout metadata and webhook resolution follow automatically, with no other code changes:
 
 ```ts
-const resolve: ApiResolver = async (ctx) => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) return null; // anonymous; public pricing pages still render
-  const org = await ctx.runQuery(api.orgs.getActiveOrg);
-  return {
-    userId: identity.subject,
-    email: identity.email!,
-    entityId: org?._id ?? identity.subject,
-  };
-};
+// The resolver gets a context with only `runQuery`, so it reads the caller
+// through an internal query.
+export const billingIdentity = internalQuery({
+  args: {},
+  returns: v.union(
+    v.object({ userId: v.string(), email: v.string(), entityId: v.string() }),
+    v.null(),
+  ),
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null; // anonymous; public pricing pages still render
+    // Your own lookup, which checks the user's membership and billing role.
+    const org = await activeOrganizationOf(ctx, identity.subject);
+    return {
+      userId: identity.subject,
+      email: identity.email!,
+      entityId: org?._id ?? identity.subject,
+    };
+  },
+});
+
+const resolve: ApiResolver = (ctx) => ctx.runQuery(internal.billing.billingIdentity);
 ```
 
 <Warning>
@@ -32,19 +44,19 @@ const resolve: ApiResolver = async (ctx) => {
   an anonymous signal.)
 </Warning>
 
-### One Creem customer, several entities
+### One CREEM customer, several entities
 
-Creem keeps one customer per store and email address. When the same person checks out for two billing entities, for example their personal account and an organization, both entities map to the same Creem customer. The component therefore records an owner on every subscription and order:
+CREEM keeps one customer per store and email address. When the same person checks out for two billing entities, for example their personal account and an organization, both entities map to the same CREEM customer. The component therefore records an owner on every subscription and order:
 
-- The owner is the `entityId` field, taken from the checkout that created the row (`convexBillingEntityId` in its metadata, which Creem copies onto the subscription and the order).
+- The owner is the `entityId` field, taken from the checkout that created the row (`convexBillingEntityId` in its metadata, which CREEM copies onto the subscription and the order).
 - It is write-once. Any verified webhook, even one that arrives out of order, can fill a missing owner, but nothing changes an existing one; a conflicting claim is logged and ignored.
 - Webhook side effects follow what the stored row accepted after the timestamp-guarded write: its owner and customer decide the customer mapping (and any re-pointing), and its status and start date decide whether app-owned plans end. A stale or conflicting event cannot trigger them through its own metadata, customer, or status.
 
 What that scopes:
 
 - **Scoped to the entity:** subscriptions and orders in `uiModel`, `snapshot`, `getBillingModel`, `getBillingSnapshot`, `subscriptions.list`/`listAll` and `orders.list`, read through an index on the owner. The subscription commands (`update`, `cancel`, `resume`, `pause`, `cancelScheduledUpdate`) reject another entity's subscription ID like an unknown one, and period-end updates are checked again when they apply.
-- **Refused while the customer is shared:** `customers.portalUrl` throws a `ConvexError` with `code: "shared-customer"` (the Creem portal manages everything of the customer), and `<BillingPortal>` and `<PaymentRecoveryButton>` show `portal.sharedCustomer`. `customers.updateBillingEmail` returns `{ status: "shared-customer" }`, and `<BillingEmail>` shows `billingEmail.sharedCustomer`.
-- **Still customer-wide:** `transactions.search` and `<BillingHistory>` list the Creem customer's transactions, and Customer Credits keep one balance per Creem customer.
+- **Refused while the customer is shared:** `customers.portalUrl` throws a `ConvexError` with `code: "shared-customer"` (the CREEM portal manages everything of the customer), and `<BillingPortal>` and `<PaymentRecoveryButton>` show `portal.sharedCustomer`. `customers.updateBillingEmail` returns `{ status: "shared-customer" }`, and `<BillingEmail>` shows `billingEmail.sharedCustomer`.
+- **Still customer-wide:** `transactions.search` and `<BillingHistory>` list the CREEM customer's transactions, and Customer Credits keep one balance per CREEM customer.
 
 A customer counts as shared for an entity when another entity is or ever was mapped to it, or owns one of its subscriptions or orders. The component keeps every mapping in a `customerEntityHistory` table, so re-pointing an entity to a new customer does not erase that evidence. `creem.customers.isShared(ctx, { entityId })` exposes the check.
 
@@ -88,8 +100,8 @@ Billing state comes from four places. Three of them store data. The fourth is de
 
 | Source                   | Owned by                 | Holds                                                                                         | Read it from                    |
 | ------------------------ | ------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Creem subscriptions**  | Creem, synced by webhook | Recurring subscriptions. An entity can hold several at once, such as a base plan plus add-ons | `snapshot.subscriptions[]`      |
-| **Creem orders**         | Creem, synced by webhook | One-time purchases. Subscription checkouts create orders too                                  | `snapshot.orders[]`             |
+| **CREEM subscriptions**  | CREEM, synced by webhook | Recurring subscriptions. An entity can hold several at once, such as a base plan plus add-ons | `snapshot.subscriptions[]`      |
+| **CREEM orders**         | CREEM, synced by webhook | One-time purchases. Subscription checkouts create orders too                                  | `snapshot.orders[]`             |
 | **App-plan assignments** | This component           | Free plans, no-card trials, and custom internal plans, both current and scheduled             | `snapshot.appPlanAssignments[]` |
 | **`access`**             | Derived, not stored      | Everything the entity currently has, flattened across the three above                         | `snapshot.access[]`             |
 
@@ -107,15 +119,15 @@ Write to the first three through checkout, webhooks, and `creem.appPlans.activat
 }
 ```
 
-`snapshot` (generated by `creem.api({ resolve })`) and `creem.getBillingSnapshot(ctx, { entityId })` both return this shape. Everything is synced into Convex, so reading it is a local reactive query with no Creem API round-trip.
+`snapshot` (generated by `creem.api({ resolve })`) and `creem.getBillingSnapshot(ctx, { entityId })` both return this shape. Everything is synced into Convex, so reading it is a local reactive query with no CREEM API round-trip.
 
 ### Easily confused pairs
 
 | Pair                                        | The distinction                                                                                                                                                                                                                                                                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `updateBehavior` vs `appPlanUpdateBehavior` | `updateBehavior` covers paid-to-paid switches and unit changes, using Creem proration or `"period-end"`. `appPlanUpdateBehavior` covers paid-to-app-owned, which is a cancellation flow, so it takes `"period-end"` or `"immediate"`.                                                                                          |
+| `updateBehavior` vs `appPlanUpdateBehavior` | `updateBehavior` covers paid-to-paid switches and unit changes, using CREEM proration or `"period-end"`. `appPlanUpdateBehavior` covers paid-to-app-owned, which is a cancellation flow, so it takes `"period-end"` or `"immediate"`.                                                                                          |
 | `groupId` vs `eligibilityScopeId`           | `groupId` is presentation: which audience tab a plan appears under. `eligibilityScopeId` is entitlement: which plans count as mutually exclusive alternatives for scoped trial expiry. A plan can use both, independently.                                                                                                     |
-| Creem-managed trial vs app-owned trial      | A Creem-managed trial is a `category: "paid"` recurring plan with a trial configured on the Creem product. Creem owns the card, the subscription, and `subscription.trialing`. An app-owned trial is `category: "trial"` with `billingType: "custom"`. No Creem subscription exists, and the component records the activation. |
+| CREEM-managed trial vs app-owned trial      | A CREEM-managed trial is a `category: "paid"` recurring plan with a trial configured on the CREEM product. CREEM owns the card, the subscription, and `subscription.trialing`. An app-owned trial is `category: "trial"` with `billingType: "custom"`. No CREEM subscription exists, and the component records the activation. |
 
 ## The connected API contract
 

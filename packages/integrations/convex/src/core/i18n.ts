@@ -1,3 +1,4 @@
+import { BILLING_SCOPE_CHANGED_MESSAGE } from "./billingGate.js";
 import type {
   OneTimePaymentStatus,
   RecurringCycle,
@@ -109,6 +110,12 @@ export type BillingLabels = {
     buyNow: string;
     subscribe: string;
     getStarted: string;
+    /**
+     * Shown when the billing model can't be loaded, for example when a named
+     * entity isn't the one the resolver authorized. Optional, so a complete
+     * label object without it still type-checks; English default.
+     */
+    billingModelFailed?: string;
     units: string;
     unitCount: (units: number) => string;
     unitPriceCalculation: (input: {
@@ -127,6 +134,23 @@ export type BillingLabels = {
     unitUpdateFailed: string;
     cancelFailed: string;
     resumeFailed: string;
+    /**
+     * Shown when activating an app-owned plan fails without a message.
+     * Optional, so a complete label object without it still type-checks;
+     * English default.
+     */
+    activateFailed?: string;
+    /**
+     * Shown when an action is refused because the billing entity changed
+     * (`ConvexError` code `entity-changed`). Optional, as above.
+     */
+    entityChanged?: string;
+    /**
+     * Messages for a failed action's `ConvexError` code, such as
+     * `{ trial_already_used: "…" }`. They take the place of the server's
+     * message for that code.
+     */
+    errors?: Partial<Record<string, string>>;
     dialogs: {
       cancelTitle: string;
       cancelDescription: (input: { formattedDate?: string }) => string;
@@ -334,6 +358,7 @@ export const defaultBillingLabels: BillingLabels = {
     buyNow: "Buy now",
     subscribe: "Subscribe",
     getStarted: "Get started",
+    billingModelFailed: "Billing could not be loaded",
     units: "Units:",
     unitCount: (units) => `${units} unit${units === 1 ? "" : "s"}`,
     unitPriceCalculation: ({ unitPrice, units }) =>
@@ -349,6 +374,8 @@ export const defaultBillingLabels: BillingLabels = {
     unitUpdateFailed: "Unit update failed",
     cancelFailed: "Cancel failed",
     resumeFailed: "Resume failed",
+    activateFailed: "Activation failed",
+    entityChanged: BILLING_SCOPE_CHANGED_MESSAGE,
     dialogs: {
       cancelTitle: "Cancel subscription?",
       cancelDescription: ({ formattedDate }) =>

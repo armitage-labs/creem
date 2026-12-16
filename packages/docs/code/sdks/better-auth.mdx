@@ -1,9 +1,9 @@
 ---
 title: "Overview"
-description: "Add Creem checkout, subscriptions, and billing access to a Better Auth application."
+description: "Add CREEM checkout, subscriptions, and billing access to a Better Auth application."
 ---
 
-The `@creem_io/better-auth` plugin connects Creem billing to your Better Auth users. It adds
+The `@creem_io/better-auth` plugin connects CREEM billing to your Better Auth users. It adds
 session-aware endpoints for checkout, the customer portal, subscriptions, and transaction history.
 With persistence enabled, webhooks keep subscription state in your application database.
 
@@ -24,7 +24,7 @@ Upgrading an existing integration from 1.x? Follow the
     Synchronize subscriptions and run your own access-control logic.
   </Card>
   <Card title="Server API" icon="server" href="/code/sdks/better-auth/server">
-    Call Creem from Server Actions, route handlers, or other trusted code.
+    Call CREEM from Server Actions, route handlers, or other trusted code.
   </Card>
   <Card
     title="Package source"
@@ -38,7 +38,7 @@ Upgrading an existing integration from 1.x? Follow the
 ## What the plugin provides
 
 - Checkout sessions tied to the authenticated user
-- Creem customer IDs stored on Better Auth users
+- CREEM customer IDs stored on Better Auth users
 - Subscription records synchronized from verified webhooks
 - A customer portal for invoices, payment methods, and subscriptions
 - Subscription cancellation and retrieval
@@ -49,12 +49,12 @@ Upgrading an existing integration from 1.x? Follow the
 
 ## Requirements
 
-- A Creem account and API key
+- A CREEM account and API key
 - A Better Auth application
 - A database supported by Better Auth when using subscription persistence
 
 <Note>
-  Test and production environments use different Creem API keys. Start with a test-mode key and set
+  Test and production environments use different CREEM API keys. Start with a test-mode key and set
   `testMode: true` while developing.
 </Note>
 
@@ -65,7 +65,7 @@ For most applications, use the Better Auth server and client plugins with
 local access checks, and webhook-driven subscription state. Checkout can also run without a
 session when you provide the required customer context.
 
-Use the exports from `@creem_io/better-auth/server` when you need to call Creem directly from
+Use the exports from `@creem_io/better-auth/server` when you need to call CREEM directly from
 trusted server code. Direct helpers do not infer the signed-in user or automatically persist their
 result; your application supplies customer identifiers and enforces authorization.
 

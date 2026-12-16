@@ -1,21 +1,27 @@
 import {
+  partClass,
+  scheduledBannerClasses,
+} from "../../core/planCardClasses.js";
+import {
   defaultBillingLabels,
   type BillingDateFormatInput,
   type BillingLabels,
 } from "../../core/i18n.js";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 
 /**
  * Notice for a scheduled cancellation or an app-side period-end update.
  *
- * Inside a connected provider, pass `subscriptionId` and the widget derives the
- * period, the pending update, its label, and the undo/resume handlers from the
- * billing model. The remaining props are overrides for unconnected use.
+ * Reads no provider: it shows the state it's given and calls only the
+ * `onResume` and `onUndoUpdate` handlers you pass. (The Svelte banner can
+ * derive them from the billing model for a `subscriptionId`.)
  */
-export const ScheduledChangeBanner = ({
+const ScheduledChangeBannerContent = ({
   cancelAtPeriodEnd = false,
   currentPeriodEnd = null,
   scheduledUpdate = null,
   className = "",
+  unstyled = false,
   isLoading = false,
   onResume,
   onUndoUpdate,
@@ -27,6 +33,8 @@ export const ScheduledChangeBanner = ({
   currentPeriodEnd?: string | null;
   scheduledUpdate?: { effectiveAt?: unknown } | null;
   className?: string;
+  /** Drop the built-in classes, keeping only `className`. */
+  unstyled?: boolean;
   isLoading?: boolean;
   onResume?: () => void;
   onUndoUpdate?: () => void;
@@ -49,22 +57,26 @@ export const ScheduledChangeBanner = ({
       })
     : undefined;
 
+  const base = (classes: string) => (unstyled ? "" : classes);
+
   return (
-    <div className={`rounded-xl bg-surface-base p-6 ${className}`}>
-      <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between md:gap-4">
-        <div className="space-y-2">
-          <p className="title-s text-foreground-default">
+    <div
+      className={partClass(unstyled, scheduledBannerClasses.root, className)}
+    >
+      <div className={base(scheduledBannerClasses.layout)}>
+        <div className={base(scheduledBannerClasses.text)}>
+          <p className={base(scheduledBannerClasses.title)}>
             {hasScheduledUpdate
               ? labels.scheduledChange.updateScheduled
               : labels.scheduledChange.cancellationScheduled}
           </p>
-          <p className="body-m text-foreground-muted">
+          <p className={base(scheduledBannerClasses.description)}>
             {hasScheduledUpdate
               ? labels.scheduledChange.updateAtPeriodEnd(formattedPeriodEnd)
               : labels.scheduledChange.accessUntilPeriodEnd(formattedPeriodEnd)}
           </p>
           {hasScheduledUpdate && scheduledUpdateLabel && (
-            <p className="label-m text-foreground-default">
+            <p className={base(scheduledBannerClasses.detail)}>
               {labels.scheduledChange.targetUpdate(scheduledUpdateLabel)}
             </p>
           )}
@@ -72,7 +84,7 @@ export const ScheduledChangeBanner = ({
         {hasScheduledUpdate && onUndoUpdate ? (
           <button
             type="button"
-            className="button-faded h-8 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+            className={base(scheduledBannerClasses.action)}
             disabled={isLoading}
             onClick={onUndoUpdate}
           >
@@ -83,7 +95,7 @@ export const ScheduledChangeBanner = ({
         ) : !hasScheduledUpdate && onResume ? (
           <button
             type="button"
-            className="button-faded h-8 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+            className={base(scheduledBannerClasses.action)}
             disabled={isLoading}
             onClick={onResume}
           >
@@ -96,3 +108,8 @@ export const ScheduledChangeBanner = ({
     </div>
   );
 };
+
+export const ScheduledChangeBanner = hiddenInPurchaseOnlyRoot(
+  "ScheduledChangeBanner",
+  ScheduledChangeBannerContent,
+);

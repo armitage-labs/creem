@@ -4,7 +4,7 @@
 
   This is what `Subscription.Root` renders when you pass it no children, and it
   takes plain props rather than reading the provider, so you rarely need it
-  directly. For custom cards prefer `unstyled` mode on `Subscription.Root`.
+  directly. For custom cards compose `Subscription.Item` with its parts.
 -->
 <script lang="ts">
   import IntervalSelector from "./IntervalSelector.svelte";
@@ -21,7 +21,16 @@
     type BillingLabels,
   } from "../../core/i18n.js";
   import type { ConnectedProduct } from "../widgets/types.js";
+  import type { Snippet } from "svelte";
+  import type { PlanCardPartClasses } from "../../core/planCardClasses.js";
   import { SvelteSet } from "svelte/reactivity";
+  import {
+    isTrialPlan,
+    pricingSectionGridClasses,
+    pricingSectionLayout,
+    pricingSectionTrialGridClasses,
+    reservesTrialCaption,
+  } from "../../core/gridColumns.js";
 
   interface Props {
     plans?: UIPlanEntry[];
@@ -43,7 +52,24 @@
     disableCheckout?: boolean;
     disableSwitch?: boolean;
     disableUnits?: boolean;
+    /**
+     * The subscription can be switched (`subscriptions.update`). Defaults to
+     * having `onSwitchPlan`.
+     */
+    canSwitchPlan?: boolean;
+    /**
+     * An app-owned plan can be activated (`plans.activate`). Defaults to having
+     * `onSwitchPlan`.
+     */
+    canActivatePlan?: boolean;
     className?: string;
+    /** Render the grid, the cycle toggle and every card with only the classes you pass. */
+    unstyled?: boolean;
+    /**
+     * Classes for the card's parts, keyed by part. A part's own class prop
+     * replaces its entry.
+     */
+    classes?: PlanCardPartClasses;
     onCycleChange?: (cycle: RecurringCycle) => void;
     onCheckout?: (payload: {
       plan: UIPlanEntry;
@@ -61,6 +87,11 @@
     onCancelSubscription?: () => void;
     labels?: BillingLabels;
     formatCurrency?: (input: BillingCurrencyFormatInput) => string;
+    /**
+     * The parts of each card (`Subscription.Item*`), in place of the default
+     * ones. The section keeps its selector, grids and alignment around them.
+     */
+    item?: Snippet<[UIPlanEntry]>;
   }
 
   let {
@@ -83,7 +114,11 @@
     disableCheckout = false,
     disableSwitch = false,
     disableUnits = false,
+    canSwitchPlan = undefined,
+    canActivatePlan = undefined,
     className = "",
+    unstyled = false,
+    classes = undefined,
     onCycleChange,
     onCheckout,
     onSwitchPlan,
@@ -92,6 +127,7 @@
     onCancelSubscription,
     labels = defaultBillingLabels,
     formatCurrency = undefined,
+    item = undefined,
   }: Props = $props();
 
   const toUniqueCycles = (entries: UIPlanEntry[]) => {
@@ -104,39 +140,16 @@
     return Array.from(set);
   };
 
-  const primaryPlans = $derived(plans.filter((plan) => plan.category !== "trial"));
-  const trialPlans = $derived(plans.filter((plan) => plan.category === "trial"));
+  const primaryPlans = $derived(plans.filter((plan) => !isTrialPlan(plan)));
+  const trialPlans = $derived(plans.filter(isTrialPlan));
   const availableCycles = $derived(toUniqueCycles(primaryPlans));
-  const hasEnterprisePlan = $derived(primaryPlans.some((plan) => plan.category === "enterprise"));
   const effectiveCycle = $derived(selectedCycle ?? availableCycles[0]);
   const showToggle = $derived(showCycleToggle && availableCycles.length > 1);
-  // Only the section knows whether a sibling plan offers a trial, so it decides
-  // whether every card reserves the caption row under its CTA. Each grid is its
-  // own alignment context, so the two grids are measured separately.
-  const reservesTrialCaption = (group: UIPlanEntry[]) =>
-    group.some((candidate) => (candidate.trialDays ?? 0) > 0);
-  const reserveTrialCaption = $derived(reservesTrialCaption(primaryPlans));
-  const reserveTrialCaptionForTrials = $derived(reservesTrialCaption(trialPlans));
-
-  const gridColumnsClass = $derived.by(() => {
-    switch (columns) {
-      case 1:
-        return "grid-cols-1";
-      case 2:
-        return "grid-cols-1 sm:grid-cols-2";
-      case 3:
-        return "grid-cols-1 sm:grid-cols-2 md:grid-cols-3";
-      case 4:
-        return "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4";
-      case "auto":
-        if (showUnitPicker || primaryPlans.length <= 2) {
-          return "grid-cols-1 sm:grid-cols-2";
-        }
-        return hasEnterprisePlan
-          ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
-          : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3";
-    }
-  });
+  const gridClass = $derived(
+    unstyled
+      ? ""
+      : pricingSectionGridClasses(columns, pricingSectionLayout(plans, showUnitPicker)),
+  );
 </script>
 
 <section class={className}>
@@ -147,72 +160,59 @@
         {cycleBadges}
         onValueChange={onCycleChange}
         {labels}
-        class="mb-6"
+        {unstyled}
+        class={unstyled ? "" : "creem-base:mb-6"}
       />
   {/if}
 
-  <div class={`grid gap-1 ${gridColumnsClass}`}>
+  <!-- Each grid lines up its own cards, so each measures its own trial row. -->
+  {#snippet card(plan: UIPlanEntry)}
+    {#snippet parts()}
+      {@render item?.(plan)}
+    {/snippet}
+    <PricingCard
+      {plan}
+      selectedCycle={effectiveCycle}
+      {activePlanId}
+      {subscriptionProductId}
+      {subscriptionStatus}
+      {subscriptionTrialEnd}
+      {scheduledUpdate}
+      {scheduledEffectiveDate}
+      {products}
+      {units}
+      {showUnitPicker}
+      reserveTrialCaption={reservesTrialCaption(plans, plan)}
+      {subscribedUnits}
+      {isGroupSubscribed}
+      {disableCheckout}
+      {disableSwitch}
+      {disableUnits}
+      {canSwitchPlan}
+      {canActivatePlan}
+      {onCheckout}
+      {onSwitchPlan}
+      {onUpdateUnits}
+      {onContactSales}
+      {onCancelSubscription}
+      {labels}
+      {formatCurrency}
+      {unstyled}
+      {classes}
+      children={item ? parts : undefined}
+    />
+  {/snippet}
+
+  <div class={gridClass}>
     {#each primaryPlans as plan (plan.planId)}
-      <PricingCard
-        {plan}
-        selectedCycle={effectiveCycle}
-        {activePlanId}
-        {subscriptionProductId}
-        {subscriptionStatus}
-        {subscriptionTrialEnd}
-        {scheduledUpdate}
-        {scheduledEffectiveDate}
-        {products}
-        {units}
-        {showUnitPicker}
-        {reserveTrialCaption}
-        {subscribedUnits}
-        {isGroupSubscribed}
-        {disableCheckout}
-        {disableSwitch}
-        {disableUnits}
-        {onCheckout}
-        {onSwitchPlan}
-        {onUpdateUnits}
-        {onContactSales}
-        {onCancelSubscription}
-        {labels}
-        {formatCurrency}
-        className=""
-      />
+      {@render card(plan)}
     {/each}
   </div>
 
   {#if trialPlans.length > 0}
-    <div class="mt-8 grid gap-1">
+    <div class={unstyled ? "" : pricingSectionTrialGridClasses}>
       {#each trialPlans as plan (plan.planId)}
-        <PricingCard
-          {plan}
-          selectedCycle={effectiveCycle}
-          {activePlanId}
-          {subscriptionProductId}
-          {subscriptionStatus}
-          {subscriptionTrialEnd}
-          {scheduledUpdate}
-          {scheduledEffectiveDate}
-          {products}
-          {units}
-          {showUnitPicker}
-          reserveTrialCaption={reserveTrialCaptionForTrials}
-          {subscribedUnits}
-          {isGroupSubscribed}
-          {disableCheckout}
-          {disableSwitch}
-          {disableUnits}
-          {onCheckout}
-          {onSwitchPlan}
-          {onUpdateUnits}
-          {onContactSales}
-          {onCancelSubscription}
-          {labels}
-          {formatCurrency}
-          className=""
-        />
+        {@render card(plan)}
       {/each}
     </div>
   {/if}

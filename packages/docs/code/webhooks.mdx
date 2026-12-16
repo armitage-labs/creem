@@ -1,28 +1,28 @@
 ---
 title: "Webhooks"
-description: "Creem webhooks guide: receive real-time payment notifications, handle subscription lifecycle events, and verify webhook signatures securely."
+description: "CREEM webhooks guide: receive real-time payment notifications, handle subscription lifecycle events, and verify webhook signatures securely."
 keywords: "webhooks, payment notifications, subscription events, webhook verification, webhook IP allowlist, webhook source IPs"
 ---
 
 ## What is a webhook?
 
-Creem uses webhooks to push real-time notifications to you about your payments and subscriptions. All webhooks use HTTPS and deliver a JSON payload that can be used by your application. You can use webhook feeds to do things like:
+CREEM uses webhooks to push real-time notifications to you about your payments and subscriptions. All webhooks use HTTPS and deliver a JSON payload that can be used by your application. You can use webhook feeds to do things like:
 
 - Automatically enable access to a user after a successful payment
 - Automatically remove access to a user after a canceled subscription
 - Confirm that a payment has been received by the same customer that initiated it.
 
-In case webhooks are not successfully received by your endpoint, Creem automatically retries the request with a progressive backoff. There are 5 attempts in total — the initial delivery, then retries after 30 seconds, 5 minutes, 30 minutes and 6 hours. Events are not retried after 24 hours, even if attempts remain. Creem waits up to 15 seconds for a response, and a slower response counts as a failed attempt. Because the same event can be delivered more than once, your handler should be idempotent. You can also resend webhook events manually from your Merchant dashboard under [Developers section](https://creem.io/dashboard/developers). Automatic retries keep the event `id`, but a manual resend is sent with a new `id` and `created_at`.
+In case webhooks are not successfully received by your endpoint, CREEM automatically retries the request with a progressive backoff. There are 5 attempts in total — the initial delivery, then retries after 30 seconds, 5 minutes, 30 minutes and 6 hours. Events are not retried after 24 hours, even if attempts remain. CREEM waits up to 15 seconds for a response, and a slower response counts as a failed attempt. Because the same event can be delivered more than once, your handler should be idempotent. You can also resend webhook events manually from your Merchant dashboard under [Developers section](https://creem.io/dashboard/developers). Automatic retries keep the event `id`, but a manual resend is sent with a new `id` and `created_at`.
 
 ## Steps to receive a webhook
 
 You can start receiving real-time events in your app using the steps:
 
 - Create a local endpoint to receive requests
-- Register your development webhook endpoint on the Developers tab of the Creem dashboard
+- Register your development webhook endpoint on the Developers tab of the CREEM dashboard
 - Test that your webhook endpoint is working properly using the test environment
 - Deploy your webhook endpoint to production
-- Register your production webhook endpoint on Creem live dashboard
+- Register your production webhook endpoint on CREEM live dashboard
 
 <Info>
   On Next.js projects, the <a href="/code/sdks/nextjs">@creem_io/nextjs adapter</a> exports a
@@ -72,17 +72,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
 </CodeGroup>
 
-On receiving an event, you should respond with an HTTP 200 OK to signal to Creem that the event was successfully delivered. Any 2xx status code counts as delivered.
+On receiving an event, you should respond with an HTTP 200 OK to signal to CREEM that the event was successfully delivered. Any 2xx status code counts as delivered.
 
 ### 2. Register your development webhook endpoint
 
-The quickest way to receive events locally is the [Creem CLI](/code/cli#local-webhooks): it registers a temporary endpoint for you and forwards events to your server with the real signature header, no public URL needed.
+The quickest way to receive events locally is the [CREEM CLI](/code/cli#local-webhooks): it registers a temporary endpoint for you and forwards events to your server with the real signature header, no public URL needed.
 
 ```sh
 creem listen --forward-to http://localhost:3000/api/webhooks
 ```
 
-Otherwise, register your publicly accessible HTTPS URL in the Creem dashboard.
+Otherwise, register your publicly accessible HTTPS URL in the CREEM dashboard.
 
 <Tip>
   You can create a tunnel to your localhost server using a tool like ngrok. For example:
@@ -104,7 +104,7 @@ After you're done testing, deploy your webhook endpoint to production.
 
 ### 5. Register your production webhook endpoint
 
-Once your webhook endpoint is deployed to production, you can register it in the Creem dashboard.
+Once your webhook endpoint is deployed to production, you can register it in the CREEM dashboard.
 
 ## Register endpoints programmatically
 
@@ -127,10 +127,10 @@ const webhook = await creem.webhooks.create({
 console.log(webhook.id, webhook.secret);
 
 // Pause deliveries without losing the configuration.
-await creem.webhooks.update(webhook.id, { status: "disabled" });
+await creem.webhooks.update({ id: webhook.id, updateWebhookRequestEntity: { status: "disabled" } });
 
 // Fetch the secret again later.
-const { secret } = await creem.webhooks.getSecret(webhook.id);
+const { secret } = await creem.webhooks.getSecret({ id: webhook.id });
 ```
 
 ```sh CLI
@@ -148,7 +148,7 @@ An empty `events` list subscribes the endpoint to every event type. See the [Web
 ## Network Configuration
 
 <Info>
-  Creem does not provide static source IP addresses for outbound webhooks in either Test Mode or
+  CREEM does not provide static source IP addresses for outbound webhooks in either Test Mode or
   production. If your firewall or WAF protects the webhook endpoint, do not rely on source-IP
   allowlists as the authentication mechanism. Keep the endpoint reachable over HTTPS and verify
   every request with the `creem-signature` header.
@@ -163,9 +163,9 @@ An empty `events` list subscribes the endpoint to every event type. See the [Web
 
 ## Webhook Signatures
 
-### How to verify Creem signature?
+### How to verify CREEM signature?
 
-Creem signature is sent in the `creem-signature` header of the webhook request. The signature is generated using the HMAC-SHA256 algorithm with the webhook secret as the key, and the request payload as the message.
+CREEM signature is sent in the `creem-signature` header of the webhook request. The signature is generated using the HMAC-SHA256 algorithm with the webhook secret as the key, and the request payload as the message.
 
 <AccordionGroup>
   <Accordion title="Sample Webhook Header">
@@ -391,7 +391,7 @@ When a discount code was applied to the checkout, the payload carries three more
 
 ### subscription.active
 
-Received when a new subscription is created, the payment was successful and Creem collected the payment creating a new subscription object in your account.
+Received when a new subscription is created, the payment was successful and CREEM collected the payment creating a new subscription object in your account.
 It also fires whenever an existing subscription changes back to `active` from another status, for example when a paused subscription resumes.
 Use only for synchronization, we encourage using `subscription.paid` for activating access.
 
@@ -778,7 +778,7 @@ The subscription can be resumed before the period ends using the [Resume Subscri
 
 ### subscription.past_due
 
-The subscription payment has failed and the subscription is now past due. This occurs when a payment attempt fails (e.g., card declined, insufficient funds). Creem will automatically retry the payment according to the retry schedule. If a retry succeeds, the subscription transitions back to `active`. If all retries are exhausted, the subscription is canceled.
+The subscription payment has failed and the subscription is now past due. This occurs when a payment attempt fails (e.g., card declined, insufficient funds). CREEM will automatically retry the payment according to the retry schedule. If a retry succeeds, the subscription transitions back to `active`. If all retries are exhausted, the subscription is canceled.
 
 <AccordionGroup>
   <Accordion title="Sample Request Body">
@@ -935,7 +935,7 @@ The subscription moved to the `unpaid` status after failed payment collection. T
 
 The subscription was expired, given that the `current_period_end_date` has been reached without a new payment.
 Payment retries can happen at this stage, and the subscription status will be terminal only when status is changed to `canceled`.
-Creem checks once a day for subscriptions whose `current_period_end_date` fell on the previous day, so the event arrives up to a day after the period ended. The event doesn't change the subscription, and `status` shows its current value.
+CREEM checks once a day for subscriptions whose `current_period_end_date` fell on the previous day, so the event arrives up to a day after the period ended. The event doesn't change the subscription, and `status` shows its current value.
 
 <AccordionGroup>
   <Accordion title="Sample Request Body">
@@ -1033,7 +1033,7 @@ Creem checks once a day for subscriptions whose `current_period_end_date` fell o
 
 ### refund.created
 
-A refund was created by the merchant. Creem sends the event once the refund reaches the `succeeded` status.
+A refund was created by the merchant. CREEM sends the event once the refund reaches the `succeeded` status.
 
 <AccordionGroup>
   <Accordion title="Sample Request Body">
@@ -1535,7 +1535,7 @@ Credits were debited from a customer's credit account, either through the API or
 
 ### customer_credits.exhausted
 
-A customer's credits ran out while Creem settled a prepaid usage price on one of their products. It fires once per exhaustion: the first refused settlement sends it, and it fires again only after credits were added and ran out again. Creem also emails the customer.
+A customer's credits ran out while CREEM settled a prepaid usage price on one of their products. It fires once per exhaustion: the first refused settlement sends it, and it fires again only after credits were added and ran out again. CREEM also emails the customer.
 
 A debit through the API that exceeds the balance doesn't fire this event. That request fails with `422` and the error code `insufficient_balance`. See [Auto-refill](/features/customer-credits/auto-refill) for how exhaustion episodes and automatic top-ups work.
 

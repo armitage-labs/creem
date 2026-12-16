@@ -5,15 +5,15 @@ import { describe, expect, it } from "vitest";
 const readSource = (path: string) =>
   readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 
-const creditsSource = readSource("./Credits.svelte");
+const creditsSource = readSource("./CreditsContent.svelte");
 const creditsRefreshSource = readSource("./CreditsRefresh.svelte");
 const creditsAmountSource = readSource("./CreditsAmount.svelte");
 const convexActionErrorSources = [
-  readSource("./Credits.svelte"),
-  readSource("./BillingHistory.svelte"),
-  readSource("./ProductRoot.svelte"),
-  readSource("./SubscriptionRoot.svelte"),
-  readSource("../primitives/PaymentRecoveryButton.svelte"),
+  readSource("./CreditsContent.svelte"),
+  readSource("./BillingHistoryContent.svelte"),
+  readSource("./ProductRootContent.svelte"),
+  readSource("./SubscriptionRootContent.svelte"),
+  readSource("../primitives/PaymentRecoveryButtonContent.svelte"),
   readSource("../../core/billingEmail.ts"),
   readSource("../../react/widgets/CreditsRoot.tsx"),
   readSource("../../react/widgets/BillingHistory.tsx"),
@@ -44,7 +44,8 @@ describe("Credits.svelte styling", () => {
 describe("Convex action error handling", () => {
   it("reads user-facing messages from ConvexError data", () => {
     for (const source of convexActionErrorSources) {
-      expect(source).toContain("getConvexErrorMessage");
+      // `getBillingErrorMessage` adds the app's labels for an error's code.
+      expect(source).toMatch(/getConvexErrorMessage|getBillingErrorMessage/);
       expect(source).not.toContain(
         'import { ConvexError } from "convex/values"',
       );

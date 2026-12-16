@@ -29,7 +29,17 @@ export {
   getCreditsContext,
   getBillingEmailContext,
 } from "./widgets/index.js";
-export type { BillingEmailContextValue } from "./widgets/index.js";
+export type {
+  BillingEmailContextValue,
+  SubscriptionItemContextValue,
+} from "./widgets/index.js";
+export type {
+  PlanCardAction,
+  PlanCardBadge,
+  PlanCardPrice,
+  PlanCardState,
+} from "../core/planCard.js";
+export type { PlanCardPartClasses } from "../core/planCardClasses.js";
 export type {
   CheckoutSuccessParams,
   OneTimePaymentStatus,

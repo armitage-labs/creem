@@ -10,7 +10,7 @@ import type {
   WebhookEventEntity,
 } from "creem/models/components";
 import {
-  constructWebhookEventEntity,
+  verifyWebhookSignature,
   WebhookVerificationError,
 } from "creem/webhooks";
 import { SDKValidationError } from "creem/models/errors";
@@ -20,6 +20,7 @@ import {
   getEventType,
   getCustomerId,
   getConvexEntityId,
+  parseGeneratedWebhookEvent,
 } from "./parsers.js";
 import {
   type FunctionReference,
@@ -69,8 +70,13 @@ import type {
   ScheduledSubscriptionUpdate,
   SubscriptionSnapshot,
   SubscriptionUpdateArgs,
+  SubscriptionUpdateWireArgs,
+  UpdateBehaviorIntent,
+  UpdateBehaviorSetting,
 } from "../core/types.js";
 import type { ConnectedBillingModel } from "../core/model.js";
+import { assertExpectedEntity } from "../core/billingGate.js";
+import { narrowSubscriptionUpdateArgs } from "../core/narrowUpdateArgs.js";
 
 export * from "../core/index.js";
 export type { RunSchedulerMutationCtx } from "../component/util.js";
@@ -140,6 +146,9 @@ import {
   billingEmailActionResultValidator,
   billingSnapshotValidator,
   checkoutCreateArgs,
+  creditsGetBalanceArgs,
+  entityRequestArgs,
+  uiModelArgs,
   connectedBillingModelValidator,
   connectedTransactionListValidator,
   creditBalanceValidator,
@@ -147,7 +156,6 @@ import {
   creditsListEntriesArgs,
   customersBillingEmailArgs,
   customersUpdateBillingEmailArgs,
-  parseSubscriptionUpdateArgs,
   subscriptionCancelArgs,
   subscriptionCancelScheduledUpdateArgs,
   subscriptionPauseArgs,
@@ -267,22 +275,49 @@ export type ResolvedBillingIdentity = {
  * as returning `null`, so resolvers written against earlier versions keep
  * working.
  *
+ * The resolver gets a context with only `runQuery`, so it reads the caller
+ * through an internal query of yours.
+ *
  * @example
  * ```ts
- * const resolve: ApiResolver = async (ctx) => {
- *   const identity = await ctx.auth.getUserIdentity();
- *   if (!identity) return null;
- *   return {
- *     userId: identity.subject,
- *     email: identity.email!,
- *     entityId: identity.subject,
- *   };
- * };
+ * export const billingIdentity = internalQuery({
+ *   args: {},
+ *   handler: async (ctx) => {
+ *     const identity = await ctx.auth.getUserIdentity();
+ *     if (!identity) return null;
+ *     return {
+ *       userId: identity.subject,
+ *       email: identity.email!,
+ *       entityId: identity.subject,
+ *     };
+ *   },
+ * });
+ *
+ * const resolve: ApiResolver = (ctx) =>
+ *   ctx.runQuery(internal.billing.billingIdentity);
  * ```
  */
 export type ApiResolver = (
   ctx: RunQueryCtx,
+  request?: ApiResolveRequest,
 ) => Promise<ResolvedBillingIdentity | null>;
+
+/**
+ * What a widget asked the resolver for. `entityId` is set when a widget bills a
+ * named entity instead of the caller's default one (`<Subscription.Root
+ * entityId>`), for example an organization the user administers but has not
+ * switched to.
+ *
+ * The value comes from the browser: a resolver that honours it must check the
+ * caller's membership and billing role in that entity, exactly as it does for
+ * its default one. A resolver that ignores it keeps working for every widget
+ * that names no entity; a call that names one fails rather than reading or
+ * billing another entity, because the generated functions require the resolved
+ * `entityId` to equal the requested one.
+ */
+export type ApiResolveRequest = {
+  entityId?: string;
+};
 
 /**
  * Throw from an {@link ApiResolver} to signal "no authenticated caller".
@@ -338,9 +373,12 @@ const isNotAuthenticatedError = (error: unknown): boolean =>
 const resolveOptionalIdentity = async (
   resolve: ApiResolver,
   ctx: RunQueryCtx,
+  requestedEntityId?: string,
 ): Promise<ResolvedBillingIdentity | null> => {
   try {
-    return await resolve(ctx);
+    const resolved = await resolve(ctx, requestRecord(requestedEntityId));
+    if (resolved) assertRequestedEntity(resolved, requestedEntityId);
+    return resolved;
   } catch (error) {
     if (isNotAuthenticatedError(error)) {
       return null;
@@ -360,12 +398,37 @@ const resolveOptionalIdentity = async (
 const requireIdentity = async (
   resolve: ApiResolver,
   ctx: RunQueryCtx,
+  requestedEntityId?: string,
 ): Promise<ResolvedBillingIdentity> => {
-  const resolved = await resolve(ctx);
+  const resolved = await resolve(ctx, requestRecord(requestedEntityId));
   if (!resolved) {
     throw new ConvexError("Not authenticated");
   }
+  assertRequestedEntity(resolved, requestedEntityId);
   return resolved;
+};
+
+/** The resolver's second argument: empty unless a widget named an entity. */
+const requestRecord = (requestedEntityId?: string): ApiResolveRequest =>
+  requestedEntityId === undefined ? {} : { entityId: requestedEntityId };
+
+/**
+ * A call that names an entity is served for that entity or not at all: a
+ * resolver that ignores {@link ApiResolveRequest} would otherwise answer with
+ * the caller's default entity, and a checkout would bill it.
+ */
+const assertRequestedEntity = (
+  resolved: ResolvedBillingIdentity,
+  requestedEntityId?: string,
+): void => {
+  if (
+    requestedEntityId !== undefined &&
+    resolved.entityId !== requestedEntityId
+  ) {
+    throw new ConvexError(
+      "The resolver did not resolve the requested billing entity",
+    );
+  }
 };
 
 /**
@@ -388,8 +451,62 @@ type CreemConfig = {
   server?: "test" | "prod";
   /** Creem SDK server URL override (for test/staging). Falls back to `CREEM_SERVER_URL` env var. */
   serverURL?: string;
-  /** Optional app-owned billing catalog used for server-side fulfillment such as Customer Credits grants. */
+  /**
+   * Optional app-owned billing catalog used for server-side fulfillment such as
+   * Customer Credits grants. When set, clients can only switch to its recurring plans.
+   */
   billingCatalog?: PlanCatalog;
+  /**
+   * How paid plan switches and unit changes requested by a client are charged:
+   * a value, or a resolver that returns one per change. Accepts what the
+   * `updateBehavior` prop of `<Subscription.Root>` accepts; give both the same
+   * policy, because the widget tells the customer what will be charged.
+   *
+   * When set, a client request naming another behavior is rejected. When
+   * omitted, the client's choice applies, except `"proration-none"`, which
+   * would let a customer upgrade without paying for the current period.
+   *
+   * Applies to `creem.api()` and `creem.subscriptions.updateFromClient()`.
+   * `creem.subscriptions.update()` trusts its caller.
+   */
+  updateBehavior?: UpdateBehaviorSetting;
+  /**
+   * How long before `currentPeriodEnd` a period-end plan or unit change is
+   * sent to Creem, in milliseconds. Defaults to
+   * {@link DEFAULT_PERIOD_END_UPDATE_LEAD_MS} (one hour). Must be zero or more.
+   */
+  periodEndUpdateLeadMs?: number;
+};
+
+/**
+ * Default lead time for period-end plan and unit changes: one hour.
+ *
+ * Creem charges a renewal at the period end itself, so a change sent at that
+ * moment can lose the race and the renewal bills the old product or unit count
+ * for one more period. Sent earlier with `proration-none`, the change charges
+ * and refunds nothing, and the renewal bills the new product or count.
+ *
+ * One hour exceeds `STALE_APPLYING_MS` (15 minutes) with margin. That is how
+ * long a run abandoned mid-flight holds its claim, so a later run of the job
+ * could still claim the row and reach Creem before the renewal. The cost of a
+ * longer lead is that the subscription row shows the new product or count that
+ * long before the renewal, which is small against a billing period. The
+ * scheduled update keeps the period end as its `effectiveAt`, so banners still
+ * show when the change takes effect.
+ *
+ * Changes to an app-owned plan make no Creem call when they apply and still
+ * run at the period end.
+ */
+export const DEFAULT_PERIOD_END_UPDATE_LEAD_MS = 60 * 60 * 1000;
+
+const resolvePeriodEndUpdateLeadMs = (value: number | undefined): number => {
+  if (value === undefined) return DEFAULT_PERIOD_END_UPDATE_LEAD_MS;
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(
+      `Invalid periodEndUpdateLeadMs ${value}: expected a finite number of milliseconds, zero or more`,
+    );
+  }
+  return value;
 };
 
 const resolveCreemServer = (
@@ -427,6 +544,7 @@ export class Creem {
   private server?: "test" | "prod";
   private serverURL?: string;
   private billingCatalog?: PlanCatalog;
+  private periodEndUpdateLeadMs: number;
 
   constructor(
     public component: ComponentApi,
@@ -439,6 +557,9 @@ export class Creem {
       config.server ?? resolveCreemServer(process.env["CREEM_SERVER"]);
     this.serverURL = config.serverURL ?? process.env["CREEM_SERVER_URL"];
     this.billingCatalog = normalizePlanCatalog(config.billingCatalog);
+    this.periodEndUpdateLeadMs = resolvePeriodEndUpdateLeadMs(
+      config.periodEndUpdateLeadMs,
+    );
 
     this.sdk = new CreemSDK({
       apiKey: this.apiKey,
@@ -488,6 +609,96 @@ export class Creem {
       throw new ConvexError("Subscription not found");
     }
     return subscription;
+  }
+
+  /**
+   * Apply the server's policy to an update a client asked for. The client runs
+   * in the customer's browser, so its product and billing behavior are only a
+   * request. See {@link CreemConfig.updateBehavior}.
+   */
+  private async authorizeClientUpdate(
+    ctx: RunQueryCtx,
+    entityId: string,
+    update: SubscriptionUpdateArgs,
+  ): Promise<SubscriptionUpdateArgs> {
+    if (update.kind === "app-plan") return update;
+
+    if (update.kind === "plan" && this.billingCatalog) {
+      const plan = findPlanByProductId(this.billingCatalog, update.productId);
+      if (!plan || plan.billingType === "onetime") {
+        throw new ConvexError(
+          `Product ${update.productId} is not a recurring plan of the billing catalog`,
+        );
+      }
+    }
+
+    const policy = this.config.updateBehavior;
+    if (policy === undefined) {
+      if (update.updateBehavior === "proration-none") {
+        throw new ConvexError(
+          'updateBehavior "proration-none" must be allowed on the server: set updateBehavior on new Creem(...)',
+        );
+      }
+      return update;
+    }
+
+    const updateBehavior =
+      typeof policy === "function"
+        ? policy(await this.getUpdateBehaviorIntent(ctx, entityId, update))
+        : policy;
+    if (update.updateBehavior && update.updateBehavior !== updateBehavior) {
+      throw new ConvexError(
+        `updateBehavior "${update.updateBehavior}" does not match the server's "${updateBehavior}" for this change`,
+      );
+    }
+    return { ...update, updateBehavior };
+  }
+
+  /** The intent the widgets pass to an `updateBehavior` resolver, from stored data. */
+  private async getUpdateBehaviorIntent(
+    ctx: RunQueryCtx,
+    entityId: string,
+    update: Exclude<SubscriptionUpdateArgs, { kind: "app-plan" }>,
+  ): Promise<UpdateBehaviorIntent> {
+    const subscription = await this.getOwnedSubscription(ctx, {
+      entityId,
+      subscriptionId: update.subscriptionId,
+    });
+    const fromProductId = subscription.productId;
+    const toProductId =
+      update.kind === "plan" ? update.productId : fromProductId;
+    const [fromProduct, toProduct] = await Promise.all([
+      this.getProduct(ctx, { productId: fromProductId }),
+      this.getProduct(ctx, { productId: toProductId }),
+    ]);
+    const fromPlan =
+      findPlanByProductId(this.billingCatalog, fromProductId) ?? null;
+    const base = {
+      fromPlanId: fromPlan?.planId ?? null,
+      fromPlan,
+      fromProductId,
+      toProductId,
+      fromPrice: fromProduct?.price ?? null,
+      toPrice: toProduct?.price ?? null,
+      currentUnits: subscription.seats ?? null,
+    };
+    if (update.kind === "units") {
+      return {
+        ...base,
+        kind: "unit-update",
+        target: "units",
+        targetUnits: update.units,
+      };
+    }
+    const toPlan =
+      findPlanByProductId(this.billingCatalog, toProductId) ?? null;
+    return {
+      ...base,
+      kind: "plan-switch",
+      target: "paid-plan",
+      toPlanId: toPlan?.planId ?? null,
+      toPlan,
+    };
   }
 
   /** Pull all products from the Creem API into the Convex database. Typically called once via `internalAction` or the CLI. */
@@ -854,6 +1065,7 @@ export class Creem {
           oncePerEntity,
           activePlanId,
           activeFreePlanId,
+          expectedEntityId,
         }: {
           entityId: string;
           planId: string;
@@ -861,8 +1073,11 @@ export class Creem {
           oncePerEntity?: boolean;
           activePlanId?: string | null;
           activeFreePlanId?: string | null;
+          /** See `expectedEntityArgs`. */
+          expectedEntityId?: string;
         },
       ): Promise<AppPlanAssignment> => {
+        assertExpectedEntity(entityId, expectedEntityId);
         const plan = findPlanById(this.billingCatalog, planId);
         if (this.billingCatalog && !plan) {
           throw new ConvexError(`Unknown app-owned plan: ${planId}`);
@@ -938,7 +1153,8 @@ export class Creem {
     if (!this.webhookSecret) {
       throw new ConvexError("Missing CREEM_WEBHOOK_SECRET");
     }
-    return constructWebhookEventEntity(body, headers, this.webhookSecret);
+    await verifyWebhookSignature(body, headers, this.webhookSecret);
+    return parseGeneratedWebhookEvent(body);
   }
 
   /**
@@ -1273,8 +1489,15 @@ export class Creem {
    * component cannot read the host app's environment variables. If you rotate
    * `CREEM_API_KEY`, already-scheduled period-end updates will fail
    * authentication when they run and land in `status: "failed"` with the error
-   * recorded on the row — re-schedule them after a rotation. Runs abandoned
-   * mid-flight are reclaimed automatically (see `STALE_APPLYING_MS`).
+   * recorded on the row — re-schedule them after a rotation. A run abandoned
+   * mid-flight leaves the row `applying`; a later run of the same job may claim
+   * it again after `STALE_APPLYING_MS`, but nothing schedules such a run.
+   *
+   * A product or unit change is sent to Creem `periodEndUpdateLeadMs` before the
+   * period end (or now, inside that window), so the renewal bills the new
+   * product or count; see {@link DEFAULT_PERIOD_END_UPDATE_LEAD_MS}. A change to
+   * an app-owned plan makes no Creem call when it applies and runs at the
+   * period end. `effectiveAt` is the period end in both cases.
    */
   private async schedulePeriodEndSubscriptionUpdate(
     ctx: RunSchedulerMutationCtx,
@@ -1325,8 +1548,20 @@ export class Creem {
         })
       : null;
 
+    // The component stores exactly one target per update, so a row either
+    // calls Creem (product or units) or only activates an app-owned plan.
+    const callsCreem = args.productId !== undefined || args.units !== undefined;
+    const runAt = callsCreem
+      ? new Date(
+          Math.max(
+            Date.now(),
+            effectiveAt.getTime() - this.periodEndUpdateLeadMs,
+          ),
+        )
+      : effectiveAt;
+
     const scheduledFunctionId = await ctx.scheduler.runAt(
-      effectiveAt,
+      runAt,
       this.component.lib.applyScheduledSubscriptionUpdate,
       {
         apiKey: this.apiKey,
@@ -1398,6 +1633,8 @@ export class Creem {
    * - `.list()` — active subscriptions, excludes ended + expired trials (Convex DB)
    * - `.listAll()` — all subscriptions including ended (Convex DB)
    * - `.update()` — plan switch (`productId`) or unit change (`units`) (Creem API, optimistic)
+   * - `.updateFromClient()` — `.update()` for args sent by a client: applies the server's
+   *   `updateBehavior` policy and `billingCatalog` first
    * - `.cancel()` — cancel subscription (Creem API, optimistic)
    * - `.pause()` — pause an active subscription (Creem API, optimistic)
    * - `.resume()` — resume a paused or scheduled-cancel subscription (Creem API, optimistic)
@@ -1410,10 +1647,36 @@ export class Creem {
         this.listUserSubscriptions(ctx, { entityId }),
       listAll: (ctx: RunQueryCtx, { entityId }: { entityId: string }) =>
         this.listAllUserSubscriptions(ctx, { entityId }),
+      updateFromClient: async (
+        ctx: RunSchedulerMutationCtx,
+        {
+          entityId,
+          ...args
+        }: { entityId: string } & SubscriptionUpdateWireArgs,
+      ): Promise<void> => {
+        // Convex args must be a flat object, so narrow the permissive wire
+        // shape into the discriminated union `update` takes.
+        let requested: SubscriptionUpdateArgs;
+        try {
+          requested = narrowSubscriptionUpdateArgs(args);
+        } catch (error) {
+          throw new ConvexError(
+            error instanceof Error ? error.message : "Invalid update args",
+          );
+        }
+        assertExpectedEntity(entityId, requested.expectedEntityId);
+        const update = await this.authorizeClientUpdate(
+          ctx,
+          entityId,
+          requested,
+        );
+        await this.subscriptions.update(ctx, { entityId, ...update });
+      },
       update: async (
         ctx: RunSchedulerMutationCtx,
         args: { entityId: string } & SubscriptionUpdateArgs,
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const productId = args.kind === "plan" ? args.productId : undefined;
         const appPlanId = args.kind === "app-plan" ? args.appPlanId : undefined;
         // Only a `"units"` update changes the quantity: the Creem executors
@@ -1579,8 +1842,10 @@ export class Creem {
           entityId: string;
           subscriptionId?: string;
           revokeImmediately?: boolean;
+          expectedEntityId?: string;
         },
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
         if (
           subscription.status !== "active" &&
@@ -1628,8 +1893,13 @@ export class Creem {
       },
       pause: async (
         ctx: RunSchedulerMutationCtx,
-        args: { entityId: string; subscriptionId?: string },
+        args: {
+          entityId: string;
+          subscriptionId?: string;
+          expectedEntityId?: string;
+        },
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
         if (
           subscription.status !== "active" &&
@@ -1660,8 +1930,13 @@ export class Creem {
       },
       resume: async (
         ctx: RunSchedulerMutationCtx,
-        args: { entityId: string; subscriptionId?: string },
+        args: {
+          entityId: string;
+          subscriptionId?: string;
+          expectedEntityId?: string;
+        },
       ) => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
         if (
           subscription.status !== "scheduled_cancel" &&
@@ -1694,8 +1969,13 @@ export class Creem {
       },
       cancelScheduledUpdate: async (
         ctx: RunSchedulerMutationCtx,
-        args: { entityId: string; subscriptionId?: string },
+        args: {
+          entityId: string;
+          subscriptionId?: string;
+          expectedEntityId?: string;
+        },
       ): Promise<{ canceled: boolean }> => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         const subscription = await this.getOwnedSubscription(ctx, args);
 
         const canceledUpdate = await ctx.runMutation(
@@ -1818,8 +2098,10 @@ export class Creem {
           metadata?: Record<string, string>;
           discountCode?: string;
           theme?: "light" | "dark";
+          expectedEntityId?: string;
         },
       ): Promise<{ url: string }> => {
+        assertExpectedEntity(args.entityId, args.expectedEntityId);
         // 3-tier successUrl resolution
         let resolvedSuccessUrl = args.successUrl;
         if (!resolvedSuccessUrl) {
@@ -2022,8 +2304,13 @@ export class Creem {
     return {
       getBalanceForEntity: async (
         ctx: RunActionCtx,
-        { entityId }: { entityId: string },
+        {
+          entityId,
+          expectedEntityId,
+        }: { entityId: string; expectedEntityId?: string },
       ): Promise<CreditBalance> => {
+        // It creates the default credits account when there is none.
+        assertExpectedEntity(entityId, expectedEntityId);
         const accountId = await this.resolveDefaultCreditAccountId(
           ctx,
           entityId,
@@ -2309,10 +2596,14 @@ export class Creem {
   api({ resolve }: { resolve: ApiResolver }) {
     return {
       uiModel: queryGeneric({
-        args: {},
+        args: uiModelArgs,
         returns: connectedBillingModelValidator,
-        handler: async (ctx): Promise<ConnectedBillingModel> => {
-          const resolved = await resolveOptionalIdentity(resolve, ctx);
+        handler: async (ctx, args): Promise<ConnectedBillingModel> => {
+          const resolved = await resolveOptionalIdentity(
+            resolve,
+            ctx,
+            args.entityId,
+          );
           return await this.getBillingModel(ctx, {
             entityId: resolved?.entityId ?? null,
             user: resolved
@@ -2336,18 +2627,20 @@ export class Creem {
       }),
       checkouts: {
         create: actionGeneric({
-          args: checkoutCreateArgs,
+          args: { ...checkoutCreateArgs, ...entityRequestArgs },
           returns: v.object({ url: v.string() }),
           handler: async (ctx, args): Promise<{ url: string }> => {
+            const { entityId: requestedEntityId, ...checkout } = args;
             const { entityId, userId, email } = await requireIdentity(
               resolve,
               ctx,
+              requestedEntityId,
             );
             return await this.checkouts.create(ctx, {
+              ...checkout,
               entityId,
               userId,
               email,
-              ...args,
             });
           },
         }),
@@ -2358,17 +2651,10 @@ export class Creem {
           returns: v.null(),
           handler: async (ctx, args): Promise<null> => {
             const { entityId } = await requireIdentity(resolve, ctx);
-            // Convex args must be a flat object, so narrow the permissive wire
-            // shape into the discriminated union the namespace method takes.
-            let update: SubscriptionUpdateArgs;
-            try {
-              update = parseSubscriptionUpdateArgs(args);
-            } catch (error) {
-              throw new ConvexError(
-                error instanceof Error ? error.message : "Invalid update args",
-              );
-            }
-            await this.subscriptions.update(ctx, { entityId, ...update });
+            await this.subscriptions.updateFromClient(ctx, {
+              ...args,
+              entityId,
+            });
             return null;
           },
         }),
@@ -2523,6 +2809,7 @@ export class Creem {
               activatedByUserId: userId,
               activePlanId,
               activeFreePlanId,
+              expectedEntityId: args.expectedEntityId,
             });
             return { success: true };
           },
@@ -2540,11 +2827,16 @@ export class Creem {
       },
       credits: {
         getBalance: actionGeneric({
-          args: {},
+          args: creditsGetBalanceArgs,
           returns: creditBalanceValidator,
-          handler: async (ctx): Promise<CreditBalance> => {
+          handler: async (ctx, args): Promise<CreditBalance> => {
             const { entityId } = await requireIdentity(resolve, ctx);
-            return await this.credits.getBalanceForEntity(ctx, { entityId });
+            const balance = await this.credits.getBalanceForEntity(ctx, {
+              entityId,
+              expectedEntityId: args.expectedEntityId,
+            });
+            // Shown by `Credits.Root`, which sends it back on a refresh.
+            return { ...balance, entityId };
           },
         }),
         listEntries: actionGeneric({

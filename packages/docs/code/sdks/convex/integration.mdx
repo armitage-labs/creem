@@ -1,6 +1,6 @@
 ---
 title: "Integration Guide"
-description: "Sequential, self-contained setup guide for the Creem Convex component — optimized for AI-agent-driven greenfield and brownfield integrations."
+description: "Sequential, self-contained setup guide for the CREEM Convex component — optimized for AI-agent-driven greenfield and brownfield integrations."
 # INTENTIONALLY NOT IN docs.json NAVIGATION.
 #
 # This page is written for AI agents, not for sidebar browsing: it repeats the
@@ -22,7 +22,7 @@ description: "Sequential, self-contained setup guide for the Creem Convex compon
   [Quickstart](/code/sdks/convex/quickstart) and its sibling pages.
 </Note>
 
-This guide walks through a complete Convex Creem integration for React or Svelte.
+This guide walks through a complete Convex CREEM integration for React or Svelte.
 
 Use this order:
 
@@ -32,14 +32,14 @@ Use this order:
 4. Wrap your billing UI in `CreemConvexProvider`.
 5. Choose the billing path you need: subscriptions, one-time products, credits, account tools, or usage gates.
 
-For brownfield projects, first inventory the billing integration you are replacing. Agent automation can add the Convex Creem component, routes, and catalog wiring, but it cannot know which old provider settings are still safe to remove from your deployment or payment dashboard. Before switching traffic, check:
+For brownfield projects, first inventory the billing integration you are replacing. Agent automation can add the Convex CREEM component, routes, and catalog wiring, but it cannot know which old provider settings are still safe to remove from your deployment or payment dashboard. Before switching traffic, check:
 
 - Existing webhook paths in your app and payment provider dashboard, such as `/api/stripe/webhook`, `/api/billing/webhook`, `/webhooks/lemonsqueezy`, or other custom billing endpoints. Keep them only if another live billing flow still depends on them.
 - Public client env vars for the old billing UI, such as product, price, plan, checkout, or publishable-key variables in `VITE_*`, `NEXT_PUBLIC_*`, or `PUBLIC_*` namespaces.
 - Server env vars for the old billing system, such as API keys, webhook signing secrets, customer portal configuration, price IDs used by server actions, or framework route secrets.
 - Background jobs, scheduled syncs, or server functions that still read the old billing env vars or process the old webhook events.
 
-Clean up the old webhook registrations and env vars manually after confirming the Convex Creem webhook is receiving events and any necessary historical data has been migrated or retained. Do not delete old secrets before rollback and data-retention requirements are clear.
+Clean up the old webhook registrations and env vars manually after confirming the Convex CREEM webhook is receiving events and any necessary historical data has been migrated or retained. Do not delete old secrets before rollback and data-retention requirements are clear.
 
 ---
 
@@ -79,7 +79,7 @@ app.use(creem);
 export default app;
 ```
 
-Set Creem secrets in Convex:
+Set CREEM secrets in Convex:
 
 ```bash
 npx convex env set CREEM_API_KEY <your_creem_api_key>
@@ -87,7 +87,7 @@ npx convex env set CREEM_WEBHOOK_SECRET <your_creem_webhook_signing_secret>
 npx convex env set CREEM_SERVER test
 ```
 
-`CREEM_SERVER=test` points the component at the Creem test API, matching a test-mode API key. Set it to `prod` (or omit it) when deploying with a production key.
+`CREEM_SERVER=test` points the component at the CREEM test API, matching a test-mode API key. Set it to `prod` (or omit it) when deploying with a production key.
 
 If you use credit packs, also set a server-side product ID. Do not trust a browser-exposed product ID for webhook fulfillment:
 
@@ -99,12 +99,12 @@ npx convex env set CREEM_ONETIME_CREDITS prod_...
 
 ## 3. Export the Convex billing API
 
-Create `convex/billing.ts`. Replace the resolver with your real auth and entity logic. `entityId` is the billing owner; use the user ID for user billing or the org/team ID for organization billing.
+Create `convex/billing.ts`. Replace the body of `billingIdentity` with your real auth and entity logic: the resolver gets a context with only `runQuery`, so it reads the caller through that internal query. `entityId` is the billing owner; use the user ID for user billing or the org/team ID for organization billing.
 
 ```ts
 import { Creem, defineBillingCatalog, type ApiResolver } from "@creem_io/convex";
-import { components } from "./_generated/api";
-import { action, internalAction } from "./_generated/server";
+import { components, internal } from "./_generated/api";
+import { action, internalAction, internalQuery } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 
 const creditsProductId = process.env.CREEM_ONETIME_CREDITS;
@@ -138,15 +138,24 @@ export const creem = new Creem(components.creem, {
 // Return `null` for an unauthenticated caller. Public pricing pages depend on
 // that. Anything thrown here counts as a real failure: it is logged and
 // rethrown instead of silently rendering the logged-out state.
-const resolve: ApiResolver = async (ctx) => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) return null;
-  return {
-    userId: identity.subject,
-    email: identity.email!,
-    entityId: identity.subject, // for org billing, return the verified org ID
-  };
-};
+export const billingIdentity = internalQuery({
+  args: {},
+  returns: v.union(
+    v.object({ userId: v.string(), email: v.string(), entityId: v.string() }),
+    v.null(),
+  ),
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    return {
+      userId: identity.subject,
+      email: identity.email!,
+      entityId: identity.subject, // for org billing, return the verified org ID
+    };
+  },
+});
+
+const resolve: ApiResolver = (ctx) => ctx.runQuery(internal.billing.billingIdentity);
 
 const {
   uiModel,
@@ -252,17 +261,17 @@ creem.registerRoutes(http, {
 export default http;
 ```
 
-In Creem, set the webhook endpoint to:
+In CREEM, set the webhook endpoint to:
 
 ```text
 https://<your-convex-site-url>/creem/events
 ```
 
-The component stores customers, subscriptions, orders, refunds, disputes, and credit grants from supported Creem events.
+The component stores customers, subscriptions, orders, refunds, disputes, and credit grants from supported CREEM events.
 
 ### Create the products
 
-Every plan in your catalog maps to a Creem product. Create them in the dashboard, or with the [CLI](/ai/for-agents/cli). Running it through `npx` avoids installing anything globally on the developer's machine:
+Every plan in your catalog maps to a CREEM product. Create them in the dashboard, or with the [CLI](/ai/for-agents/cli). Running it through `npx` avoids installing anything globally on the developer's machine:
 
 ```bash
 npx @creem_io/cli login --api-key creem_test_YOUR_KEY
@@ -276,7 +285,7 @@ npx @creem_io/cli products create \
   --billing-period every-month
 ```
 
-Use the same Creem API key you set as `CREEM_API_KEY` in step 2. `brew` and global `npm` installs are also available; see the [CLI guide](/ai/for-humans/cli).
+Use the same CREEM API key you set as `CREEM_API_KEY` in step 2. `brew` and global `npm` installs are also available; see the [CLI guide](/ai/for-humans/cli).
 
 Repeat for every plan and billing cycle you offer. A plan billed monthly and yearly needs two products. `creem products list --json` prints the IDs for scripting.
 
@@ -357,7 +366,7 @@ export const billingCatalog = defineBillingCatalog({
 
 What to consider:
 
-- `creemProductIds` maps billing cycles to Creem product IDs.
+- `creemProductIds` maps billing cycles to CREEM product IDs.
 - Supported recurring cycles are `every-month`, `every-three-months`, `every-six-months`, and `every-year`.
 - If a plan has multiple cycles, the interval selector appears automatically.
 - Product IDs used only by frontend widgets may live in your framework's public client env namespace, such as Vite `VITE_*`, Next.js `NEXT_PUBLIC_*`, or SvelteKit `PUBLIC_*`. Trusted webhook fulfillment data must live in Convex env vars.
@@ -409,7 +418,7 @@ The provider-level `ConnectedBillingApi` decides which paths are available:
 | `subscriptions.resume`                | Scheduled-cancel resume controls                | Resume/undo cancel controls are unavailable.           |
 | `subscriptions.cancelScheduledUpdate` | App-side period-end update undo                 | Pending period-end update undo is unavailable.         |
 | `plans.activate`                      | App-owned plans (free plans, no-card trials)    | Trial and free plan cards cannot be activated.         |
-| `customers.portalUrl`                 | `BillingPortal`, `PaymentRecoveryButton`        | Portal buttons cannot open the Creem customer portal.  |
+| `customers.portalUrl`                 | `BillingPortal`, `PaymentRecoveryButton`        | Portal buttons cannot open the CREEM customer portal.  |
 | `customers.billingEmail`              | `BillingEmail`                                  | The billing email form is hidden.                      |
 | `customers.updateBillingEmail`        | `BillingEmail`                                  | The billing email form is hidden.                      |
 | `transactions.search`                 | `BillingHistory`                                | Billing history cannot render.                         |
@@ -429,7 +438,6 @@ Use `createCreemSvelte` when you want one typed binding object:
   const billing = createCreemSvelte({
     catalog: billingCatalog,
     api: connectedApi,
-    defaultCycle: "every-month",
   });
 </script>
 
@@ -479,7 +487,6 @@ const connectedApi = connectCreemApi(api.billing);
 const billing = createCreemReact({
   catalog: billingCatalog,
   api: connectedApi,
-  defaultCycle: "every-month",
 });
 
 export function PricingPage() {
@@ -504,11 +511,11 @@ Use the closest path as your starting point.
 | Simple upgrade choice                            | `plans={["basic", "premium"]}`                                                  | Good default for most SaaS pricing pages.                                                                      |
 | Monthly/yearly or more cycles                    | `creemProductIds` with several cycle keys                                       | The interval selector appears only when multiple cycles exist.                                                 |
 | Plans split by audience                          | `groups={[...]}`                                                                | Group selector controls visible plans; unit plans can show a picker.                                           |
-| Quantity from app state                          | `units={memberCount}`                                                           | Keep Creem quantity synced when the app count changes.                                                         |
+| Quantity from app state                          | `units={memberCount}`                                                           | Keep CREEM quantity synced when the app count changes.                                                         |
 | Groups with different intervals                  | `groups` plus multi-cycle products                                              | The active group controls available billing cycles.                                                            |
 | No-card trial before choosing free or paid       | `category: "trial"` plus `plans.activate`                                       | Component records once-per-entity history and can expire trials by `eligibilityScopeId`; your app owns quotas. |
 | Checkout requires terms, auth, or policy consent | `onBeforeCheckout`, `onBeforePlanChange`, `onBeforePlanActivation`              | Return `false` to stop the billing action. Enforce real permissions server-side too.                           |
-| App-owned card markup                            | `unstyled`, `Subscription.Grid`, `Subscription.Item`, slots                     | The root still owns checkout, switch, cancel, units, and active state.                                         |
+| App-owned card markup                            | `Subscription.Item` with its parts, `unstyled`                                  | The root still owns checkout, switch, cancel, units, and active state.                                         |
 | Typed plan IDs and one binding object            | `createCreemSvelte` or `createCreemReact`                                       | Recommended for production apps.                                                                               |
 | Downgrades apply at period end                   | `updateBehavior` resolver and `cancelScheduledUpdate` export                    | App-side scheduled updates are tracked in Convex until applied.                                                |
 | One-time product sold once                       | `Product.Root` with `Product.Item type="one-time"`                              | Shows "Owned" after purchase.                                                                                  |
@@ -516,14 +523,14 @@ Use the closest path as your starting point.
 | Repeatable packs or consumables                  | `Product.Item type="recurring"` and optional `Credits.Root`                     | Repeating products do not show "Owned"; credit grants should be server-owned.                                  |
 | Past-due or failed-payment UI                    | `PaymentRecoveryBanner`, `PaymentRecoveryButton`                                | Button needs `customers.portalUrl`; banners can derive from snapshot or accept an explicit state.              |
 | Transaction history                              | `BillingHistory` and `transactions.search`                                      | This is transaction history, not full invoice rendering.                                                       |
-| Invoices go to a separate billing address        | `BillingEmail` with `customers.billingEmail` and `customers.updateBillingEmail` | Changes the Creem customer email; the Creem portal cannot.                                                     |
+| Invoices go to a separate billing address        | `BillingEmail` with `customers.billingEmail` and `customers.updateBillingEmail` | Changes the CREEM customer email; the CREEM portal cannot.                                                     |
 | Features depend on plan or payment state         | `BillingGate`, `evaluateUsageLimits`                                            | Billing state gates access; your app still measures usage.                                                     |
 
 The external paths are:
 
-- `/creem/events` — Convex HTTP webhook endpoint for Creem.
-- Creem checkout URL — opened by `checkouts.create`.
-- Creem customer portal URL — opened by `customers.portalUrl`.
+- `/creem/events` — Convex HTTP webhook endpoint for CREEM.
+- CREEM checkout URL — opened by `checkouts.create`.
+- CREEM customer portal URL — opened by `customers.portalUrl`.
 - Your checkout success URL — defaults to the current page path when `successUrl` is not passed.
 
 Detailed feature guides: [Subscriptions](/code/sdks/convex/subscriptions), [One-Time Products & Credits](/code/sdks/convex/one-time-and-credits), [Entitlements & Account UI](/code/sdks/convex/entitlements), [Advanced](/code/sdks/convex/advanced).

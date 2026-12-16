@@ -3,21 +3,50 @@ import {
   useCallback,
   useMemo,
   useEffect,
+  useReducer,
   useRef,
+  useContext,
+  type ComponentProps,
   type PropsWithChildren,
+  type ReactNode,
 } from "react";
 import { useQuery, useConvex } from "convex/react";
 import { Dialog } from "@ark-ui/react/dialog";
 import { Portal } from "@ark-ui/react/portal";
 
 import { PricingSection } from "../primitives/PricingSection.js";
+import {
+  actionErrorClasses,
+  confirmDialogClasses,
+  partClass,
+  type PlanCardPartClasses,
+} from "../../core/planCardClasses.js";
+
+// One object for every root without classNames, so the context stays stable.
+const EMPTY_CLASSES: PlanCardPartClasses = {};
+import {
+  pricingSectionLayout,
+  reservesTrialCaption,
+} from "../../core/gridColumns.js";
+import { expectedEntityArg } from "../../core/billingGate.js";
+import {
+  useBillingGate,
+  useIsomorphicInsertionEffect,
+} from "../billingGate.js";
 import { SegmentGroup } from "../primitives/SegmentGroup.js";
 import { IntervalSelector } from "../primitives/IntervalSelector.js";
 import { ScheduledChangeBanner } from "../primitives/ScheduledChangeBanner.js";
 
 import { SubscriptionContext } from "./subscriptionContext.js";
-import { pendingCheckout } from "../../core/pendingCheckout.js";
-import { getConvexErrorMessage } from "../../core/convexError.js";
+import {
+  isCheckoutIntentFor,
+  pendingCheckout,
+} from "../../core/pendingCheckout.js";
+import {
+  billingFailure,
+  getBillingErrorMessage,
+  type BillingFailure,
+} from "../../core/convexError.js";
 
 import type {
   PlanCatalog,
@@ -50,7 +79,10 @@ import {
   resolveActiveOrScheduledPlanIds,
   resolveActivePlanId,
   resolveEffectiveCycle,
+  resolveFollowedCycle,
   resolveMatchedSubscription,
+  resolveSavedCheckout,
+  resolveStartingCycle,
   resolveUIPlans,
 } from "../../core/subscriptionModel.js";
 import {
@@ -92,7 +124,7 @@ const getPreferredTheme = (): "light" | "dark" => {
     : "light";
 };
 
-export const SubscriptionRoot = ({
+const SubscriptionRootContent = ({
   catalog,
   plans: planIds,
   groups,
@@ -108,6 +140,7 @@ export const SubscriptionRoot = ({
   permissions,
   className,
   class: classProp,
+  entityId,
   successUrl,
   units,
   showUnitPicker = false,
@@ -115,11 +148,13 @@ export const SubscriptionRoot = ({
   updateBehavior,
   appPlanUpdateBehavior,
   unstyled = false,
+  classNames,
   onBeforeCheckout,
   onBeforePlanChange,
   onBeforePlanActivation,
   labels: labelOverrides,
   i18n,
+  renderItem,
   children,
 }: PropsWithChildren<{
   catalog?: PlanCatalog;
@@ -137,6 +172,15 @@ export const SubscriptionRoot = ({
   permissions?: BillingPermissions;
   class?: string;
   className?: string;
+  /**
+   * Bill this entity instead of the caller's default one, for example an
+   * organization the user administers without having switched to it. The
+   * generated `uiModel` and `checkouts.create` pass it to your resolver, which
+   * must authorize it (`ApiResolveRequest`). Only new checkouts are offered:
+   * plan changes, cancellation and unit updates act on the caller's default
+   * entity, so they are switched off while this is set.
+   */
+  entityId?: string;
   successUrl?: string;
   units?: number;
   showUnitPicker?: boolean;
@@ -145,7 +189,23 @@ export const SubscriptionRoot = ({
   updateBehavior?: UpdateBehaviorSetting;
   /** Cancellation behavior for paid-to-app-owned plan switches. */
   appPlanUpdateBehavior?: AppPlanUpdateBehaviorSetting;
+  /**
+   * Render every part (the cards and their parts, the grid, the group and
+   * interval selectors) with only the classes you pass.
+   */
   unstyled?: boolean;
+  /**
+   * Classes for the parts of every card, keyed by part, such as
+   * `{ price: { suffix: "…" }, badge: "…" }`. They land after the defaults,
+   * and a part's own className replaces its entry. Change a few classes here;
+   * compose the cards to change their structure.
+   */
+  classNames?: PlanCardPartClasses;
+  /**
+   * The parts of each default card (`Subscription.Item*`), given the plan.
+   * The default section keeps its selector, grids and alignment around them.
+   */
+  renderItem?: (plan: UIPlanEntry) => ReactNode;
   onBeforeCheckout?: (intent: CheckoutIntent) => Promise<boolean> | boolean;
   onBeforePlanChange?: (intent: PlanChangeIntent) => Promise<boolean> | boolean;
   onBeforePlanActivation?: (intent: {
@@ -156,8 +216,6 @@ export const SubscriptionRoot = ({
 }>) => {
   const provider = useCreemConvex();
   const resolvedApi = requireCreemConvexApi("Subscription.Root", provider);
-  const resolvedDefaultCycle =
-    defaultCycle ?? provider?.defaultCycle ?? "every-month";
   const resolvedPermissions = permissions ?? provider?.permissions;
   const resolvedOnBeforeCheckout =
     onBeforeCheckout ?? provider?.onBeforeCheckout;
@@ -180,9 +238,15 @@ export const SubscriptionRoot = ({
 
   const resolvedClassName = className ?? classProp ?? "";
 
-  const canChange = resolvedPermissions?.canChangeSubscription !== false;
-  const canCancel = resolvedPermissions?.canCancelSubscription !== false;
-  const canResume = resolvedPermissions?.canResumeSubscription !== false;
+  // A named entity gets checkouts only: the subscription mutations resolve
+  // the caller's default entity and take no entity of their own.
+  const namesEntity = entityId !== undefined;
+  const canChange =
+    !namesEntity && resolvedPermissions?.canChangeSubscription !== false;
+  const canCancel =
+    !namesEntity && resolvedPermissions?.canCancelSubscription !== false;
+  const canResume =
+    !namesEntity && resolvedPermissions?.canResumeSubscription !== false;
 
   const client = useConvex();
 
@@ -195,7 +259,10 @@ export const SubscriptionRoot = ({
     resolvedApi.subscriptions?.cancelScheduledUpdate;
   const activateAppPlanRef = resolvedApi.plans?.activate;
 
-  const modelRaw = useQuery(billingUiModelRef, {});
+  const modelRaw = useQuery(
+    billingUiModelRef,
+    entityId !== undefined ? { entityId } : {},
+  );
   const model = (modelRaw ?? null) as ConnectedBillingModel | null;
 
   // Merge server → provider → local, most specific last. The server publishes
@@ -206,8 +273,14 @@ export const SubscriptionRoot = ({
     [model?.catalog, provider?.catalog, catalog],
   );
 
-  const [selectedCycle, setSelectedCycle] =
-    useState<RecurringCycle>(resolvedDefaultCycle);
+  // Read once, like any initial value: a later prop change does not move the
+  // cards.
+  const [explicitDefaultCycle] = useState(
+    () => defaultCycle ?? provider?.defaultCycle,
+  );
+  // The person's own pick. Until they make one, the cards follow the starting
+  // cycle, which can change when the subscription loads after mount.
+  const [pickedCycle, setPickedCycle] = useState<RecurringCycle | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(
     defaultGroup ?? null,
   );
@@ -216,7 +289,22 @@ export const SubscriptionRoot = ({
   // two clicks landing in the same React batch both read the same rendered
   // state, so only a synchronously-updated ref can reject the second one.
   const actionInFlightRef = useRef(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  // The confirmation dialogs drop their built-in classes when unstyled.
+  const dialogClass = (part: keyof typeof confirmDialogClasses) =>
+    unstyled ? "" : confirmDialogClasses[part];
+  // Each failure is a new value, also with the same message, so the alert
+  // below is announced and scrolled into view again.
+  const [actionError, setActionError] = useReducer(
+    (_: BillingFailure | null, message: string | null) =>
+      message == null ? null : billingFailure(message),
+    null,
+  );
+  const actionErrorBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (actionError) {
+      actionErrorBox.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [actionError]);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [pendingUpdate, setPendingUpdate] = useState<
     | {
@@ -230,6 +318,16 @@ export const SubscriptionRoot = ({
     | null
   >(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  // A dialog opened for one entity never confirms for another: the
+  // subscription commands act on the caller's default entity, so a change of
+  // `entityId` closes them (adjusted during render, as React recommends).
+  const [dialogEntityId, setDialogEntityId] = useState(entityId);
+  if (dialogEntityId !== entityId) {
+    setDialogEntityId(entityId);
+    setCancelDialogOpen(false);
+    setUpdateDialogOpen(false);
+    setPendingUpdate(null);
+  }
   const [registeredPlans, setRegisteredPlans] = useState<
     SubscriptionPlanRegistration[]
   >([]);
@@ -343,6 +441,29 @@ export const SubscriptionRoot = ({
     !model?.user && resolvedOnBeforeCheckout != null
       ? true
       : resolvedPermissions?.canUpdateUnits !== false;
+  // Updating a subscription's units is a subscription mutation, so a named
+  // entity doesn't get it; choosing units for a new checkout stays.
+  const canUpdateSubscribedUnits = !namesEntity && canUpdateUnits;
+  // The switch permission from each commit on, for a handler that awaited a
+  // guard: what it captured when clicked may be stale.
+  const canChangeRef = useRef(canChange);
+  const canCheckoutRef = useRef(canCheckout);
+  useIsomorphicInsertionEffect(() => {
+    canChangeRef.current = canChange;
+    canCheckoutRef.current = canCheckout;
+  });
+  // Every billing mutation and checkout of this root, and of a `Product.Root`
+  // inside it, goes through this gate: a call goes out only while the root
+  // still bills the entity it was started for (see `createBillingGate`).
+  const billingGate = useBillingGate(entityId);
+  // The entity the root shows, sent as `expectedEntityId` so the server
+  // refuses a call that would bill another one (see `expectedEntityArgs`).
+  const displayedEntityId = model?.snapshot?.entityId;
+  // The scope a dialog was opened in, which its confirmation is sent for.
+  const dialogScopeRef = useRef<{
+    startedFor?: string;
+    expectedEntityId?: string;
+  }>({});
 
   const activePlanId = useMemo(
     () =>
@@ -382,6 +503,17 @@ export const SubscriptionRoot = ({
     () => deriveAvailableCycles(visiblePlans),
     [visiblePlans],
   );
+  const startingCycle = useMemo(
+    () =>
+      resolveStartingCycle({
+        defaultCycle: explicitDefaultCycle,
+        subscription: matchedSubscription,
+        plans,
+        availableCycles,
+      }),
+    [availableCycles, explicitDefaultCycle, matchedSubscription, plans],
+  );
+  const selectedCycle = pickedCycle ?? startingCycle;
   const effectiveCycle = useMemo(
     () =>
       resolveEffectiveCycle({
@@ -397,7 +529,7 @@ export const SubscriptionRoot = ({
         availableCycles.length === 0 || availableCycles.includes(next)
           ? next
           : (availableCycles[0] ?? next);
-      setSelectedCycle(nextEffectiveCycle);
+      setPickedCycle(nextEffectiveCycle);
       onCycleChange?.(nextEffectiveCycle);
     },
     [availableCycles, onCycleChange],
@@ -418,7 +550,30 @@ export const SubscriptionRoot = ({
 
   const clampCycleForGroup = useCallback(
     (groupId: string | null) => {
-      const targetCycles = getCyclesForGroup(groupId);
+      // The group the cards will render: an unregistered ID falls back to the
+      // first group, as it does when rendering.
+      const targetCycles = getCyclesForGroup(
+        resolveActiveGroupId({ groupItems, requestedGroupId: groupId }),
+      );
+      // Only a root without an explicit default follows the subscription; one
+      // with a default keeps clamping into a stored pick, as before.
+      if (
+        cycle == null &&
+        pickedCycle == null &&
+        explicitDefaultCycle == null
+      ) {
+        // Nothing to store: the cards keep following the starting cycle,
+        // which the new group's cycles derive again. A yearly subscriber who
+        // visits a monthly-only group comes back to the yearly cycle.
+        const nextCycle = resolveFollowedCycle({
+          defaultCycle: explicitDefaultCycle,
+          subscription: matchedSubscription,
+          plans,
+          availableCycles: targetCycles,
+        });
+        if (nextCycle !== effectiveCycle) onCycleChange?.(nextCycle);
+        return;
+      }
       const requestedCycle = cycle ?? selectedCycle;
       if (targetCycles.length === 0 || targetCycles.includes(requestedCycle)) {
         return;
@@ -426,11 +581,22 @@ export const SubscriptionRoot = ({
       const nextCycle = targetCycles[0];
       if (!nextCycle) return;
       if (cycle == null) {
-        setSelectedCycle(nextCycle);
+        setPickedCycle(nextCycle);
       }
       onCycleChange?.(nextCycle);
     },
-    [cycle, getCyclesForGroup, onCycleChange, selectedCycle],
+    [
+      cycle,
+      effectiveCycle,
+      explicitDefaultCycle,
+      getCyclesForGroup,
+      groupItems,
+      matchedSubscription,
+      onCycleChange,
+      pickedCycle,
+      plans,
+      selectedCycle,
+    ],
   );
 
   const handleGroupChange = useCallback(
@@ -546,27 +712,65 @@ export const SubscriptionRoot = ({
   );
 
   const startCheckout = useCallback(
-    async (productId: string, checkoutUnits?: number) => {
+    async (
+      productId: string,
+      checkoutUnits?: number,
+      savedExpectedEntityId?: string,
+    ) => {
       if (actionInFlightRef.current) return;
+      // The entity is fixed when the person chooses, so a guard that awaits
+      // (sign-in, terms) can't move the checkout to another one. A resumed
+      // intent keeps the entity shown when it was saved.
+      const checkoutEntityId = entityId;
+      const checkoutExpectedEntityId =
+        savedExpectedEntityId ?? displayedEntityId;
       if (resolvedOnBeforeCheckout) {
-        const proceed = await resolvedOnBeforeCheckout({
-          productId,
-          units: checkoutUnits,
-        });
+        let proceed: boolean;
+        try {
+          proceed = await resolvedOnBeforeCheckout({
+            productId,
+            units: checkoutUnits,
+            ...(checkoutEntityId !== undefined
+              ? { entityId: checkoutEntityId }
+              : {}),
+            ...expectedEntityArg(checkoutExpectedEntityId),
+          });
+        } catch (error) {
+          setActionError(
+            getBillingErrorMessage(
+              error,
+              resolvedI18n.labels.subscription.checkoutFailed,
+              resolvedI18n.labels.subscription,
+            ),
+          );
+          return;
+        }
         if (!proceed) return;
       }
+      // Checked here, after the guard, so a click, a resumed intent and a
+      // guard that awaited all meet the same permission before anything goes
+      // out.
+      if (!canCheckoutRef.current) return;
       if (actionInFlightRef.current) return;
       actionInFlightRef.current = true;
       setIsActionLoading(true);
       setActionError(null);
       try {
-        const { url } = await client.action(checkoutLinkRef, {
-          productId,
-          ...(successUrl ? { successUrl } : {}),
-          fallbackSuccessUrl: getFallbackSuccessUrl(),
-          theme: getPreferredTheme(),
-          ...(checkoutUnits != null ? { units: checkoutUnits } : {}),
-        });
+        const { url } = await billingGate.send(
+          { startedFor: checkoutEntityId, bills: checkoutEntityId },
+          () =>
+            client.action(checkoutLinkRef, {
+              productId,
+              ...(checkoutEntityId !== undefined
+                ? { entityId: checkoutEntityId }
+                : {}),
+              ...expectedEntityArg(checkoutExpectedEntityId),
+              ...(successUrl ? { successUrl } : {}),
+              fallbackSuccessUrl: getFallbackSuccessUrl(),
+              theme: getPreferredTheme(),
+              ...(checkoutUnits != null ? { units: checkoutUnits } : {}),
+            }),
+        );
         // Suppress Convex client's beforeunload dialog during checkout redirect.
         // Convex registers via addEventListener, so onbeforeunload=null has no effect.
         // A capture-phase listener fires before non-capture listeners on the same target
@@ -581,9 +785,10 @@ export const SubscriptionRoot = ({
         window.location.href = url;
       } catch (error) {
         setActionError(
-          getConvexErrorMessage(
+          getBillingErrorMessage(
             error,
             resolvedI18n.labels.subscription.checkoutFailed,
+            resolvedI18n.labels.subscription,
           ),
         );
       } finally {
@@ -592,11 +797,14 @@ export const SubscriptionRoot = ({
       }
     },
     [
+      displayedEntityId,
+      billingGate,
       client,
       checkoutLinkRef,
+      entityId,
       successUrl,
       resolvedOnBeforeCheckout,
-      resolvedI18n.labels.subscription.checkoutFailed,
+      resolvedI18n.labels.subscription,
     ],
   );
 
@@ -605,21 +813,43 @@ export const SubscriptionRoot = ({
   // started: under StrictMode the effect runs twice, and a consuming read on the
   // first run would throw the intent away before anything could resume it.
   const pendingCheckoutHandled = useRef(false);
+  // A `Subscription.Item` registers its plan from its own effect, which runs
+  // in the same commit as this root's effects, before its plan is part of
+  // `plans`. So the intent is judged one commit later, against the plans the
+  // items registered: the first effect only asks for that commit.
+  const [resumeCheck, setResumeCheck] = useState(0);
   useEffect(() => {
     if (!model?.user || pendingCheckoutHandled.current) return;
+    if (!pendingCheckout.peek()) return;
+    queueMicrotask(() => setResumeCheck((count) => count + 1));
+  }, [model?.user]);
+  useEffect(() => {
+    if (resumeCheck === 0 || !model?.user) return;
+    if (pendingCheckoutHandled.current) return;
     const pending = pendingCheckout.peek();
-    if (!pending) return;
+    // An intent saved for another entity is left for the root that bills it.
+    if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
     pendingCheckoutHandled.current = true;
+    const decision = resolveSavedCheckout({
+      visiblePlans,
+      productId: pending.productId,
+      subscribed: ownsActiveSubscription,
+    });
+    if (decision === "leave") return;
     pendingCheckout.clear();
-    if ((model.activeSubscriptions ?? []).length > 0) return;
+    if (decision === "drop") return;
     // Deferred so the effect body does not update state synchronously, and
     // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
     // cancel the resume, and the ref guard above already prevents a duplicate.
     setTimeout(() => {
-      void startCheckout(pending.productId, pending.units);
+      void startCheckout(
+        pending.productId,
+        pending.units,
+        pending.expectedEntityId,
+      );
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model?.user]);
+  }, [resumeCheck]);
 
   const handlePricingCheckout = useCallback(
     async (payload: {
@@ -633,23 +863,33 @@ export const SubscriptionRoot = ({
   );
 
   const activateAppPlan = useCallback(
-    async (appPlanId: string) => {
+    async (
+      appPlanId: string,
+      startedFor: string | undefined,
+      expectedEntityId: string | undefined,
+    ) => {
+      if (!canChangeRef.current) return;
       setActionError(null);
       try {
         if (!activateAppPlanRef) return;
-        await client.mutation(activateAppPlanRef, {
-          planId: appPlanId,
-        });
+        await billingGate.send({ startedFor, bills: undefined }, () =>
+          client.mutation(activateAppPlanRef, {
+            planId: appPlanId,
+            ...expectedEntityArg(expectedEntityId),
+          }),
+        );
       } catch (cause) {
         setActionError(
-          getConvexErrorMessage(
+          getBillingErrorMessage(
             cause,
-            resolvedI18n.labels.subscription.switchFailed,
+            resolvedI18n.labels.subscription.activateFailed ??
+              "Activation failed",
+            resolvedI18n.labels.subscription,
           ),
         );
       }
     },
-    [activateAppPlanRef, client, resolvedI18n.labels.subscription.switchFailed],
+    [activateAppPlanRef, billingGate, client, resolvedI18n.labels.subscription],
   );
 
   const requestSwitchPlan = useCallback(
@@ -659,44 +899,88 @@ export const SubscriptionRoot = ({
       appPlanId?: string;
       units?: number;
     }) => {
-      // Consent gate: onBeforePlanChange
-      if (resolvedOnBeforePlanChange) {
-        const proceed = await resolvedOnBeforePlanChange({
-          fromPlanId: activePlanId,
-          toPlanId: payload.plan.planId,
-          productId: payload.productId,
-          appPlanId: payload.appPlanId,
-          units: payload.units,
-        });
-        if (!proceed) return;
-      }
+      if (!canChange) return;
+      const requestedEntityId = entityId;
+      const requestedExpectedEntityId = displayedEntityId;
       const appPlanId = payload.appPlanId;
-      // Consent gate: onBeforePlanActivation
-      if (resolvedOnBeforePlanActivation && appPlanId) {
-        const proceed = await resolvedOnBeforePlanActivation({
-          planId: appPlanId,
-        });
-        if (!proceed) return;
-      }
-      if (appPlanId && !matchedSubscription?.id && activateAppPlanRef) {
-        await activateAppPlan(appPlanId);
+      const subscriptionLabels = resolvedI18n.labels.subscription;
+      // A guard that throws shows its error like the action would.
+      try {
+        // Consent gate: onBeforePlanChange
+        if (resolvedOnBeforePlanChange) {
+          const proceed = await resolvedOnBeforePlanChange({
+            fromPlanId: activePlanId,
+            toPlanId: payload.plan.planId,
+            productId: payload.productId,
+            appPlanId,
+            units: payload.units,
+          });
+          if (!proceed) return;
+        }
+        // Consent gate: onBeforePlanActivation
+        if (resolvedOnBeforePlanActivation && appPlanId) {
+          const proceed = await resolvedOnBeforePlanActivation({
+            planId: appPlanId,
+          });
+          if (!proceed) return;
+        }
+      } catch (error) {
+        setActionError(
+          getBillingErrorMessage(
+            error,
+            appPlanId && !matchedSubscription?.id
+              ? (subscriptionLabels.activateFailed ?? "Activation failed")
+              : subscriptionLabels.switchFailed,
+            subscriptionLabels,
+          ),
+        );
         return;
       }
+      // The guards await: the permission may be gone once they resolve. The
+      // gate refuses the call itself if the scope changed meanwhile.
+      if (!canChangeRef.current) return;
+      if (appPlanId && !matchedSubscription?.id && activateAppPlanRef) {
+        await activateAppPlan(
+          appPlanId,
+          requestedEntityId,
+          requestedExpectedEntityId,
+        );
+        return;
+      }
+      dialogScopeRef.current = {
+        startedFor: requestedEntityId,
+        expectedEntityId: requestedExpectedEntityId,
+      };
       setPendingUpdate({ kind: "plan-switch", ...payload });
       setUpdateDialogOpen(true);
     },
     [
+      displayedEntityId,
       activateAppPlan,
       activateAppPlanRef,
       activePlanId,
+      canChange,
+      entityId,
       matchedSubscription?.id,
       resolvedOnBeforePlanChange,
       resolvedOnBeforePlanActivation,
+      resolvedI18n.labels.subscription,
     ],
   );
 
   const confirmUpdate = useCallback(async () => {
     if (!pendingUpdate) return;
+    // Rechecked here: the root may have been switched to a named entity, or
+    // lost the permission, while the dialog was open.
+    if (
+      pendingUpdate.kind === "unit-update"
+        ? !canUpdateSubscribedUnits
+        : !canChange
+    ) {
+      setUpdateDialogOpen(false);
+      setPendingUpdate(null);
+      return;
+    }
     if (actionInFlightRef.current) return;
     const update = pendingUpdate;
     const selectedUpdateBehavior = resolveUpdateBehavior(update);
@@ -715,7 +999,11 @@ export const SubscriptionRoot = ({
         !subId &&
         activateAppPlanRef
       ) {
-        await activateAppPlan(update.appPlanId);
+        await activateAppPlan(
+          update.appPlanId,
+          dialogScopeRef.current.startedFor,
+          dialogScopeRef.current.expectedEntityId,
+        );
         return;
       }
       if (!updateRef) return;
@@ -729,31 +1017,41 @@ export const SubscriptionRoot = ({
         subscriptionId: subId,
         updateBehavior: selectedUpdateBehavior,
       });
-      await client.mutation(updateRef, command, {
-        optimisticUpdate: (store) => {
-          const current = store.getQuery(billingUiModelRef, {});
-          if (!current) return;
-          const now = new Date().toISOString();
-          store.setQuery(
-            billingUiModelRef,
-            {},
-            applyOptimisticSubscriptionUpdate({
-              model: current as ConnectedBillingModel,
-              command,
-              subscriptionId: subId,
-              currentPeriodEnd: matchedSubscription?.currentPeriodEnd,
-              now,
-            }),
-          );
-        },
-      });
+      const dialogScope = dialogScopeRef.current;
+      await billingGate.send(
+        { startedFor: dialogScope.startedFor, bills: undefined },
+        () =>
+          client.mutation(
+            updateRef,
+            { ...command, ...expectedEntityArg(dialogScope.expectedEntityId) },
+            {
+              optimisticUpdate: (store) => {
+                const current = store.getQuery(billingUiModelRef, {});
+                if (!current) return;
+                const now = new Date().toISOString();
+                store.setQuery(
+                  billingUiModelRef,
+                  {},
+                  applyOptimisticSubscriptionUpdate({
+                    model: current as ConnectedBillingModel,
+                    command,
+                    subscriptionId: subId,
+                    currentPeriodEnd: matchedSubscription?.currentPeriodEnd,
+                    now,
+                  }),
+                );
+              },
+            },
+          ),
+      );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           update.kind === "plan-switch"
             ? resolvedI18n.labels.subscription.switchFailed
             : resolvedI18n.labels.subscription.unitUpdateFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
@@ -763,19 +1061,29 @@ export const SubscriptionRoot = ({
     updateRef,
     activateAppPlanRef,
     activateAppPlan,
+    billingGate,
+    canChange,
+    canUpdateSubscribedUnits,
     pendingUpdate,
     matchedSubscription,
     client,
     billingUiModelRef,
     resolveUpdateBehavior,
-    resolvedI18n.labels.subscription.switchFailed,
-    resolvedI18n.labels.subscription.unitUpdateFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
-  const handleUpdateUnits = useCallback((payload: { units: number }) => {
-    setPendingUpdate({ kind: "unit-update", units: payload.units });
-    setUpdateDialogOpen(true);
-  }, []);
+  const handleUpdateUnits = useCallback(
+    (payload: { units: number }) => {
+      if (!canUpdateSubscribedUnits) return;
+      dialogScopeRef.current = {
+        startedFor: entityId,
+        expectedEntityId: displayedEntityId,
+      };
+      setPendingUpdate({ kind: "unit-update", units: payload.units });
+      setUpdateDialogOpen(true);
+    },
+    [displayedEntityId, canUpdateSubscribedUnits, entityId],
+  );
 
   const updateSummary = useMemo(() => {
     if (!pendingUpdate) return null;
@@ -953,168 +1261,207 @@ export const SubscriptionRoot = ({
   ]);
 
   const confirmCancelSubscription = useCallback(async () => {
-    if (!cancelRef) return;
+    // Rechecked here: see `confirmUpdate`.
+    if (!cancelRef || !canCancel) {
+      setCancelDialogOpen(false);
+      return;
+    }
     if (actionInFlightRef.current) return;
     actionInFlightRef.current = true;
     const subId = matchedSubscription?.id;
     setCancelDialogOpen(false);
     setActionError(null);
     try {
-      await client.mutation(
-        cancelRef,
-        {
-          ...(subId ? { subscriptionId: subId } : {}),
-        },
-        {
-          optimisticUpdate: (store) => {
-            const current = store.getQuery(billingUiModelRef, {});
-            if (current) {
-              const m = current as ConnectedBillingModel;
-              store.setQuery(
-                billingUiModelRef,
-                {},
-                {
-                  ...m,
-                  activeSubscriptions: (m.activeSubscriptions ?? []).map((s) =>
-                    ownProductIds.has(s.productId)
-                      ? { ...s, cancelAtPeriodEnd: true }
-                      : s,
-                  ),
-                },
-              );
-            }
-          },
-        },
+      const dialogScope = dialogScopeRef.current;
+      await billingGate.send(
+        { startedFor: dialogScope.startedFor, bills: undefined },
+        () =>
+          client.mutation(
+            cancelRef,
+            {
+              ...(subId ? { subscriptionId: subId } : {}),
+              ...expectedEntityArg(dialogScope.expectedEntityId),
+            },
+            {
+              optimisticUpdate: (store) => {
+                const current = store.getQuery(billingUiModelRef, {});
+                if (current) {
+                  const m = current as ConnectedBillingModel;
+                  store.setQuery(
+                    billingUiModelRef,
+                    {},
+                    {
+                      ...m,
+                      activeSubscriptions: (m.activeSubscriptions ?? []).map(
+                        (s) =>
+                          ownProductIds.has(s.productId)
+                            ? { ...s, cancelAtPeriodEnd: true }
+                            : s,
+                      ),
+                    },
+                  );
+                }
+              },
+            },
+          ),
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.cancelFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
       actionInFlightRef.current = false;
     }
   }, [
+    billingGate,
     cancelRef,
+    canCancel,
     matchedSubscription,
     client,
     billingUiModelRef,
     ownProductIds,
-    resolvedI18n.labels.subscription.cancelFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const resumeSubscription = useCallback(async () => {
-    if (!resumeRef) return;
+    if (!resumeRef || !canResume) return;
     if (actionInFlightRef.current) return;
     const subId = matchedSubscription?.id;
     setActionError(null);
     actionInFlightRef.current = true;
     try {
-      await client.mutation(
-        resumeRef,
-        {
-          ...(subId ? { subscriptionId: subId } : {}),
-        },
-        {
-          optimisticUpdate: (store) => {
-            const current = store.getQuery(billingUiModelRef, {});
-            if (current) {
-              const m = current as ConnectedBillingModel;
-              store.setQuery(
-                billingUiModelRef,
-                {},
-                {
-                  ...m,
-                  activeSubscriptions: (m.activeSubscriptions ?? []).map((s) =>
-                    ownProductIds.has(s.productId)
-                      ? { ...s, cancelAtPeriodEnd: false, status: "active" }
-                      : s,
-                  ),
-                },
-              );
-            }
+      await billingGate.send({ startedFor: entityId, bills: undefined }, () =>
+        client.mutation(
+          resumeRef,
+          {
+            ...(subId ? { subscriptionId: subId } : {}),
+            ...expectedEntityArg(displayedEntityId),
           },
-        },
+          {
+            optimisticUpdate: (store) => {
+              const current = store.getQuery(billingUiModelRef, {});
+              if (current) {
+                const m = current as ConnectedBillingModel;
+                store.setQuery(
+                  billingUiModelRef,
+                  {},
+                  {
+                    ...m,
+                    activeSubscriptions: (m.activeSubscriptions ?? []).map(
+                      (s) =>
+                        ownProductIds.has(s.productId)
+                          ? { ...s, cancelAtPeriodEnd: false, status: "active" }
+                          : s,
+                    ),
+                  },
+                );
+              }
+            },
+          },
+        ),
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.resumeFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
       actionInFlightRef.current = false;
     }
   }, [
+    displayedEntityId,
+    billingGate,
+    entityId,
     resumeRef,
+    canResume,
     matchedSubscription,
     client,
     billingUiModelRef,
     ownProductIds,
-    resolvedI18n.labels.subscription.resumeFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const undoScheduledUpdate = useCallback(async () => {
-    if (!cancelScheduledUpdateRef) return;
+    if (!cancelScheduledUpdateRef || !canResume) return;
     if (actionInFlightRef.current) return;
     const subId = matchedSubscription?.id;
     setActionError(null);
     actionInFlightRef.current = true;
     try {
-      await client.mutation(
-        cancelScheduledUpdateRef,
-        {
-          ...(subId ? { subscriptionId: subId } : {}),
-        },
-        {
-          optimisticUpdate: (store) => {
-            const current = store.getQuery(billingUiModelRef, {});
-            if (current) {
-              const m = current as ConnectedBillingModel;
-              store.setQuery(
-                billingUiModelRef,
-                {},
-                {
-                  ...m,
-                  scheduledSubscriptionUpdates: (
-                    m.scheduledSubscriptionUpdates ?? []
-                  ).filter((update) => update.subscriptionId !== subId),
-                  activeSubscriptions: (m.activeSubscriptions ?? []).map((s) =>
-                    s.id === subId ? { ...s, cancelAtPeriodEnd: false } : s,
-                  ),
-                },
-              );
-            }
+      await billingGate.send({ startedFor: entityId, bills: undefined }, () =>
+        client.mutation(
+          cancelScheduledUpdateRef,
+          {
+            ...(subId ? { subscriptionId: subId } : {}),
+            ...expectedEntityArg(displayedEntityId),
           },
-        },
+          {
+            optimisticUpdate: (store) => {
+              const current = store.getQuery(billingUiModelRef, {});
+              if (current) {
+                const m = current as ConnectedBillingModel;
+                store.setQuery(
+                  billingUiModelRef,
+                  {},
+                  {
+                    ...m,
+                    scheduledSubscriptionUpdates: (
+                      m.scheduledSubscriptionUpdates ?? []
+                    ).filter((update) => update.subscriptionId !== subId),
+                    activeSubscriptions: (m.activeSubscriptions ?? []).map(
+                      (s) =>
+                        s.id === subId ? { ...s, cancelAtPeriodEnd: false } : s,
+                    ),
+                  },
+                );
+              }
+            },
+          },
+        ),
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.resumeFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
       actionInFlightRef.current = false;
     }
   }, [
+    displayedEntityId,
+    billingGate,
     billingUiModelRef,
     cancelScheduledUpdateRef,
+    canResume,
     client,
+    entityId,
     matchedSubscription,
-    resolvedI18n.labels.subscription.resumeFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const openCancelDialog = useCallback(() => {
+    if (!canCancel) return;
+    dialogScopeRef.current = {
+      startedFor: entityId,
+      expectedEntityId: displayedEntityId,
+    };
     setCancelDialogOpen(true);
-  }, []);
+  }, [displayedEntityId, canCancel, entityId]);
 
   const contextValue = useMemo(
     () => ({
+      billingGate,
+      purchaseOnly: namesEntity,
       registerPlan,
       getPlan: (planId: string) =>
         plans.find((candidate) => candidate.planId === planId),
@@ -1131,14 +1478,17 @@ export const SubscriptionRoot = ({
       subscribedUnits: localSubscribedUnits,
       units,
       showUnitPicker,
-      reserveTrialCaption: visiblePlans.some(
-        (candidate) => (candidate.trialDays ?? 0) > 0,
-      ),
+      reserveTrialCaption: (plan: UIPlanEntry) =>
+        reservesTrialCaption(visiblePlans, plan),
+      sectionLayout: pricingSectionLayout(visiblePlans, showUnitPicker),
       isGroupSubscribed: ownsActiveSubscription,
       disableCheckout: !canCheckout,
       disableSwitch: !canChange,
       disableUnits: !canUpdateUnits,
       unstyled,
+      canSwitchPlan: updateRef != null,
+      canActivatePlan: activateAppPlanRef != null,
+      classes: classNames ?? EMPTY_CLASSES,
       columns,
       labels: resolvedI18n.labels,
       cycleBadges,
@@ -1149,7 +1499,8 @@ export const SubscriptionRoot = ({
         (updateRef || activateAppPlanRef) && canChange
           ? requestSwitchPlan
           : undefined,
-      updateUnits: updateRef && canUpdateUnits ? handleUpdateUnits : undefined,
+      updateUnits:
+        updateRef && canUpdateSubscribedUnits ? handleUpdateUnits : undefined,
       cancelSubscription:
         cancelRef &&
         canCancel &&
@@ -1164,6 +1515,8 @@ export const SubscriptionRoot = ({
       setCycle: handleCycleChange,
     }),
     [
+      billingGate,
+      namesEntity,
       registerPlan,
       plans,
       visiblePlans,
@@ -1182,7 +1535,9 @@ export const SubscriptionRoot = ({
       canCheckout,
       canChange,
       canUpdateUnits,
+      canUpdateSubscribedUnits,
       unstyled,
+      classNames,
       columns,
       resolvedI18n,
       cycleBadges,
@@ -1212,29 +1567,30 @@ export const SubscriptionRoot = ({
             : `creem-base:space-y-4 ${resolvedClassName}`
         }
       >
+        {/* Announced, and scrolled into view: the action that failed can be far below. */}
         {actionError && (
           <div
-            className={
-              unstyled
-                ? ""
-                : "creem-base:rounded-lg creem-base:border creem-base:border-red-300 creem-base:bg-red-50 creem-base:px-3 creem-base:py-2 creem-base:text-sm creem-base:text-red-700"
-            }
+            key={actionError.id}
+            ref={actionErrorBox}
+            role="alert"
+            className={partClass(
+              unstyled,
+              actionErrorClasses,
+              classNames?.actionError,
+            )}
           >
-            {actionError}
+            {actionError.message}
           </div>
         )}
 
         {!model ? (
-          <p
-            className={
-              unstyled ? "" : "creem-base:text-sm creem-base:text-zinc-500"
-            }
-          >
+          <p className={unstyled ? "" : "creem-base:text-sm"}>
             {resolvedI18n.labels.subscription.loadingBillingModel}
           </p>
         ) : (
           <>
-            {ownsActiveSubscription && snapshot && (
+            {/* A purchase-only root offers no resume or undo, so no banner. */}
+            {ownsActiveSubscription && snapshot && !namesEntity && (
               <ScheduledChangeBanner
                 cancelAtPeriodEnd={localCancelAtPeriodEnd}
                 currentPeriodEnd={localCurrentPeriodEnd}
@@ -1251,6 +1607,7 @@ export const SubscriptionRoot = ({
                 }
                 labels={resolvedI18n.labels}
                 formatDate={resolvedI18n.formatDate}
+                unstyled={unstyled}
               />
             )}
 
@@ -1285,6 +1642,8 @@ export const SubscriptionRoot = ({
                 onValueChange={handleCycleChange}
                 unstyled={unstyled}
                 labels={resolvedI18n.labels}
+                // The default section's selector keeps this space too.
+                className={unstyled ? "" : "creem-base:mb-6"}
               />
             )}
 
@@ -1322,8 +1681,12 @@ export const SubscriptionRoot = ({
                     ? requestSwitchPlan
                     : undefined
                 }
+                canSwitchPlan={updateRef != null}
+                canActivatePlan={activateAppPlanRef != null}
                 onUpdateUnits={
-                  updateRef && canUpdateUnits ? handleUpdateUnits : undefined
+                  updateRef && canUpdateSubscribedUnits
+                    ? handleUpdateUnits
+                    : undefined
                 }
                 onCancelSubscription={
                   cancelRef &&
@@ -1335,6 +1698,9 @@ export const SubscriptionRoot = ({
                 }
                 labels={resolvedI18n.labels}
                 formatCurrency={resolvedI18n.formatCurrency}
+                unstyled={unstyled}
+                classNames={classNames}
+                renderItem={renderItem}
               />
             )}
 
@@ -1346,18 +1712,20 @@ export const SubscriptionRoot = ({
               }
             >
               <Portal>
-                <Dialog.Backdrop className="dialog-backdrop" />
-                <Dialog.Positioner className="dialog-positioner">
-                  <Dialog.Content className="dialog-content">
+                <Dialog.Backdrop className={dialogClass("backdrop")} />
+                <Dialog.Positioner className={dialogClass("positioner")}>
+                  <Dialog.Content className={dialogClass("content")}>
                     <Dialog.CloseTrigger
-                      className="icon-button-ghost-sm absolute right-2 top-2"
+                      className={dialogClass("close")}
                       aria-label={resolvedI18n.labels.accessibility.closeDialog}
                     >
                       <svg
                         aria-hidden="true"
                         viewBox="0 0 24 24"
                         fill="none"
-                        className="h-4 w-4"
+                        width="16"
+                        height="16"
+                        className={dialogClass("closeIcon")}
                       >
                         <path
                           d="M18 6L6 18M6 6L18 18"
@@ -1368,21 +1736,21 @@ export const SubscriptionRoot = ({
                         />
                       </svg>
                     </Dialog.CloseTrigger>
-                    <Dialog.Title className="dialog-title">
+                    <Dialog.Title className={dialogClass("title")}>
                       {resolvedI18n.labels.subscription.dialogs.cancelTitle}
                     </Dialog.Title>
-                    <Dialog.Description className="dialog-description">
+                    <Dialog.Description className={dialogClass("description")}>
                       {cancelDescription}
                     </Dialog.Description>
-                    <div className="dialog-actions">
+                    <div className={dialogClass("actions")}>
                       <button
                         type="button"
-                        className="dialog-action-danger"
+                        className={dialogClass("danger")}
                         onClick={confirmCancelSubscription}
                       >
                         {resolvedI18n.labels.subscription.dialogs.confirmCancel}
                       </button>
-                      <Dialog.CloseTrigger className="button-faded h-8 w-full">
+                      <Dialog.CloseTrigger className={dialogClass("dismiss")}>
                         {
                           resolvedI18n.labels.subscription.dialogs
                             .keepSubscription
@@ -1403,18 +1771,20 @@ export const SubscriptionRoot = ({
               }}
             >
               <Portal>
-                <Dialog.Backdrop className="dialog-backdrop" />
-                <Dialog.Positioner className="dialog-positioner">
-                  <Dialog.Content className="dialog-content">
+                <Dialog.Backdrop className={dialogClass("backdrop")} />
+                <Dialog.Positioner className={dialogClass("positioner")}>
+                  <Dialog.Content className={dialogClass("content")}>
                     <Dialog.CloseTrigger
-                      className="icon-button-ghost-sm absolute right-2 top-2"
+                      className={dialogClass("close")}
                       aria-label={resolvedI18n.labels.accessibility.closeDialog}
                     >
                       <svg
                         aria-hidden="true"
                         viewBox="0 0 24 24"
                         fill="none"
-                        className="h-4 w-4"
+                        width="16"
+                        height="16"
+                        className={dialogClass("closeIcon")}
                       >
                         <path
                           d="M18 6L6 18M6 6L18 18"
@@ -1425,33 +1795,35 @@ export const SubscriptionRoot = ({
                         />
                       </svg>
                     </Dialog.CloseTrigger>
-                    <Dialog.Title className="dialog-title">
+                    <Dialog.Title className={dialogClass("title")}>
                       {updateSummary?.title}
                     </Dialog.Title>
                     {updateSummary && (
                       <>
-                        <div className="my-3 flex flex-col gap-1 rounded-lg bg-surface-subtle px-3 py-2.5">
-                          <span className="label-m text-foreground-muted">
+                        <div className={dialogClass("change")}>
+                          <span className={dialogClass("changeFrom")}>
                             {updateSummary.currentLabel}
                           </span>
                           {updateSummary.currentCaption && (
-                            <span className="body-s text-foreground-placeholder">
+                            <span className={dialogClass("changeMeta")}>
                               {updateSummary.currentCaption}
                             </span>
                           )}
-                          <span className="body-s text-foreground-placeholder">
+                          <span className={dialogClass("changeMeta")}>
                             {"\u2192"}
                           </span>
-                          <span className="label-m text-foreground-default">
+                          <span className={dialogClass("changeTo")}>
                             {updateSummary.newLabel}
                           </span>
                           {updateSummary.newCaption && (
-                            <span className="body-s text-foreground-placeholder">
+                            <span className={dialogClass("changeMeta")}>
                               {updateSummary.newCaption}
                             </span>
                           )}
                         </div>
-                        <Dialog.Description className="dialog-description">
+                        <Dialog.Description
+                          className={dialogClass("description")}
+                        >
                           {updateSummary.description}
                           {updateSummary.dateNote && (
                             <> {updateSummary.dateNote}</>
@@ -1459,16 +1831,16 @@ export const SubscriptionRoot = ({
                         </Dialog.Description>
                       </>
                     )}
-                    <div className="dialog-actions">
+                    <div className={dialogClass("actions")}>
                       <button
                         type="button"
-                        className="button-filled h-8 w-full"
+                        className={dialogClass("confirm")}
                         onClick={confirmUpdate}
                       >
                         {updateSummary?.confirmLabel ??
                           resolvedI18n.labels.common.confirm}
                       </button>
-                      <Dialog.CloseTrigger className="button-faded h-8 w-full">
+                      <Dialog.CloseTrigger className={dialogClass("dismiss")}>
                         {resolvedI18n.labels.common.cancel}
                       </Dialog.CloseTrigger>
                     </div>
@@ -1481,4 +1853,26 @@ export const SubscriptionRoot = ({
       </section>
     </SubscriptionContext.Provider>
   );
+};
+
+const warnedNestedRoot = { done: false };
+
+/**
+ * Inside a root that names an entity, a `Subscription.Root` without one would
+ * load and act on the default entity: like the other billing widgets, it
+ * renders nothing there. A root that names an entity is its own scope.
+ */
+export const SubscriptionRoot = (
+  props: ComponentProps<typeof SubscriptionRootContent>,
+) => {
+  const outer = useContext(SubscriptionContext);
+  const hidden = outer?.purchaseOnly === true && props.entityId === undefined;
+  useEffect(() => {
+    if (!hidden || warnedNestedRoot.done) return;
+    warnedNestedRoot.done = true;
+    console.warn(
+      "[creem] <Subscription.Root> without entityId renders nothing inside a <Subscription.Root entityId>, which only starts checkouts for that entity.",
+    );
+  }, [hidden]);
+  return hidden ? null : <SubscriptionRootContent {...props} />;
 };

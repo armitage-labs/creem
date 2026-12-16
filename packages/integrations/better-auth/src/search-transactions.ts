@@ -2,6 +2,7 @@ import { APIError, createAuthEndpoint, getSessionFromCtx } from "better-auth/api
 import { type GenericEndpointContext, logger } from "better-auth";
 import { Creem } from "creem";
 import { z } from "zod";
+import { resolveOwnedCustomerId } from "./ownership.js";
 import type { CreemOptions } from "./types.js";
 import type {
   SearchTransactionsInput,
@@ -40,12 +41,7 @@ const createSearchTransactionsHandler = (creem: Creem, options: CreemOptions) =>
         throw new APIError("BAD_REQUEST", { message: "User must be logged in" });
       }
 
-      // Use the user's Creem customer ID if no customerId is provided
-      const customerId = body.customerId || session.user.creemCustomerId;
-
-      if (!customerId) {
-        throw new APIError("BAD_REQUEST", { message: "User must have a Creem customer ID" });
-      }
+      const customerId = resolveOwnedCustomerId(body.customerId, session.user.creemCustomerId);
 
       logger.debug(`[creem] Searching transactions for customer: ${customerId}`);
 
@@ -71,8 +67,8 @@ const createSearchTransactionsHandler = (creem: Creem, options: CreemOptions) =>
 /**
  * Creates the search transactions endpoint for the Creem plugin.
  *
- * This endpoint searches for transactions based on various filters like
- * customer ID, product ID, or order ID. Supports pagination for large result sets.
+ * This endpoint searches the signed-in user's own transactions, optionally
+ * filtered by product ID or order ID. Supports pagination for large result sets.
  *
  * @param creem - The Creem client instance
  * @param options - Plugin configuration options
@@ -88,7 +84,6 @@ const createSearchTransactionsHandler = (creem: Creem, options: CreemOptions) =>
  *
  * // Search with filters
  * const { data, error } = await authClient.creem.searchTransactions({
- *   customerId: "cust_abc123",
  *   productId: "prod_xyz789",
  *   pageNumber: 2,
  *   pageSize: 50

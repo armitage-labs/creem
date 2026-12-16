@@ -1,18 +1,18 @@
 ---
 title: AI Integration
-description: AI agents and the CLI are first-class citizens at Creem. Integrate with a single prompt or manage your store from the terminal.
+description: AI agents and the CLI are first-class citizens at CREEM. Integrate with a single prompt or manage your store from the terminal.
 ---
 
-At Creem, AI agents are first-class citizens, together with the CLI. Whether you're a founder using AI to ship faster or an AI agent helping integrate payments, everything is built to work for both.
+At CREEM, AI agents are first-class citizens, together with the CLI. Whether you're a founder using AI to ship faster or an AI agent helping integrate payments, everything is built to work for both.
 
 <CardGroup cols={2}>
   <Card title="Getting Started" icon="play" href="/ai/for-humans/getting-started">
     One prompt to your AI assistant and you're integrated. No docs required.
   </Card>
-  <Card title="Use Creem in Claude and ChatGPT" icon="comments" href="/ai/for-humans/ai-assistants">
+  <Card title="Use CREEM in Claude and ChatGPT" icon="comments" href="/ai/for-humans/ai-assistants">
     Connect your store and manage it by chatting. No code and no API key.
   </Card>
-  <Card title="Creem CLI" icon="terminal" href="/ai/for-humans/cli">
+  <Card title="CREEM CLI" icon="terminal" href="/ai/for-humans/cli">
     Browse and manage your store from the terminal with an interactive TUI.
   </Card>
   <Card title="For Agents" icon="robot" href="/ai/for-agents/skill-files">
@@ -30,13 +30,15 @@ Read https://creem.io/SKILL.md and follow the instructions to integrate Creem
 
 That's it. The skill file contains everything your AI needs: API endpoints, SDK patterns, webhook handling, and best practices. No documentation rabbit holes.
 
-To manage your store by chatting, [connect Claude or ChatGPT](/ai/for-humans/ai-assistants) and sign in with your Creem account. In Claude Code, Codex, Cursor and other MCP clients, add the [hosted MCP](/ai/for-agents/hosted-mcp):
+No CREEM account yet? You don't need one to start. Your agent creates its own test store and API key with one call, builds and tests the integration, and you [claim the store](/ai/for-agents/sandbox) when you want to keep it.
+
+To manage your store by chatting, [connect Claude or ChatGPT](/ai/for-humans/ai-assistants) and sign in with your CREEM account. In Claude Code, Codex, Cursor and other MCP clients, add the [hosted MCP](/ai/for-agents/hosted-mcp):
 
 ```bash
 claude mcp add --transport http creem https://mcp.creem.io/mcp
 ```
 
-Or browse and manage your store yourself with the Creem CLI:
+Or browse and manage your store yourself with the CREEM CLI:
 
 ```bash
 brew tap armitage-labs/creem && brew install creem
@@ -46,9 +48,10 @@ creem products    # launches interactive browser
 
 ## Why AI and CLI?
 
-Traditional payment integrations require reading docs, understanding patterns, and writing boilerplate. With Creem:
+Traditional payment integrations require reading docs, understanding patterns, and writing boilerplate. With CREEM:
 
 - A single prompt gives your AI complete platform context through [skill files](https://creem.io/SKILL.md)
+- Your agent can [start without an account](/ai/for-agents/sandbox): it creates a test store and key itself, and you sign in once to claim it
 - The CLI lets you browse and manage your store without leaving the terminal
 - The [hosted MCP](/ai/for-agents/hosted-mcp) lets Claude, Claude Code, ChatGPT, Codex, Cursor and other MCP clients work in your store, and by default asks you before cancellations, product changes and other risky actions
 - Store monitoring lets your AI notify you about sales and issues automatically

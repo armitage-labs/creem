@@ -1,13 +1,13 @@
 ---
 title: "Seat Based Billing"
-description: "Seat Based Billing in Creem enables you to charge customers based on the number of seats or users they need, supporting both one-time payments and subscription models. This documentation explains how to implement and manage seat-based billing for your products."
+description: "Seat Based Billing in CREEM enables you to charge customers based on the number of seats or users they need, supporting both one-time payments and subscription models. This documentation explains how to implement and manage seat-based billing for your products."
 ---
 
 ## Understanding Seat Based Billing
 
 Seat Based Billing allows you to set a per-seat price for your product and let customers purchase multiple seats. This is particularly useful for team-based products, enterprise software, or any service where pricing scales with the number of users.
 
-Seat Based Billing in Creem works for both One Time Payments and Subscriptions seamlessly without any special setup.
+Seat Based Billing in CREEM works for both One Time Payments and Subscriptions seamlessly without any special setup.
 
 ## Key Concepts
 
@@ -15,7 +15,7 @@ Seat Based Billing in Creem works for both One Time Payments and Subscriptions s
 
 In Seat Based Billing:
 
-- **Base Price:** Set in the Creem dashboard as the price per individual seat
+- **Base Price:** Set in the CREEM dashboard as the price per individual seat
 - **Units:** Represents the number of seats being purchased
 - **Total Price:** Automatically calculated as (Base Price × Units)
 
@@ -23,7 +23,7 @@ In Seat Based Billing:
 
 To implement Seat Based Billing:
 
-1. Create a product in your Creem dashboard where the price is the base seat price
+1. Create a product in your CREEM dashboard where the price is the base seat price
 2. Generate a checkout session with the desired number of seats using the `units` parameter
 3. Direct your customer to the checkout URL
 
@@ -168,7 +168,7 @@ You can manage seat quantities for your customers in subscriptions by:
 
 ### Programmatically Update Seats
 
-You can add or reduce seats in a subscription programmatically using the Creem API.
+You can add or reduce seats in a subscription programmatically using the CREEM API.
 
 <Steps>
   <Step title="Get the subscription details">
@@ -187,7 +187,7 @@ const creem = new Creem({
 });
 
 // Get subscription details
-const subscription = await creem.subscriptions.get("sub_YOUR_SUBSCRIPTION_ID");
+const subscription = await creem.subscriptions.get({ subscriptionId: "sub_YOUR_SUBSCRIPTION_ID" });
 
 // Extract the subscription item ID
 const itemId = subscription.items[0].id;
@@ -240,15 +240,18 @@ Use the subscription item ID to update the number of seats:
 
 ```typescript
 // Update the subscription to 15 seats
-const updated = await creem.subscriptions.update("sub_YOUR_SUBSCRIPTION_ID", {
-  items: [
-    {
-      id: "sitem_3l8jhRR2jWWhIBbJrKLwPT", // Item ID from step 1
-      priceId: "pprice_YOUR_PRICE_ID", // Price ID for validation
-      units: 15, // New seat count
-    },
-  ],
-  updateBehavior: "proration-charge-immediately", // Optional
+const updated = await creem.subscriptions.update({
+  id: "sub_YOUR_SUBSCRIPTION_ID",
+  updateSubscriptionRequestEntity: {
+    items: [
+      {
+        id: "sitem_3l8jhRR2jWWhIBbJrKLwPT", // Item ID from step 1
+        priceId: "pprice_YOUR_PRICE_ID", // Price ID for validation
+        units: 15, // New seat count
+      },
+    ],
+    updateBehavior: "proration-charge-immediately", // Optional
+  },
 });
 
 console.log("Subscription updated:", updated);
@@ -290,9 +293,9 @@ curl -X POST https://api.creem.io/v1/subscriptions/sub_YOUR_SUBSCRIPTION_ID \
   `proration-none`: No proration, just update the seat count
 </Note>
 
-### Manual subscription changes through the Creem Dashboard
+### Manual subscription changes through the CREEM Dashboard
 
-You can also modify subscription seats through your Creem Dashboard as a merchant.
+You can also modify subscription seats through your CREEM Dashboard as a merchant.
 Simply click on a subscription, and upon the details sheet opening, click on the "Modify Subscription" button
 
 <Frame>
@@ -304,7 +307,7 @@ Simply click on a subscription, and upon the details sheet opening, click on the
 
 ### Billing after subscription updates
 
-The new amount will be charged upon subscription renewal. If you need pro-rata charges or different use cases, contact the Creem team.
+The new amount will be charged upon subscription renewal. If you need pro-rata charges or different use cases, contact the CREEM team.
 
 <Warning>
   Remember to validate and track seat usage in your application to ensure customers don't exceed

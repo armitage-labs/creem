@@ -175,6 +175,17 @@
       );
     }
   }
+
+  &:focus-visible {
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @variant dark {
+    &:focus-visible {
+      outline-color: var(--et-color-focus-ring-dark);
+    }
+  }
 }
 
 @keyframes dialog-fade-in {

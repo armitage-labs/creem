@@ -1,11 +1,14 @@
+import { errorTextClasses } from "../../core/planCardClasses.js";
 import {
   useState,
   useCallback,
   useMemo,
   useEffect,
   useRef,
+  useContext,
   type PropsWithChildren,
 } from "react";
+import { hiddenInPurchaseOnlyRoot, useBillingGate } from "../billingGate.js";
 import { useQuery, useConvex } from "convex/react";
 
 import { CheckoutButton } from "../primitives/CheckoutButton.js";
@@ -14,10 +17,15 @@ import {
   splitPriceLabel,
 } from "../../core/display.js";
 import { ProductGroupContext } from "./productGroupContext.js";
+import { SubscriptionContext } from "./subscriptionContext.js";
+import { expectedEntityArg } from "../../core/billingGate.js";
 import { renderMarkdown } from "../../core/markdown.js";
-import { pendingCheckout } from "../../core/pendingCheckout.js";
+import {
+  isCheckoutIntentFor,
+  pendingCheckout,
+} from "../../core/pendingCheckout.js";
 import { resolveBillingI18n } from "../../core/i18n.js";
-import { getConvexErrorMessage } from "../../core/convexError.js";
+import { getBillingErrorMessage } from "../../core/convexError.js";
 import {
   getActiveOwnedProductId,
   getEffectiveOwnedProductIds,
@@ -50,7 +58,7 @@ const getPreferredTheme = (): "light" | "dark" => {
     : "light";
 };
 
-export const ProductRoot = ({
+const ProductRootContent = ({
   permissions,
   transition = [],
   className,
@@ -85,12 +93,17 @@ export const ProductRoot = ({
   );
 
   const client = useConvex();
+  // Inside a `Subscription.Root`, the root's billing gate; null outside one.
+  const billingGate = useContext(SubscriptionContext)?.billingGate ?? null;
+  // Closed once this widget unmounts. It always bills the default entity.
+  const lifetime = useBillingGate(undefined);
 
   const billingUiModelRef = resolvedApi.uiModel;
   const checkoutLinkRef = resolvedApi.checkouts.create;
 
   const modelRaw = useQuery(billingUiModelRef, {});
   const model = (modelRaw ?? null) as ConnectedBillingModel | null;
+  const displayedEntityId = model?.snapshot?.entityId;
 
   const [registeredItems, setRegisteredItems] = useState<
     ProductItemRegistration[]
@@ -140,22 +153,53 @@ export const ProductRoot = ({
   );
 
   const startCheckout = useCallback(
-    async (checkoutProductId: string) => {
+    async (checkoutProductId: string, savedExpectedEntityId?: string) => {
+      // Inside a `Subscription.Root`, its gate sends the checkout, which bills
+      // the default entity, only while that root bills the default entity.
+      const startedFor = billingGate?.entityId();
+      // The entity this root shows, so the server refuses another one; a
+      // resumed intent keeps the entity shown when it was saved.
+      const expectedEntityId = savedExpectedEntityId ?? displayedEntityId;
       if (resolvedOnBeforeCheckout) {
-        const proceed = await resolvedOnBeforeCheckout({
-          productId: checkoutProductId,
-        });
+        let proceed: boolean;
+        try {
+          proceed = await resolvedOnBeforeCheckout({
+            productId: checkoutProductId,
+            ...expectedEntityArg(expectedEntityId),
+          });
+        } catch (guardError) {
+          setError(
+            getBillingErrorMessage(
+              guardError,
+              i18n.labels.product.checkoutFailed,
+              i18n.labels.subscription,
+            ),
+          );
+          return;
+        }
         if (!proceed) return;
       }
       setIsLoading(true);
       setError(null);
       try {
-        const { url } = await client.action(checkoutLinkRef, {
-          productId: checkoutProductId,
-          ...(successUrl ? { successUrl } : {}),
-          fallbackSuccessUrl: getFallbackSuccessUrl(),
-          theme: getPreferredTheme(),
-        });
+        const request = () =>
+          client.action(checkoutLinkRef, {
+            productId: checkoutProductId,
+            ...expectedEntityArg(expectedEntityId),
+            ...(successUrl ? { successUrl } : {}),
+            fallbackSuccessUrl: getFallbackSuccessUrl(),
+            theme: getPreferredTheme(),
+          });
+        const send = () =>
+          billingGate
+            ? billingGate.send({ startedFor, bills: undefined }, request)
+            : request();
+        // Its own lifetime too, so a checkout whose guard resolves after this
+        // widget unmounted sends nothing, inside a root or standalone.
+        const { url } = await lifetime.send(
+          { startedFor: undefined, bills: undefined },
+          send,
+        );
         window.addEventListener(
           "beforeunload",
           (e) => {
@@ -166,9 +210,10 @@ export const ProductRoot = ({
         window.location.href = url;
       } catch (checkoutError) {
         setError(
-          getConvexErrorMessage(
+          getBillingErrorMessage(
             checkoutError,
             i18n.labels.product.checkoutFailed,
+            i18n.labels.subscription,
           ),
         );
       } finally {
@@ -176,11 +221,15 @@ export const ProductRoot = ({
       }
     },
     [
+      billingGate,
+      lifetime,
       client,
       checkoutLinkRef,
+      displayedEntityId,
       successUrl,
       resolvedOnBeforeCheckout,
       i18n.labels.product.checkoutFailed,
+      i18n.labels.subscription,
     ],
   );
 
@@ -192,7 +241,12 @@ export const ProductRoot = ({
   useEffect(() => {
     if (!model?.user || pendingCheckoutHandled.current) return;
     const pending = pendingCheckout.peek();
-    if (!pending) return;
+    // `Product.Root` bills the default entity only: an intent saved for a
+    // named one is left for the `Subscription.Root` that bills it.
+    if (!pending || !isCheckoutIntentFor(pending, undefined)) return;
+    // Checked before the intent is claimed, so one this root may not send
+    // stays for a root that can.
+    if (billingGate && !billingGate.allowsDefaultEntity()) return;
     pendingCheckoutHandled.current = true;
     pendingCheckout.clear();
     if (
@@ -208,7 +262,7 @@ export const ProductRoot = ({
     // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
     // cancel the resume, and the ref guard above already prevents a duplicate.
     setTimeout(() => {
-      void startCheckout(pending.productId);
+      void startCheckout(pending.productId, pending.expectedEntityId);
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model?.user]);
@@ -242,7 +296,11 @@ export const ProductRoot = ({
       <section
         className={`${styleVariant === "pricing" ? "space-y-0" : "space-y-3"} ${className ?? classProp ?? ""}`}
       >
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && (
+          <p role="alert" className={errorTextClasses}>
+            {error}
+          </p>
+        )}
 
         <div
           className={
@@ -443,3 +501,8 @@ export const ProductRoot = ({
     </ProductGroupContext.Provider>
   );
 };
+
+export const ProductRoot = hiddenInPurchaseOnlyRoot(
+  "Product.Root",
+  ProductRootContent,
+);

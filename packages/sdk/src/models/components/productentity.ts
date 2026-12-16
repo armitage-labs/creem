@@ -126,6 +126,14 @@ export type ProductEntity = {
    */
   trialPrice?: number | null | undefined;
   /**
+   * Whether buyers choose the amount they pay, at least `price`. One-time products only. Can be missing on a product embedded in another object.
+   */
+  payWhatYouWant?: boolean | undefined;
+  /**
+   * The amount in cents pre-filled at checkout while `pay_what_you_want` is `true`; `null` when there is none. Checkout ignores it while `pay_what_you_want` is `false`. Can be missing on a product embedded in another object.
+   */
+  suggestedPrice?: number | null | undefined;
+  /**
    * Lifecycle status of the product: `active` or `archived`.
    */
   status: ProductStatus;
@@ -157,6 +165,10 @@ export type ProductEntity = {
    * Whether abandoned cart recovery is on for this product. Not included when the product is embedded in a checkout or subscription.
    */
   abandonedCartRecoveryEnabled?: boolean | undefined;
+  /**
+   * Whether the cancel reason email is on for this product: a customer who cancels a subscription to it is emailed asking why, and replies go to the merchant. Not included when the product is embedded in a checkout or subscription.
+   */
+  cancelReasonEmailEnabled?: boolean | undefined;
   /**
    * Your own key for this product, such as your SKU or internal product id. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. `null` when the product has no key.
    */
@@ -198,6 +210,8 @@ export const ProductEntity$inboundSchema: z.ZodType<
   recurring_interval_count: z.nullable(z.number().int()).optional(),
   trial_period_days: z.nullable(z.number().int()).optional(),
   trial_price: z.nullable(z.number().int()).optional(),
+  pay_what_you_want: z.boolean().optional(),
+  suggested_price: z.nullable(z.number()).optional(),
   status: ProductStatus$inboundSchema,
   tax_mode: TaxMode$inboundSchema,
   business_net_pricing: z.boolean().optional(),
@@ -206,6 +220,7 @@ export const ProductEntity$inboundSchema: z.ZodType<
   default_success_url: z.nullable(z.string()).optional(),
   custom_fields: z.nullable(z.array(CustomField$inboundSchema)).optional(),
   abandoned_cart_recovery_enabled: z.boolean().optional(),
+  cancel_reason_email_enabled: z.boolean().optional(),
   external_id: z.nullable(z.string()),
   metadata: z.nullable(z.record(z.any())),
   created_at: z.string().datetime({ offset: true }).transform(v => new Date(v)),
@@ -221,6 +236,8 @@ export const ProductEntity$inboundSchema: z.ZodType<
     "recurring_interval_count": "recurringIntervalCount",
     "trial_period_days": "trialPeriodDays",
     "trial_price": "trialPrice",
+    "pay_what_you_want": "payWhatYouWant",
+    "suggested_price": "suggestedPrice",
     "tax_mode": "taxMode",
     "business_net_pricing": "businessNetPricing",
     "tax_category": "taxCategory",
@@ -228,6 +245,7 @@ export const ProductEntity$inboundSchema: z.ZodType<
     "default_success_url": "defaultSuccessUrl",
     "custom_fields": "customFields",
     "abandoned_cart_recovery_enabled": "abandonedCartRecoveryEnabled",
+    "cancel_reason_email_enabled": "cancelReasonEmailEnabled",
     "external_id": "externalId",
     "created_at": "createdAt",
     "updated_at": "updatedAt",
@@ -252,6 +270,8 @@ export type ProductEntity$Outbound = {
   recurring_interval_count?: number | null | undefined;
   trial_period_days?: number | null | undefined;
   trial_price?: number | null | undefined;
+  pay_what_you_want?: boolean | undefined;
+  suggested_price?: number | null | undefined;
   status: string;
   tax_mode: string;
   business_net_pricing?: boolean | undefined;
@@ -260,6 +280,7 @@ export type ProductEntity$Outbound = {
   default_success_url?: string | null | undefined;
   custom_fields?: Array<CustomField$Outbound> | null | undefined;
   abandoned_cart_recovery_enabled?: boolean | undefined;
+  cancel_reason_email_enabled?: boolean | undefined;
   external_id: string | null;
   metadata: { [k: string]: any } | null;
   created_at: string;
@@ -289,6 +310,8 @@ export const ProductEntity$outboundSchema: z.ZodType<
   recurringIntervalCount: z.nullable(z.number().int()).optional(),
   trialPeriodDays: z.nullable(z.number().int()).optional(),
   trialPrice: z.nullable(z.number().int()).optional(),
+  payWhatYouWant: z.boolean().optional(),
+  suggestedPrice: z.nullable(z.number()).optional(),
   status: ProductStatus$outboundSchema,
   taxMode: TaxMode$outboundSchema,
   businessNetPricing: z.boolean().optional(),
@@ -297,6 +320,7 @@ export const ProductEntity$outboundSchema: z.ZodType<
   defaultSuccessUrl: z.nullable(z.string()).optional(),
   customFields: z.nullable(z.array(CustomField$outboundSchema)).optional(),
   abandonedCartRecoveryEnabled: z.boolean().optional(),
+  cancelReasonEmailEnabled: z.boolean().optional(),
   externalId: z.nullable(z.string()),
   metadata: z.nullable(z.record(z.any())),
   createdAt: z.date().transform(v => v.toISOString()),
@@ -312,6 +336,8 @@ export const ProductEntity$outboundSchema: z.ZodType<
     recurringIntervalCount: "recurring_interval_count",
     trialPeriodDays: "trial_period_days",
     trialPrice: "trial_price",
+    payWhatYouWant: "pay_what_you_want",
+    suggestedPrice: "suggested_price",
     taxMode: "tax_mode",
     businessNetPricing: "business_net_pricing",
     taxCategory: "tax_category",
@@ -319,6 +345,7 @@ export const ProductEntity$outboundSchema: z.ZodType<
     defaultSuccessUrl: "default_success_url",
     customFields: "custom_fields",
     abandonedCartRecoveryEnabled: "abandoned_cart_recovery_enabled",
+    cancelReasonEmailEnabled: "cancel_reason_email_enabled",
     externalId: "external_id",
     createdAt: "created_at",
     updatedAt: "updated_at",

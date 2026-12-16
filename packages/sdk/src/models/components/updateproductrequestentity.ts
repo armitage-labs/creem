@@ -265,7 +265,7 @@ export type UpdateProductRequestEntity = {
   /**
    * Suggested amount in cents when pay_what_you_want is enabled. Omit to leave unchanged; send `null` to clear it.
    */
-  suggestedPrice?: number | undefined;
+  suggestedPrice?: number | null | undefined;
   /**
    * Metered charges billed on top of the base price, one per meter. Recurring products only. The array is the complete set after the update: omit (or send `null`) to leave charges untouched, send `[]` to remove all, include `id` to edit a charge in place.
    */
@@ -290,6 +290,10 @@ export type UpdateProductRequestEntity = {
    * Turn abandoned cart recovery for this product on or off. Buyers who abandon checkout get recovery emails, and recovered orders carry the recovery fee. Omit to leave it unchanged.
    */
   abandonedCartRecoveryEnabled?: boolean | undefined;
+  /**
+   * Turn the cancel reason email on or off: a customer who cancels a subscription to this product is emailed asking why, and replies go to your store email. Subscription products only. Omit to leave it unchanged.
+   */
+  cancelReasonEmailEnabled?: boolean | undefined;
   /**
    * Lifecycle status of the product: `active` or `archived`.
    */
@@ -650,7 +654,7 @@ export const UpdateProductRequestEntity$inboundSchema: z.ZodType<
   trial_period_days: z.nullable(z.number().int()).optional(),
   trial_price: z.nullable(z.number().int()).optional(),
   pay_what_you_want: z.boolean().optional(),
-  suggested_price: z.number().int().optional(),
+  suggested_price: z.nullable(z.number().int()).optional(),
   usage_prices: z.array(UsagePriceRequestEntity$inboundSchema).optional(),
   features: z.array(
     z.union([
@@ -664,6 +668,7 @@ export const UpdateProductRequestEntity$inboundSchema: z.ZodType<
   custom_fields: z.nullable(z.array(CustomFieldRequestEntity$inboundSchema))
     .optional(),
   abandoned_cart_recovery_enabled: z.boolean().optional(),
+  cancel_reason_email_enabled: z.boolean().optional(),
   status: ProductStatus$inboundSchema.optional(),
 }).transform((v) => {
   return remap$(v, {
@@ -684,6 +689,7 @@ export const UpdateProductRequestEntity$inboundSchema: z.ZodType<
     "usage_prices": "usagePrices",
     "custom_fields": "customFields",
     "abandoned_cart_recovery_enabled": "abandonedCartRecoveryEnabled",
+    "cancel_reason_email_enabled": "cancelReasonEmailEnabled",
   });
 });
 /** @internal */
@@ -706,7 +712,7 @@ export type UpdateProductRequestEntity$Outbound = {
   trial_period_days?: number | null | undefined;
   trial_price?: number | null | undefined;
   pay_what_you_want?: boolean | undefined;
-  suggested_price?: number | undefined;
+  suggested_price?: number | null | undefined;
   usage_prices?: Array<UsagePriceRequestEntity$Outbound> | undefined;
   features?:
     | Array<
@@ -719,6 +725,7 @@ export type UpdateProductRequestEntity$Outbound = {
     | undefined;
   custom_fields?: Array<CustomFieldRequestEntity$Outbound> | null | undefined;
   abandoned_cart_recovery_enabled?: boolean | undefined;
+  cancel_reason_email_enabled?: boolean | undefined;
   status?: string | undefined;
 };
 
@@ -746,7 +753,7 @@ export const UpdateProductRequestEntity$outboundSchema: z.ZodType<
   trialPeriodDays: z.nullable(z.number().int()).optional(),
   trialPrice: z.nullable(z.number().int()).optional(),
   payWhatYouWant: z.boolean().optional(),
-  suggestedPrice: z.number().int().optional(),
+  suggestedPrice: z.nullable(z.number().int()).optional(),
   usagePrices: z.array(UsagePriceRequestEntity$outboundSchema).optional(),
   features: z.array(
     z.union([
@@ -760,6 +767,7 @@ export const UpdateProductRequestEntity$outboundSchema: z.ZodType<
   customFields: z.nullable(z.array(CustomFieldRequestEntity$outboundSchema))
     .optional(),
   abandonedCartRecoveryEnabled: z.boolean().optional(),
+  cancelReasonEmailEnabled: z.boolean().optional(),
   status: ProductStatus$outboundSchema.optional(),
 }).transform((v) => {
   return remap$(v, {
@@ -780,6 +788,7 @@ export const UpdateProductRequestEntity$outboundSchema: z.ZodType<
     usagePrices: "usage_prices",
     customFields: "custom_fields",
     abandonedCartRecoveryEnabled: "abandoned_cart_recovery_enabled",
+    cancelReasonEmailEnabled: "cancel_reason_email_enabled",
   });
 });
 

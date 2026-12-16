@@ -1,9 +1,9 @@
 ---
 title: "Server API"
-description: "Call Creem directly from Server Actions, route handlers, and other trusted server code."
+description: "Call CREEM directly from Server Actions, route handlers, and other trusted server code."
 ---
 
-The `@creem_io/better-auth/server` entry point provides direct Creem helpers for code that does not
+The `@creem_io/better-auth/server` entry point provides direct CREEM helpers for code that does not
 need to go through a Better Auth endpoint.
 
 <Warning>
@@ -90,7 +90,7 @@ Use `createCreemClient()` when the helper functions do not cover the API operati
 import { createCreemClient } from "@creem_io/better-auth/server";
 
 const creem = createCreemClient(creemConfig);
-const subscription = await creem.subscriptions.get("sub_...");
+const subscription = await creem.subscriptions.get({ subscriptionId: "sub_..." });
 ```
 
 For general SDK coverage, see the [TypeScript SDK documentation](/code/sdks/typescript).

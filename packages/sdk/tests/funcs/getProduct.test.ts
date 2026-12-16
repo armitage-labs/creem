@@ -34,7 +34,7 @@ describe("getProduct", () => {
 
   it("should retrieve a product successfully", async () => {
     // When using the SDK instance directly, it returns ProductEntity
-    const result = await creem.products.get({ id: testProduct.id });
+    const { result } = await creem.products.get({ id: testProduct.id });
 
     // Test direct SDK method
     expect(result).toHaveProperty("id", testProduct.id);

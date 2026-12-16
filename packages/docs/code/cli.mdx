@@ -1,11 +1,11 @@
 ---
-title: Creem CLI
-description: Install, configure, and use the Creem CLI to manage your business from the terminal. Browse interactively or automate your workflows.
+title: CREEM CLI
+description: Install, configure, and use the CREEM CLI to manage your business from the terminal. Browse interactively or automate your workflows.
 ---
 
 import CliReference from "/snippets/cli-reference.mdx";
 
-The Creem CLI lets you manage products, customers, subscriptions, and transactions directly from the terminal. It's designed for both human developers and AI agents building automation workflows.
+The CREEM CLI lets you manage products, customers, subscriptions, and transactions directly from the terminal. It's designed for both human developers and AI agents building automation workflows.
 
 ## Installation
 
@@ -40,6 +40,8 @@ creem products list --json
 ```
 
 Environment keys take precedence over stored credentials and are never written to disk. The key determines test/live mode. `--environment test|live` must match it. Local login writes `~/.creem/config.json` with mode `0600` in a `0700` directory. `creem logout` clears stored credentials; an environment key remains active.
+
+`creem catalog promote`, `link` and `unlink` work on the store's test and live sides together, so they take one key per side: `CREEM_LIVE_API_KEY` and `CREEM_TEST_API_KEY`, else the current key when it is that side's, else a masked prompt in a terminal. A prompted key is used for that command only, never saved, and must be the side's key: a test key entered for live stops the command. Promote waits 90 s per page unless you pass `--timeout`, because a promote page can take up to 45 s of work. See [Promote test to live](/code/cli-promote).
 
 ## Configuration
 
@@ -87,9 +89,13 @@ For direct polling, `creem webhooks pending <id> --limit <count>` accepts an int
 - `--webhook <id>` reuses a CLI-mode endpoint you manage yourself (it is never deleted); `--once` drains what is pending and exits.
 - `--json` prints one NDJSON record per event for scripts and agents.
 
+## Promote test to live
+
+`creem catalog promote` copies your test catalog (meters, products, product groups and discounts) into live, pairing items by key. `creem catalog link` and `creem catalog unlink` pair and unpair a test and a live item by hand. See [Promote test to live](/code/cli-promote).
+
 ## Command reference
 
-Use `--help` on any command to see its accepted flags. `credits`, `cust`, `subs`, and `txn` are aliases. IDs are positional where shown. Authentication, configuration, and `migrate lemon-squeezy` are also available.
+Use `--help` on any command to see its accepted flags. `credits`, `cust`, `subs`, and `txn` are aliases. IDs are positional where shown. Authentication, configuration, [`migrate lemon-squeezy`](/getting-started/migrate/lemon-squeezy#with-the-creem-cli), [`migrate paddle`](/getting-started/migrate/paddle), [`migrate polar`](/getting-started/migrate/polar) and [`migrate stripe`](/getting-started/migrate/stripe) are also available.
 
 <CliReference />
 

@@ -32,7 +32,18 @@ export {
   useCredits,
   useBillingEmail,
 } from "./widgets/index.js";
-export type { BillingEmailContextValue } from "./widgets/index.js";
+export type {
+  BillingEmailContextValue,
+  SubscriptionItemContextValue,
+} from "./widgets/index.js";
+export type { PricingCardProps } from "./primitives/PricingCard.js";
+export type {
+  PlanCardAction,
+  PlanCardBadge,
+  PlanCardPrice,
+  PlanCardState,
+} from "../core/planCard.js";
+export type { PlanCardPartClasses } from "../core/planCardClasses.js";
 export type {
   CheckoutSuccessParams,
   OneTimePaymentStatus,

@@ -4,7 +4,7 @@ description: "Create recurring payment plans for your products and services with
 keywords: "subscription billing, recurring payments, saas subscriptions"
 ---
 
-Subscriptions in Creem allow you to create recurring payment agreements with your customers. When a customer subscribes to your product, they agree to be billed periodically (monthly, yearly, etc.) until they cancel their subscription.
+Subscriptions in CREEM allow you to create recurring payment agreements with your customers. When a customer subscribes to your product, they agree to be billed periodically (monthly, yearly, etc.) until they cancel their subscription.
 
 ## Subscription Lifecycle
 
@@ -59,7 +59,7 @@ For a custom cadence, set `billing_period` to `custom` and provide `recurring_in
 
 To create a subscription:
 
-1. Create a subscription product in your Creem dashboard (set billing type to "recurring")
+1. Create a subscription product in your CREEM dashboard (set billing type to "recurring")
 2. Generate a checkout session for the subscription
 3. Direct your customer to the checkout URL
 
@@ -216,7 +216,7 @@ https://yoursite.com/success?checkout_id=ch_xxx&subscription_id=sub_xxx&customer
 | `customer_id`     | The customer ID associated with this subscription.                             |
 | `product_id`      | The product ID that the subscription is for.                                   |
 | `request_id`      | Optional. The request/reference ID you provided when creating this checkout.   |
-| `signature`       | All previous parameters signed by Creem using your API-key, verifiable by you. |
+| `signature`       | All previous parameters signed by CREEM using your API-key, verifiable by you. |
 
 <Tip>
   See [Verifying Redirect Signatures](/features/checkout/checkout-api#verifying-redirect-signatures)

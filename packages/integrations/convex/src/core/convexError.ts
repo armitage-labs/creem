@@ -1,4 +1,6 @@
 import { ConvexError } from "convex/values";
+import { ENTITY_CHANGED_ERROR_CODE } from "./billingGate.js";
+import type { BillingLabels } from "./i18n.js";
 
 type ConvexErrorData = {
   message?: unknown;
@@ -40,3 +42,52 @@ export const getConvexErrorCode = (error: unknown): string | undefined => {
   }
   return undefined;
 };
+
+/** An app label for `code`: an own string entry only, never an inherited one. */
+const labelFor = (
+  labels: Partial<Record<string, string>> | undefined,
+  code: string,
+): string | undefined => {
+  if (!labels || !Object.hasOwn(labels, code)) return undefined;
+  const label = labels[code];
+  return typeof label === "string" && label !== "" ? label : undefined;
+};
+
+/**
+ * The message a billing widget shows for a failed action: the app's label for
+ * the error's code (`labels.subscription.errors`), the widget's own label for
+ * that code (`codeLabels`, such as `portal.sharedCustomer`), the
+ * `entityChanged` label for a call refused because the entity changed, the
+ * server's message, or `fallback`, in that order.
+ */
+export const getBillingErrorMessage = (
+  error: unknown,
+  fallback: string,
+  labels: Pick<BillingLabels["subscription"], "errors" | "entityChanged">,
+  codeLabels?: Partial<Record<string, string>>,
+): string => {
+  const code = getConvexErrorCode(error);
+  if (code) {
+    const labelled =
+      labelFor(labels.errors, code) ?? labelFor(codeLabels, code);
+    if (labelled) return labelled;
+    if (code === ENTITY_CHANGED_ERROR_CODE && labels.entityChanged) {
+      return labels.entityChanged;
+    }
+  }
+  return getConvexErrorMessage(error, fallback);
+};
+
+/** A failed action's message, with an identity of its own. */
+export type BillingFailure = { message: string; id: number };
+
+let nextFailureId = 0;
+
+/**
+ * Wraps a failure message in a new identity, so a second identical failure is
+ * still a new one: the message is announced and scrolled into view again.
+ */
+export const billingFailure = (message: string): BillingFailure => ({
+  message,
+  id: (nextFailureId += 1),
+});

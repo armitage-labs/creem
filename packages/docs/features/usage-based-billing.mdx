@@ -5,7 +5,7 @@ description: "Track what each customer consumes with events and meters, then cha
 
 ## How it fits together
 
-Your app sends usage events to Creem, and meters total them per customer. As you serve each request, you also debit the customer's prepaid credit balance at your price.
+Your app sends usage events to CREEM, and meters total them per customer. As you serve each request, you also debit the customer's prepaid credit balance at your price.
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ The [CLI](/code/cli) covers the same operations under `creem events`, `creem met
 
 Meters and credit accounts both count units. A meter's `unit_label` names what it counts ("tokens", "requests"), and a credit account has its own `unit_label` ("credits"). Your price is the conversion between the two, for example 1 credit per 1,000 tokens, and you apply it when you debit. The API sends amounts as strings so large counts keep full precision.
 
-When Creem settles usage for you ([Step 5](#step-5-let-creem-settle-usage-against-credits)), the credit bucket holds **minor units of your product currency**: a €10 pack is `1000` credits, and a usage price's `unit_price` is minor units per meter unit. `unit_price` may be fractional, so a rate of €0.004 per request is `0.4`. Creem rounds the running total for the billing window to the nearest minor unit, never each request.
+When CREEM settles usage for you ([Step 5](#step-5-let-creem-settle-usage-against-credits)), the credit bucket holds **minor units of your product currency**: a €10 pack is `1000` credits, and a usage price's `unit_price` is minor units per meter unit. `unit_price` may be fractional, so a rate of €0.004 per request is `0.4`. CREEM rounds the running total for the billing window to the nearest minor unit, never each request.
 
 ## Step 1: Define a meter
 
@@ -88,11 +88,11 @@ curl -X POST https://api.creem.io/v1/meters \
   the same for an existing meter.
 </Tip>
 
-Archive a meter to stop counting with it, and unarchive it to start again. Creem keeps the raw events while a meter is archived, so unarchiving adds that usage back into any billing period still inside its late-event window.
+Archive a meter to stop counting with it, and unarchive it to start again. CREEM keeps the raw events while a meter is archived, so unarchiving adds that usage back into any billing period still inside its late-event window.
 
 ## Step 2: Ingest events
 
-Send up to 100 events per request. Creem validates the whole batch before storing anything. If any event is invalid, the request fails with a `422` that names the event and field (for example `events[3].customer_id`), and nothing is stored. Otherwise it returns `202`.
+Send up to 100 events per request. CREEM validates the whole batch before storing anything. If any event is invalid, the request fails with a `422` that names the event and field (for example `events[3].customer_id`), and nothing is stored. Otherwise it returns `202`.
 
 <CodeGroup>
 
@@ -144,22 +144,22 @@ curl -X POST https://api.creem.io/v1/events/ingest \
 
 Set exactly one of these fields on each event:
 
-- `customer_id` is the Creem customer ID. If it doesn't belong to a customer in your store, the whole batch is rejected.
-- `external_customer_id` is your own ID for the customer. Set it once as `external_id` when you [create or update the customer](/api-reference/endpoint/create-customer), then send it with events without looking up the Creem ID. External IDs are unique per store.
+- `customer_id` is the CREEM customer ID. If it doesn't belong to a customer in your store, the whole batch is rejected.
+- `external_customer_id` is your own ID for the customer. Set it once as `external_id` when you [create or update the customer](/api-reference/endpoint/create-customer), then send it with events without looking up the CREEM ID. External IDs are unique per store.
 
-Both resolve to the same Creem customer, so you can switch from one to the other without splitting that customer's usage.
+Both resolve to the same CREEM customer, so you can switch from one to the other without splitting that customer's usage.
 
 ### Event fields
 
-`event_id` is your idempotency key and must be unique within your store. Re-sending an `event_id` your store already accepted records nothing, so you can retry a batch after a timeout without counting it twice. If you leave `event_id` out, Creem generates a new one for every request, and a retried event is counted again.
+`event_id` is your idempotency key and must be unique within your store. Re-sending an `event_id` your store already accepted records nothing, so you can retry a batch after a timeout without counting it twice. If you leave `event_id` out, CREEM generates a new one for every request, and a retried event is counted again.
 
-`timestamp` is when the usage happened (ISO 8601) and defaults to the time Creem receives the event. Usage counts toward the billing period its timestamp falls in. Once that period's late-event window closes, the period is finalized: new events for it are stored but don't change its totals, and the response includes a warning.
+`timestamp` is when the usage happened (ISO 8601) and defaults to the time CREEM receives the event. Usage counts toward the billing period its timestamp falls in. Once that period's late-event window closes, the period is finalized: new events for it are stored but don't change its totals, and the response includes a warning.
 
 `properties` holds the event's attributes. Meter filters and `aggregation_property` read their keys from here. It accepts up to 50 keys, keys up to 40 characters, and string or serialized-object values up to 500 characters.
 
 ### Warnings
 
-A `202` means Creem stored the events. Whether a meter counts them shows up in the per-event warnings in the response, so a misconfigured meter surfaces on the first request instead of at the end of the month:
+A `202` means CREEM stored the events. Whether a meter counts them shows up in the per-event warnings in the response, so a misconfigured meter surfaces on the first request instead of at the end of the month:
 
 | Code                            | Meaning                                                                                              |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -212,16 +212,19 @@ Debit with the same ID you sent as `event_id`, so the event and the debit point 
 // 1 credit per 1,000 tokens, rounded up
 const credits = (BigInt(tokens) + 999n) / 1000n;
 
-await creem.customerCredits.debitAccount("cca_...", {
-  amount: credits.toString(),
-  reference: eventId,
-  idempotencyKey: `debit-${eventId}`,
+await creem.customerCredits.debitAccount({
+  id: "cca_...",
+  creditDebitRequestDto: {
+    amount: credits.toString(),
+    reference: eventId,
+    idempotencyKey: `debit-${eventId}`,
+  },
 });
 ```
 
-## Step 5: Let Creem settle usage against credits
+## Step 5: Let CREEM settle usage against credits
 
-Instead of debiting on every request yourself, attach the meter to a product as a **prepaid usage price**. Subscribers to that product are then debited automatically as their usage aggregates: units past the free allowance are multiplied by the unit price and drawn from the credit bucket the price names. You keep ingesting events; Creem does the settlement.
+Instead of debiting on every request yourself, attach the meter to a product as a **prepaid usage price**. Subscribers to that product are then debited automatically as their usage aggregates: units past the free allowance are multiplied by the unit price and drawn from the credit bucket the price names. You keep ingesting events; CREEM does the settlement.
 
 Both the metered product and the credit top-up that funds it can be created from the API:
 
@@ -273,7 +276,7 @@ curl -X POST https://api.creem.io/v1/products \
 | Field                            | Description                                                                                                                                                                                                                                                                                                                                      |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `usage_prices[].meter_id`        | The meter this charge bills. One charge per meter per product; recurring products only.                                                                                                                                                                                                                                                          |
-| `usage_prices[].unit_price`      | Tax-exclusive price per **single** meter unit, in minor units of the product currency. Fractional values are normal: "$20 per 1,000,000 tokens" is `0.002`, €0.004 per tile is `0.4`. Creem multiplies by the units consumed in the billing window and rounds the running total to the nearest minor unit, so sub-cent rates accumulate exactly. |
+| `usage_prices[].unit_price`      | Tax-exclusive price per **single** meter unit, in minor units of the product currency. Fractional values are normal: "$20 per 1,000,000 tokens" is `0.002`, €0.004 per tile is `0.4`. CREEM multiplies by the units consumed in the billing window and rounds the running total to the nearest minor unit, so sub-cent rates accumulate exactly. |
 | `usage_prices[].free_allowance`  | Units per billing period, per customer, before the charge applies. Defaults to `0`.                                                                                                                                                                                                                                                              |
 | `usage_prices[].settlement_mode` | `prepaid` debits the customer's credit account as usage aggregates.                                                                                                                                                                                                                                                                              |
 | `usage_prices[].target_account`  | `shared` (the customer's default wallet) or `per_unit` (a bucket named after the meter's unit label, or `target_account_name`).                                                                                                                                                                                                                  |
@@ -283,7 +286,7 @@ On update, `usage_prices` and `features` are the product's complete set: omit th
 
 ## Worked example: pay-as-you-go API with a prepaid wallet
 
-You run a map API. A vector tile costs €0.004 and a geocoding lookup costs €0.04. Customers prepay: a €10 monthly plan includes €10 of usage, and they can buy €25 top-up packs. Creem meters both operations and draws the cost from one wallet.
+You run a map API. A vector tile costs €0.004 and a geocoding lookup costs €0.04. Customers prepay: a €10 monthly plan includes €10 of usage, and they can buy €25 top-up packs. CREEM meters both operations and draws the cost from one wallet.
 
 <Steps>
   <Step title="One meter per operation">
@@ -359,8 +362,8 @@ You run a map API. A vector tile costs €0.004 and a geocoding lookup costs €
     ```
 
   </Step>
-  <Step title="Send events and let Creem settle">
-    Ingest `tile_served` and `geocode` events with the customer's id. Each meter totals them per customer per calendar month, and every time a total changes Creem recomputes the charge for that month and debits the difference.
+  <Step title="Send events and let CREEM settle">
+    Ingest `tile_served` and `geocode` events with the customer's id. Each meter totals them per customer per calendar month, and every time a total changes CREEM recomputes the charge for that month and debits the difference.
 
     | Tiles served this month | Charge so far      | Debited this time |
     | ----------------------- | ------------------ | ----------------- |

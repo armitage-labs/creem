@@ -1,9 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ConvexError } from "convex/values";
-import { Creem, CreemNotAuthenticatedError } from "./index.js";
+import {
+  Creem,
+  CreemNotAuthenticatedError,
+  DEFAULT_PERIOD_END_UPDATE_LEAD_MS,
+} from "./index.js";
 import { defineBillingCatalog } from "../core/catalog.js";
 import type { ComponentApi } from "../component/_generated/component.js";
 import type {
+  PlanCatalog,
   SubscriptionUpdateArgs,
   SubscriptionUpdateWireArgs,
 } from "../core/types.js";
@@ -94,6 +99,19 @@ function createMockCtx(queryMap: Record<symbol, unknown> = {}) {
     },
   };
 }
+
+/**
+ * Pin `Date.now()` for tests whose scheduling depends on the current time.
+ * Only `Date` is faked, so the mocks' promises still resolve.
+ */
+function pinClock(iso: string) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(iso));
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 // ── Test subscription fixture ───────────────────────────────────────
 
@@ -199,6 +217,18 @@ describe("Creem constructor", () => {
         process.env["CREEM_WEBHOOK_SECRET"] = origSecret;
       else delete process.env["CREEM_WEBHOOK_SECRET"];
     }
+  });
+
+  it("rejects a negative or non-finite periodEndUpdateLeadMs", () => {
+    for (const periodEndUpdateLeadMs of [-1, Number.NaN, Infinity]) {
+      expect(
+        () => new Creem(mockComponent, { apiKey: "k", periodEndUpdateLeadMs }),
+      ).toThrow(/periodEndUpdateLeadMs/);
+    }
+  });
+
+  it("defaults the period-end lead time to one hour", () => {
+    expect(DEFAULT_PERIOD_END_UPDATE_LEAD_MS).toBe(60 * 60 * 1000);
   });
 
   it("accepts server and serverURL config", () => {
@@ -782,6 +812,7 @@ describe("subscriptions namespace", () => {
     });
 
     it("stores a scheduled update for period-end changes without optimistic patching", async () => {
+      pinClock("2026-02-15T00:00:00Z");
       const ctx = createMockCtx({
         [REFS.getCurrentSubscription]: ACTIVE_SUB,
       });
@@ -802,7 +833,7 @@ describe("subscriptions namespace", () => {
         },
       );
       expect(ctx.scheduler.runAt).toHaveBeenCalledWith(
-        new Date("2026-03-01T00:00:00Z"),
+        new Date("2026-02-28T23:00:00Z"),
         REFS.applyScheduledSubscriptionUpdate,
         expect.objectContaining({
           scheduledUpdateId: "scheduled_update_1",
@@ -1329,6 +1360,129 @@ describe("subscriptions namespace", () => {
   });
 });
 
+// ── Period-end lead time ────────────────────────────────────────────
+
+describe("period-end update scheduling", () => {
+  // ACTIVE_SUB's period ends 2026-03-01T00:00:00Z.
+  const PERIOD_END = "2026-03-01T00:00:00Z";
+
+  const scheduledRunAt = (ctx: ReturnType<typeof createMockCtx>) => {
+    const call = ctx.scheduler.runAt.mock.calls.find(
+      (args: unknown[]) => args[1] === REFS.applyScheduledSubscriptionUpdate,
+    ) as unknown[] | undefined;
+    expect(call).toBeDefined();
+    return (call![0] as Date).toISOString();
+  };
+
+  const storedEffectiveAt = (ctx: ReturnType<typeof createMockCtx>) => {
+    const call = ctx.runMutation.mock.calls.find(
+      (args: unknown[]) => args[0] === REFS.createScheduledSubscriptionUpdate,
+    ) as unknown[] | undefined;
+    expect(call).toBeDefined();
+    return (call![1] as { effectiveAt: string }).effectiveAt;
+  };
+
+  let creem: Creem;
+  beforeEach(() => {
+    creem = new Creem(mockComponent, { apiKey: "k", webhookSecret: "s" });
+  });
+
+  it("sends a period-end units change to Creem one hour before the period end", async () => {
+    pinClock("2026-02-15T00:00:00Z");
+    const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+    await creem.subscriptions.update(ctx as never, {
+      kind: "units",
+      entityId: "user_1",
+      units: 1,
+      updateBehavior: "period-end",
+    });
+    expect(scheduledRunAt(ctx)).toBe("2026-02-28T23:00:00.000Z");
+    expect(storedEffectiveAt(ctx)).toBe(PERIOD_END);
+  });
+
+  it("sends a period-end product change to Creem one hour before the period end", async () => {
+    pinClock("2026-02-15T00:00:00Z");
+    const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+    await creem.subscriptions.update(ctx as never, {
+      kind: "plan",
+      entityId: "user_1",
+      productId: "prod_basic",
+      updateBehavior: "period-end",
+    });
+    expect(scheduledRunAt(ctx)).toBe("2026-02-28T23:00:00.000Z");
+    expect(storedEffectiveAt(ctx)).toBe(PERIOD_END);
+  });
+
+  it("runs now when the change is made inside the lead window", async () => {
+    pinClock("2026-02-28T23:30:00Z");
+    const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+    await creem.subscriptions.update(ctx as never, {
+      kind: "units",
+      entityId: "user_1",
+      units: 1,
+      updateBehavior: "period-end",
+    });
+    expect(scheduledRunAt(ctx)).toBe("2026-02-28T23:30:00.000Z");
+    expect(storedEffectiveAt(ctx)).toBe(PERIOD_END);
+  });
+
+  it("keeps an app-owned plan change at the period end", async () => {
+    pinClock("2026-02-15T00:00:00Z");
+    const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+    await creem.subscriptions.update(ctx as never, {
+      kind: "app-plan",
+      entityId: "user_1",
+      appPlanId: "free",
+      updateBehavior: "period-end",
+    });
+    expect(scheduledRunAt(ctx)).toBe("2026-03-01T00:00:00.000Z");
+    expect(storedEffectiveAt(ctx)).toBe(PERIOD_END);
+  });
+
+  it("keeps cancelToFreePlan at the period end", async () => {
+    pinClock("2026-02-15T00:00:00Z");
+    const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+    await creem.subscriptions.cancelToFreePlan(ctx as never, {
+      entityId: "user_1",
+      freePlanId: "free",
+    });
+    expect(scheduledRunAt(ctx)).toBe("2026-03-01T00:00:00.000Z");
+  });
+
+  it("honours a configured lead time", async () => {
+    pinClock("2026-02-15T00:00:00Z");
+    const configured = new Creem(mockComponent, {
+      apiKey: "k",
+      periodEndUpdateLeadMs: 6 * 60 * 60 * 1000,
+    });
+    const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+    await configured.subscriptions.update(ctx as never, {
+      kind: "units",
+      entityId: "user_1",
+      units: 1,
+      updateBehavior: "period-end",
+    });
+    expect(scheduledRunAt(ctx)).toBe("2026-02-28T18:00:00.000Z");
+    expect(storedEffectiveAt(ctx)).toBe(PERIOD_END);
+  });
+
+  it("runs at the period end with a lead time of zero", async () => {
+    pinClock("2026-02-15T00:00:00Z");
+    const configured = new Creem(mockComponent, {
+      apiKey: "k",
+      periodEndUpdateLeadMs: 0,
+    });
+    const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+    await configured.subscriptions.update(ctx as never, {
+      kind: "plan",
+      entityId: "user_1",
+      productId: "prod_basic",
+      updateBehavior: "period-end",
+    });
+    expect(scheduledRunAt(ctx)).toBe("2026-03-01T00:00:00.000Z");
+  });
+});
+
 // ── getBillingModel ─────────────────────────────────────────────────
 
 describe("getBillingModel", () => {
@@ -1852,6 +2006,82 @@ describe("registerRoutes", () => {
     expect(ctx.runMutation).toHaveBeenCalled();
   });
 
+  it("mirrors a resent event whose product predates external_id and metadata", async () => {
+    const creem = new Creem(mockComponent, {
+      apiKey: "k",
+      webhookSecret: SECRET,
+    });
+    const { handler } = setupWebhookHandler(creem);
+    const ctx = createMockCtx();
+
+    // Creem resends the body it recorded, from before products carried
+    // `external_id` and `metadata`, which the SDK's types now require.
+    const body = JSON.stringify({
+      id: "evt_checkout_order_resent",
+      eventType: "checkout.completed",
+      created_at: 1772265126979,
+      object: {
+        id: "ch_6u5rCq19LEsXpltlDGtc9Y",
+        object: "checkout",
+        request_id: "6e75be93-e116-4f30-9d83-c6a5a0021f90",
+        order: {
+          object: "order",
+          id: "ord_7ZKxZkpnNcs0d1TxbBPcr0",
+          customer: "cust_6aVJrSJi8h9r7cGzWPVBF0",
+          product: "prod_35PR89LmiAjsR8JJwO7uM7",
+          amount: 2999,
+          currency: "USD",
+          sub_total: 2999,
+          tax_amount: 500,
+          amount_due: 2999,
+          amount_paid: 2999,
+          status: "paid",
+          type: "onetime",
+          transaction: "tran_78fYacdKnQu3Bw3wOwtG60",
+          created_at: "2026-02-28T07:52:06.979Z",
+          updated_at: "2026-02-28T07:52:06.979Z",
+          mode: "test",
+        },
+        product: {
+          id: "prod_35PR89LmiAjsR8JJwO7uM7",
+          object: "product",
+          name: "Test Product",
+          description: "A test product",
+          price: 2999,
+          currency: "USD",
+          billing_type: "onetime",
+          billing_period: "once",
+          status: "active",
+          tax_mode: "exclusive",
+          tax_category: "saas",
+          default_success_url: null,
+          created_at: "2026-02-28T07:52:06.979Z",
+          updated_at: "2026-02-28T07:52:06.979Z",
+          mode: "test",
+        },
+        units: 1,
+        success_url: "https://example.com/success",
+        customer: {
+          id: "cust_6aVJrSJi8h9r7cGzWPVBF0",
+          object: "customer",
+          email: "test-customer@creem.io",
+          name: "Test Customer",
+          country: "US",
+          created_at: "2026-02-28T07:52:06.979Z",
+          updated_at: "2026-02-28T07:52:06.979Z",
+          mode: "test",
+        },
+        status: "completed",
+        mode: "test",
+        metadata: { convexUserId: "user_1" },
+      },
+    });
+
+    const response = await signAndSend(handler!, ctx, body, SECRET);
+    expect(response.status).toBe(202);
+    expect(ctx.runMutation).toHaveBeenCalled();
+  });
+
   it("credits customer credits from a catalog grant for a completed checkout", async () => {
     const creem = new Creem(mockComponent, {
       apiKey: "k",
@@ -2369,6 +2599,79 @@ describe("api() convenience exports", () => {
     });
   });
 
+  describe("a widget that names a billing entity", () => {
+    const identity = { userId: "user_1", email: "a@b.com" };
+
+    it("asks the resolver for that entity and serves its model", async () => {
+      resolve.mockResolvedValue({ ...identity, entityId: "org_2" });
+      const ctx = createMockCtx({
+        [REFS.listProducts]: [PRODUCT_1],
+        [REFS.getCurrentSubscription]: null,
+        [REFS.listAllUserSubscriptions]: [],
+        [REFS.listUserSubscriptions]: [],
+        [REFS.getCustomerByEntityId]: null,
+        [REFS.listUserOrders]: [],
+      });
+      const handler = extractHandler(apiExports.uiModel as never);
+      await handler(ctx, { entityId: "org_2" });
+      expect(resolve).toHaveBeenCalledWith(ctx, { entityId: "org_2" });
+    });
+
+    it("asks with an empty request when no entity is named", async () => {
+      resolve.mockResolvedValue(null);
+      const ctx = createMockCtx({ [REFS.listProducts]: [PRODUCT_1] });
+      const handler = extractHandler(apiExports.uiModel as never);
+      await handler(ctx, {});
+      expect(resolve).toHaveBeenCalledWith(ctx, {});
+    });
+
+    it("refuses the model when the resolver answers with another entity", async () => {
+      resolve.mockResolvedValue({ ...identity, entityId: "org_1" });
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      const ctx = createMockCtx({ [REFS.listProducts]: [PRODUCT_1] });
+      const handler = extractHandler(apiExports.uiModel as never);
+      await expect(handler(ctx, { entityId: "org_2" })).rejects.toThrow(
+        "requested billing entity",
+      );
+      consoleError.mockRestore();
+    });
+
+    it("checks out for the named entity, never for one the browser sends otherwise", async () => {
+      resolve.mockResolvedValue({ ...identity, entityId: "org_2" });
+      const create = vi.fn().mockResolvedValue({ url: "https://creem.io/x" });
+      vi.spyOn(creem, "checkouts", "get").mockReturnValue({
+        create,
+      } as never);
+      const handler = extractHandler(apiExports.checkouts.create as never);
+      const ctx = createMockCtx({});
+      await expect(
+        handler(ctx, { productId: "prod_1", entityId: "org_2" }),
+      ).resolves.toEqual({ url: "https://creem.io/x" });
+      expect(resolve).toHaveBeenCalledWith(ctx, { entityId: "org_2" });
+      expect(create).toHaveBeenCalledWith(ctx, {
+        productId: "prod_1",
+        entityId: "org_2",
+        userId: "user_1",
+        email: "a@b.com",
+      });
+    });
+
+    it("refuses a checkout when the resolver answers with another entity", async () => {
+      resolve.mockResolvedValue({ ...identity, entityId: "org_1" });
+      const create = vi.fn();
+      vi.spyOn(creem, "checkouts", "get").mockReturnValue({
+        create,
+      } as never);
+      const handler = extractHandler(apiExports.checkouts.create as never);
+      await expect(
+        handler(createMockCtx({}), { productId: "prod_1", entityId: "org_2" }),
+      ).rejects.toThrow("requested billing entity");
+      expect(create).not.toHaveBeenCalled();
+    });
+  });
+
   describe("transactions.search", () => {
     it("returns the first SDK page result without the pagination iterator", async () => {
       resolve.mockResolvedValue({
@@ -2616,6 +2919,7 @@ describe("api() convenience exports", () => {
     });
 
     it("supports period-end updates through generated API", async () => {
+      pinClock("2026-02-15T00:00:00Z");
       resolve.mockResolvedValue({ entityId: "user_1" });
       const ctx = createMockCtx({
         [REFS.getCurrentSubscription]: ACTIVE_SUB,
@@ -2636,7 +2940,7 @@ describe("api() convenience exports", () => {
         }),
       );
       expect(ctx.scheduler.runAt).toHaveBeenCalledWith(
-        new Date("2026-03-01T00:00:00Z"),
+        new Date("2026-02-28T23:00:00Z"),
         REFS.applyScheduledSubscriptionUpdate,
         expect.objectContaining({ scheduledUpdateId: "scheduled_update_1" }),
       );
@@ -2733,6 +3037,230 @@ describe("api() convenience exports", () => {
       const ctx = createMockCtx();
       const handler = extractHandler(apiExports.subscriptions.update as never);
       await expect(handler(ctx, {})).rejects.toThrow();
+    });
+  });
+
+  describe("subscriptions.update server policy", () => {
+    const catalog: PlanCatalog = {
+      version: "1",
+      plans: [
+        {
+          planId: "basic",
+          category: "paid",
+          billingType: "recurring",
+          creemProductIds: { "every-month": "prod_1" },
+        },
+        {
+          planId: "premium",
+          category: "paid",
+          billingType: "recurring",
+          creemProductIds: { "every-month": "prod_2" },
+        },
+        {
+          planId: "lifetime",
+          category: "paid",
+          billingType: "onetime",
+          creemProductIds: { custom: "prod_lifetime" },
+        },
+      ],
+    };
+    const upgrade = { kind: "plan", productId: "prod_2" } as const;
+
+    const run = async (
+      config: ConstructorParameters<typeof Creem>[1],
+      args: SubscriptionUpdateWireArgs,
+      via: "api" | "updateFromClient" = "api",
+    ) => {
+      const configured = new Creem(mockComponent, {
+        apiKey: "k",
+        webhookSecret: "s",
+        ...config,
+      });
+      resolve.mockResolvedValue({ entityId: "user_1" });
+      const ctx = createMockCtx({
+        [REFS.getCurrentSubscription]: ACTIVE_SUB,
+      });
+      const query = ctx.runQuery.getMockImplementation()!;
+      ctx.runQuery.mockImplementation(async (ref, queryArgs) =>
+        ref === REFS.getProduct
+          ? {
+              price:
+                (queryArgs as { id: string }).id === "prod_1" ? 500 : 50_000,
+            }
+          : query(ref, queryArgs),
+      );
+      const result =
+        via === "api"
+          ? extractHandler(
+              configured.api({ resolve }).subscriptions.update as never,
+            )(ctx, args)
+          : configured.subscriptions.updateFromClient(ctx as never, {
+              entityId: "user_1",
+              ...args,
+            });
+      return { ctx, result: result as Promise<unknown> };
+    };
+    const sentBehavior = (ctx: ReturnType<typeof createMockCtx>) =>
+      (
+        ctx.scheduler.runAfter.mock.calls as unknown as [
+          number,
+          symbol,
+          { updateBehavior?: string },
+        ][]
+      ).find(([, ref]) => ref === REFS.executeSubscriptionUpdate)?.[2]
+        .updateBehavior;
+    const expectRefused = async (
+      outcome: Awaited<ReturnType<typeof run>>,
+      message: RegExp,
+    ) => {
+      await expect(outcome.result).rejects.toThrow(message);
+      expect(outcome.ctx.runMutation).not.toHaveBeenCalled();
+      expect(outcome.ctx.scheduler.runAfter).not.toHaveBeenCalled();
+    };
+
+    it.each(["api", "updateFromClient"] as const)(
+      "%s refuses proration-none from the client without a server policy",
+      async (via) => {
+        for (const args of [upgrade, { kind: "units", units: 500 } as const]) {
+          await expectRefused(
+            await run({}, { ...args, updateBehavior: "proration-none" }, via),
+            /proration-none.*server/,
+          );
+        }
+      },
+    );
+
+    it.each([
+      "proration-charge-immediately",
+      "proration-charge",
+      undefined,
+    ] as const)("accepts %s without a server policy", async (behavior) => {
+      const { ctx, result } = await run(
+        {},
+        { ...upgrade, ...(behavior ? { updateBehavior: behavior } : {}) },
+      );
+      await result;
+      expect(sentBehavior(ctx)).toBe(behavior);
+    });
+
+    it("applies the server policy when the client names no behavior", async () => {
+      const { ctx, result } = await run(
+        { updateBehavior: "proration-none" },
+        upgrade,
+      );
+      await result;
+      expect(sentBehavior(ctx)).toBe("proration-none");
+    });
+
+    it("accepts a client behavior that matches the server policy", async () => {
+      const { ctx, result } = await run(
+        { updateBehavior: "proration-none" },
+        { ...upgrade, updateBehavior: "proration-none" },
+      );
+      await result;
+      expect(sentBehavior(ctx)).toBe("proration-none");
+    });
+
+    it("refuses a client behavior that differs from the server policy", async () => {
+      await expectRefused(
+        await run(
+          { updateBehavior: "period-end" },
+          { ...upgrade, updateBehavior: "proration-charge-immediately" },
+        ),
+        /period-end/,
+      );
+    });
+
+    it("gives a policy resolver the stored plans, prices and units", async () => {
+      const policy = vi.fn(() => "proration-charge-immediately" as const);
+      const config = { updateBehavior: policy, billingCatalog: catalog };
+      await (
+        await run(config, upgrade)
+      ).result;
+      expect(policy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: "plan-switch",
+          target: "paid-plan",
+          fromPlanId: "basic",
+          toPlanId: "premium",
+          fromProductId: "prod_1",
+          toProductId: "prod_2",
+          fromPrice: 500,
+          toPrice: 50_000,
+        }),
+      );
+      await (
+        await run(config, { kind: "units", units: 7 })
+      ).result;
+      expect(policy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: "unit-update",
+          target: "units",
+          fromPrice: 500,
+          toPrice: 500,
+          currentUnits: ACTIVE_SUB.seats ?? null,
+          targetUnits: 7,
+        }),
+      );
+    });
+
+    it("leaves app-plan switches to the client's choice", async () => {
+      const { ctx, result } = await run(
+        { updateBehavior: "proration-none", billingCatalog: catalog },
+        { kind: "app-plan", appPlanId: "free", updateBehavior: "immediate" },
+      );
+      await result;
+      expect(ctx.runMutation).toHaveBeenCalledWith(
+        REFS.assignAppPlan,
+        expect.objectContaining({ planId: "free", status: "active" }),
+      );
+    });
+
+    it.each(["prod_unlisted", "prod_lifetime"])(
+      "refuses a switch to %s, which is no recurring plan of the catalog",
+      async (productId) => {
+        await expectRefused(
+          await run({ billingCatalog: catalog }, { kind: "plan", productId }),
+          /billing catalog/,
+        );
+      },
+    );
+
+    it("accepts any product when no catalog is configured", async () => {
+      const { ctx, result } = await run(
+        {},
+        { kind: "plan", productId: "prod_unlisted" },
+      );
+      await result;
+      expect(ctx.runMutation).toHaveBeenCalledWith(
+        REFS.patchSubscription,
+        expect.objectContaining({ productId: "prod_unlisted" }),
+      );
+    });
+
+    it("trusts direct server calls to subscriptions.update", async () => {
+      const configured = new Creem(mockComponent, {
+        apiKey: "k",
+        webhookSecret: "s",
+        billingCatalog: catalog,
+      });
+      const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+      await configured.subscriptions.update(ctx as never, {
+        entityId: "user_1",
+        kind: "plan",
+        productId: "prod_unlisted",
+        updateBehavior: "proration-none",
+      });
+      expect(sentBehavior(ctx)).toBe("proration-none");
+    });
+
+    it("keeps wrappers that spread parseSubscriptionUpdateArgs safe", () => {
+      expect(() =>
+        parseSubscriptionUpdateArgs({
+          ...upgrade,
+          updateBehavior: "proration-none",
+        }),
+      ).toThrow(/updateFromClient/);
     });
   });
 
@@ -2864,7 +3392,7 @@ describe("api() convenience exports", () => {
 
   describe("subscription ownership", () => {
     it.each([
-      ["update", { subscriptionId: "sub_other", units: 2 }],
+      ["update", { kind: "units", subscriptionId: "sub_other", units: 2 }],
       ["cancel", { subscriptionId: "sub_other" }],
       ["resume", { subscriptionId: "sub_other" }],
       ["pause", { subscriptionId: "sub_other" }],

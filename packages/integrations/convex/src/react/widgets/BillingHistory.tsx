@@ -1,4 +1,6 @@
+import { actionErrorClasses } from "../../core/planCardClasses.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { hiddenInPurchaseOnlyRoot } from "../billingGate.js";
 import { useConvex } from "convex/react";
 import {
   Pagination,
@@ -12,7 +14,7 @@ import type {
 } from "./types.js";
 import { formatPrice } from "../../core/display.js";
 import { resolveBillingI18n } from "../../core/i18n.js";
-import { getConvexErrorMessage } from "../../core/convexError.js";
+import { getBillingErrorMessage } from "../../core/convexError.js";
 import {
   requireCreemConvexApi,
   useCreemConvex,
@@ -50,7 +52,7 @@ const paginationItemClassName = (isCurrentPage: boolean) =>
  * Renders transaction rows only; invoice and receipt documents are not included.
  * Requires `transactions.search` in the connected API.
  */
-export const BillingHistory = ({
+const BillingHistoryContent = ({
   pageSize = 10,
   productId,
   orderId,
@@ -116,13 +118,23 @@ export const BillingHistory = ({
       } catch (cause) {
         if (!isCurrent()) return;
         setError(
-          getConvexErrorMessage(cause, i18n.labels.billingHistory.loadError),
+          getBillingErrorMessage(
+            cause,
+            i18n.labels.billingHistory.loadError,
+            i18n.labels.subscription,
+          ),
         );
       } finally {
         if (isCurrent()) setIsLoading(false);
       }
     },
-    [client, i18n.labels.billingHistory.loadError, searchArgs, searchRef],
+    [
+      client,
+      i18n.labels.billingHistory.loadError,
+      i18n.labels.subscription,
+      searchArgs,
+      searchRef,
+    ],
   );
 
   useEffect(() => {
@@ -156,7 +168,7 @@ export const BillingHistory = ({
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div role="alert" className={actionErrorClasses}>
           {error}
         </div>
       )}
@@ -283,3 +295,8 @@ export const BillingHistory = ({
     </section>
   );
 };
+
+export const BillingHistory = hiddenInPurchaseOnlyRoot(
+  "BillingHistory",
+  BillingHistoryContent,
+);

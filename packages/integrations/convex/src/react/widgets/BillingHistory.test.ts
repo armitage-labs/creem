@@ -9,7 +9,10 @@ const reactSource = readFileSync(
 
 const svelteSource = readFileSync(
   fileURLToPath(
-    new URL("../../svelte/widgets/BillingHistory.svelte", import.meta.url),
+    new URL(
+      "../../svelte/widgets/BillingHistoryContent.svelte",
+      import.meta.url,
+    ),
   ),
   "utf8",
 );

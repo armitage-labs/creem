@@ -1,6 +1,6 @@
 ---
 title: "Component Reference"
-description: "Full reference for the Creem Convex component: backend namespaces, generated functions, the billing snapshot, and every widget prop."
+description: "Full reference for the CREEM Convex component: backend namespaces, generated functions, the billing snapshot, and every widget prop."
 ---
 
 This page is the exhaustive reference. For task-shaped guides start with the
@@ -20,11 +20,12 @@ functions, or let `creem.api({ resolve })` generate ready-to-export wrappers.
 | `.getCurrent(ctx, { entityId })`                             | Convex DB                    | Current active subscription with product join                                                                                                                                                                                                                                  |
 | `.list(ctx, { entityId })`                                   | Convex DB                    | Active subscriptions (excludes ended + expired trials)                                                                                                                                                                                                                         |
 | `.listAll(ctx, { entityId })`                                | Convex DB                    | All subscriptions including ended                                                                                                                                                                                                                                              |
-| `.update(ctx, { entityId, ...SubscriptionUpdateArgs })`      | Creem API / Convex scheduler | Takes the `SubscriptionUpdateArgs` union, discriminated on `kind`: `"plan"` (paid switch), `"units"` (quantity change), or `"app-plan"` (paid → free/trial/custom). Pass `subscriptionId` when several subscriptions are active. `"immediate"` is only valid for `"app-plan"`. |
-| `.cancelScheduledUpdate(ctx, { entityId, subscriptionId? })` | Convex DB / Creem API        | Undo a pending app-side period-end update. If the pending update was a paid-to-free switch, the Creem scheduled cancellation is resumed.                                                                                                                                       |
-| `.cancel(ctx, { entityId, revokeImmediately? })`             | Creem API                    | Cancel subscription                                                                                                                                                                                                                                                            |
-| `.pause(ctx, { entityId })`                                  | Creem API                    | Pause an active subscription                                                                                                                                                                                                                                                   |
-| `.resume(ctx, { entityId })`                                 | Creem API                    | Resume a paused or scheduled-cancel subscription                                                                                                                                                                                                                               |
+| `.update(ctx, { entityId, ...SubscriptionUpdateArgs })`      | CREEM API / Convex scheduler | Takes the `SubscriptionUpdateArgs` union, discriminated on `kind`: `"plan"` (paid switch), `"units"` (quantity change), or `"app-plan"` (paid → free/trial/custom). Pass `subscriptionId` when several subscriptions are active. `"immediate"` is only valid for `"app-plan"`. |
+| `.updateFromClient(ctx, { entityId, ...args })`              | CREEM API / Convex scheduler | `.update()` for args a client sent (`subscriptionUpdateArgs`). Applies the `updateBehavior` policy and `billingCatalog` of `new Creem(...)` first. `.update()` applies neither                                                                                                 |
+| `.cancelScheduledUpdate(ctx, { entityId, subscriptionId? })` | Convex DB / CREEM API        | Undo a pending app-side period-end update. If the pending update was a paid-to-free switch, the CREEM scheduled cancellation is resumed.                                                                                                                                       |
+| `.cancel(ctx, { entityId, revokeImmediately? })`             | CREEM API                    | Cancel subscription                                                                                                                                                                                                                                                            |
+| `.pause(ctx, { entityId })`                                  | CREEM API                    | Pause an active subscription                                                                                                                                                                                                                                                   |
+| `.resume(ctx, { entityId })`                                 | CREEM API                    | Resume a paused or scheduled-cancel subscription                                                                                                                                                                                                                               |
 
 Set `new Creem(components.creem, { cancelMode: "scheduled" })` to make normal
 cancel actions end at the paid period boundary and surface
@@ -35,7 +36,7 @@ cancel call when you need to override that default.
 
 | Method                                                                                                              | Data source | Description                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------- |
-| `.create(ctx, { entityId, userId, email, productId, successUrl?, fallbackSuccessUrl?, units?, metadata?, theme? })` | Creem API   | Create checkout URL with 3-tier `successUrl` resolution and optional `theme` |
+| `.create(ctx, { entityId, userId, email, productId, successUrl?, fallbackSuccessUrl?, units?, metadata?, theme? })` | CREEM API   | Create checkout URL with 3-tier `successUrl` resolution and optional `theme` |
 
 **`creem.products.*`**
 
@@ -49,10 +50,10 @@ cancel call when you need to override that default.
 | Method                                          | Data source | Description                                                                                                                                                                                                                                                                                            |
 | ----------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `.retrieve(ctx, { entityId })`                  | Convex DB   | Customer record by entity                                                                                                                                                                                                                                                                              |
-| `.portalUrl(ctx, { entityId })`                 | Creem API   | Customer billing portal URL. Throws a `ConvexError` with `code: "shared-customer"` while other billing entities share the customer                                                                                                                                                                     |
-| `.billingEmail(ctx, { entityId })`              | Creem API   | Email Creem sends invoices and receipts to: `{ status: "ok", email }` or `{ status: "no-customer" }`                                                                                                                                                                                                   |
-| `.updateBillingEmail(ctx, { entityId, email })` | Creem API   | Change that email; same result shape, plus `{ status: "shared-customer" }` without calling Creem while other entities share the customer. Reads the customer back from Creem and stores that address on the Convex customer record unless a newer readback is already stored (by Creem's `updated_at`) |
-| `.isShared(ctx, { entityId })`                  | Convex DB   | Whether another billing entity is or was mapped to the entity's Creem customer, or owns one of its subscriptions or orders (Creem keeps one customer per store and email address)                                                                                                                      |
+| `.portalUrl(ctx, { entityId })`                 | CREEM API   | Customer billing portal URL. Throws a `ConvexError` with `code: "shared-customer"` while other billing entities share the customer                                                                                                                                                                     |
+| `.billingEmail(ctx, { entityId })`              | CREEM API   | Email CREEM sends invoices and receipts to: `{ status: "ok", email }` or `{ status: "no-customer" }`                                                                                                                                                                                                   |
+| `.updateBillingEmail(ctx, { entityId, email })` | CREEM API   | Change that email; same result shape, plus `{ status: "shared-customer" }` without calling CREEM while other entities share the customer. Reads the customer back from CREEM and stores that address on the Convex customer record unless a newer readback is already stored (by CREEM's `updated_at`) |
+| `.isShared(ctx, { entityId })`                  | Convex DB   | Whether another billing entity is or was mapped to the entity's CREEM customer, or owns one of its subscriptions or orders (CREEM keeps one customer per store and email address)                                                                                                                      |
 
 **`creem.orders.*`**
 
@@ -88,31 +89,99 @@ Do not export the raw primitives directly as public Convex actions.
 Generates ready-to-export Convex function definitions. Each function calls your
 `resolve` callback, then delegates to the corresponding namespace method.
 
-| Export                         | Wraps                          | Type     | Description                                                                                                              |
-| ------------------------------ | ------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `uiModel`                      | `getBillingModel`              | query    | Calls `resolve()`, then `getBillingModel`. Returns the catalog-only model when `resolve` yields `null`.                  |
-| `snapshot`                     | `getBillingSnapshot`           | query    | Calls `resolve()`, then `getBillingSnapshot`. Returns `null` when `resolve` yields `null`.                               |
-| `checkouts.create`             | `checkouts.create`             | action   | Auto-resolves auth                                                                                                       |
-| `subscriptions.update`         | `subscriptions.update`         | mutation | Auto-resolves auth and verifies explicit subscription ownership                                                          |
-| `subscriptions.cancel`         | `subscriptions.cancel`         | mutation | Auto-resolves auth and verifies explicit subscription ownership                                                          |
-| `subscriptions.resume`         | `subscriptions.resume`         | mutation | Auto-resolves auth and verifies explicit subscription ownership                                                          |
-| `subscriptions.pause`          | `subscriptions.pause`          | mutation | Auto-resolves auth and verifies explicit subscription ownership                                                          |
-| `subscriptions.list`           | `subscriptions.list`           | query    | Auto-resolves auth                                                                                                       |
-| `subscriptions.listAll`        | `subscriptions.listAll`        | query    | Auto-resolves auth                                                                                                       |
-| `products.list`                | `products.list`                | query    | Public, no auth needed                                                                                                   |
-| `products.get`                 | `products.get`                 | query    | Public, no auth needed                                                                                                   |
-| `customers.retrieve`           | `customers.retrieve`           | query    | Auto-resolves auth                                                                                                       |
-| `customers.portalUrl`          | `customers.portalUrl`          | action   | Auto-resolves auth                                                                                                       |
-| `customers.billingEmail`       | `customers.billingEmail`       | action   | Auto-resolves auth; args `{ expectedEntityId }`. Returns `{ status: "entity-changed" }` when the resolved entity differs |
-| `customers.updateBillingEmail` | `customers.updateBillingEmail` | action   | Auto-resolves auth; args `{ expectedEntityId, email }`. Same `"entity-changed"` guard; nothing is changed then           |
-| `transactions.search`          | `transactions.search`          | action   | Derives the customer from the resolved entity and returns paginated history                                              |
-| `plans.activate`               | `appPlans.activate`            | mutation | Enforces catalog eligibility before activation                                                                           |
-| `orders.list`                  | `orders.list`                  | query    | Auto-resolves auth                                                                                                       |
-| `credits.getBalance`           | `credits.getBalanceForEntity`  | action   | Reads the resolved entity's default credit balance                                                                       |
-| `credits.listEntries`          | `credits.listEntriesForEntity` | action   | Lists the entity's default credit entries as `{ entries[], hasMore }`                                                    |
+| Export                         | Wraps                          | Type     | Description                                                                                                                  |
+| ------------------------------ | ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `uiModel`                      | `getBillingModel`              | query    | Calls `resolve()`, then `getBillingModel`. Returns the catalog-only model when `resolve` yields `null`. Args `{ entityId? }` |
+| `snapshot`                     | `getBillingSnapshot`           | query    | Calls `resolve()`, then `getBillingSnapshot`. Returns `null` when `resolve` yields `null`.                                   |
+| `checkouts.create`             | `checkouts.create`             | action   | Auto-resolves auth; args `checkoutCreateArgs` plus `entityId?`                                                               |
+| `subscriptions.update`         | `subscriptions.update`         | mutation | Auto-resolves auth and verifies explicit subscription ownership                                                              |
+| `subscriptions.cancel`         | `subscriptions.cancel`         | mutation | Auto-resolves auth and verifies explicit subscription ownership                                                              |
+| `subscriptions.resume`         | `subscriptions.resume`         | mutation | Auto-resolves auth and verifies explicit subscription ownership                                                              |
+| `subscriptions.pause`          | `subscriptions.pause`          | mutation | Auto-resolves auth and verifies explicit subscription ownership                                                              |
+| `subscriptions.list`           | `subscriptions.list`           | query    | Auto-resolves auth                                                                                                           |
+| `subscriptions.listAll`        | `subscriptions.listAll`        | query    | Auto-resolves auth                                                                                                           |
+| `products.list`                | `products.list`                | query    | Public, no auth needed                                                                                                       |
+| `products.get`                 | `products.get`                 | query    | Public, no auth needed                                                                                                       |
+| `customers.retrieve`           | `customers.retrieve`           | query    | Auto-resolves auth                                                                                                           |
+| `customers.portalUrl`          | `customers.portalUrl`          | action   | Auto-resolves auth                                                                                                           |
+| `customers.billingEmail`       | `customers.billingEmail`       | action   | Auto-resolves auth; args `{ expectedEntityId }`. Returns `{ status: "entity-changed" }` when the resolved entity differs     |
+| `customers.updateBillingEmail` | `customers.updateBillingEmail` | action   | Auto-resolves auth; args `{ expectedEntityId, email }`. Same `"entity-changed"` guard; nothing is changed then               |
+| `transactions.search`          | `transactions.search`          | action   | Derives the customer from the resolved entity and returns paginated history                                                  |
+| `plans.activate`               | `appPlans.activate`            | mutation | Enforces catalog eligibility before activation                                                                               |
+| `orders.list`                  | `orders.list`                  | query    | Auto-resolves auth                                                                                                           |
+| `credits.getBalance`           | `credits.getBalanceForEntity`  | action   | Reads the resolved entity's default credit balance                                                                           |
+| `credits.listEntries`          | `credits.listEntriesForEntity` | action   | Lists the entity's default credit entries as `{ entries[], hasMore }`                                                        |
 
 `creem.api()` does not generate public credit-account creation, credit, or debit
 actions. Those operations must stay behind app-owned backend functions.
+
+#### The resolver
+
+```ts
+type ApiResolver = (
+  ctx: RunQueryCtx,
+  request?: ApiResolveRequest,
+) => Promise<ResolvedBillingIdentity | null>;
+
+type ApiResolveRequest = {
+  entityId?: string;
+};
+```
+
+Every generated function except the public `products.list` and `products.get`
+calls `resolve(ctx, request)`. Only `uiModel` and `checkouts.create` accept an
+`entityId` from the browser (sent by `<Subscription.Root entityId>`) and pass it
+as `request.entityId`; every other call, and a widget that names no entity,
+passes an empty `request`. The value comes from the browser, so authorize it
+exactly like the default entity before you return it. A custom wrapper declared
+with `checkoutCreateArgs` alone rejects a call that names an entity.
+
+Resolvers written with one argument, `async (ctx) => ...`, keep working: they
+serve every call that names no entity. A call that names an entity is served for
+that entity or not at all. When the resolver returns a different `entityId`,
+`uiModel` and `checkouts.create` throw a `ConvexError` ("The resolver did not
+resolve the requested billing entity") instead of reading or billing the default
+entity. A `null` result keeps its usual meaning: `uiModel` returns the
+catalog-only model and `checkouts.create` throws `Not authenticated`. See
+[Advanced → Billing a named entity](/code/sdks/convex/advanced#billing-a-named-entity).
+
+#### `expectedEntityId`
+
+`checkouts.create`, `subscriptions.update`, `.cancel`, `.resume`, `.pause`,
+`.cancelScheduledUpdate`, `plans.activate` and `credits.getBalance` (which
+creates the entity's default credits account when it has none) take an
+optional `expectedEntityId`: the entity the widget showed when the person
+acted. The connected widgets send it whenever they show an entity, from the
+model they display, captured when the action starts. They don't when they show
+none yet: on `Credits.Root`'s first load, and on a checkout started before the
+billing model loaded (signed out). A checkout intent saved for sign-in carries
+it, so it resumes for the entity shown when it was saved; one saved before any
+entity was shown takes the first signed-in model's.
+
+What it guarantees: when the entity the call bills (the resolver's answer, or
+the named `entityId`) isn't `expectedEntityId`, the call is refused with a
+`ConvexError` with `code: "entity-changed"` ("The billing entity changed, so
+nothing was sent"), and nothing is billed, changed or created. So a call never
+acts on another entity than the one on screen: not after the resolver's
+default moved (an active organization switched in another tab) while a guard
+waited, and not from a part, callback or nested widget that outlived the
+screen it came from. A call without it bills the resolved entity as before.
+
+The check lives in the namespace methods too (`creem.checkouts.create`,
+`creem.subscriptions.*`, `creem.appPlans.activate`,
+`creem.credits.getBalanceForEntity`), and the shared arg validators
+(`checkoutCreateArgs`, `subscriptionUpdateArgs`, `subscriptionCancelArgs`,
+`subscriptionResumeArgs`, `subscriptionPauseArgs`, `appPlanActivateArgs`,
+`creditsGetBalanceArgs`) accept it. A custom wrapper built on them that spreads
+its args into the namespace method gets the same check. One that declares its
+own args has to accept `expectedEntityId` (spread `expectedEntityArgs`), or it
+rejects the widgets' calls: update such wrappers in your backend together with
+this version. A custom `credits.getBalance` also has to return the resolved
+`entityId` with the balance, as the generated one does, because
+`Credits.Root` sends it back on a refresh. Without it, refreshes go unchecked.
+
+When `Credits.Root` gets `entity-changed`, it drops the balance it showed, so
+the next refresh loads the current entity's.
 
 Every generated function declares a real Convex `returns` validator, so Convex
 clients infer the concrete result type instead of `any`. The matching
@@ -187,11 +256,11 @@ snapshot:
 
 Mental model:
 
-- `subscriptions` mirrors Creem recurring subscriptions and supports multiple
+- `subscriptions` mirrors CREEM recurring subscriptions and supports multiple
   simultaneous rows, such as a base subscription plus add-ons.
-- `orders` mirrors Creem orders. Subscription checkouts also create orders, but
+- `orders` mirrors CREEM orders. Subscription checkouts also create orders, but
   the snapshot only exposes one-time orders as owned one-time access.
-- `appPlanAssignments` stores Convex-Creem-owned current or scheduled app-owned
+- `appPlanAssignments` stores Convex-CREEM-owned current or scheduled app-owned
   plans such as free plans, no-card trials, and custom internal plans.
 - `access` is a derived read model that combines active subscriptions, paid
   one-time orders, and active app-plan assignments. It is not a separate table
@@ -201,15 +270,15 @@ Mental model:
 
 | Method                                           | Description                                 |
 | ------------------------------------------------ | ------------------------------------------- |
-| `creem.syncProducts(ctx)`                        | Pull products from Creem API into Convex DB |
+| `creem.syncProducts(ctx)`                        | Pull products from CREEM API into Convex DB |
 | `creem.registerRoutes(http, { path?, events? })` | Register webhook HTTP routes                |
 
 ### Direct API access with `creem.sdk.*`
 
 The resource namespaces above cover all **billing features that stay in sync**
-with Convex via webhooks. Some Creem API resources have no webhook support, so
+with Convex via webhooks. Some CREEM API resources have no webhook support, so
 the component cannot mirror them in Convex DB. For these, use `creem.sdk.*`
-directly inside your own Convex actions. It is the same Creem SDK client,
+directly inside your own Convex actions. It is the same CREEM SDK client,
 already configured with your API key:
 
 | Resource         | Synced to Convex?    | Access                     |
@@ -272,7 +341,7 @@ widgets.
 | ------------------------ | ------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
 | `api`                    | `ConnectedBillingApi`                                         | —       | **Required.** Connected Convex function references. Build it with `connectCreemApi(api.billing)`. |
 | `catalog`                | `PlanCatalog`                                                 | —       | App-owned billing catalog used by subscription widgets and plan helpers                           |
-| `defaultCycle`           | `RecurringCycle`                                              | —       | Default billing cycle for subscription widgets                                                    |
+| `defaultCycle`           | `RecurringCycle`                                              | —       | Cycle the subscription widgets start on. Wins over the current subscription's cycle               |
 | `permissions`            | `BillingPermissions`                                          | enabled | Provider-level UI permission flags. Enforce real authorization server-side                        |
 | `onBeforeCheckout`       | `(intent: CheckoutIntent) => Promise<boolean> \| boolean`     | —       | Provider-level checkout guard. Return `false` to abort                                            |
 | `onBeforePlanChange`     | `(intent: PlanChangeIntent) => Promise<boolean> \| boolean`   | —       | Provider-level paid plan switch/unit update guard. Return `false` to abort                        |
@@ -296,77 +365,99 @@ never a bare `<Subscription>`.
 Container for subscription plan cards. Handles billing cycle toggle, checkout,
 plan switching, cancellation, and unit management.
 
-| Prop                     | Type                                                                                        | Default                                      | Description                                                                                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalog`                | `PlanCatalog`                                                                               | provider catalog                             | Local catalog override                                                                                                                                            |
-| `plans`                  | `readonly string[]`                                                                         | —                                            | Catalog plan IDs rendered by the default pricing layout                                                                                                           |
-| `groups`                 | `SubscriptionGroupRegistration[]`                                                           | —                                            | Grouped plan definitions for audience selectors, e.g. Individual vs Teams                                                                                         |
-| `defaultGroup`           | `string`                                                                                    | first group                                  | Initial uncontrolled group value                                                                                                                                  |
-| `group`                  | `string`                                                                                    | —                                            | Controlled group value                                                                                                                                            |
-| `onGroupChange`          | `(group: string) => void`                                                                   | —                                            | Called when the active group changes                                                                                                                              |
-| `groupSelector`          | `"auto" \| "hidden" \| "external"`                                                          | `"auto"`                                     | Group selector placement                                                                                                                                          |
-| `defaultCycle`           | `RecurringCycle`                                                                            | provider default → `"every-month"`           | Initial uncontrolled billing cycle                                                                                                                                |
-| `cycle`                  | `RecurringCycle`                                                                            | —                                            | Controlled billing cycle                                                                                                                                          |
-| `onCycleChange`          | `(cycle: RecurringCycle) => void`                                                           | —                                            | Called when the active billing cycle changes                                                                                                                      |
-| `intervalSelector`       | `"auto" \| "hidden" \| "external"`                                                          | `"auto"`                                     | Interval selector placement. `"auto"` renders it for you in both default and composed layouts; use `"external"` to place `Subscription.IntervalSelector` yourself |
-| `cycleBadges`            | `Partial<Record<SupportedRecurringCycle, string>>`                                          | —                                            | Optional badges next to billing interval labels, e.g. `{ "every-year": "-20%" }`                                                                                  |
-| `permissions`            | `BillingPermissions`                                                                        | provider permissions                         | Local UI permission overrides                                                                                                                                     |
-| `class`/`className`      | `string`                                                                                    | `""`                                         | Wrapper CSS class                                                                                                                                                 |
-| `successUrl`             | `string`                                                                                    | product's `defaultSuccessUrl` → current page | Override redirect after checkout. When omitted, uses the product's `defaultSuccessUrl` from Creem; if that is also unset, falls back to the current page.         |
-| `units`                  | `number`                                                                                    | —                                            | Auto-derived unit count for unit-based plans                                                                                                                      |
-| `showUnitPicker`         | `boolean`                                                                                   | `false`                                      | Show quantity picker on unit-based cards                                                                                                                          |
-| `columns`                | `"auto" \| 1 \| 2 \| 3 \| 4`                                                                | `"auto"`                                     | Preferred pricing card columns. `"auto"` derives the layout from visible plan count and plan type.                                                                |
-| `updateBehavior`         | `UpdateBehavior \| ((intent: UpdateBehaviorIntent) => UpdateBehavior)`                      | `"proration-charge-immediately"`             | Paid subscription update behavior for paid-to-paid plan switches and unit changes.                                                                                |
-| `appPlanUpdateBehavior`  | `AppPlanUpdateBehavior \| ((intent: AppPlanUpdateBehaviorIntent) => AppPlanUpdateBehavior)` | `"period-end"`                               | Cancellation behavior for paid-to-app-owned plan switches.                                                                                                        |
-| `unstyled`               | `boolean`                                                                                   | `false`                                      | Remove built-in visual classes from compound subscription pieces so custom children own their styling.                                                            |
-| `onBeforeCheckout`       | `(intent: CheckoutIntent) => Promise<boolean> \| boolean`                                   | provider guard                               | Local checkout guard. Return `false` to abort                                                                                                                     |
-| `onBeforePlanChange`     | `(intent: PlanChangeIntent) => Promise<boolean> \| boolean`                                 | provider guard                               | Local plan switch/unit update guard. Return `false` to abort                                                                                                      |
-| `onBeforePlanActivation` | `(intent: { planId: string }) => Promise<boolean> \| boolean`                               | provider guard                               | Local app-owned plan activation guard. Return `false` to abort                                                                                                    |
-| `labels`                 | `BillingLabelOverrides`                                                                     | provider labels                              | Override subscription labels locally for this root                                                                                                                |
-| `i18n`                   | `BillingI18n`                                                                               | provider i18n                                | Override locale, labels, or formatters locally for this root                                                                                                      |
-| `children`               | `Snippet` / `ReactNode`                                                                     | default cards                                | Compound subscription markup. When omitted, default pricing cards render                                                                                          |
+| Prop                     | Type                                                                                        | Default                                      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `catalog`                | `PlanCatalog`                                                                               | provider catalog                             | Local catalog override                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `plans`                  | `readonly string[]`                                                                         | —                                            | Catalog plan IDs rendered by the default pricing layout                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `groups`                 | `SubscriptionGroupRegistration[]`                                                           | —                                            | Grouped plan definitions for audience selectors, e.g. Individual vs Teams                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `defaultGroup`           | `string`                                                                                    | first group                                  | Initial uncontrolled group value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `group`                  | `string`                                                                                    | —                                            | Controlled group value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `onGroupChange`          | `(group: string) => void`                                                                   | —                                            | Called when the active group changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `groupSelector`          | `"auto" \| "hidden" \| "external"`                                                          | `"auto"`                                     | Group selector placement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `defaultCycle`           | `RecurringCycle`                                                                            | provider → subscription → `"every-month"`    | Initial uncontrolled billing cycle. Wins over the current subscription's cycle, which the cards follow until the customer picks one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `cycle`                  | `RecurringCycle`                                                                            | —                                            | Controlled billing cycle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `onCycleChange`          | `(cycle: RecurringCycle) => void`                                                           | —                                            | Called when the customer picks a cycle, and when the customer picks a group in a group selector, with the cycle that group would show (a controlled `group` may still decline it). Not called when the subscription loading or a `group` prop change moves the cards                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `intervalSelector`       | `"auto" \| "hidden" \| "external"`                                                          | `"auto"`                                     | Interval selector placement. `"auto"` renders it for you in both default and composed layouts; use `"external"` to place `Subscription.IntervalSelector` yourself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `cycleBadges`            | `Partial<Record<SupportedRecurringCycle, string>>`                                          | —                                            | Optional badges next to billing interval labels, e.g. `{ "every-year": "-20%" }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `permissions`            | `BillingPermissions`                                                                        | provider permissions                         | Local UI permission overrides                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `class`/`className`      | `string`                                                                                    | `""`                                         | Wrapper CSS class                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `entityId`               | `string`                                                                                    | caller's default entity                      | Bill this entity instead of the one your resolver returns by default, for example an organization the user administers without having switched to it. `uiModel` and `checkouts.create` pass it to your resolver, which must authorize it. The root is then purchase-only: it offers only new checkouts, no plan switch, cancellation, resume, unit update or scheduled-change banner, and billing widgets nested in it (`Product.Root`, `BillingEmail`, `Credits.Root`, `BillingPortal`, `BillingHistory`, `PaymentRecoveryButton`, `ScheduledChangeBanner`, a `Subscription.Root` without `entityId`) render nothing. See [Billing a named entity](/code/sdks/convex/advanced#billing-a-named-entity) |
+| `successUrl`             | `string`                                                                                    | product's `defaultSuccessUrl` → current page | Override redirect after checkout. When omitted, uses the product's `defaultSuccessUrl` from CREEM; if that is also unset, falls back to the current page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `units`                  | `number`                                                                                    | —                                            | Auto-derived unit count for unit-based plans. Their checkouts send it in both layouts; with `showUnitPicker`, the card's picker starts at it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `showUnitPicker`         | `boolean`                                                                                   | `false`                                      | Show quantity picker on unit-based cards                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `columns`                | `"auto" \| 1 \| 2 \| 3 \| 4`                                                                | `"auto"`                                     | Preferred pricing card columns. `"auto"` derives the layout from visible plan count and plan type.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `updateBehavior`         | `UpdateBehavior \| ((intent: UpdateBehaviorIntent) => UpdateBehavior)`                      | `"proration-charge-immediately"`             | Paid subscription update behavior for paid-to-paid plan switches and unit changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `appPlanUpdateBehavior`  | `AppPlanUpdateBehavior \| ((intent: AppPlanUpdateBehaviorIntent) => AppPlanUpdateBehavior)` | `"period-end"`                               | Cancellation behavior for paid-to-app-owned plan switches.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `unstyled`               | `boolean`                                                                                   | `false`                                      | Render every part (the card frame and its parts, the grid, the group and interval selectors) with only the classes you pass.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `classes` / `classNames` | `PlanCardPartClasses`                                                                       | `{}`                                         | Classes for the parts of every card, keyed by part and inner element, such as `{ price: { suffix: "…" }, badge: "…" }`. They land after the defaults; a part's own class prop replaces its entry. The type comes from `@creem_io/convex/core`, `/react` or `/svelte`. See [Card parts](#card-parts)                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `onBeforeCheckout`       | `(intent: CheckoutIntent) => Promise<boolean> \| boolean`                                   | provider guard                               | Local checkout guard. Return `false` to abort                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `onBeforePlanChange`     | `(intent: PlanChangeIntent) => Promise<boolean> \| boolean`                                 | provider guard                               | Local plan switch/unit update guard. Return `false` to abort                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `onBeforePlanActivation` | `(intent: { planId: string }) => Promise<boolean> \| boolean`                               | provider guard                               | Local app-owned plan activation guard. Return `false` to abort                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `labels`                 | `BillingLabelOverrides`                                                                     | provider labels                              | Override subscription labels locally for this root                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `i18n`                   | `BillingI18n`                                                                               | provider i18n                                | Override locale, labels, or formatters locally for this root                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `item` / `renderItem`    | `Snippet<[UIPlanEntry]>` / `(plan: UIPlanEntry) => ReactNode`                               | default parts                                | The parts of each default card, given its plan. The default section keeps its selector, grids and alignment around them. See [Custom card composition](/code/sdks/convex/subscriptions#custom-card-composition)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `children`               | `Snippet` / `ReactNode`                                                                     | default cards                                | Compound subscription markup. When omitted, the default pricing cards render                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-Use `unstyled` when composing your own pricing cards with `Subscription.Grid`,
-`Subscription.ItemTitle`, `Subscription.ItemPrice`,
-`Subscription.ItemDescription`, `Subscription.ItemBadge`,
-`Subscription.ItemCTA`, `Subscription.ItemPriceCaption`,
-`Subscription.UnitPicker`, `Subscription.Cancel`, `Subscription.GroupSelector`,
-or `Subscription.IntervalSelector`. The default generated pricing cards remain
-the fast styled path.
+Use `unstyled` to style a composed layout from scratch: the card frame, every
+`Subscription.Item*` part, `Subscription.Grid`, `Subscription.GroupSelector`
+and `Subscription.IntervalSelector` then render only the classes you pass.
 
-Styled compound defaults use the package's `creem-base:` Tailwind variant, which
-places library defaults in the base cascade layer. Consumer `class`/`className`
-utilities like `font-bold`, `text-xl`, or `bg-emerald-600` therefore override
-the built-in defaults without `tailwind-merge`.
+The widgets' default classes (prefixed `creem-base:`) are defined by
+`@creem_io/convex/styles` in Tailwind's top-level `base` cascade layer, below
+your `@layer components` rules, your utilities and your unlayered CSS. Your
+`class`/`className`, such as `font-bold`, `text-xl` or `bg-emerald-600`, or a
+component class of your own, therefore overrides them without `tailwind-merge`.
+They are plain CSS, with the default theme values as fallbacks, so the
+stylesheet builds in an app that resets Tailwind's palette or scales, and
+their responsive rules follow your breakpoints.
+
+**Theme tokens.** The same stylesheet defines the widgets' colour roles,
+typefaces, weights and radii as CSS variables on `:root`, in `@layer base`.
+From 0.8.0 these are public: `--et-color-<role>` with its `-dark` twin (the
+neutral `surface-*`, `border-*` and `foreground-*` roles; the same roles,
+except `surface-backdrop`, prefixed `primary-`, `success-`, `warning-` and
+`error-`; and `focus-ring`),
+`--et-typeface-brand`, `--et-typeface-plain`, `--et-font-weight-brand`,
+`--et-font-weight-plain`, `--et-radius-s`, `-m`, `-l`, `-xl` and `-full`, and
+`--et-focus-ring-width` (2 px).
+Set them on `:root` after the import. Dark mode reads the `-dark` twins, so set
+both to change a colour in both modes. Other `--et-*` variables are internal.
+See [Theme tokens](/code/sdks/convex/subscriptions#theme-tokens) for the role
+names and an example.
 
 **`UpdateBehavior`** controls paid subscription updates:
 
 - `"proration-charge-immediately"` prorates and charges the difference now.
   This is the default.
 - `"proration-charge"` prorates and charges on the next invoice.
-- `"proration-none"` skips proration; the change takes effect on the next
-  billing cycle.
+- `"proration-none"` skips proration: the change takes effect now, and its
+  price applies from the next renewal. The server must allow it, see
+  [Set the policy on the server](/code/sdks/convex/subscriptions#set-the-policy-on-the-server).
 - `"period-end"` keeps the current subscription active until
   `currentPeriodEnd`, then applies the target plan or unit count from a
-  scheduled Convex job.
+  scheduled Convex job. The job sends the change to CREEM with
+  `proration-none` one hour before `currentPeriodEnd`, so the renewal bills
+  the new plan or count; set `periodEndUpdateLeadMs` on `new Creem(...)` to
+  change that lead time. The pending change's `effectiveAt` stays the period
+  end.
 
-The first three values map directly to Creem's paid subscription update
+The first three values map directly to CREEM's paid subscription update
 behavior. `updateBehavior` intentionally does not include `"immediate"` because
-Creem paid-to-paid switches cannot be immediate cancellation.
+CREEM paid-to-paid switches cannot be immediate cancellation.
 
 **`AppPlanUpdateBehavior`** controls paid-to-app-owned target switches:
 
-- `"period-end"` schedules Creem cancellation for the billing period boundary,
+- `"period-end"` schedules CREEM cancellation for the billing period boundary,
   then activates the app-owned target plan at that time. This is the default.
-- `"immediate"` calls Creem cancellation with `mode: "immediate"` and assigns
+- `"immediate"` calls CREEM cancellation with `mode: "immediate"` and assigns
   the app-owned plan straight away.
 
 Paid-to-app-owned is a cancellation flow because the target entitlement is
-fulfilled by your app rather than Creem. Use `appPlanUpdateBehavior`, not
+fulfilled by your app rather than CREEM. Use `appPlanUpdateBehavior`, not
 `updateBehavior`, when you want to choose between period-end and immediate
 cancellation.
 
-Until Creem supports native scheduled subscription updates, the Creem customer
+Until CREEM supports native scheduled subscription updates, the CREEM customer
 portal will still show the current subscription as active and will not know
 about pending app-side paid-to-free assignment.
 
@@ -388,9 +479,11 @@ Use a resolver function when upgrades and downgrades should behave differently:
 
 Registers a plan inside `<Subscription.Root>`.
 
-Without children it registers only, and the root renders the default pricing
-card. With children it becomes the card wrapper and provides the item context
-that every `Subscription.Item*` slot reads. Slots placed outside an item throw.
+Without children it renders the default card, which is the card frame around
+the default parts listed under [Card parts](#card-parts). With children it
+renders those in the same frame and with the same state instead, so a composed
+card can reorder the parts, leave some out, and add markup of its own. Every
+part reads this item's context; a part placed outside an item throws.
 
 | Prop                | Type                                                 | Default                    | Description                                                                                   |
 | ------------------- | ---------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
@@ -398,25 +491,28 @@ that every `Subscription.Item*` slot reads. Slots placed outside an item throw.
 | `planId`            | `string`                                             | first product ID or `type` | Unique plan identifier                                                                        |
 | `groupId`           | `string`                                             | —                          | Optional pricing audience/group such as `"individual"` or `"teams"`                           |
 | `groupTitle`        | `string`                                             | formatted `groupId`        | Optional label for the root group selector                                                    |
-| `title`             | `string`                                             | from Creem product data    | Plan display title                                                                            |
-| `description`       | `string`                                             | from Creem product data    | Plan subtitle (rendered as Markdown)                                                          |
+| `title`             | `string`                                             | from CREEM product data    | Plan display title                                                                            |
+| `description`       | `string`                                             | from CREEM product data    | Plan subtitle (Markdown; raw HTML shows as text)                                              |
 | `contactUrl`        | `string`                                             | —                          | "Contact sales" link. **Required when `type="enterprise"`**.                                  |
 | `recommended`       | `boolean`                                            | `false`                    | Highlight as recommended plan                                                                 |
-| `productIds`        | `Partial<Record<RecurringCycle, string>>`            | —                          | Creem product IDs keyed by billing cycle. Migration escape hatch when no catalog is provided. |
-| `class`/`className` | `string`                                             | `""`                       | Card CSS class. Applied to the card wrapper in composition mode.                              |
-| `children`          | `Snippet` / `ReactNode`                              | —                          | Composed card markup. Required for slot components — every slot reads this item's context.    |
+| `productIds`        | `Partial<Record<RecurringCycle, string>>`            | —                          | CREEM product IDs keyed by billing cycle. Migration escape hatch when no catalog is provided. |
+| `class`/`className` | `string`                                             | `""`                       | Card frame CSS class, over the frame's defaults.                                              |
+| `children`          | `Snippet` / `ReactNode`                              | default parts              | The card's parts and markup of your own, in the card frame.                                   |
 
 **Supported billing cycles:** `every-month`, `every-three-months`,
 `every-six-months`, `every-year`.
 
 #### `<Subscription.Grid>`
 
-Layout wrapper for custom composed subscription cards.
+Lays out composed items like the default section's grids. The paid plans'
+grid takes the root's `columns`; `"auto"` narrows to two columns with a unit
+picker or two or fewer plans, and widens to four next to an enterprise plan.
 
-| Prop                | Type                    | Default | Description        |
-| ------------------- | ----------------------- | ------- | ------------------ |
-| `class`/`className` | `string`                | `""`    | Grid CSS class     |
-| `children`          | `Snippet` / `ReactNode` | —       | Subscription items |
+| Prop                | Type                    | Default | Description                                                        |
+| ------------------- | ----------------------- | ------- | ------------------------------------------------------------------ |
+| `trials`            | `boolean`               | `false` | The grid holds trial plans: one column, below the paid plans' grid |
+| `class`/`className` | `string`                | `""`    | Grid CSS class                                                     |
+| `children`          | `Snippet` / `ReactNode` | —       | Subscription items                                                 |
 
 #### `<Subscription.Group>`
 
@@ -451,84 +547,96 @@ Billing-cycle selector for `intervalSelector="external"` composition.
 | `cycleBadges`       | `Partial<Record<SupportedRecurringCycle, string>>` | root badges         | Optional badges next to interval labels |
 | `class`/`className` | `string`                                           | `""`                | Wrapper CSS class                       |
 
-#### `<Subscription.ItemPriceCaption>`
+#### Card parts
 
-Secondary price text for inherited unit quantities, such as `$30/mo × 3 units`.
-Pair it with `<Subscription.ItemPrice>` when a custom card should show the total
-bill as the primary price and the unit calculation as supporting text.
+The default card renders these parts, in this order. A card composed of exactly
+these renders the same markup:
 
-#### `<Subscription.ItemTitle>`, `<Subscription.ItemPrice>`, and `<Subscription.ItemDescription>`
+```svelte
+<Subscription.ItemHeader>
+  <Subscription.ItemTitle />
+  <Subscription.ItemBadge />
+</Subscription.ItemHeader>
+<Subscription.ItemPrice />
+<Subscription.ItemPriceCaption />
+<Subscription.ItemActions>
+  <Subscription.ItemUnitPicker />
+  <Subscription.ItemCTA />
+  <Subscription.ItemCancel />
+  <Subscription.ItemTrialCaption />
+</Subscription.ItemActions>
+<Subscription.ItemDescription />
+```
 
-Text slots for custom subscription cards. Each resolves its value from the
-current `Subscription.Item` context.
+Every part takes `class` (Svelte) or `className` (React). Its default classes
+sit in Tailwind's top-level `base` cascade layer, below your components,
+utilities and unlayered CSS, so your classes override them without
+`tailwind-merge`. Under
+`<Subscription.Root unstyled>` a part renders only your classes.
 
-| Prop                | Type     | Default | Description    |
-| ------------------- | -------- | ------- | -------------- |
-| `class`/`className` | `string` | `""`    | Text CSS class |
+The root's `classes` (Svelte) or `classNames` (React) set classes on these
+parts in every card, composed or not, without listing the parts. Its keys are
+`card` (the frame), `header`, `title`, `badge`, `price` (`root`, `main`,
+`suffix`, `tail`), `priceCaption`, `actions`, `unitPicker` (`root`, `row`,
+`label`, `actions`, `secondary`, `primary`, `numberInput`), `cta`, `cancel`,
+`trialCaption` and `description`, plus `actionError` for the root's message
+when an action fails, typed as `PlanCardPartClasses` (import it
+from `@creem_io/convex/core`, `/react` or `/svelte`). A class there
+lands after the part's defaults, like a class on the part itself. Where a part
+gets its own class prop for the same element, that prop replaces the root's
+class, also when it is empty.
 
-`Subscription.ItemPriceCaption` accepts the same `class`/`className` prop.
+The card frame carries its state as data attributes, the supported way to style
+a card by state rather than selecting the package's own class names, which can
+change between versions. Each is present (empty) or absent, they combine, and
+they stay under `unstyled`:
 
-#### `<Subscription.UnitPicker>`
+- `data-recommended`: the plan is recommended.
+- `data-current`: the customer has this plan.
+- `data-trial`: the customer's plan is in its trial, a trialing subscription
+  or an active app-owned trial plan.
+- `data-scheduled`: a pending switch moves to this plan.
 
-Composable quantity control for unit-based plans. Use it inside a custom
-`<Subscription.Item>` when your card owns the markup. For inactive unit plans it
-updates the checkout quantity; for the active unit plan it renders the
-change/update flow when subscription unit updates are available. Pass `detailed`
-to also show the current subscribed quantity above the change button. It returns
-`null` on switch-plan cards so the current subscribed quantity is not mistaken
-for a target quantity.
+```css
+/* A thicker outline on the recommended card, in your own CSS */
+[data-recommended] {
+  outline: 2px solid var(--et-color-primary-border-default);
+}
+```
 
-In `unstyled` mode, pass `class`/`className` plus slot classes such as
-`rowClass`, `labelClass`, `actionsClass`, `secondaryClass`, `primaryClass`, and
-`numberInputClass` in Svelte. React uses the same names with `Name` suffixes,
-for example `rowClassName` and `primaryClassName`.
+With Tailwind, use `data-recommended:` and the like on the root's
+`classes.card` (`classNames.card` in React), such as
+`data-recommended:ring-2 data-current:opacity-90`.
 
-| Prop                                      | Type      | Default | Description                                     |
-| ----------------------------------------- | --------- | ------- | ----------------------------------------------- |
-| `class`/`className`                       | `string`  | `""`    | Wrapper CSS class                               |
-| `rowClass`/`rowClassName`                 | `string`  | `""`    | Label/input row class                           |
-| `labelClass`/`labelClassName`             | `string`  | `""`    | Unit label class                                |
-| `actionsClass`/`actionsClassName`         | `string`  | `""`    | Edit action row class                           |
-| `secondaryClass`/`secondaryClassName`     | `string`  | `""`    | Secondary button class                          |
-| `primaryClass`/`primaryClassName`         | `string`  | `""`    | Primary update button class                     |
-| `numberInputClass`/`numberInputClassName` | `string`  | `""`    | Number input class                              |
-| `label`                                   | `string`  | i18n    | Unit label override                             |
-| `changeLabel`                             | `string`  | i18n    | Change button label override                    |
-| `updateLabel`                             | `string`  | i18n    | Update button label override                    |
-| `cancelLabel`                             | `string`  | i18n    | Cancel button label override                    |
-| `detailed`                                | `boolean` | `false` | Show current subscribed quantity before editing |
+| Part               | Renders                                                                                                                                                                                                                                                | Extra props                                                                                                                                                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ItemHeader`       | The top row holding the title and the badge                                                                                                                                                                                                            | `children`                                                                                                                                                                                                                                                                                                                                        |
+| `ItemTitle`        | The plan title                                                                                                                                                                                                                                         | —                                                                                                                                                                                                                                                                                                                                                 |
+| `ItemBadge`        | "Current plan" (or "Free trial · 3 days left" while trialing), "Scheduled" or "Recommended"; nothing on other plans                                                                                                                                    | `label`, `children`: your content, shown on every card                                                                                                                                                                                                                                                                                            |
+| `ItemPrice`        | The price for the selected cycle as amount, interval and trailing text; `Free`, `Custom` or a unit total where those apply                                                                                                                             | `mainClass`, `suffixClass`, `tailClass` (React: `mainClassName`, `suffixClassName`, `tailClassName`)                                                                                                                                                                                                                                              |
+| `ItemPriceCaption` | The unit price breakdown under an inherited unit total, such as `$10/mo × 3 units`                                                                                                                                                                     | —                                                                                                                                                                                                                                                                                                                                                 |
+| `ItemActions`      | The column holding the unit picker, call to action, cancel button and trial caption; its minimum height keeps these rows as tall on every card of a grid                                                                                               | `children`                                                                                                                                                                                                                                                                                                                                        |
+| `ItemUnitPicker`   | The checkout quantity on a unit-based card that checks out; the change-units flow on the subscribed card. It shows while the root sets `showUnitPicker`, in a default and a composed card alike                                                        | see below                                                                                                                                                                                                                                                                                                                                         |
+| `ItemCTA`          | Checkout, plan or interval switch, app-owned plan activation, contact sales, or the scheduled plan's disabled button; nothing on the subscribed card, and no switch or activation while the root can't switch plans (no API function or no permission) | `checkoutLabel` (checkout and activation), `switchLabel` (plan or interval switch). The card's own label is named `<label>, <plan title>` for screen readers, such as "Subscribe, Pro", so the name starts with the visible label (WCAG 2.5.3). A label you pass is the whole name, which is how you set other wording, and `null` counts as none |
+| `ItemCancel`       | The subscribed card's cancel button, which opens the root's confirmation dialog; hidden while the change-units flow is open                                                                                                                            | `label`                                                                                                                                                                                                                                                                                                                                           |
+| `ItemTrialCaption` | The trial offer, such as "14 days free"; an empty row while a sibling card offers a trial                                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                 |
+| `ItemDescription`  | The plan description, rendered from Markdown (raw HTML shows as text)                                                                                                                                                                                  | —                                                                                                                                                                                                                                                                                                                                                 |
 
-#### `<Subscription.ItemCTA>`
+`Subscription.UnitPicker` and `Subscription.Cancel` are deprecated names of
+`ItemUnitPicker` and `ItemCancel`.
 
-Composable subscription action button.
+`ItemUnitPicker` takes classes for its inner elements: `rowClass`,
+`labelClass`, `actionsClass`, `secondaryClass`, `primaryClass` and
+`numberInputClass` in Svelte, the same names ending in `ClassName` in React.
+`label`, `changeLabel`, `updateLabel` and `cancelLabel` override its text, and
+`detailed` also shows the subscribed quantity above the change button, or alone
+when unit changes are unavailable.
 
-| Prop                | Type     | Default | Description                 |
-| ------------------- | -------- | ------- | --------------------------- |
-| `class`/`className` | `string` | `""`    | Button CSS class            |
-| `activeLabel`       | `string` | i18n    | Current-plan label override |
-| `checkoutLabel`     | `string` | i18n    | Checkout label override     |
-| `switchLabel`       | `string` | i18n    | Switch-plan label override  |
-
-#### `<Subscription.ItemBadge>`
-
-Composable badge for current/recommended/custom plan labels.
-
-| Prop                | Type                    | Default             | Description          |
-| ------------------- | ----------------------- | ------------------- | -------------------- |
-| `label`             | `string`                | current/recommended | Badge label override |
-| `class`/`className` | `string`                | `""`                | Badge CSS class      |
-| `children`          | `Snippet` / `ReactNode` | —                   | Custom badge content |
-
-#### `<Subscription.Cancel>`
-
-Composable cancel button for the active subscription card. It opens the same
-root-owned confirmation dialog as the default pricing card, and renders nothing
-when the card is not active or cancellation is unavailable.
-
-| Prop                | Type     | Default | Description                  |
-| ------------------- | -------- | ------- | ---------------------------- |
-| `class`/`className` | `string` | `""`    | Button CSS class             |
-| `label`             | `string` | i18n    | Cancel button label override |
+To build a part of your own, read the item context with `useSubscriptionItem()`
+(React) or `getSubscriptionItemContext()` (Svelte). Its `card` field holds the
+resolved state the parts render: `badge`, `price` (`main`, `suffix`, `tail`),
+`priceCaption`, `action`, `trialCaption` and the unit flags; `runAction` runs
+the card's call to action as `ItemCTA` does.
 
 ### `<Product>`
 
@@ -550,7 +658,7 @@ upgrade transitions, and checkout.
 | `styleVariant`      | `"legacy" \| "pricing"`                                   | `"legacy"`                                   | Visual style variant                                                                                                                                      |
 | `showImages`        | `boolean`                                                 | `false`                                      | Show product images on cards                                                                                                                              |
 | `pricingCtaVariant` | `"filled" \| "faded"`                                     | `"faded"`                                    | Call-to-action button style                                                                                                                               |
-| `successUrl`        | `string`                                                  | product's `defaultSuccessUrl` → current page | Override redirect after checkout. When omitted, uses the product's `defaultSuccessUrl` from Creem; if that is also unset, falls back to the current page. |
+| `successUrl`        | `string`                                                  | product's `defaultSuccessUrl` → current page | Override redirect after checkout. When omitted, uses the product's `defaultSuccessUrl` from CREEM; if that is also unset, falls back to the current page. |
 | `onBeforeCheckout`  | `(intent: CheckoutIntent) => Promise<boolean> \| boolean` | —                                            | Gate checkout (auth, terms, etc.). Return `false` to abort.                                                                                               |
 | `children`          | `Snippet` / `ReactNode`                                   | —                                            | `<Product.Item>` children                                                                                                                                 |
 
@@ -568,15 +676,15 @@ Registers a product inside `<Product.Root>`.
 
 | Prop          | Type                        | Default                 | Description                                               |
 | ------------- | --------------------------- | ----------------------- | --------------------------------------------------------- |
-| `productId`   | `string`                    | —                       | **Required.** Creem product ID                            |
+| `productId`   | `string`                    | —                       | **Required.** CREEM product ID                            |
 | `type`        | `"one-time" \| "recurring"` | —                       | **Required.** One-time shows "Owned" badge after purchase |
-| `title`       | `string`                    | from Creem product data | Card display title                                        |
-| `description` | `string`                    | from Creem product data | Card subtitle (rendered as Markdown)                      |
+| `title`       | `string`                    | from CREEM product data | Card display title                                        |
+| `description` | `string`                    | from CREEM product data | Card subtitle (Markdown; raw HTML shows as text)          |
 
 ### `<BillingPortal>`
 
-Button that opens the Creem customer billing portal. Auto-hides when the billing
-entity has no Creem customer record, or when `canAccessPortal` is `false`.
+Button that opens the CREEM customer billing portal. Auto-hides when the billing
+entity has no CREEM customer record, or when `canAccessPortal` is `false`.
 
 | Prop                | Type                    | Default              | Description                                               |
 | ------------------- | ----------------------- | -------------------- | --------------------------------------------------------- |
@@ -586,8 +694,8 @@ entity has no Creem customer record, or when `canAccessPortal` is `false`.
 
 ### `<BillingEmail>`
 
-Form that shows and changes the email address Creem sends invoices and receipts
-to. Auto-hides when the billing entity has no Creem customer record, when
+Form that shows and changes the email address CREEM sends invoices and receipts
+to. Auto-hides when the billing entity has no CREEM customer record, when
 `canManageBillingEmail` is `false`, or when `customers.billingEmail` and
 `customers.updateBillingEmail` are not both in the connected API. Save stays
 disabled until the input holds a valid address that differs from the current
@@ -596,10 +704,10 @@ in the i18n labels.
 
 The widget sends the entity it displays (`uiModel.snapshot.entityId`) as
 `expectedEntityId`. When the resolver has moved to another entity in the
-meantime, the actions answer `"entity-changed"` without touching Creem, and the
+meantime, the actions answer `"entity-changed"` without touching CREEM, and the
 widget reloads instead of saving one organization's address into another.
 
-When other billing entities share the entity's Creem customer, a save is refused
+When other billing entities share the entity's CREEM customer, a save is refused
 with `"shared-customer"` and the form shows the `sharedCustomer` label instead
 of changing an address the other entities use.
 
@@ -638,7 +746,7 @@ own component, use `useBillingEmail()` (React) or `getBillingEmailContext()`
 
 ### `<BillingHistory>`
 
-Paginated transaction history backed by Creem's transaction search endpoint.
+Paginated transaction history backed by CREEM's transaction search endpoint.
 This renders transaction rows only. Invoice and receipt documents are not
 included in this component.
 
@@ -724,7 +832,7 @@ Conditionally renders children based on available billing actions.
 
 #### `<CheckoutSuccessSummary>`
 
-Displays a success banner after checkout. Parses Creem query params
+Displays a success banner after checkout. Parses CREEM query params
 automatically.
 
 | Prop        | Type                    | Description                                                  |
@@ -738,10 +846,21 @@ params directly.
 
 #### `<ScheduledChangeBanner>`
 
-Shows a scheduled cancellation or app-side period-end update notice. In a
-connected provider, pass `subscriptionId` and the widget derives the current
-period, scheduled update, target label, undo/resume handlers, and i18n from the
-billing model.
+Shows a scheduled cancellation or app-side period-end update notice. In
+Svelte, inside a connected provider, pass `subscriptionId` and the widget
+derives the current period, scheduled update, target label, undo/resume
+handlers, and i18n from the billing model; without `onResume` or
+`onUndoUpdate` it calls the generated `subscriptions.resume` and
+`subscriptions.cancelScheduledUpdate` itself. Outside a `Subscription.Root`,
+it derives them only with a `subscriptionId`: a banner shown from explicit
+props alone doesn't know which entity's billing it shows, so it offers undo
+and resume only through `onResume` and `onUndoUpdate`. Inside a
+`Subscription.Root`, those derived handlers follow the root: none while it
+doesn't allow resume, and they send through its billing gate. A banner there
+without a `subscriptionId` derives them only once the root shows its entity
+(its billing model has loaded). Inside a root that names an entity,
+the banner renders nothing, in both frameworks. The React
+component reads no provider: it takes its state and handlers as props.
 
 | Prop                   | Type                                | Description                                    |
 | ---------------------- | ----------------------------------- | ---------------------------------------------- |
@@ -759,10 +878,11 @@ billing model.
 
 Shows a warning for pending, refunded, or partially refunded payments.
 
-| Prop        | Type                      | Description  |
-| ----------- | ------------------------- | ------------ |
-| `payment`   | `PaymentSnapshot \| null` | Payment data |
-| `className` | `string`                  | CSS class    |
+| Prop        | Type                      | Description                                        |
+| ----------- | ------------------------- | -------------------------------------------------- |
+| `payment`   | `PaymentSnapshot \| null` | Payment data                                       |
+| `className` | `string`                  | CSS class; wins over the defaults                  |
+| `unstyled`  | `boolean`                 | Drop the default classes, keeping only `className` |
 
 #### `<TrialLimitBanner>`
 
@@ -787,7 +907,7 @@ anywhere; you supply the product and handle the checkout call.
 
 | Prop                | Type                    | Default      | Description                                             |
 | ------------------- | ----------------------- | ------------ | ------------------------------------------------------- |
-| `productId`         | `string`                | —            | Creem product to check out, passed back to `onCheckout` |
+| `productId`         | `string`                | —            | CREEM product to check out, passed back to `onCheckout` |
 | `onCheckout`        | `(payload) => void`     | —            | Callback mode: receives `{ productId }`                 |
 | `href`              | `string`                | —            | Link mode: navigate straight to a pre-made checkout URL |
 | `disabled`          | `boolean`               | `false`      | Disable the button, for example while one is in flight  |
@@ -817,12 +937,13 @@ flow, including the guards and permission flags.
 
 ## Troubleshooting
 
-| Symptom                           | Check                                                                                                                  |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Webhooks not receiving events     | Dashboard webhook URL matches `<CONVEX_SITE_URL>/creem/events`; `CREEM_WEBHOOK_SECRET` matches; Convex logs for errors |
-| Products not syncing              | Run `npx convex run billing:syncBillingProducts`; `CREEM_API_KEY` set with product read access                         |
-| Widgets rendering unstyled        | Tailwind v4 installed and `@import "@creem_io/convex/styles"` placed **after** the Tailwind import                     |
-| Checkout URL missing              | Product ID exists and is active in the dashboard; Convex logs for the full error                                       |
-| Org billing not scoping           | Resolver returns the org ID as `entityId`; webhook logs show `convexBillingEntityId` in checkout metadata              |
-| Signed-in user sees logged-out UI | Your resolver threw instead of returning `null`. Check the Convex logs for a `[creem] billing resolver failed` entry   |
-| "Customer not found" on portal    | Customer records are created on first checkout, so no checkout yet means no portal                                     |
+| Symptom                                                     | Check                                                                                                                                                                            |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Webhooks not receiving events                               | Dashboard webhook URL matches `<CONVEX_SITE_URL>/creem/events`; `CREEM_WEBHOOK_SECRET` matches; Convex logs for errors                                                           |
+| Products not syncing                                        | Run `npx convex run billing:syncBillingProducts`; `CREEM_API_KEY` set with product read access                                                                                   |
+| Widgets rendering unstyled                                  | Tailwind v4 installed and `@import "@creem_io/convex/styles"` placed **after** the Tailwind import                                                                               |
+| Checkout URL missing                                        | Product ID exists and is active in the dashboard; Convex logs for the full error                                                                                                 |
+| Org billing not scoping                                     | Resolver returns the org ID as `entityId`; webhook logs show `convexBillingEntityId` in checkout metadata                                                                        |
+| Signed-in user sees logged-out UI                           | Your resolver threw instead of returning `null`. Check the Convex logs for a `[creem] billing resolver failed` entry                                                             |
+| "The resolver did not resolve the requested billing entity" | A root names an `entityId` your resolver doesn't return: read `request.entityId` in the resolver. Svelte shows the error in place of the widget, React throws it from `useQuery` |
+| "Customer not found" on portal                              | Customer records are created on first checkout, so no checkout yet means no portal                                                                                               |

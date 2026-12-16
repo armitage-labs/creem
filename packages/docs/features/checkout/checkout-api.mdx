@@ -15,7 +15,7 @@ Checkout sessions give you programmatic control over the payment flow. Unlike st
 
 Before creating checkout sessions, you'll need:
 
-- **A Creem account** with an API key ([Get your key](https://creem.io/dashboard/developers))
+- **A CREEM account** with an API key ([Get your key](https://creem.io/dashboard/developers))
 - **At least one product** created in your dashboard. One-time products can be
   paid or free with a `0` price.
 
@@ -291,7 +291,7 @@ https://yoursite.com/success?checkout_id=ch_xxx&order_id=ord_xxx&customer_id=cus
 
 ### Verifying Redirect Signatures
 
-The `signature` query parameter allows you to verify that the redirect came from Creem. This prevents malicious users from spoofing successful payment redirects.
+The `signature` query parameter allows you to verify that the redirect came from CREEM. This prevents malicious users from spoofing successful payment redirects.
 
 <Note>
   The signature is a SHA-256 hex digest of the redirect parameters joined with `|`, with `salt=

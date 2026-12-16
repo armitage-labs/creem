@@ -35,7 +35,7 @@ generation:
   repoSubDirectory: packages/sdk
   repoUrl: https://github.com/armitage-labs/creem.git
 typescript:
-  version: 2.0.0
+  version: 2.3.0
   acceptHeaderEnum: true
   additionalDependencies:
     dependencies: {}
@@ -61,10 +61,6 @@ typescript:
     publishConfig:
       access: public
       provenance: true
-    repository:
-      directory: packages/sdk
-      type: git
-      url: https://github.com/armitage-labs/creem.git
   additionalScripts:
     check:package: publint --strict --pack pnpm && attw --pack .
     test: vitest run

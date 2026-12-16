@@ -10,9 +10,9 @@ description: "Use the license key feature to enable access to your products."
   />
 </Frame>
 
-# License Key Management with Creem
+# License Key Management with CREEM
 
-Welcome to Creem's License Key documentation! As a Merchant of Record specializing in Micro-SaaS and AI Businesses, we've built a powerful license key system that's both flexible and secure.
+Welcome to CREEM's License Key documentation! As a Merchant of Record specializing in Micro-SaaS and AI Businesses, we've built a powerful license key system that's both flexible and secure.
 
 ## Getting Started
 
@@ -34,9 +34,9 @@ Let's walk through the complete process of implementing license keys in your app
 
 ### Step 1: Creating Your Product
 
-First, let's set up your product in the Creem dashboard:
+First, let's set up your product in the CREEM dashboard:
 
-1. **Navigate to Products:** Log into your Creem dashboard, open **Products** and create a new product (or edit an existing one)
+1. **Navigate to Products:** Log into your CREEM dashboard, open **Products** and create a new product (or edit an existing one)
 2. **Add a license key:** In the product's **Delivery** section, click **Add** and choose **New license key**. There is no separate on/off setting: adding this delivery item is what makes the product issue license keys.
 3. **Configure License Settings:**
    - **Limit activations** to cap how many devices or instances can use one key (e.g., 3 devices per license)
@@ -246,7 +246,7 @@ Here's how the validation process typically works:
 
 1. Application starts up or performs periodic check
 2. Retrieves stored license key and instance ID
-3. Sends validation request to Creem API
+3. Sends validation request to CREEM API
 4. Processes response and updates application state
 5. Handles any validation errors or expired licenses
 
@@ -397,7 +397,7 @@ Here's how the deactivation process typically works:
 
 1. User initiates deactivation (e.g., switching devices)
 2. Application retrieves stored license key and instance ID
-3. Sends deactivation request to Creem API
+3. Sends deactivation request to CREEM API
 4. Cleans up local license data
 5. Provides feedback to user about deactivation status
 
@@ -541,7 +541,7 @@ Common error responses across all license endpoints include:
 
 ## Security Considerations
 
-Creem's license key system implements several security measures:
+CREEM's license key system implements several security measures:
 
 - Encrypted communication channels
 - Automatic suspicious activity detection

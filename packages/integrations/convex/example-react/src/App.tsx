@@ -167,7 +167,6 @@ const connectedApi: ConnectedBillingApi = connectCreemApi(api.billing);
 const billing = createCreemReact({
   catalog: billingCatalog,
   api: connectedApi,
-  defaultCycle: "every-month",
 });
 
 const upgradeTransitions: Transition[] = [
@@ -652,6 +651,7 @@ export default function App() {
 
               <div className="mt-12">
                 <Subscription.Root
+                  showUnitPicker
                   groupSelector="external"
                   groups={[
                     {
@@ -691,7 +691,7 @@ export default function App() {
                             <Subscription.ItemTitle className="heading-s text-foreground-default" />
                             <Subscription.ItemDescription className="body-m text-foreground-muted" />
                           </div>
-                          <Subscription.ItemPrice className="display-s text-foreground-default" />
+                          <Subscription.ItemPrice mainClassName="display-s text-foreground-default" />
                           <ul className="body-m space-y-2 text-foreground-default">
                             <li>Personal workspace</li>
                             <li>Basic automations</li>
@@ -703,7 +703,7 @@ export default function App() {
                           checkoutLabel="Start individual"
                           switchLabel="Switch individual"
                         />
-                        <Subscription.Cancel className="mt-2" />
+                        <Subscription.ItemCancel className="mt-2" />
                       </Subscription.Item>
 
                       <Subscription.Item
@@ -716,7 +716,7 @@ export default function App() {
                             <Subscription.ItemTitle className="heading-s text-foreground-default" />
                             <Subscription.ItemDescription className="body-m text-foreground-muted" />
                           </div>
-                          <Subscription.ItemPrice className="display-s text-foreground-default" />
+                          <Subscription.ItemPrice mainClassName="display-s text-foreground-default" />
                           <ul className="body-m space-y-2 text-foreground-default">
                             <li>Unlimited personal projects</li>
                             <li>Priority support</li>
@@ -728,7 +728,7 @@ export default function App() {
                           checkoutLabel="Go premium"
                           switchLabel="Switch to premium"
                         />
-                        <Subscription.Cancel className="mt-2" />
+                        <Subscription.ItemCancel className="mt-2" />
                       </Subscription.Item>
                     </Subscription.Grid>
                   </Subscription.Group>
@@ -748,9 +748,9 @@ export default function App() {
                             <Subscription.ItemTitle className="heading-s text-foreground-default" />
                             <Subscription.ItemDescription className="body-m text-foreground-muted" />
                           </div>
-                          <Subscription.ItemPrice className="display-s text-foreground-default" />
+                          <Subscription.ItemPrice mainClassName="display-s text-foreground-default" />
                           <Subscription.ItemPriceCaption className="body-m text-foreground-muted" />
-                          <Subscription.UnitPicker detailed />
+                          <Subscription.ItemUnitPicker detailed />
                           <ul className="body-m space-y-2 text-foreground-default">
                             <li>Shared billing for every unit</li>
                             <li>Team workspace</li>
@@ -762,7 +762,7 @@ export default function App() {
                           checkoutLabel="Start team plan"
                           switchLabel="Switch team plan"
                         />
-                        <Subscription.Cancel className="mt-2" />
+                        <Subscription.ItemCancel className="mt-2" />
                       </Subscription.Item>
 
                       <Subscription.Item
@@ -775,9 +775,9 @@ export default function App() {
                             <Subscription.ItemTitle className="heading-s text-foreground-default" />
                             <Subscription.ItemDescription className="body-m text-foreground-muted" />
                           </div>
-                          <Subscription.ItemPrice className="display-s text-foreground-default" />
+                          <Subscription.ItemPrice mainClassName="display-s text-foreground-default" />
                           <Subscription.ItemPriceCaption className="body-m text-foreground-muted" />
-                          <Subscription.UnitPicker detailed />
+                          <Subscription.ItemUnitPicker detailed />
                           <ul className="body-m space-y-2 text-foreground-default">
                             <li>Advanced team controls</li>
                             <li>Higher usage limits</li>
@@ -789,7 +789,7 @@ export default function App() {
                           checkoutLabel="Upgrade team"
                           switchLabel="Switch team plan"
                         />
-                        <Subscription.Cancel className="mt-2" />
+                        <Subscription.ItemCancel className="mt-2" />
                       </Subscription.Item>
                     </Subscription.Grid>
                   </Subscription.Group>

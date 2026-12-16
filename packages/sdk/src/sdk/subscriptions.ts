@@ -3,6 +3,7 @@
  */
 
 import { subscriptionsCancel } from "../funcs/subscriptionsCancel.js";
+import { subscriptionsEndTrial } from "../funcs/subscriptionsEndTrial.js";
 import { subscriptionsGet } from "../funcs/subscriptionsGet.js";
 import { subscriptionsPause } from "../funcs/subscriptionsPause.js";
 import { subscriptionsResume } from "../funcs/subscriptionsResume.js";
@@ -37,7 +38,7 @@ export class Subscriptions extends ClientSDK {
    * List all subscriptions
    *
    * @remarks
-   * Search and retrieve a paginated list of subscriptions. View status, billing cycle, and customer info.
+   * Search and retrieve a paginated list of subscriptions, newest first. View status, billing cycle, and customer info. Filter by product, price version, status and customer: the filters combine with AND, several statuses with OR. To move one subscription to another price, send `items[].price_id` to `POST /v1/subscriptions/{id}`.
    */
   async search(
     request: operations.SearchSubscriptionsRequest,
@@ -97,6 +98,23 @@ export class Subscriptions extends ClientSDK {
     options?: RequestOptions,
   ): Promise<components.SubscriptionEntity> {
     return unwrapAsync(subscriptionsUpgrade(
+      this,
+      request,
+      options,
+    ));
+  }
+
+  /**
+   * End a trial now
+   *
+   * @remarks
+   * End the trial of a trialing subscription now and charge the full price of the first period on the saved payment method. On success the subscription is active, its first paid period starts now, and the next renewal is one billing period from now; `subscription.active` and `subscription.paid` are sent as for a trial that ends on its date. A paid trial fee is not credited. If the payment is declined or needs the customer to authenticate, nothing changes and the trial ends on its date as before. Only Yuno subscriptions can end a trial early, not within the last hour of the trial.
+   */
+  async endTrial(
+    request: operations.EndSubscriptionTrialRequest,
+    options?: RequestOptions,
+  ): Promise<components.SubscriptionEntity> {
+    return unwrapAsync(subscriptionsEndTrial(
       this,
       request,
       options,

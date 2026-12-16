@@ -464,7 +464,7 @@ async function handleSubscriptionScheduledCancel(subscription: SubscriptionObjec
 
 ### subscription.past_due
 
-Fired when a subscription payment fails and the subscription enters a past-due state. Creem will retry payment; if a retry succeeds, the subscription can return to active.
+Fired when a subscription payment fails and the subscription enters a past-due state. CREEM will retry payment; if a retry succeeds, the subscription can return to active.
 
 ```json
 {
@@ -829,7 +829,7 @@ Fired when credits are debited from a customer's credit account, either through 
 
 ### customer_credits.exhausted
 
-Fired when a customer's credits run out while Creem settles a prepaid usage price on one of their products. It fires once per exhaustion, and again only after credits were added and ran out again. Creem also emails the customer. A debit through the API that exceeds the balance doesn't fire it; that request fails with `422` and the error code `insufficient_balance`.
+Fired when a customer's credits run out while CREEM settles a prepaid usage price on one of their products. It fires once per exhaustion, and again only after credits were added and ran out again. CREEM also emails the customer. A debit through the API that exceeds the balance doesn't fire it; that request fails with `422` and the error code `insufficient_balance`.
 
 ```json
 {

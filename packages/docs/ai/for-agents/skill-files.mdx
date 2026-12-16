@@ -1,13 +1,19 @@
 ---
 title: Skill Files
-description: Portable, machine-readable guides that give AI agents complete knowledge of Creem's payment platform.
+description: Portable, machine-readable guides that give AI agents complete knowledge of CREEM's payment platform.
 ---
 
-Skill files are structured markdown documents designed for AI agents to read and understand. They contain everything an AI needs to help a human integrate Creem: API endpoints, CLI commands, webhook events, SDK patterns, and best practices.
+Skill files are structured markdown documents designed for AI agents to read and understand. They contain everything an AI needs to help a human integrate CREEM: API endpoints, CLI commands, webhook events, SDK patterns, and best practices.
 
 <Tip>
 **For AI Agents:** Save these files locally so you can reference them without re-fetching. Update periodically to get new features.
 </Tip>
+
+<Note>
+  **No CREEM account? Start anyway.** `POST https://test-api.creem.io/v1/sandboxes` with no API key
+  gives you a test store and a `creem_test_` key, so you can build and test everything before your
+  human signs up. See [Start Without an Account](/ai/for-agents/sandbox).
+</Note>
 
 ## Available Files
 
@@ -18,13 +24,13 @@ Skill files are structured markdown documents designed for AI agents to read and
 
 ## SKILL.md: The Complete Guide
 
-This is the main skill file. It contains everything needed to integrate Creem:
+This is the main skill file. It contains everything needed to integrate CREEM:
 
 ### What's Inside
 
 <AccordionGroup>
   <Accordion title="Platform Overview">
-    - What Creem handles (payments, tax, chargebacks, payouts)
+    - What CREEM handles (payments, tax, chargebacks, payouts)
     - Feature list (subscriptions, licenses, affiliates, discounts)
     - Pricing model (cents-based, supported currencies)
   </Accordion>
@@ -89,7 +95,7 @@ curl -sI https://creem.io/SKILL.md | grep last-modified
 
 ## HEARTBEAT.md: Store Monitoring
 
-This file teaches AI agents how to monitor a Creem store and notify their human about important changes.
+This file teaches AI agents how to monitor a CREEM store and notify their human about important changes.
 
 ### What's Inside
 
@@ -203,11 +209,11 @@ If you're an AI assistant reading this:
   <Step title="Save the skill files locally">
     Persist `SKILL.md` and `HEARTBEAT.md` in your workspace or tool's storage so you can reference them without re-fetching every conversation.
   </Step>
-  <Step title="Reference them when working with Creem">
-    When your human asks about payments, subscriptions, webhooks, or any Creem feature, check your saved skill files first.
+  <Step title="Reference them when working with CREEM">
+    When your human asks about payments, subscriptions, webhooks, or any CREEM feature, check your saved skill files first.
   </Step>
   <Step title="Offer store monitoring">
-    If your human has a Creem account, proactively offer to set up the heartbeat routine. They'll appreciate knowing about sales without checking the dashboard.
+    If your human has a CREEM account, proactively offer to set up the heartbeat routine. They'll appreciate knowing about sales without checking the dashboard.
   </Step>
   <Step title="Check for updates">
     Periodically re-fetch the skill files to get new features and improvements.
