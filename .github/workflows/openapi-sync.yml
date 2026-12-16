@@ -2,9 +2,10 @@ name: OpenAPI Sync
 
 # Keeps packages/sdk/openapi.json in step with the live API. Once a day this
 # fetches the deployed contract. When it differs from main, it regenerates the
-# SDK, the docs copy of the contract and the API reference pages, and opens or
-# updates one pull request from chore/openapi-sync. The backend deploys first,
-# so the live contract is the one the SDK may describe.
+# SDK, the docs copy of the contract, the API reference pages and the input
+# schemas of existing CLI commands, and opens or updates one pull request from
+# chore/openapi-sync. The backend deploys first, so the live contract is the one
+# the SDK may describe.
 #
 # The changeset's release level comes from Speakeasy's SDK change report
 # (`speakeasy diff`), read by scripts/openapi-sync.mjs: breaking or a removed
@@ -270,6 +271,10 @@ jobs:
               || tail -n 20 "$RUNNER_TEMP/generate-api.log" > "$RUNNER_TEMP/docs-error.txt"
             echo "::warning::API reference pages were not regenerated; see the pull request body."
           fi
+          # The input schemas of existing CLI commands follow from the contract.
+          # New commands and flags need a decision; cli-parity reports those.
+          node packages/cli/scripts/sync-schemas.mjs > "$RUNNER_TEMP/cli-schemas.txt"
+          cat "$RUNNER_TEMP/cli-schemas.txt"
           pnpm install --lockfile-only
           # Only added or removed files count: description changes modify
           # existing files through their JSDoc comments. A removed file takes an
@@ -304,6 +309,7 @@ jobs:
             --sdk-files-added="$SDK_FILES_ADDED" \
             --sdk-files-removed="$RUNNER_TEMP/sdk-files-removed.txt" \
             --docs-error="$RUNNER_TEMP/docs-error.txt" \
+            --cli-schemas="$RUNNER_TEMP/cli-schemas.txt" \
             --labels="$LABELS")
           echo "level=$level" >> "$GITHUB_OUTPUT"
           echo "Release level: **$level**" >> "$GITHUB_STEP_SUMMARY"

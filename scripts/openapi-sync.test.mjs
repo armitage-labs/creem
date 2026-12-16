@@ -335,6 +335,18 @@ test("the body reports API reference pages that could not be regenerated", () =>
   assert.doesNotMatch(renderBody({ ...bodyInput, level: "minor" }), /not regenerated/);
 });
 
+test("the body lists the CLI commands whose schemas the sync changed", () => {
+  const body = renderBody({
+    ...bodyInput,
+    level: "minor",
+    cliSchemas: "- `creem checkouts create`: `productId` is now optional\n",
+  });
+  assert.match(body, /## CLI commands that changed/);
+  assert.match(body, /- `creem checkouts create`: `productId` is now optional/);
+  const unchanged = renderBody({ ...bodyInput, level: "minor", cliSchemas: "" });
+  assert.doesNotMatch(unchanged, /CLI commands that changed/);
+});
+
 test("the body stays under GitHub's size limit", () => {
   const body = renderBody({ ...bodyInput, level: "minor", report: "x".repeat(200_000) });
   assert.ok(body.length < 65_536);
