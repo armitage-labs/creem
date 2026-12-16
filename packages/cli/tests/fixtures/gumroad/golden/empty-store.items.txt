@@ -1,0 +1,25 @@
+product gumroad_product_A-m3CDDC5dlrSdKZp0RFhA.3D.3D create - !ppp_prices_not_migrated !custom_fields_not_migrated !purchase_limit_not_migrated !image_not_migrated !rich_content_not_migrated
+product gumroad_product_Vr.2Bone.2Fcat.3D.3D skip variant_ids_unavailable
+product gumroad_product_Vr2-cats_x.3D.3D skip multiple_variant_categories
+product gumroad_product_Mb-monthly.3D.3D create -
+product gumroad_product_Mb-tiered.3D.3D skip variant_ids_unavailable
+product gumroad_product_Mb-2yrs.3D.3D create -
+product gumroad_product_Pw-onetime.3D.3D create -
+product gumroad_product_Pw-monthly.3D.3D create - !pwyw_recurring_unsupported
+product gumroad_product_Fr-ee.3D.3D create - !pwyw_free
+product gumroad_product_Fr-monthly.3D.3D skip free_recurring_unsupported
+product gumroad_product_Bd-bundle.3D.3D skip bundle_unsupported
+product gumroad_product_Ph-shirt.3D.3D skip physical_unsupported
+product gumroad_product_Un-draft.3D.3D skip unpublished
+product gumroad_product_Dl-gone.3D.3D skip deleted
+product gumroad_product_Pr-soon.3D.3D skip preorder_unsupported
+product gumroad_product_Gb-pounds.3D.3D skip currency_unsupported
+product gumroad_product_Eu-wall.3D.3D create -
+file gumroad_file_Fl-zip.2B1.3D.3D create -
+file gumroad_file_Fl-link.3D.3D skip file_link_unsupported
+discount gumroad_offer_Oc-pct20.3D.3D create - !discount_duration_assumed
+discount gumroad_offer_Oc-later.3D.3D skip start_date_unsupported
+discount gumroad_offer_Oc-fix5.3D.3D create - !applies_to_migrated_products !discount_currency_products_excluded !discount_duration_assumed !auto_apply_not_migrated
+discount gumroad_offer_Oc-full.3D.3D create - !discount_duration_assumed !discount_forever_repeating
+discount gumroad_offer_Oc-min.3D.3D skip minimum_amount_unsupported
+discount gumroad_offer_Oc-bundle.3D.3D skip discount_products_not_migrated

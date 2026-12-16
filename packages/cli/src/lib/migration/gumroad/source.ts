@@ -1,0 +1,304 @@
+import { createHash } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { join } from "node:path";
+import { redact } from "../../errors";
+import { contentTypeFor, type FetchFailure, type FileDigest } from "../lemon-squeezy/source";
+import { encodeGumroadId, productSkip } from "./map";
+
+/**
+ * The Gumroad side of `creem migrate gumroad`: the Gumroad API v2 types the
+ * migrator reads, and a read-only client. The access token stays on the
+ * merchant's machine: it goes only to api.gumroad.com, in the `Authorization`
+ * header (never in a query string, so no URL in a log carries it).
+ *
+ * Field notes (Gumroad API v2 reference, 2026-12): Gumroad has no test mode.
+ * Every answer has `success`; an error answers `success: false` and `message`.
+ * Ids are base64-like strings (`A-m3CDDC5dlrSdKZp0RFhA==`). Prices are in
+ * cents, currencies lowercase. Variant options carry no id. `files` is only in
+ * GET /products/:id, with signed download URLs. Offer codes answer neither
+ * their duration in billing cycles nor excluded products.
+ */
+
+export interface GumroadUser {
+  id?: string;
+  user_id?: string;
+  name?: string | null;
+}
+
+export interface GumroadVariantOption {
+  name: string;
+  price_difference?: number | null;
+  is_pay_what_you_want?: boolean;
+  recurrence_prices?: Record<string, { price_cents: number }> | null;
+}
+
+export interface GumroadProduct {
+  id: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  currency: string;
+  customizable_price?: boolean | null;
+  /** The billing interval of a membership without tiers. */
+  subscription_duration?: string | null;
+  is_tiered_membership?: boolean;
+  variants?: { title: string; options: GumroadVariantOption[] }[];
+  published: boolean;
+  deleted?: boolean;
+  require_shipping?: boolean;
+  bundle_products?: unknown[] | null;
+  is_in_preorder_state?: boolean;
+  max_purchase_count?: number | null;
+  purchasing_power_parity_prices?: Record<string, number> | null;
+  custom_fields?: unknown[] | null;
+  thumbnail_url?: string | null;
+  covers?: unknown[] | null;
+}
+
+/** A product file as the migrator keeps it: without its signed URL. */
+export interface GumroadFile {
+  id: string;
+  name?: string | null;
+  size?: number | null;
+  filetype: string;
+  stream_only?: boolean;
+}
+
+export interface GumroadOfferCode {
+  id: string;
+  /** The code buyers enter. */
+  name: string;
+  amount_cents?: number | null;
+  percent_off?: number | null;
+  currency_type?: string | null;
+  max_purchase_count?: number | null;
+  minimum_amount_cents?: number | null;
+  universal: boolean;
+  auto_apply?: boolean;
+  valid_at?: string | null;
+  expires_at?: string | null;
+  times_used?: number | null;
+}
+
+export interface GumroadObjects {
+  user: GumroadUser;
+  products: GumroadProduct[];
+  /** Files and rich content of the products the plan writes, by product id. */
+  details: Record<string, { files: GumroadFile[]; richContent: boolean }>;
+  /** Each offer code once, with the products under whose list it appeared. */
+  offerCodes: { code: GumroadOfferCode; productIds: string[] }[];
+  /** Downloaded copies, by Gumroad file id. */
+  fileDigests: Record<string, FileDigest>;
+  /** Why a file couldn't be downloaded, by Gumroad file id. */
+  fileFailures: Record<string, string>;
+}
+
+export class GumroadApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+const BASE_URL = "https://api.gumroad.com/v2";
+
+export class GumroadClient {
+  private readonly fetcher: typeof fetch;
+  private readonly delayMs: number;
+  private readonly attempts: number;
+
+  constructor(
+    private readonly token: string,
+    options: { fetch?: typeof fetch; delayMs?: number; attempts?: number } = {},
+  ) {
+    this.fetcher = options.fetch ?? ((...args) => fetch(...args));
+    this.delayMs = options.delayMs ?? 500;
+    this.attempts = options.attempts ?? 3;
+  }
+
+  /**
+   * A GET with retries on 429 (honouring `Retry-After`) and 5xx. The token goes
+   * only to the Gumroad API; a download URL comes from API data and gets none.
+   * Errors carry neither the token nor the URL (download URLs are signed).
+   */
+  private async request(url: string, api: boolean): Promise<Response> {
+    const secrets = [this.token, url];
+    let lastError: Error | undefined;
+    for (let attempt = 1; attempt <= this.attempts; attempt++) {
+      let wait = this.delayMs * 2 ** attempt;
+      try {
+        const response = await this.fetcher(url, {
+          method: "GET",
+          headers: api
+            ? { Accept: "application/json", Authorization: `Bearer ${this.token}` }
+            : { Accept: "*/*" },
+        });
+        if (response.ok) return response;
+        const text = api ? redact(await response.text(), secrets) : "";
+        const reason = api ? (gumroadMessage(text) ?? text) : "download refused";
+        lastError = new GumroadApiError(
+          `Gumroad ${api ? "API" : "file"} error (${response.status}): ${reason}`,
+          response.status,
+        );
+        if (response.status !== 429 && response.status < 500) break;
+        const retryAfter = Number(response.headers.get("retry-after"));
+        if (Number.isFinite(retryAfter) && retryAfter > 0) wait = retryAfter * 1000;
+      } catch (error) {
+        lastError = new Error(
+          redact(error instanceof Error ? error.message : String(error), secrets),
+        );
+      }
+      if (attempt < this.attempts && wait > 0)
+        await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+    throw lastError ?? new Error("Gumroad request failed");
+  }
+
+  async get<T>(path: string, params: Record<string, string> = {}): Promise<T> {
+    const url = new URL(`${BASE_URL}${path}`);
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    const body = (await (await this.request(url.toString(), true)).json()) as {
+      success?: boolean;
+      message?: string;
+    };
+    if (body.success === false)
+      throw new GumroadApiError(
+        `Gumroad API error: ${redact(body.message ?? "success: false", [this.token])}`,
+        200,
+      );
+    return body as T;
+  }
+
+  /** Every page of a Gumroad list (`page_key` from the previous `next_page_key`). */
+  async list<T>(path: string, field: string): Promise<T[]> {
+    const items: T[] = [];
+    const seen = new Set<string>();
+    let pageKey: string | undefined;
+    do {
+      const body = await this.get<Record<string, unknown>>(
+        path,
+        pageKey ? { page_key: pageKey } : {},
+      );
+      items.push(...((body[field] as T[] | undefined) ?? []));
+      pageKey = typeof body.next_page_key === "string" ? body.next_page_key : undefined;
+      if (pageKey && seen.has(pageKey))
+        throw new Error(`Gumroad answered the page key of ${path} twice.`);
+      if (pageKey) seen.add(pageKey);
+    } while (pageKey);
+    return items;
+  }
+
+  async user(): Promise<GumroadUser> {
+    return (await this.get<{ user: GumroadUser }>("/user")).user;
+  }
+
+  /** Downloads a file from its signed URL to `path` and hashes it on the way. */
+  async download(url: string, path: string): Promise<{ sha256: string; size: number }> {
+    const response = await this.request(url, false);
+    if (!response.body) throw new Error("The Gumroad file download returned no body.");
+    const hash = createHash("sha256");
+    const out = createWriteStream(path);
+    let size = 0;
+    try {
+      for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+        hash.update(chunk);
+        size += chunk.length;
+        if (!out.write(chunk))
+          await new Promise<void>((resolve) => out.once("drain", () => resolve()));
+      }
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        out.end((error?: Error | null) => (error ? reject(error) : resolve())),
+      );
+    }
+    return { sha256: hash.digest("base64"), size };
+  }
+}
+
+function gumroadMessage(text: string): string | undefined {
+  try {
+    const body = JSON.parse(text) as { message?: unknown };
+    return typeof body.message === "string" ? body.message : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Reads the catalog: the products, the files of each product the plan writes
+ * (downloaded into `downloadDir`, as for Lemon Squeezy), and the offer codes
+ * of every product that isn't deleted. Only GETs; customers, sales,
+ * subscribers and license keys are never read.
+ */
+export async function fetchGumroadCatalog(
+  client: GumroadClient,
+  options: { user: GumroadUser; downloadDir: string; includeArchived?: boolean },
+): Promise<{ objects: GumroadObjects; failures: FetchFailure[] }> {
+  const failures: FetchFailure[] = [];
+  const objects: GumroadObjects = {
+    user: options.user,
+    products: [],
+    details: {},
+    offerCodes: [],
+    fileDigests: {},
+    fileFailures: {},
+  };
+  try {
+    objects.products = await client.list<GumroadProduct>("/products", "products");
+  } catch (error) {
+    failures.push({ kind: "products", message: message(error) });
+  }
+  const codes = new Map<string, { code: GumroadOfferCode; productIds: string[] }>();
+  for (const product of objects.products) {
+    if (product.deleted) continue;
+    const path = `/products/${encodeURIComponent(product.id)}`;
+    if (!productSkip(product, Boolean(options.includeArchived))) {
+      try {
+        const { product: detail } = await client.get<{
+          product: { files?: (GumroadFile & { url?: string })[]; rich_content?: unknown[] };
+        }>(path);
+        const files: GumroadFile[] = [];
+        for (const { url, ...file } of detail.files ?? []) {
+          files.push(file);
+          if (file.filetype === "link" || !url) continue;
+          const local = join(options.downloadDir, encodeGumroadId(file.id));
+          try {
+            const digest = await client.download(url, local);
+            objects.fileDigests[file.id] = {
+              ...digest,
+              contentType: contentTypeFor(file.filetype),
+              path: local,
+            };
+          } catch (error) {
+            // One file that can't be downloaded skips that file, not the run.
+            objects.fileFailures[file.id] = message(error);
+          }
+        }
+        objects.details[product.id] = {
+          files,
+          richContent: Boolean(detail.rich_content?.length),
+        };
+      } catch (error) {
+        failures.push({ kind: `product ${product.id}`, message: message(error) });
+      }
+    }
+    try {
+      for (const code of await client.list<GumroadOfferCode>(
+        `${path}/offer_codes`,
+        "offer_codes",
+      )) {
+        const seen = codes.get(code.id) ?? { code, productIds: [] };
+        if (!seen.productIds.includes(product.id)) seen.productIds.push(product.id);
+        codes.set(code.id, seen);
+      }
+    } catch (error) {
+      failures.push({ kind: `offer codes of product ${product.id}`, message: message(error) });
+    }
+  }
+  objects.offerCodes = [...codes.values()];
+  return { objects, failures };
+}
