@@ -627,9 +627,7 @@ run();
 import { Creem } from "creem";
 import * as errors from "creem/models/errors";
 
-const creem = new Creem({
-  apiKey: process.env["CREEM_API_KEY"] ?? "",
-});
+const creem = new Creem();
 
 async function run() {
   try {

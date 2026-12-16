@@ -875,6 +875,15 @@
       },
       "post": {
         "operationId": "createCustomer",
+        "x-mcp-name": "create_customer",
+        "x-mcp-title": "Create customer",
+        "x-mcp-description": "Create a customer of the store by email address, with an optional name and country (ISO 3166-1 alpha-2). Without read access to customers, an email the store already has is a conflict. With it, that customer is returned instead: a name you send replaces theirs, and the country is set only when they don't have one yet. Runs without asking the merchant. Nobody is charged or emailed.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "create",
         "summary": "Create a customer",
         "description": "Create a new customer record for the authenticated store.",
@@ -892,7 +901,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successfully created the customer",
+            "description": "API keys and OAuth callers with customers:read receive the full customer. OAuth callers without customers:read receive only id and mode for a new customer. Retrying the same email without read access returns a conflict, not the original id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -920,6 +929,15 @@
       },
       "patch": {
         "operationId": "updateCustomer",
+        "x-mcp-name": "update_customer",
+        "x-mcp-title": "Update customer",
+        "x-mcp-description": "Change a customer of the store by customer id: their name, email address or country (ISO 3166-1 alpha-2). Only the fields you send change, and at least one must be sent. An email another customer of the store already uses is a conflict. Needs read access to customers as well. Runs without asking the merchant. A customer id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "update",
         "summary": "Update a customer",
         "parameters": [],
@@ -966,6 +984,15 @@
     "/v1/customers/billing": {
       "post": {
         "operationId": "generateCustomerLinks",
+        "x-mcp-name": "create_customer_portal_link",
+        "x-mcp-title": "Create customer portal link",
+        "x-mcp-description": "Create a billing portal link for a customer of this store. Optionally pass subscription_id to open one of their subscriptions. Anyone with the link can access the customer’s portal for this store only until the link expires. Creating the link does not change billing or ask for confirmation.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "generateBillingLinks",
         "summary": "Generate Customer Links",
         "description": "Generate a customer portal link for managing billing, subscriptions, and payment methods. Pass `subscription_id` to open one of the customer's subscriptions, where the customer can update the payment method, for example after a failed payment. `expires_at` states when the link stops signing the customer in. Request the link when the customer clicks, on your server, and redirect to it.",
@@ -1918,6 +1945,7 @@
         "x-speakeasy-name-override": "activate",
         "summary": "Activate a license key with the key alone.",
         "description": "Activate a license key for a device or instance, from an app that cannot keep an API key secret. Call it from your app with the key alone, no API key. Only keys of products with client access turned on in the dashboard answer. Compare `store_id` and `product_id` in the answer with your own: the request names neither.",
+        "security": [],
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -1975,6 +2003,7 @@
         "x-speakeasy-name-override": "deactivate",
         "summary": "Deactivate a license key instance with the key alone.",
         "description": "Remove a device activation from a license key, from an app that cannot keep an API key secret. Call it from your app with the key alone, no API key. Only keys of products with client access turned on in the dashboard answer. Compare `store_id` and `product_id` in the answer with your own: the request names neither.",
+        "security": [],
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -2032,6 +2061,7 @@
         "x-speakeasy-name-override": "validate",
         "summary": "Validate a license key or instance with the key alone.",
         "description": "Check that a license key is valid and active for an instance, from an app that cannot keep an API key secret. Call it from your app with the key alone, no API key. Only keys of products with client access turned on in the dashboard answer. Compare `store_id` and `product_id` in the answer with your own: the request names neither.",
+        "security": [],
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -3501,6 +3531,15 @@
         },
         "x-speakeasy-name-override": "listAccounts",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "list_customer_credit_accounts",
+        "x-mcp-title": "List customer credit accounts",
+        "x-mcp-description": "List the store's customer credit accounts as a cursor page (limit 1 to 100, default 10; starting_after or ending_before an account id; customer_id narrows to one customer): each account's id, customer id, status and when it was created and last updated, never its name or unit label, and whether there are more. Read-only; never creates, freezes or closes an account. Only the store's own accounts are listed.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "List customer credits accounts",
         "description": "List accounts for the authenticated store with cursor pagination. System accounts are excluded.",
         "parameters": [
@@ -3579,6 +3618,15 @@
         "operationId": "getCustomerCreditsAccount",
         "x-speakeasy-name-override": "getAccount",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "get_customer_credit_account",
+        "x-mcp-title": "Get customer credit account",
+        "x-mcp-description": "Get one customer credit account of the store, by account id: its customer id, status and when it was created and last updated, never its name or unit label. Find the id first with list_customer_credit_accounts. Read-only; never changes the account. An account id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Retrieve a customer credits account",
         "description": "Get details of a customer credits account by ID.",
         "parameters": [
@@ -3625,6 +3673,15 @@
         "operationId": "getCustomerCreditsAccountBalance",
         "x-speakeasy-name-override": "getAccountBalance",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "get_customer_credit_balance",
+        "x-mcp-title": "Get customer credit balance",
+        "x-mcp-description": "Get the balance of one customer credit account of the store, by account id, as a decimal string: the current balance and when it last changed, or with at (an ISO 8601 time) the balance as of that instant. Find the id first with list_customer_credit_accounts. Read-only; never credits or debits the account. An account id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Get account balance",
         "description": "Get the current balance of an account. Optionally pass ?at= for historical balance.",
         "parameters": [
@@ -3700,6 +3757,15 @@
         },
         "x-speakeasy-name-override": "listEntries",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "list_customer_credit_entries",
+        "x-mcp-title": "List customer credit entries",
+        "x-mcp-description": "List the credit and debit entries of one customer credit account of the store, by account id, as a cursor page (limit 1 to 100; starting_after or ending_before an entry id): each entry's id, transaction id, account id, side (credit or debit), amount as a decimal string and creation time, and whether there are more. Find the id first with list_customer_credit_accounts. Read-only; never credits or debits the account. An account id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "List account entries",
         "description": "List the credit and debit history for an account with cursor pagination.",
         "parameters": [
@@ -4217,6 +4283,15 @@
         "operationId": "listCustomerCreditsTransactionsByReference",
         "x-speakeasy-name-override": "listTransactionsByReference",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "list_customer_credit_transactions",
+        "x-mcp-title": "List customer credit transactions",
+        "x-mcp-description": "List the customer credit transactions of the store that carry one reference (the reference the store posted them with), all at once, at most 100: each transaction's id, the transaction it reverses, if any, and its creation time, never its reference or idempotency key, and whether there are more. Read-only; never posts or reverses a transaction. Only the store's own transactions are listed.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "List transactions by reference",
         "description": "List all transactions matching a reference string.",
         "parameters": [
@@ -4265,6 +4340,15 @@
         "operationId": "getCustomerCreditsTransaction",
         "x-speakeasy-name-override": "getTransaction",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "get_customer_credit_transaction",
+        "x-mcp-title": "Get customer credit transaction",
+        "x-mcp-description": "Get one customer credit transaction of the store, by transaction id: the transaction it reverses, if any, its creation time and each entry's id, account id, side (credit or debit) and amount as a decimal string, never its reference or idempotency key. Read-only; never posts or reverses a transaction. A transaction id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Retrieve a transaction",
         "description": "Get details of a transaction by ID.",
         "parameters": [
@@ -4377,6 +4461,15 @@
         "operationId": "createMeter",
         "x-speakeasy-name-override": "createMeter",
         "x-speakeasy-group": "meters",
+        "x-mcp-name": "create_meter",
+        "x-mcp-title": "Create or update a meter",
+        "x-mcp-description": "An existing external ID updates its meter without a version check.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "summary": "Create a meter",
         "description": "Define how a stream of usage events is aggregated into billable units. The unit label doubles as the display unit and as the credit bucket the meter settles into. A duplicate name within the store is rejected with 409 meter_name_taken. With an `external_id` the call is an upsert: it creates the meter when the key is new (201) and updates the meter that holds the key otherwise (200), archived meters included, which stay archived. Only the fields you send change, each with the meaning `PATCH /v1/meters/{id}` gives it; `event_name` and `unit_label` cannot change after create, and a different value is ignored with a `field_not_writable` warning. The request is compared with the stored meter first, so a request that changes nothing answers `unchanged` and writes nothing, also on a locked meter, and retrying after a timeout is safe; only a real change of a locked meter's filter or aggregation answers 409 `meter_immutable`. The meter comes back with `write_result`. Send `If-None-Match: *` to create only.",
         "parameters": [
@@ -4545,6 +4638,15 @@
         },
         "x-speakeasy-name-override": "listMeters",
         "x-speakeasy-group": "meters",
+        "x-mcp-name": "list_meters",
+        "x-mcp-title": "List usage meters",
+        "x-mcp-description": "List the store's usage meters, newest first, as a cursor page (limit 1 to 100; starting_after or ending_before a meter id; archived meters only with include_archived; external_id narrows to one meter): each meter's id, the usage event name it counts (a technical key such as api_calls), aggregation, status, whether it is locked, and when it was created and last updated, never its display name, unit label or filter, and whether there are more. Read-only; never creates, changes or archives a meter. Only the store's own meters are listed.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "List meters",
         "description": "List your meters, newest first, as a cursor page. Archived meters are hidden unless include_archived=true.",
         "parameters": [
@@ -4635,6 +4737,15 @@
         "operationId": "previewMeter",
         "x-speakeasy-name-override": "previewMeter",
         "x-speakeasy-group": "meters",
+        "x-mcp-name": "preview_meter",
+        "x-mcp-title": "Preview a meter",
+        "x-mcp-description": "Estimates usage without saving a meter.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Preview an unsaved meter definition",
         "description": "Dry-run a candidate meter definition against your real usage over the last 7 whole UTC days (today included, future-dated events excluded) WITHOUT creating anything: matched events, aggregated units, distinct customers, and a zero-filled per-day series, oldest first. Useful for checking a definition before committing to it. The scan is capped defensively and runs newest-first, so a very high-volume store gets the most recent slice of the window rather than an unbounded scan — the recent days stay complete and the oldest day of the series degrades.",
         "parameters": [],
@@ -4692,6 +4803,15 @@
         "operationId": "getMeter",
         "x-speakeasy-name-override": "getMeter",
         "x-speakeasy-group": "meters",
+        "x-mcp-name": "get_meter",
+        "x-mcp-title": "Get usage meter",
+        "x-mcp-description": "Get one usage meter of the store, by meter id, archived ones included: the usage event name it counts (a technical key such as api_calls), its aggregation, status, whether it is locked, and when it was created and last updated, never its display name, unit label or filter. Find the id first with list_meters. Read-only; never changes the meter. A meter id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Retrieve a meter",
         "description": "Get one meter by ID. Archived meters ARE returned here — a fetch by explicit ID is an intentional lookup.",
         "parameters": [
@@ -4744,6 +4864,15 @@
         "operationId": "updateMeter",
         "x-speakeasy-name-override": "updateMeter",
         "x-speakeasy-group": "meters",
+        "x-mcp-name": "update_meter",
+        "x-mcp-title": "Update a meter",
+        "x-mcp-description": "Changes a meter without a version check.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "summary": "Update a meter",
         "description": "Rename a meter and/or revise its definition. A rename is always allowed — the name is a label no aggregate depends on — but it must stay unique within the store (409 meter_name_taken). Definition changes (filter, aggregation, aggregation_property) are only accepted while the meter has processed no usage and has no associated purchase; otherwise the request is rejected with 409, because editing the definition would silently rewrite what already-recorded usage means. The `locked` field on a meter shows this before you update it, though a meter can lock between that read and the update, because aggregation runs asynchronously. Send aggregation_property as null to clear it; omit it to leave it unchanged. The request is compared with the stored meter first: values equal to the stored ones are no change, so sending a locked meter's own filter or aggregation answers 200 with `write_result.result` `unchanged` instead of 409, and a request that changes nothing writes nothing. The meter comes back with `write_result`.",
         "parameters": [
@@ -4856,6 +4985,15 @@
         "operationId": "previewExistingMeter",
         "x-speakeasy-name-override": "previewExistingMeter",
         "x-speakeasy-group": "meters",
+        "x-mcp-name": "preview_existing_meter",
+        "x-mcp-title": "Preview an existing meter",
+        "x-mcp-description": "Estimates usage for a saved meter.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Preview an existing meter",
         "description": "Dry-run an existing meter against your real usage over the last 7 whole UTC days (today included, future-dated events excluded). Same shape as the unsaved-definition preview; nothing is written.",
         "parameters": [
@@ -4902,6 +5040,15 @@
         "operationId": "getMeterConsumedUnits",
         "x-speakeasy-name-override": "getConsumedUnits",
         "x-speakeasy-group": "meters",
+        "x-mcp-name": "get_meter_consumed_units",
+        "x-mcp-title": "Get consumed units",
+        "x-mcp-description": "Get how many units one customer has consumed through one usage meter of the store in a billing period, by meter id and customer id, with the period's start and end: without at, the current period as billing counts it; with at (an ISO 8601 time), replayed as of that instant within the period that contains it. Units are a decimal string. Find the meter id first with list_meters. Read-only; never records usage. A meter id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Get consumed units for a customer",
         "description": "How many units a customer has consumed through this meter in a billing period, alongside the period's boundaries. Without `at`, this is an O(1) read of the current period's projection — the number billing uses. With `at`, the units are replayed from the raw events as of that instant, within the billing period containing it, which is the right call for reconstructing what a customer had consumed at a past moment (an invoice date, a support question).",
         "parameters": [
@@ -4968,6 +5115,15 @@
         "operationId": "archiveMeter",
         "x-speakeasy-name-override": "archiveMeter",
         "x-speakeasy-group": "meters",
+        "x-mcp-name": "archive_meter",
+        "x-mcp-title": "Archive a meter",
+        "x-mcp-description": "Archives a meter without prompting.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "summary": "Archive a meter",
         "description": "Archive a meter: it leaves the default listing and stops accruing new usage, but is never deleted, so the usage it already recorded stays meaningful. Idempotent — archiving an archived meter returns it unchanged.",
         "parameters": [
@@ -5051,6 +5207,15 @@
         "operationId": "unarchiveMeter",
         "x-speakeasy-name-override": "unarchiveMeter",
         "x-speakeasy-group": "meters",
+        "x-mcp-name": "unarchive_meter",
+        "x-mcp-title": "Unarchive a meter",
+        "x-mcp-description": "Restores an archived meter.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "summary": "Unarchive a meter",
         "description": "Restore an archived meter: it returns to the default listing and resumes accruing usage from the next matching event. Idempotent — unarchiving an active meter returns it unchanged. No gate applies and none is needed: archiving never released the meter's name, because per-store name uniqueness counts archived meters (which is why creating a meter with an archived meter's name returns 409 `meter_name_taken` with `details.archived_holder`), and it never altered the definition. Usage ingested while the meter was archived is retained as raw events and IS folded back in for any period still inside the late-event window, since a period is recomputed in full rather than incrementally — so units for an open period can increase by more than the usage seen since the unarchive. Finalized periods are not moved.",
         "parameters": [
@@ -5124,6 +5289,15 @@
         "operationId": "ingestUsageEvents",
         "x-speakeasy-name-override": "ingestEvents",
         "x-speakeasy-group": "events",
+        "x-mcp-name": "ingest_events",
+        "x-mcp-title": "Record billable usage",
+        "x-mcp-description": "Records billable usage without prompting. Recorded usage can charge the customer.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
         "summary": "Ingest usage events",
         "description": "Send up to 100 usage events in one request.\n\nReturns **202 Accepted** with the number of events accepted and the `event_id` of each, in submission order — your own value where you supplied one, a generated value where you did not.\n\nIngestion is **idempotent on (store, event_id)**: re-sending an event_id this store has already accepted records nothing and is not an error, so **retrying a whole batch after a timeout or a partial failure is always safe**. Duplicates are deduplicated silently rather than reported — a replayed batch returns the same 202 and the same `event_ids` as the original. Supply your own `event_id` to get that guarantee; when you omit it we generate one, which makes the event unique and a retry a second event.\n\nYour `event_id` is **stored trimmed**, and the `event_ids` we return are the stored values — so `\" abc \"` is recorded and echoed as `\"abc\"`, which is what `reference=` on `GET /v1/events` matches. Two entries in one batch whose ids differ only by surrounding whitespace are therefore the **same** event: the second is deduplicated against the first, both are reported accepted, and both carry the same id. An `event_id` that is entirely whitespace is rejected like an empty one (422) rather than being replaced with a generated id — an unusable key is worth telling you about.\n\nThe **whole batch is validated before anything is accepted**: if any event is invalid the request is rejected with 422 and `param` pointing at the offending event (e.g. `events[3].customer_id`), and no event in the batch is ingested.\n\nBilling attribution uses the `timestamp` you supply (defaulting to the time of ingestion), bounded by the late-event window: once a billing period has been closed for longer than that window, an event arriving for it is still stored durably but is no longer folded into that period's totals.\n\n**202, not 200, is deliberate.** It means the batch has been accepted for processing, not that every downstream effect has completed: aggregation into meter totals is already asynchronous today, and the transport behind this endpoint may become queue-backed. A queue producer cannot know how many rows a consumer will ultimately insert, so this response reports acceptance rather than an insert/duplicate split — the contract you code against stays identical when that lands.",
         "parameters": [],
@@ -5181,6 +5355,15 @@
         "operationId": "previewUsageEvents",
         "x-speakeasy-name-override": "previewEvents",
         "x-speakeasy-group": "events",
+        "x-mcp-name": "preview_events",
+        "x-mcp-title": "Preview usage events",
+        "x-mcp-description": "Checks usage without recording it.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Preview usage events",
         "description": "Dry-run of `POST /v1/events/ingest`: send the exact batch you would ingest and get a per-event report of what would happen — **nothing is stored**.\n\nFor each event: whether it passes validation (invalid events are reported in place instead of rejecting the batch, unlike ingest), the `event_id` it would be recorded under, whether it would deduplicate against an already-stored event or an earlier entry of the same batch (advisory — another writer can land between preview and ingest), the active meters that would consume it, and the same warnings ingest returns.\n\nUsage events are immutable once ingested, so preview is the way to gain first-run confidence: wire your integration against preview, check `valid` is true and every event matches the meters you expect, then switch the path to `ingest`.",
         "parameters": [],
@@ -5257,6 +5440,15 @@
         },
         "x-speakeasy-name-override": "listEvents",
         "x-speakeasy-group": "events",
+        "x-mcp-name": "list_usage_events",
+        "x-mcp-title": "List usage events",
+        "x-mcp-description": "List the usage events the store has ingested, oldest first, as a forward cursor page (limit 1 to 100; starting_after an event id), optionally narrowed by meter id, customer id or reference: each event's id, customer id, timestamp and ingestion time, never its event name, event_id key, properties or matched meters, and whether there are more. Read-only; never ingests or changes an event. Only the store's own events are listed; a meter id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "List usage events",
         "description": "List the usage events your store has ingested, oldest first in ingestion order, as a forward cursor page. Filters compose: by meter (resolved to the meter's event name), by customer, and by `reference` (the `event_id` you supplied). Events are returned raw — a meter's filter clauses are not applied. Usage events are append-only, so pagination is forward-only and there is no `ending_before`.",
         "parameters": [
@@ -5413,8 +5605,17 @@
           }
         },
         "x-speakeasy-name-override": "listInvites",
+        "x-mcp-name": "list_affiliate_invites",
+        "x-mcp-title": "List affiliate invites",
+        "x-mcp-description": "List the invitations the store has sent to its affiliate program, one page at a time (page_number from 1; page_size 1 to 100, default 50): each invite's status (pending or accepted) and creation time, never the invite id or the invitee's email or name, and how many invites exist. Read-only; never sends, resends or cancels an invite. Only the store's own invites are listed.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "List affiliate invitations",
-        "description": "Retrieve a paginated list of the invitations you have sent, with their status (`pending` until accepted, `accepted` once the affiliate has joined).",
+        "description": "Retrieve a paginated list of the invitations you have sent, with their status (`pending` until accepted, `accepted` once the affiliate has joined). The invitation `id` is returned to API keys only; an OAuth access token gets each invitation without it.",
         "parameters": [
           {
             "name": "page_number",
@@ -5491,6 +5692,15 @@
           }
         },
         "x-speakeasy-name-override": "list",
+        "x-mcp-name": "list_affiliates",
+        "x-mcp-title": "List affiliates",
+        "x-mcp-description": "List the store's affiliates, one page at a time (page_number from 1; page_size 1 to 100, default 50): each affiliate's id, status, clicks, conversions, lifetime earnings in cents and its currency, never their email, name, referral code or link, and how many affiliates exist. Invited affiliates who have not joined are not included (see list_affiliate_invites). Read-only; never changes an affiliate. Only the store's own affiliates are listed.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "List all affiliates",
         "description": "Retrieve a paginated list of your affiliates with their referral link, click and conversion counts, and lifetime commission. Affiliates who were invited but have not yet joined a program are not included.",
         "parameters": [
@@ -5550,6 +5760,15 @@
       "get": {
         "operationId": "retrieveAffiliate",
         "x-speakeasy-name-override": "retrieve",
+        "x-mcp-name": "get_affiliate",
+        "x-mcp-title": "Get affiliate",
+        "x-mcp-description": "Get one affiliate of the store, by affiliate id: its status, clicks, conversions, lifetime earnings in cents and its currency, never their email, name, referral code or link. Find the id first with list_affiliates. Read-only; never changes the affiliate. An affiliate id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Retrieve an affiliate",
         "description": "Retrieve a single affiliate by ID, including referral link, click and conversion counts, and lifetime commission.",
         "parameters": [
@@ -5615,6 +5834,15 @@
           }
         },
         "x-speakeasy-name-override": "listCommissions",
+        "x-mcp-name": "list_affiliate_commissions",
+        "x-mcp-title": "List affiliate commissions",
+        "x-mcp-description": "List the commissions of one affiliate of the store, by affiliate id, one page at a time (page_number from 1; page_size 1 to 100, default 10), optionally only one status (pending, approved or paid): each commission's id, amount in cents, currency, status, tier, the sale transaction id and creation time, and how many commissions match. Find the id first with list_affiliates. Read-only; never approves or pays a commission. An affiliate id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "List affiliate commissions",
         "description": "Retrieve a paginated list of an affiliate’s commissions. Filter by settlement status (pending, approved, paid).",
         "parameters": [
@@ -5756,6 +5984,15 @@
           }
         },
         "x-speakeasy-name-override": "list",
+        "x-mcp-name": "list_splits",
+        "x-mcp-title": "List revenue splits",
+        "x-mcp-description": "List the store's revenue splits, enabled and disabled (deleted splits are left out), one page at a time (page_number from 1; page_size 1 to 100, default 50): each split's id, type (store or product), the store or product id it applies to, whether it is enabled and its creation time, never its description or a recipient's email, and how many splits exist. Read-only; never creates, changes or deletes a split. Only the store's own splits are listed.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "List all splits",
         "description": "Retrieve a paginated list of the active splits configured for your store, each with its recipients and their shares. Email invitees who have not yet accepted are shown with a masked email address.",
         "parameters": [
@@ -5815,6 +6052,15 @@
       "get": {
         "operationId": "retrieveSplit",
         "x-speakeasy-name-override": "retrieve",
+        "x-mcp-name": "get_split",
+        "x-mcp-title": "Get revenue split",
+        "x-mcp-description": "Get one revenue split of the store, by split id: its type (store or product), the store or product id it applies to, whether it is enabled, its creation time, and each recipient's type, share in percent, whether it is enabled and its invite status, never the split's description or a recipient's reference or email. Find the id first with list_splits. Read-only; never changes or deletes the split. A split id from another store is not found.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Retrieve a split",
         "description": "Retrieve a single split by ID, including its recipients and their shares. Email invitees who have not yet accepted are shown with a masked email address and their invite status. Splits belonging to another store are not visible.",
         "parameters": [

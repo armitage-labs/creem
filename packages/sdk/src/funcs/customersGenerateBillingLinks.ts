@@ -30,6 +30,8 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Generate a customer portal link for managing billing, subscriptions, and payment methods. Pass `subscription_id` to open one of the customer's subscriptions, where the customer can update the payment method, for example after a failed payment. `expires_at` states when the link stops signing the customer in. Request the link when the customer clicks, on your server, and redirect to it.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function customersGenerateBillingLinks(
   client: CreemCore,
@@ -98,7 +100,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

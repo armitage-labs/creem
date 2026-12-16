@@ -30,6 +30,8 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Create a new checkout session to accept one-time payments or start subscriptions. Returns a checkout URL to redirect customers.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function checkoutsCreate(
   client: CreemCore,
@@ -95,7 +97,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

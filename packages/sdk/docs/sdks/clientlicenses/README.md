@@ -18,9 +18,7 @@ Activate a license key for a device or instance, from an app that cannot keep an
 ```typescript
 import { Creem } from "creem";
 
-const creem = new Creem({
-  apiKey: process.env["CREEM_API_KEY"] ?? "",
-});
+const creem = new Creem();
 
 async function run() {
   const result = await creem.clientLicenses.activate({
@@ -44,9 +42,7 @@ import { clientLicensesActivate } from "creem/funcs/clientLicensesActivate.js";
 
 // Use `CreemCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const creem = new CreemCore({
-  apiKey: process.env["CREEM_API_KEY"] ?? "",
-});
+const creem = new CreemCore();
 
 async function run() {
   const res = await clientLicensesActivate(creem, {
@@ -94,9 +90,7 @@ Remove a device activation from a license key, from an app that cannot keep an A
 ```typescript
 import { Creem } from "creem";
 
-const creem = new Creem({
-  apiKey: process.env["CREEM_API_KEY"] ?? "",
-});
+const creem = new Creem();
 
 async function run() {
   const result = await creem.clientLicenses.deactivate({
@@ -120,9 +114,7 @@ import { clientLicensesDeactivate } from "creem/funcs/clientLicensesDeactivate.j
 
 // Use `CreemCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const creem = new CreemCore({
-  apiKey: process.env["CREEM_API_KEY"] ?? "",
-});
+const creem = new CreemCore();
 
 async function run() {
   const res = await clientLicensesDeactivate(creem, {
@@ -170,9 +162,7 @@ Check that a license key is valid and active for an instance, from an app that c
 ```typescript
 import { Creem } from "creem";
 
-const creem = new Creem({
-  apiKey: process.env["CREEM_API_KEY"] ?? "",
-});
+const creem = new Creem();
 
 async function run() {
   const result = await creem.clientLicenses.validate({
@@ -195,9 +185,7 @@ import { clientLicensesValidate } from "creem/funcs/clientLicensesValidate.js";
 
 // Use `CreemCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const creem = new CreemCore({
-  apiKey: process.env["CREEM_API_KEY"] ?? "",
-});
+const creem = new CreemCore();
 
 async function run() {
   const res = await clientLicensesValidate(creem, {
