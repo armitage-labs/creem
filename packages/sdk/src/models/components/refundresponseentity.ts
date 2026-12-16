@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod/v3";
+import { remap as remap$ } from "../../lib/primitives.js";
 import { safeParse } from "../../lib/schemas.js";
 import { Result as SafeParseResult } from "../../types/fp.js";
 import { SDKValidationError } from "../errors/sdkvalidationerror.js";
@@ -17,6 +18,18 @@ export type RefundResponseEntity = {
    * Status of the refund. `pending` and `requiresAction` represent non-terminal provider processing states.
    */
   status: RefundStatus;
+  /**
+   * The transaction being refunded.
+   */
+  transactionId: string;
+  /**
+   * The amount requested for refund in minor units of currency.
+   */
+  amount: number;
+  /**
+   * The currency of the refunded transaction.
+   */
+  currency: string;
 };
 
 /** @internal */
@@ -26,10 +39,20 @@ export const RefundResponseEntity$inboundSchema: z.ZodType<
   unknown
 > = z.object({
   status: RefundStatus$inboundSchema,
+  transaction_id: z.string(),
+  amount: z.number().int(),
+  currency: z.string(),
+}).transform((v) => {
+  return remap$(v, {
+    "transaction_id": "transactionId",
+  });
 });
 /** @internal */
 export type RefundResponseEntity$Outbound = {
   status: string;
+  transaction_id: string;
+  amount: number;
+  currency: string;
 };
 
 /** @internal */
@@ -39,6 +62,13 @@ export const RefundResponseEntity$outboundSchema: z.ZodType<
   RefundResponseEntity
 > = z.object({
   status: RefundStatus$outboundSchema,
+  transactionId: z.string(),
+  amount: z.number().int(),
+  currency: z.string(),
+}).transform((v) => {
+  return remap$(v, {
+    transactionId: "transaction_id",
+  });
 });
 
 export function refundResponseEntityToJSON(

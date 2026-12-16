@@ -13,6 +13,10 @@ export type CreateCustomerPortalLinkRequestEntity = {
    * Unique identifier of the customer.
    */
   customerId: string;
+  /**
+   * Unique identifier of one of the customer's subscriptions. When set, the link opens that subscription in the customer portal, where the customer can update the payment method. The subscription must belong to the customer and to your store; otherwise the request answers 404.
+   */
+  subscriptionId?: string | undefined;
 };
 
 /** @internal */
@@ -22,14 +26,17 @@ export const CreateCustomerPortalLinkRequestEntity$inboundSchema: z.ZodType<
   unknown
 > = z.object({
   customer_id: z.string(),
+  subscription_id: z.string().optional(),
 }).transform((v) => {
   return remap$(v, {
     "customer_id": "customerId",
+    "subscription_id": "subscriptionId",
   });
 });
 /** @internal */
 export type CreateCustomerPortalLinkRequestEntity$Outbound = {
   customer_id: string;
+  subscription_id?: string | undefined;
 };
 
 /** @internal */
@@ -39,9 +46,11 @@ export const CreateCustomerPortalLinkRequestEntity$outboundSchema: z.ZodType<
   CreateCustomerPortalLinkRequestEntity
 > = z.object({
   customerId: z.string(),
+  subscriptionId: z.string().optional(),
 }).transform((v) => {
   return remap$(v, {
     customerId: "customer_id",
+    subscriptionId: "subscription_id",
   });
 });
 

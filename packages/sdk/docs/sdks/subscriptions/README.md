@@ -273,7 +273,13 @@ const creem = new Creem({
 async function run() {
   const result = await creem.subscriptions.update({
     id: "<id>",
-    updateSubscriptionRequestEntity: {},
+    updateSubscriptionRequestEntity: {
+      items: [
+        {
+          productExternalId: "pro-monthly",
+        },
+      ],
+    },
   });
 
   console.log(result);
@@ -299,7 +305,13 @@ const creem = new CreemCore({
 async function run() {
   const res = await subscriptionsUpdate(creem, {
     id: "<id>",
-    updateSubscriptionRequestEntity: {},
+    updateSubscriptionRequestEntity: {
+      items: [
+        {
+          productExternalId: "pro-monthly",
+        },
+      ],
+    },
   });
   if (res.ok) {
     const { value: result } = res;
@@ -350,6 +362,7 @@ async function run() {
     id: "<id>",
     upgradeSubscriptionRequestEntity: {
       productId: "prod_123",
+      productExternalId: "pro-monthly",
     },
   });
 
@@ -378,6 +391,7 @@ async function run() {
     id: "<id>",
     upgradeSubscriptionRequestEntity: {
       productId: "prod_123",
+      productExternalId: "pro-monthly",
     },
   });
   if (res.ok) {

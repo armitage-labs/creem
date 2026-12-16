@@ -14,7 +14,7 @@ export const tool$customersGenerateBillingLinks: ToolDefinition<typeof args> = {
   name: "customers-generate-billing-links",
   description: `Generate Customer Links
 
-Generate a customer portal link for managing billing, subscriptions, and payment methods.`,
+Generate a customer portal link for managing billing, subscriptions, and payment methods. Pass \`subscription_id\` to open one of the customer's subscriptions, where the customer can update the payment method, for example after a failed payment. \`expires_at\` states when the link stops signing the customer in. Request the link when the customer clicks, on your server, and redirect to it.`,
   args,
   tool: async (client, args, ctx) => {
     const [result, apiCall] = await customersGenerateBillingLinks(

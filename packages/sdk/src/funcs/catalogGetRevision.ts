@@ -28,6 +28,8 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * An opaque value that changes after any create, update or delete of a product (its price versions, usage prices and features included), a meter, a discount or a product group of the store, and stays the same while none happens, also after a write that answers `unchanged`. Compare it with the value you read last to know whether to read the catalog again.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function catalogGetRevision(
   client: CreemCore,
@@ -78,7 +80,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

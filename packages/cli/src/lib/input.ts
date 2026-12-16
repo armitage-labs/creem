@@ -164,6 +164,13 @@ export function validateOperation(
     throw new CliError("Update requires at least one changed field.");
   if (row.cliPath === "subscriptions update" && (!Array.isArray(b.items) || !b.items.length))
     throw new CliError("Subscription update requires at least one --item or items in --data.");
+  if (
+    (row.cliPath === "checkouts create" || row.cliPath === "subscriptions upgrade") &&
+    Boolean(b.productId) === Boolean(b.productExternalId)
+  )
+    throw new CliError(
+      "Supply one product: --product, or productId or productExternalId in --data.",
+    );
   if (row.cliPath.startsWith("products ") && row.body) {
     if (b.price !== undefined && b.price !== 0) parseInteger("price", b.price, { min: 100 });
     if (

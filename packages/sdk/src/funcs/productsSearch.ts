@@ -36,6 +36,8 @@ import {
  *
  * @remarks
  * Search and retrieve a paginated list of products. Filter by status or by your own `external_id`.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function productsSearch(
   client: CreemCore,
@@ -113,7 +115,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

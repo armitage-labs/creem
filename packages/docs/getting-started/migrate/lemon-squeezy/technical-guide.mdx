@@ -279,13 +279,20 @@ Both providers sign the raw request body with HMAC-SHA256. Lemon Squeezy sends t
 
 ### License keys
 
-CREEM's license endpoints need your API key, so call them from your backend, never from the app you ship. Lemon Squeezy's License API needs no key, so apps often call it directly; route those calls through your server.
+Lemon Squeezy's License API needs no API key, so apps often call it directly. CREEM has the same: the `/v1/client/licenses/*` endpoints take the license key alone. They only answer for products whose **Let apps check keys without an API key** switch is on. It starts off, also on products you imported, so turn it on in the dashboard: open the product, go to its **Delivery** section and find the license key there. Do this in test mode and again in live mode.
 
-| Lemon Squeezy License API                                           | CREEM                                                                                                     |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `POST /v1/licenses/activate`: `license_key`, `instance_name`        | [`POST /v1/licenses/activate`](/api-reference/endpoint/activate-license): `key`, `instance_name`          |
-| `POST /v1/licenses/validate`: `license_key`, optional `instance_id` | [`POST /v1/licenses/validate`](/api-reference/endpoint/validate-license): `key`, `instance_id` (required) |
-| `POST /v1/licenses/deactivate`: `license_key`, `instance_id`        | [`POST /v1/licenses/deactivate`](/api-reference/endpoint/deactivate-license): `key`, `instance_id`        |
+| Lemon Squeezy License API                                           | CREEM                                                                                                                 |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `POST /v1/licenses/activate`: `license_key`, `instance_name`        | [`POST /v1/client/licenses/activate`](/api-reference/endpoint/activate-client-license): `key`, `instance_name`        |
+| `POST /v1/licenses/validate`: `license_key`, optional `instance_id` | [`POST /v1/client/licenses/validate`](/api-reference/endpoint/validate-client-license): `key`, optional `instance_id` |
+| `POST /v1/licenses/deactivate`: `license_key`, `instance_id`        | [`POST /v1/client/licenses/deactivate`](/api-reference/endpoint/deactivate-client-license): `key`, `instance_id`      |
+
+If your server makes the calls, use `/v1/licenses/*` with your API key instead. The bodies are the same, and there's no switch to turn on. [License keys](/features/addons/licenses) has examples for both, and the fields to check in the answer.
+
+<Warning>
+  Turn the switch on before you ship the app update. While it's off, CREEM answers `404` for every
+  key of that product, and the fallback below would send all of them to Lemon Squeezy.
+</Warning>
 
 During the migration, your app accepts both: CREEM keys for purchases on CREEM, Lemon Squeezy keys for customers who haven't moved. Ask CREEM first, and ask Lemon Squeezy only when CREEM answers `404`: it doesn't know the key or the instance. Every other answer is CREEM's final one. Validate answers `200` with a `status` such as `expired` or `disabled`, and activate answers `400` for a disabled or expired key or a reached activation limit. Don't fall back on those: your agent imports keys with the same codes, so a key you refunded or disabled on CREEM can still be valid on Lemon Squeezy.
 

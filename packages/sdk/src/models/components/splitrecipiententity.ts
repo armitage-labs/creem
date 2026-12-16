@@ -66,7 +66,7 @@ export type SplitRecipientEntity = {
    */
   recipientReference: string;
   /**
-   * The recipient share, as a percentage of the split net (e.g. 25 = 25%).
+   * The recipient share, as a whole percentage of the split net (e.g. 25 = 25%).
    */
   amount: number;
   /**
@@ -127,7 +127,7 @@ export const SplitRecipientEntity$inboundSchema: z.ZodType<
   type: SplitRecipientEntityType$inboundSchema,
   recipient_type: SplitRecipientEntityRecipientType$inboundSchema,
   recipient_reference: z.string(),
-  amount: z.number(),
+  amount: z.number().int(),
   enabled: z.boolean(),
   invite_status: z.nullable(InviteStatus$inboundSchema).optional(),
 }).transform((v) => {
@@ -156,7 +156,7 @@ export const SplitRecipientEntity$outboundSchema: z.ZodType<
   type: SplitRecipientEntityType$outboundSchema,
   recipientType: SplitRecipientEntityRecipientType$outboundSchema,
   recipientReference: z.string(),
-  amount: z.number(),
+  amount: z.number().int(),
   enabled: z.boolean(),
   inviteStatus: z.nullable(InviteStatus$outboundSchema).optional(),
 }).transform((v) => {
