@@ -1,7 +1,9 @@
 ---
 title: "License Keys"
-description: "Use the license key feature to enable access to your products."
+description: "Sell software with license keys: CREEM issues a key with each purchase, and your app or your server activates and checks it."
 ---
+
+Add a license key to a product and CREEM issues one with every purchase. Your app asks the customer for the key, activates it on their device, and checks it from then on.
 
 <Frame>
   <img
@@ -10,37 +12,47 @@ description: "Use the license key feature to enable access to your products."
   />
 </Frame>
 
-# License Key Management with CREEM
+## Choose where the check runs
 
-Welcome to CREEM's License Key documentation! As a Merchant of Record specializing in Micro-SaaS and AI Businesses, we've built a powerful license key system that's both flexible and secure.
+Activate, validate and deactivate exist twice. Both sets take the same request body and follow the same rules. Pick by where the code that calls CREEM runs:
 
-## Getting Started
+|                    | From your app                                                                        | From your server                           |
+| ------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------ |
+| **Use it for**     | Desktop and mobile apps, browser extensions, plugins, command-line tools             | Web apps and anything with its own backend |
+| **Endpoints**      | `/v1/client/licenses/*`                                                              | `/v1/licenses/*`                           |
+| **Authentication** | The license key alone                                                                | Your API key in `x-api-key`                |
+| **Turn it on**     | The product's **Let apps check keys without an API key** switch, which starts off    | Nothing to turn on                         |
+| **TypeScript SDK** | `clientLicenses`, in `creem` 2.4.0 and later. Leave `apiKey` out                     | `licenses`                                 |
+| **Keys it finds**  | Keys of every product with the switch on, in any store. The answer adds a `store_id` | Keys of your own store                     |
 
-Setting up license keys for your product is straightforward:
+<Warning>
+  Never put your API key in an app you ship. Anyone can extract it and use it on your CREEM account.
+  Use the endpoints that take the license key alone.
+</Warning>
 
-1. **Configuring**
-   - Create a new product with a License key feature enabled
-   - Configure settings related to the licenses
-   - Set up your product integration or payment links for customer purchases
+## Set up the product
 
-2. **Dealing with a license after purchases**
-   - Enable the user to enter a license key in your application
-   - Activate a license key instance
-   - Validate a license key instance on subsequent usages
+<Steps>
+  <Step title="Add a license key to the product">
+    In the dashboard, open **Products** and create a product or edit one. In its **Delivery**
+    section, click **Add** and choose **New license key**.
+  </Step>
+  <Step title="Set the limits">
+    Turn on **Limit activations** to cap how many devices can use one key, and **Set an expiration**
+    to make keys expire. Both start off: keys never expire and activate without a limit.
+  </Step>
+  <Step title="Open it to your app">
+    If your app calls CREEM itself, turn on **Let apps check keys without an API key**. Anyone who
+    holds a key can then activate, validate and deactivate it. They get the license with your store
+    and product IDs, never customer details.
+  </Step>
+</Steps>
 
-## Step-by-Step Tutorial: Implementing License Keys
-
-Let's walk through the complete process of implementing license keys in your application. We'll cover everything from initial setup to handling customer interactions.
-
-### Step 1: Creating Your Product
-
-First, let's set up your product in the CREEM dashboard:
-
-1. **Navigate to Products:** Log into your CREEM dashboard, open **Products** and create a new product (or edit an existing one)
-2. **Add a license key:** In the product's **Delivery** section, click **Add** and choose **New license key**. There is no separate on/off setting: adding this delivery item is what makes the product issue license keys.
-3. **Configure License Settings:**
-   - **Limit activations** to cap how many devices or instances can use one key (e.g., 3 devices per license)
-   - **Set an expiration** to make keys expire (e.g., 1 year from purchase)
+<Note>
+  The switch isn't copied with the product. When you duplicate a product or move it from test to
+  live, turn it on again for the copy. Until you do, your app gets `404` for every key of that
+  product.
+</Note>
 
 <Frame>
   <img
@@ -49,14 +61,14 @@ First, let's set up your product in the CREEM dashboard:
   />
 </Frame>
 
-### Step 2: Customer Purchase Flow
+## How the customer gets the key
 
-When a customer purchases your product, here's what happens automatically:
+When a customer buys the product:
 
-- A unique license key is generated and associated with their purchase (one key per unit when they buy more than one)
+- CREEM generates a license key for the purchase (one key per unit when they buy more than one)
 - The key is shown on the order confirmation page right after payment, in the browser that paid, when the product or checkout has no success URL and the checkout isn't embedded on your site
-- It's included in their email receipt
-- The key is accessible in their customer portal
+- It's in their email receipt
+- They can copy it from their [customer portal](/features/customer-portal)
 - Your backend receives it in the [`checkout.completed` webhook](/code/webhooks#checkout-completed), in the checkout's `license_keys` array
 
 <Note>
@@ -73,82 +85,47 @@ When a customer purchases your product, here's what happens automatically:
   />
 </Frame>
 
-## Activating Licenses
+## Activate a key
 
-The activation endpoint is used to register a new device or instance with a valid license key. This is typically done when a user first sets up your application.
+Activate once per device, when the customer enters their key. Send the key and an `instance_name`, a label that helps you recognize the device in CREEM.
 
-### Common Use Cases
-
-- **Initial Software Setup:** When users first install your application and enter their license key
-- **Device Migration:** When users need to activate your software on a new device
-- **Multi-device Scenarios:** For users who need to use your software across multiple machines
-- **Cloud Instance Deployment:** When spinning up new cloud instances that require license validation
-
-### Benefits of the Activation System
-
-- **Prevents Unauthorized Usage:** Each activation is tracked and counted against the license limit
-- **User Flexibility:** Allows users to manage their own device activations within their quota
-- **Usage Analytics:** Provides insights into how and where your software is being used
-- **Fraud Prevention:** Helps identify and prevent license key sharing or abuse
-
-### Activation Flow
-
-Here's how a typical activation flow works:
-
-1. User purchases your software and receives a license key
-2. User installs your application on their device
-3. Application prompts for license key during first launch
-4. Application generates a unique instance name (usually based on device characteristics)
-5. Activation request is sent to the API
-6. Upon successful activation, the instance ID is stored locally for future validation
-
-### Endpoint Details
-
-- **URL:** `https://test-api.creem.io/v1/licenses/activate`
-- **Method:** POST
-- **Authentication:** Requires API key in headers
-
-### Request Parameters
-
-- **key** (required): The license key to activate
-- **instance_name** (required): A unique identifier for the device/installation
-
-<Tip>
-  The InstanceName field is an arbitrary name of your choice. Merchants usually use the internal
-  customer ID, or customer email for quality of life maintainability.
-</Tip>
-
-### Response Format
-
-```json
-{
-  "id": "<string>",
-  "mode": "test",
-  "object": "<string>",
-  "status": "active",
-  "key": "ABC123-XYZ456-XYZ456-XYZ456",
-  "activation": 5,
-  "activation_limit": 1,
-  "expires_at": "2023-09-13T00:00:00Z",
-  "created_at": "2023-09-13T00:00:00Z",
-  "instance": [
-    {
-      "id": "<string>",
-      "mode": "test",
-      "object": "license-instance",
-      "name": "My Customer License Instance",
-      "status": "active",
-      "created_at": "2023-09-13T00:00:00Z"
-    }
-  ]
-}
-```
-
-### Implementation Examples
+The examples on this page use [test mode](/getting-started/test-mode) at `https://test-api.creem.io`. In production, use `https://api.creem.io`, and drop `server: "test"` in the SDK.
 
 <CodeGroup>
 
-```ts TypeScript SDK
+```js App
+const response = await fetch("https://test-api.creem.io/v1/client/licenses/activate", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+    instance_name: "johns-macbook-pro",
+  }),
+});
+const body = await response.json();
+
+if (!response.ok) {
+  // For example "Activation limit reached"
+  throw new Error(body.message[0]);
+}
+
+const instanceId = body.instance.id; // Store it with the key
+```
+
+```ts App (SDK)
+import { Creem } from "creem";
+
+const creem = new Creem({ server: "test" }); // No API key
+
+const { result: license } = await creem.clientLicenses.activate({
+  key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+  instanceName: "johns-macbook-pro",
+});
+
+const instanceId = license.instance?.id; // Store it with the key
+```
+
+```ts Server (SDK)
 import { Creem } from "creem";
 
 const creem = new Creem({
@@ -157,292 +134,112 @@ const creem = new Creem({
 });
 
 const license = await creem.licenses.activate({
-  key: "ABC123-XYZ456-XYZ456-XYZ456",
+  key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
   instanceName: "johns-macbook-pro",
 });
+
+const instanceId = license.instance?.id; // Store it with the key
 ```
 
-```bash cURL
+```bash Server (cURL)
 curl -X POST https://test-api.creem.io/v1/licenses/activate \
-  -H "accept: application/json" \
   -H "x-api-key: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "key": "ABC123-XYZ456-XYZ456-XYZ456",
+    "key": "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
     "instance_name": "johns-macbook-pro"
   }'
 ```
 
-```jsx JavaScript
-const activateLicense = async (licenseKey, instanceName) => {
-  const response = await fetch("https://test-api.creem.io/v1/licenses/activate", {
-    method: "POST",
-    headers: {
-      accept: "application/json",
-      "x-api-key": "YOUR_API_KEY",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      key: licenseKey,
-      instance_name: instanceName,
-    }),
-  });
-  return await response.json();
-};
-```
-
-```python Python
-import requests
-
-def activate_license(license_key, instance_name):
-    url = "https://test-api.creem.io/v1/licenses/activate"
-    headers = {
-        "accept": "application/json",
-        "x-api-key": "YOUR_API_KEY",
-        "Content-Type": "application/json"
-    }
-    data = {
-        "key": license_key,
-        "instance_name": instance_name
-    }
-
-    response = requests.post(url, json=data, headers=headers)
-    return response.json()
-```
-
 </CodeGroup>
 
 <Note>
-  **Pro Implementation Tips** - Use the TypeScript SDK for automatic type safety and better error
-  handling - Generate meaningful instance names that help users identify their devices - Store
-  activation tokens securely using system keychains or encrypted storage - Implement automatic retry
-  logic for failed activation attempts - Add clear user feedback for activation status and remaining
-  device quota
+  `clientLicenses` methods return `{ result, headers }`, with the license in `result`. `licenses`
+  methods return the license itself.
 </Note>
 
-## Validating Licenses
-
-The validation endpoint allows you to verify if a license key is still valid and active. This is crucial for maintaining software security and ensuring proper usage of your product.
-
-### Key Validation Features
-
-- **Real-time Status:** Get immediate feedback on license validity
-- **Feature Access:** Check which features are enabled for the license
-- **Quota Management:** Track remaining usage quotas
-- **Expiration Checking:** Verify if the license is still within its valid period
-
-### When to Validate
-
-To ensure continued valid usage, implement regular license checks:
-
-- Validate on application startup
-- Check before accessing premium features
-- Periodically verify license status (e.g., daily)
-- Handle network errors and retry scenarios appropriately
-
-### Validation Flow
-
-Here's how the validation process typically works:
-
-1. Application starts up or performs periodic check
-2. Retrieves stored license key and instance ID
-3. Sends validation request to CREEM API
-4. Processes response and updates application state
-5. Handles any validation errors or expired licenses
-
-### Endpoint Details
-
-- **URL:** `https://test-api.creem.io/v1/licenses/validate`
-- **Method:** POST
-- **Authentication:** Requires API key in headers
-
-### Request Parameters
-
-- **key** (required): The license key to validate
-- **instance_id** (optional): The instance ID received during activation. Leave it out to validate the key alone
-
-### Response Format
+All three calls answer with the license:
 
 ```json
 {
-  "id": "<string>",
+  "id": "lk_abc123",
+  "object": "license",
   "mode": "test",
-  "object": "<string>",
+  "product_id": "prod_abc123",
+  "store_id": "sto_abc123",
   "status": "active",
-  "key": "ABC123-XYZ456-XYZ456-XYZ456",
-  "activation": 5,
-  "activation_limit": 1,
-  "expires_at": "2023-09-13T00:00:00Z",
-  "created_at": "2023-09-13T00:00:00Z",
-  "instance": [
-    {
-      "id": "<string>",
-      "mode": "test",
-      "object": "license-instance",
-      "name": "My Customer License Instance",
-      "status": "active",
-      "created_at": "2023-09-13T00:00:00Z"
-    }
-  ]
+  "key": "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+  "activation": 1,
+  "activation_limit": 3,
+  "expires_at": "2027-12-16T00:00:00.000Z",
+  "created_at": "2026-12-16T00:00:00.000Z",
+  "instance": {
+    "id": "lki_abc123",
+    "object": "license-instance",
+    "mode": "test",
+    "name": "johns-macbook-pro",
+    "status": "active",
+    "created_at": "2026-12-16T00:00:00.000Z"
+  }
 }
 ```
 
-### Implementation Examples
+- `activation` counts the active devices. `activation_limit` is `null` when there's no limit, and `expires_at` is `null` when the key doesn't expire.
+- `store_id` is only in answers to your app, not to your server.
+
+<Warning>
+  Every activate call creates a new instance and uses up an activation, even with an `instance_name`
+  you sent before. Store `instance.id` on the device and validate with it from then on.
+</Warning>
+
+## Validate a key
+
+Validate when your app starts, and on a schedule if it runs for days. Send the key and the `instance_id` from the activation.
+
+An unusable key is not an error here. CREEM answers `200`, and the fields tell you whether to let the customer in:
 
 <CodeGroup>
 
-```ts TypeScript SDK
-import { Creem } from "creem";
-
-const creem = new Creem({
-  apiKey: process.env.CREEM_API_KEY!,
-  server: "test",
+```js App
+const response = await fetch("https://test-api.creem.io/v1/client/licenses/validate", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+    instance_id: "lki_abc123",
+  }),
 });
 
-const validatedLicense = await creem.licenses.validate({
-  key: "ABC123-XYZ456-XYZ456-XYZ456",
-  instanceId: "inst_xyz123",
-});
-
-console.log(validatedLicense.status); // "active" | "inactive" | "expired" | "disabled"
-
-if (validatedLicense.status === "active") {
-  // Grant access to premium features
-  console.log(`License expires at: ${validatedLicense.expiresAt}`);
+if (response.ok) {
+  const license = await response.json();
+  const valid =
+    license.status === "active" &&
+    license.instance.status === "active" &&
+    license.product_id === "prod_abc123"; // Your product
+} else if (response.status === 404) {
+  // CREEM doesn't know this key or this instance
 } else {
-  // Deny access or show upgrade prompt
-  console.log("License is not active");
+  // 429 or 5xx says nothing about the license: keep the last answer and try again later
 }
 ```
 
-```bash cURL
-curl -X POST https://test-api.creem.io/v1/licenses/validate \
-  -H "accept: application/json" \
-  -H "x-api-key: YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "key": "ABC123-XYZ456-XYZ456-XYZ456",
-    "instance_id": "inst_xyz123"
-  }'
+```ts App (SDK)
+import { Creem } from "creem";
+
+const creem = new Creem({ server: "test" }); // No API key
+
+const { result: license } = await creem.clientLicenses.validate({
+  key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+  instanceId: "lki_abc123",
+});
+
+const valid =
+  license.status === "active" &&
+  license.instance?.status === "active" &&
+  license.productId === "prod_abc123"; // Your product
 ```
 
-```jsx JavaScript
-const validateLicense = async (licenseKey, instanceId) => {
-  const response = await fetch("https://test-api.creem.io/v1/licenses/validate", {
-    method: "POST",
-    headers: {
-      accept: "application/json",
-      "x-api-key": "YOUR_API_KEY",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      key: licenseKey,
-      instance_id: instanceId,
-    }),
-  });
-  return await response.json();
-};
-```
-
-```python Python
-import requests
-
-def validate_license(license_key, instance_id):
-    url = "https://test-api.creem.io/v1/licenses/validate"
-    headers = {
-        "accept": "application/json",
-        "x-api-key": "YOUR_API_KEY",
-        "Content-Type": "application/json"
-    }
-    data = {
-        "key": license_key,
-        "instance_id": instance_id
-    }
-
-    response = requests.post(url, json=data, headers=headers)
-    return response.json()
-```
-
-</CodeGroup>
-
-<Note>
-  **Implementation Best Practices** - Cache validation results locally to reduce API calls -
-  Implement graceful degradation for offline scenarios - Add clear user feedback for validation
-  status - Keep logs of validation attempts for troubleshooting
-</Note>
-
-## Deactivating Licenses
-
-The deactivation endpoint allows you to remove a device's access to a license key. This is essential for managing device transfers, subscription cancellations, and maintaining security of your software.
-
-### Key Deactivation Features
-
-- **Instance Management:** Remove specific device instances from active licenses
-- **Activation Slot Recovery:** Free up slots for new device activations
-- **Usage Tracking:** Monitor deactivation history and remaining slots
-- **Automatic Cleanup:** Clear associated device data upon deactivation
-
-### Common Deactivation Scenarios
-
-There are several scenarios where you might need to deactivate a license:
-
-- User requests to transfer their license to a new device
-- Subscription cancellation
-- Suspicious activity detection
-- User switching between devices
-
-### Deactivation Flow
-
-Here's how the deactivation process typically works:
-
-1. User initiates deactivation (e.g., switching devices)
-2. Application retrieves stored license key and instance ID
-3. Sends deactivation request to CREEM API
-4. Cleans up local license data
-5. Provides feedback to user about deactivation status
-
-### Endpoint Details
-
-- **URL:** `https://test-api.creem.io/v1/licenses/deactivate`
-- **Method:** POST
-- **Authentication:** Requires API key in headers
-
-### Request Parameters
-
-- **key** (required): The license key to deactivate
-- **instance_id** (required): The instance ID to deactivate
-
-### Response Format
-
-```json
-{
-  "id": "<string>",
-  "mode": "test",
-  "object": "<string>",
-  "status": "active",
-  "key": "ABC123-XYZ456-XYZ456-XYZ456",
-  "activation": 5,
-  "activation_limit": 1,
-  "expires_at": "2023-09-13T00:00:00Z",
-  "created_at": "2023-09-13T00:00:00Z",
-  "instance": [
-    {
-      "id": "<string>",
-      "mode": "test",
-      "object": "license-instance",
-      "name": "My Customer License Instance",
-      "status": "active",
-      "created_at": "2023-09-13T00:00:00Z"
-    }
-  ]
-}
-```
-
-### Implementation Examples
-
-<CodeGroup>
-
-```ts TypeScript SDK
+```ts Server (SDK)
 import { Creem } from "creem";
 
 const creem = new Creem({
@@ -450,117 +247,121 @@ const creem = new Creem({
   server: "test",
 });
 
-const deactivatedLicense = await creem.licenses.deactivate({
-  key: "ABC123-XYZ456-XYZ456-XYZ456",
-  instanceId: "inst_xyz123",
+const license = await creem.licenses.validate({
+  key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+  instanceId: "lki_abc123",
 });
+
+const valid =
+  license.status === "active" &&
+  license.instance?.status === "active" &&
+  license.productId === "prod_abc123"; // Your product
 ```
 
-```bash cURL
-curl -X POST https://test-api.creem.io/v1/licenses/deactivate \
-  -H "accept: application/json" \
+```bash Server (cURL)
+curl -X POST https://test-api.creem.io/v1/licenses/validate \
   -H "x-api-key: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "key": "ABC123-XYZ456-XYZ456-XYZ456",
-    "instance_id": "inst_xyz123"
+    "key": "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+    "instance_id": "lki_abc123"
   }'
-```
-
-```jsx JavaScript
-const deactivateLicense = async (licenseKey, instanceId) => {
-  const response = await fetch("https://test-api.creem.io/v1/licenses/deactivate", {
-    method: "POST",
-    headers: {
-      accept: "application/json",
-      "x-api-key": "YOUR_API_KEY",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      key: licenseKey,
-      instance_id: instanceId,
-    }),
-  });
-  return await response.json();
-};
-```
-
-```python Python
-import requests
-
-def deactivate_license(license_key, instance_id):
-    url = "https://test-api.creem.io/v1/licenses/deactivate"
-    headers = {
-        "accept": "application/json",
-        "x-api-key": "YOUR_API_KEY",
-        "Content-Type": "application/json"
-    }
-    data = {
-        "key": license_key,
-        "instance_id": instance_id
-    }
-
-    response = requests.post(url, json=data, headers=headers)
-    return response.json()
 ```
 
 </CodeGroup>
 
-<Note>
-  **Deactivation Best Practices** - Always confirm deactivation with users before proceeding - Clear
-  all local license data after successful deactivation - Implement proper error handling for failed
-  deactivations - Maintain deactivation logs for customer support
-</Note>
+Check all three fields:
 
-## Error Handling
+- **`status`** is the state of the key (see the table below).
+- **`instance.status`** is the state of this device: `active` or `deactivated`. A key stays `active` while any other device uses it, so `status` alone doesn't tell you that this device was deactivated.
+- **`product_id`** is the product the key was sold for. Compare it with your own, because a key for another product is found too. From an app, that includes other stores' products.
 
-Common error responses across all license endpoints include:
+| `status`   | Meaning                                                                        |
+| ---------- | ------------------------------------------------------------------------------ |
+| `active`   | The key is activated on at least one device                                    |
+| `inactive` | The key can be used, but no device is activated                                |
+| `expired`  | `expires_at` has passed. Validating an expired key deactivates all its devices |
+| `disabled` | The key was turned off                                                         |
 
-- **400 Bad Request:** Invalid or missing parameters
-- **401 Unauthorized:** Invalid API key
-- **403 Forbidden:** License key has reached activation limit (activation only)
-- **404 Not Found:** Invalid license key or instance ID
-- **409 Conflict:** Instance already deactivated (deactivation only)
-- **410 Gone:** License has been revoked or expired (validation only)
+### Validate without a device
 
-## Best Practices
+`instance_id` is optional. If you don't track devices, skip activation and validate the key alone. `instance` is then `null`, and a key that was never activated is `inactive`, so accept both `active` and `inactive`.
 
-- **Security:** Store the instance_id securely after successful activation
-- **Error Handling:** Implement graceful error handling for network issues
-- **User Experience:** Add clear user feedback for all license-related actions
-- **Offline Support:** Consider implementing an offline grace period
-- **Validation:** Always validate license keys on startup and critical operations
-- **Caching:** Cache validation results to prevent excessive API calls
-- **API Keys:** Securely store API keys and never expose them client-side
+## Deactivate a device
 
-## Common Pitfalls to Avoid
+Deactivate when the customer signs out or moves to another device. It frees the activation for the next one.
 
-- Don't store API keys in client-side code
-- Never expose the full license validation logic to end users
-- Don't forget to handle edge cases (expired licenses, network errors)
+<CodeGroup>
 
-## Security Considerations
+```js App
+const response = await fetch("https://test-api.creem.io/v1/client/licenses/deactivate", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+    instance_id: "lki_abc123",
+  }),
+});
+```
 
-CREEM's license key system implements several security measures:
+```ts App (SDK)
+import { Creem } from "creem";
 
-- Encrypted communication channels
-- Automatic suspicious activity detection
-- Regular security audits and updates
+const creem = new Creem({ server: "test" }); // No API key
 
-## API Reference
+const { result: license } = await creem.clientLicenses.deactivate({
+  key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+  instanceId: "lki_abc123",
+});
+```
 
-For detailed API documentation, visit:
+```ts Server (SDK)
+import { Creem } from "creem";
 
-- [License Key API Reference](http://docs.creem.io/api-reference/endpoint/validate-license)
+const creem = new Creem({
+  apiKey: process.env.CREEM_API_KEY!,
+  server: "test",
+});
 
-<Card title="TypeScript SDK Documentation" icon="code" href="/code/sdks/typescript">
-  View the complete TypeScript SDK documentation with examples for licenses, subscriptions, and
-  more.
-</Card>
+const license = await creem.licenses.deactivate({
+  key: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+  instanceId: "lki_abc123",
+});
+```
 
-<Note>
-**Need Help?**
+```bash Server (cURL)
+curl -X POST https://test-api.creem.io/v1/licenses/deactivate \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "key": "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+    "instance_id": "lki_abc123"
+  }'
+```
 
-Our support team is ready to assist you with license key implementation. [Contact us](https://www.creem.io/contact)
+</CodeGroup>
 
-</Note>
+A deactivated instance can't be turned on again. To use the device again, activate it and store the new `instance.id`.
+
+## Errors
+
+| Status | When                                                                                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `400`  | A field is missing or invalid. On activate, also when the key is disabled or expired or its activation limit is reached. On deactivate, also when the instance is already deactivated |
+| `401`  | From your server only: the API key is missing or invalid                                                                                                                              |
+| `404`  | The key or the instance doesn't exist. From your app, also when the product's **Let apps check keys without an API key** switch is off                                                |
+| `429`  | Too many requests. From your app, requests are limited per IP address and per license key: wait the number of seconds in the `Retry-After` header                                     |
+
+The reason is in the `message` array, for example `["Activation limit reached"]`. See [Error Codes](/api-reference/error-codes) for the full format.
+
+<Tip>
+  Only `404` means CREEM doesn't know the key. When the network is down or CREEM answers `429` or a
+  `5xx`, keep the customer in on the last good answer for a few days instead of locking them out.
+</Tip>
+
+## API reference
+
+- **From your app:** [activate](/api-reference/endpoint/activate-client-license), [validate](/api-reference/endpoint/validate-client-license), [deactivate](/api-reference/endpoint/deactivate-client-license)
+- **From your server:** [activate](/api-reference/endpoint/activate-license), [validate](/api-reference/endpoint/validate-license), [deactivate](/api-reference/endpoint/deactivate-license), [list a key's devices](/api-reference/endpoint/list-license-instances)
+
+Questions? Email support@creem.io.

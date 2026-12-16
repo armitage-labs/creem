@@ -14,7 +14,7 @@ Complete API reference with all endpoints, request/response schemas, and field d
 - Products API: create, retrieve, and list products
 - Customers API: retrieve, list, and generate portal links
 - Subscriptions API: retrieve, update, upgrade, cancel, pause, resume
-- Licenses API: activate, validate, deactivate
+- Licenses API: activate, validate, deactivate, from a server or from an app without an API key
 - Discounts API: create, retrieve, delete
 - Transactions API: get and search transactions
 
@@ -28,7 +28,7 @@ Version:    v1
 
 ## Authentication
 
-All requests require the `x-api-key` header:
+All requests require the `x-api-key` header, except `/v1/client/licenses/*` (see Licenses API):
 
 ```http
 x-api-key: creem_your_api_key_here
@@ -406,6 +406,13 @@ No request body required.
 
 ## Licenses API
 
+Two sets of endpoints with the same request bodies and rules:
+
+- `/v1/licenses/*`: from a server, with `x-api-key`. Finds keys of your own store.
+- `/v1/client/licenses/*`: from an app you ship (desktop, mobile, browser extension), with the license key alone and no API key. Only answers for products whose **Let apps check keys without an API key** switch is on (dashboard: product, Delivery, license key; off by default, also on imported and duplicated products). Otherwise `404`, the same as for an unknown key. The response adds `store_id`. Finds keys of any store with the switch on, so compare `product_id` with your own.
+
+In the TypeScript SDK these are `creem.licenses.*`, which returns the license, and `creem.clientLicenses.*` (`creem` 2.4.0 and later, `new Creem()` without `apiKey`), which returns `{ result, headers }` with the license in `result`.
+
 ### Activate License
 
 ```http
@@ -447,10 +454,12 @@ POST /v1/licenses/activate
 
 **License Statuses:**
 
-- `active` - Valid and usable
-- `inactive` - No activations yet
+- `active` - Activated on at least one device
+- `inactive` - Usable, but no device is activated
 - `expired` - Past expiration date
-- `disabled` - Manually disabled
+- `disabled` - Turned off
+
+Every activate call creates a new instance and uses up an activation, even with the same `instance_name`. Store `instance.id` and validate with it.
 
 ### Validate License
 
@@ -467,6 +476,10 @@ POST /v1/licenses/validate
 }
 ```
 
+`instance_id` is optional: leave it out to validate the key alone, and `instance` is `null`.
+
+Validate answers `200` for an expired or disabled key too. Grant access only when `status` is `active`, `instance.status` is `active` (a key stays `active` while another device uses it) and `product_id` is yours.
+
 ### Deactivate License
 
 ```http
@@ -481,6 +494,12 @@ POST /v1/licenses/deactivate
   "instance_id": "inst_xyz789"
 }
 ```
+
+### License Errors
+
+- `400` - Invalid field. On activate, also a disabled or expired key or a reached activation limit. On deactivate, also an instance that is already deactivated
+- `404` - Unknown key or instance, or (client endpoints) the product's switch is off
+- `429` - Client endpoints are limited per IP address and per key. Wait the seconds in `Retry-After`
 
 ---
 
