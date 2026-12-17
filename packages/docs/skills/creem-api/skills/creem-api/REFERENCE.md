@@ -670,6 +670,8 @@ GET /v1/transactions/search
 }
 ```
 
+Every amount above is in `currency`, the currency of the product price. When the customer was charged in another currency, the order also has `fx_currency`, `fx_rate`, `fx_amount`, `fx_tax_amount`, `fx_discount_amount` (only with a discount), `fx_amount_due` and `fx_amount_paid`. The `fx_` amounts are in the smallest unit of `fx_currency`. Use `amount_paid` with `currency` for revenue, and `fx_amount_paid` with `fx_currency` for what the customer paid.
+
 ### PaginationEntity
 
 ```json
