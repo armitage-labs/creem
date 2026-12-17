@@ -146,16 +146,28 @@ export interface OrderEntity extends BaseEntity {
   product: string;
   transaction?: string;
   discount?: string;
+  /** The price of the order in `currency`, before any discount. */
   amount: number;
   sub_total?: number;
   tax_amount?: number;
   discount_amount?: number;
   amount_due?: number;
+  /** The amount paid in `currency`. `fx_amount_paid` is the charge in the buyer's currency. */
   amount_paid?: number;
+  /** The currency of the product price and of every money field without the `fx_` prefix. */
   currency: string;
   fx_amount?: number;
+  /**
+   * The currency the buyer was charged in, when it differs from `currency`.
+   * The `fx_` amounts are in this currency. Absent otherwise, like all `fx_` fields.
+   */
   fx_currency?: string;
   fx_rate?: number;
+  fx_tax_amount?: number;
+  fx_discount_amount?: number;
+  fx_amount_due?: number;
+  /** What the buyer paid, in `fx_currency`. */
+  fx_amount_paid?: number;
   status: OpenValue<"pending" | "paid">;
   type: OpenValue<"recurring" | "onetime">;
   affiliate?: string;

@@ -103,7 +103,7 @@
         "operationId": "createProduct",
         "x-mcp-name": "create_product",
         "x-mcp-title": "Create product",
-        "x-mcp-description": "Create a new product in the store: a one-time or subscription price in minor units of currency (e.g. 2900 = 29.00; 0 makes a free one-time product, a paid price is at least 100), with billing_period for a subscription. Each call creates a new product, so a retry creates a duplicate: if you got no answer or an internal_error, list the products first. Runs without asking the merchant. Text fields are at most 255 characters.",
+        "x-mcp-description": "Create a new product in the store: a one-time or subscription price in minor units of currency (e.g. 2900 = 29.00; 0 makes a free one-time product, a paid price is at least 100), with billing_period for a subscription. Send retry_key; reuse it on a retry of the same request. Duplicate protection is best effort for 24 h. Without a key or after cache eviction, a retry can create a duplicate. If you got no answer or an internal_error, list the products first. Runs without asking the merchant. Text fields are at most 255 characters.",
         "x-mcp-annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -1241,7 +1241,7 @@
         "x-speakeasy-name-override": "cancel",
         "x-mcp-name": "cancel_subscription",
         "x-mcp-title": "Cancel subscription",
-        "x-mcp-description": "Cancel a subscription by subscription_id without confirmation. Set mode to immediate or scheduled. The customer may receive an email asking why. No payment is refunded. A script allows three destructive attempts.",
+        "x-mcp-description": "Cancel a subscription by subscription_id without asking the merchant. Set mode to immediate or scheduled. The customer may receive an email asking why. No payment is refunded. A script allows three destructive attempts.",
         "x-mcp-annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -1651,7 +1651,7 @@
         "operationId": "createCheckout",
         "x-mcp-name": "create_checkout_link",
         "x-mcp-title": "Create checkout link",
-        "x-mcp-description": "Create a hosted checkout link for one product of the store, to share with a buyer, with optional units, an active discount code, a success URL and your own request id. Runs without asking the merchant; nobody is charged until a buyer pays. A product id from another store is not found.",
+        "x-mcp-description": "Create a hosted checkout link for one product of the store, to share with a buyer, with optional units, an active discount code, a success URL and your own request id. Send retry_key; reuse it on a retry of the same request. Duplicate protection is best effort for 24 h. Without a key or after cache eviction, a retry can create a duplicate. request_id alone does not prevent duplicates. Runs without asking the merchant; nobody is charged until a buyer pays. A product id from another store is not found.",
         "x-mcp-annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -2545,6 +2545,15 @@
     "/v1/product-groups": {
       "post": {
         "operationId": "createProductGroup",
+        "x-mcp-name": "create_product_group",
+        "x-mcp-title": "Create product group",
+        "x-mcp-description": "Create a group without confirmation. Supply a name and 1–100 products, each with either id or external_id.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "create",
         "summary": "Create a product group",
         "description": "Link products a customer can switch between. A product belongs to one group at a time: one in another group answers `409` with code `product_already_grouped`. An unknown product answers `400` with code `reference_not_found`. With an `external_id` the call is an upsert: it creates the group when the key is new (`201`) and updates the group that holds the key otherwise (`200`). Only the fields you send change, each with the meaning `PATCH /v1/product-groups/{id}` gives it; `products`, when sent, is the complete ordered member list. The request is compared with the stored group first, so a request that changes nothing answers `unchanged` and writes nothing, and retrying after a timeout is safe. The product group comes back with `write_result`. Send `If-None-Match: *` to create only.",
@@ -2918,6 +2927,15 @@
     "/v1/product-groups/{id}/products": {
       "post": {
         "operationId": "addProductToProductGroup",
+        "x-mcp-name": "add_product_to_group",
+        "x-mcp-title": "Add product to group",
+        "x-mcp-description": "Add one product to product_group_id without confirmation. Supply product with either id or external_id.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "addProduct",
         "summary": "Add a product to a product group",
         "description": "Add one product, by its `id` or its `external_id` (exactly one of the two), at the end of the group. A product already in this group answers `200` with the group unchanged; one in another group answers `409` with code `product_already_grouped`; an unknown one answers `400` with code `reference_not_found`.",
@@ -3390,7 +3408,7 @@
         "operationId": "refundPayment",
         "x-mcp-name": "refund_transaction",
         "x-mcp-title": "Refund a payment",
-        "x-mcp-description": "Refund one payment of the store in full by transaction_id: everything still refundable on it goes back to the buyer's payment method and is taken from the store's balance. Runs without asking the merchant and can't be undone. Only a paid or partly refunded transaction can be refunded; partial refunds aren't available here. A transaction of another store is not found. The refund can stay pending at the payment provider: check refund.status, and read the transaction before retrying, since a retry while a refund is pending can send another one. A script can run at most 3 destructive actions per run.",
+        "x-mcp-description": "Refund one payment of the store in full by transaction_id: everything still refundable on it goes back to the buyer's payment method and is taken from the store's balance. A live refund moves real money. Runs without asking the merchant and can't be undone. Only a paid or partly refunded transaction can be refunded; partial refunds aren't available here. A transaction of another store is not found. The refund can stay pending at the payment provider: check refund.status, and read the transaction before retrying, since a retry while a refund is pending can send another one. A script can run at most 3 destructive actions per run.",
         "x-mcp-annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -6746,6 +6764,15 @@
     "/v1/catalog/validate": {
       "post": {
         "operationId": "validateCatalog",
+        "x-mcp-name": "validate_catalog",
+        "x-mcp-title": "Validate catalog",
+        "x-mcp-description": "Check 1–100 catalog items without saving changes. Each item needs kind and body. Include id to check an update. Each kind requires its write scope.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "validate",
         "summary": "Validate a batch of catalog writes together, without writing anything.",
         "description": "Runs every item as its own write would run with `?dry_run=true`, but all of them in one database transaction that is always rolled back, so the batch is checked as a whole: an item may name a resource another item of the batch creates (a product's usage price naming a new meter by `meter_external_id`), and every check, uniqueness rule and guard runs against what the earlier items would have written. Items run in dependency order (meters, products, product groups, discounts) and are answered in the order of the request. Without `id` an item runs as the keyed upsert of its kind (`POST /v1/products`, `POST /v1/meters`, `POST /v1/product-groups`, `POST /v1/discounts`) with the same body; with `id` it runs as that resource's `PATCH` with `PATCH`'s rules, which is meant for a migrator adopting an existing resource (giving it an `external_id`). Requires `products:write` and the write scope of every kind in the batch (`meters:write` for meters, `discounts:write` for discounts). Nothing is written and nothing is triggered. A batch that passes can still fail when it is applied, if the catalog changes in between; validate it again right before applying it.",
@@ -8987,37 +9014,37 @@
           },
           "amount": {
             "type": "number",
-            "description": "The total amount of the order in `currency`, in the smallest currency unit (cents: 1000 = $10.00).",
+            "description": "The total amount of the order in `currency`, in the smallest unit of that currency.",
             "example": 2000
           },
           "sub_total": {
             "type": "number",
-            "description": "The subtotal of the order in `currency`, in the smallest currency unit (cents: 1000 = $10.00).",
+            "description": "The subtotal of the order in `currency`, in the smallest unit of that currency.",
             "example": 1800
           },
           "tax_amount": {
             "type": "number",
-            "description": "The tax amount of the order, in the smallest currency unit (cents: 1000 = $10.00). In `fx_currency` when it is set (the buyer was charged in another currency than the product price), otherwise in `currency`.",
+            "description": "The tax amount of the order in `currency`, in the smallest unit of that currency. When the buyer was charged in another currency, `fx_tax_amount` gives the tax charged.",
             "example": 200
           },
           "discount_amount": {
             "type": "number",
-            "description": "The discount amount of the order, in the smallest currency unit (cents: 1000 = $10.00). In `fx_currency` when it is set (the buyer was charged in another currency than the product price), otherwise in `currency`.",
+            "description": "The discount amount of the order in `currency`, in the smallest unit of that currency. When the buyer was charged in another currency, `fx_discount_amount` gives the discount charged.",
             "example": 100
           },
           "amount_due": {
             "type": "number",
-            "description": "The amount due for the order, in the smallest currency unit (cents: 1000 = $10.00). In `fx_currency` when it is set (the buyer was charged in another currency than the product price), otherwise in `currency`.",
+            "description": "The amount due for the order in `currency`, in the smallest unit of that currency. When the buyer was charged in another currency, `fx_amount_due` gives the amount charged.",
             "example": 1900
           },
           "amount_paid": {
             "type": "number",
-            "description": "The amount paid for the order, in the smallest currency unit (cents: 1000 = $10.00). In `fx_currency` when it is set (the buyer was charged in another currency than the product price), otherwise in `currency`.",
+            "description": "The amount paid for the order in `currency`, in the smallest unit of that currency. When the buyer was charged in another currency, `fx_amount_paid` gives what the buyer paid.",
             "example": 1900
           },
           "currency": {
             "type": "string",
-            "description": "Three-letter ISO currency code, in uppercase: the currency of the product price (`amount`, `sub_total`). When the buyer was charged in another currency, `fx_currency` names it.",
+            "description": "Three-letter ISO currency code, in uppercase: the currency of the product price, and of every money field of the order (`amount`, `sub_total`, `tax_amount`, `discount_amount`, `amount_due`, `amount_paid`). When the buyer was charged in another currency, `fx_currency` names it.",
             "example": "USD"
           },
           "fx_amount": {
@@ -9028,7 +9055,7 @@
           },
           "fx_currency": {
             "type": "string",
-            "description": "Three-letter ISO code of the currency the buyer was charged in, when it differs from `currency`. `tax_amount`, `discount_amount`, `amount_due` and `amount_paid` are in this currency. Absent otherwise.",
+            "description": "Three-letter ISO code of the currency the buyer was charged in, when it differs from `currency`. `fx_amount`, `fx_tax_amount`, `fx_discount_amount`, `fx_amount_due` and `fx_amount_paid` are in this currency. Absent otherwise.",
             "example": "SEK",
             "nullable": true
           },
@@ -9036,6 +9063,30 @@
             "type": "number",
             "description": "Units of `fx_currency` per one unit of `currency` the order was priced at, conversion fee included. Without a discount, `fx_amount` = `amount` × `fx_rate`, rounded. With a discount it is the rate applied to the discounted price, so that product can be off by a few minor units. Absent when no conversion applies.",
             "example": 10.42,
+            "nullable": true
+          },
+          "fx_tax_amount": {
+            "type": "number",
+            "description": "The tax charged, in the smallest unit of `fx_currency`. Set only when the buyer was charged in another currency than the product price; absent otherwise.",
+            "example": 32049,
+            "nullable": true
+          },
+          "fx_discount_amount": {
+            "type": "number",
+            "description": "The discount, in the smallest unit of `fx_currency`. Set only when the buyer was charged in another currency than the product price and the order has a discount; absent otherwise.",
+            "example": 12820,
+            "nullable": true
+          },
+          "fx_amount_due": {
+            "type": "number",
+            "description": "The amount due, in the smallest unit of `fx_currency`. Set only when the buyer was charged in another currency than the product price; absent otherwise.",
+            "example": 160244,
+            "nullable": true
+          },
+          "fx_amount_paid": {
+            "type": "number",
+            "description": "What the buyer paid, in the smallest unit of `fx_currency`. Set only when the buyer was charged in another currency than the product price and the order is paid; absent otherwise.",
+            "example": 160244,
             "nullable": true
           },
           "status": {

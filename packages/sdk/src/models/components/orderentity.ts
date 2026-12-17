@@ -53,31 +53,31 @@ export type OrderEntity = {
    */
   discount?: string | null | undefined;
   /**
-   * The total amount of the order in `currency`, in the smallest currency unit (cents: 1000 = $10.00).
+   * The total amount of the order in `currency`, in the smallest unit of that currency.
    */
   amount: number;
   /**
-   * The subtotal of the order in `currency`, in the smallest currency unit (cents: 1000 = $10.00).
+   * The subtotal of the order in `currency`, in the smallest unit of that currency.
    */
   subTotal?: number | undefined;
   /**
-   * The tax amount of the order, in the smallest currency unit (cents: 1000 = $10.00). In `fx_currency` when it is set (the buyer was charged in another currency than the product price), otherwise in `currency`.
+   * The tax amount of the order in `currency`, in the smallest unit of that currency. When the buyer was charged in another currency, `fx_tax_amount` gives the tax charged.
    */
   taxAmount?: number | undefined;
   /**
-   * The discount amount of the order, in the smallest currency unit (cents: 1000 = $10.00). In `fx_currency` when it is set (the buyer was charged in another currency than the product price), otherwise in `currency`.
+   * The discount amount of the order in `currency`, in the smallest unit of that currency. When the buyer was charged in another currency, `fx_discount_amount` gives the discount charged.
    */
   discountAmount?: number | undefined;
   /**
-   * The amount due for the order, in the smallest currency unit (cents: 1000 = $10.00). In `fx_currency` when it is set (the buyer was charged in another currency than the product price), otherwise in `currency`.
+   * The amount due for the order in `currency`, in the smallest unit of that currency. When the buyer was charged in another currency, `fx_amount_due` gives the amount charged.
    */
   amountDue?: number | undefined;
   /**
-   * The amount paid for the order, in the smallest currency unit (cents: 1000 = $10.00). In `fx_currency` when it is set (the buyer was charged in another currency than the product price), otherwise in `currency`.
+   * The amount paid for the order in `currency`, in the smallest unit of that currency. When the buyer was charged in another currency, `fx_amount_paid` gives what the buyer paid.
    */
   amountPaid?: number | undefined;
   /**
-   * Three-letter ISO currency code, in uppercase: the currency of the product price (`amount`, `sub_total`). When the buyer was charged in another currency, `fx_currency` names it.
+   * Three-letter ISO currency code, in uppercase: the currency of the product price, and of every money field of the order (`amount`, `sub_total`, `tax_amount`, `discount_amount`, `amount_due`, `amount_paid`). When the buyer was charged in another currency, `fx_currency` names it.
    */
   currency: string;
   /**
@@ -85,13 +85,29 @@ export type OrderEntity = {
    */
   fxAmount?: number | null | undefined;
   /**
-   * Three-letter ISO code of the currency the buyer was charged in, when it differs from `currency`. `tax_amount`, `discount_amount`, `amount_due` and `amount_paid` are in this currency. Absent otherwise.
+   * Three-letter ISO code of the currency the buyer was charged in, when it differs from `currency`. `fx_amount`, `fx_tax_amount`, `fx_discount_amount`, `fx_amount_due` and `fx_amount_paid` are in this currency. Absent otherwise.
    */
   fxCurrency?: string | null | undefined;
   /**
    * Units of `fx_currency` per one unit of `currency` the order was priced at, conversion fee included. Without a discount, `fx_amount` = `amount` × `fx_rate`, rounded. With a discount it is the rate applied to the discounted price, so that product can be off by a few minor units. Absent when no conversion applies.
    */
   fxRate?: number | null | undefined;
+  /**
+   * The tax charged, in the smallest unit of `fx_currency`. Set only when the buyer was charged in another currency than the product price; absent otherwise.
+   */
+  fxTaxAmount?: number | null | undefined;
+  /**
+   * The discount, in the smallest unit of `fx_currency`. Set only when the buyer was charged in another currency than the product price and the order has a discount; absent otherwise.
+   */
+  fxDiscountAmount?: number | null | undefined;
+  /**
+   * The amount due, in the smallest unit of `fx_currency`. Set only when the buyer was charged in another currency than the product price; absent otherwise.
+   */
+  fxAmountDue?: number | null | undefined;
+  /**
+   * What the buyer paid, in the smallest unit of `fx_currency`. Set only when the buyer was charged in another currency than the product price and the order is paid; absent otherwise.
+   */
+  fxAmountPaid?: number | null | undefined;
   /**
    * Current status of the order.
    */
@@ -141,6 +157,10 @@ export const OrderEntity$inboundSchema: z.ZodType<
   fx_amount: z.nullable(z.number()).optional(),
   fx_currency: z.nullable(z.string()).optional(),
   fx_rate: z.nullable(z.number()).optional(),
+  fx_tax_amount: z.nullable(z.number()).optional(),
+  fx_discount_amount: z.nullable(z.number()).optional(),
+  fx_amount_due: z.nullable(z.number()).optional(),
+  fx_amount_paid: z.nullable(z.number()).optional(),
   status: OrderStatus$inboundSchema,
   type: OrderType$inboundSchema,
   affiliate: z.nullable(z.string()).optional(),
@@ -157,6 +177,10 @@ export const OrderEntity$inboundSchema: z.ZodType<
     "fx_amount": "fxAmount",
     "fx_currency": "fxCurrency",
     "fx_rate": "fxRate",
+    "fx_tax_amount": "fxTaxAmount",
+    "fx_discount_amount": "fxDiscountAmount",
+    "fx_amount_due": "fxAmountDue",
+    "fx_amount_paid": "fxAmountPaid",
     "created_at": "createdAt",
     "updated_at": "updatedAt",
   });
@@ -180,6 +204,10 @@ export type OrderEntity$Outbound = {
   fx_amount?: number | null | undefined;
   fx_currency?: string | null | undefined;
   fx_rate?: number | null | undefined;
+  fx_tax_amount?: number | null | undefined;
+  fx_discount_amount?: number | null | undefined;
+  fx_amount_due?: number | null | undefined;
+  fx_amount_paid?: number | null | undefined;
   status: string;
   type: string;
   affiliate?: string | null | undefined;
@@ -211,6 +239,10 @@ export const OrderEntity$outboundSchema: z.ZodType<
   fxAmount: z.nullable(z.number()).optional(),
   fxCurrency: z.nullable(z.string()).optional(),
   fxRate: z.nullable(z.number()).optional(),
+  fxTaxAmount: z.nullable(z.number()).optional(),
+  fxDiscountAmount: z.nullable(z.number()).optional(),
+  fxAmountDue: z.nullable(z.number()).optional(),
+  fxAmountPaid: z.nullable(z.number()).optional(),
   status: OrderStatus$outboundSchema,
   type: OrderType$outboundSchema,
   affiliate: z.nullable(z.string()).optional(),
@@ -227,6 +259,10 @@ export const OrderEntity$outboundSchema: z.ZodType<
     fxAmount: "fx_amount",
     fxCurrency: "fx_currency",
     fxRate: "fx_rate",
+    fxTaxAmount: "fx_tax_amount",
+    fxDiscountAmount: "fx_discount_amount",
+    fxAmountDue: "fx_amount_due",
+    fxAmountPaid: "fx_amount_paid",
     createdAt: "created_at",
     updatedAt: "updated_at",
   });

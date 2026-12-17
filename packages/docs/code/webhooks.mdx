@@ -387,7 +387,33 @@ When a discount code was applied to the checkout, the payload carries three more
 }
 ```
 
-`order.amount` and `order.sub_total` stay the price before the discount, and `amount_paid` is what the customer was charged. For a `percentage` discount, `amount` is the percentage. `durationInMonths` is omitted when the discount has no month count. Subscription events carry the same `discount` object on the subscription when a discount was redeemed for it.
+`order.amount` and `order.sub_total` stay the price before the discount, and `amount_paid` is what the customer paid after it, tax included. For a `percentage` discount, `amount` is the percentage. `durationInMonths` is omitted when the discount has no month count. Subscription events carry the same `discount` object on the subscription when a discount was redeemed for it.
+
+#### Orders paid in another currency
+
+A customer can pay in a different currency than your product price. Every amount on the order is still in `currency`, the currency of your product. What the customer was charged is in the `fx_` fields, in the smallest unit of `fx_currency`. For a USD 10.00 product bought in Poland with 23% tax, the order carries:
+
+```json
+"amount": 1000,
+"tax_amount": 230,
+"amount_due": 1230,
+"amount_paid": 1230,
+"currency": "USD",
+"fx_currency": "PLN",
+"fx_rate": 3.797,
+"fx_amount": 3797,
+"fx_tax_amount": 873,
+"fx_amount_due": 4670,
+"fx_amount_paid": 4670
+```
+
+With a discount, the order also has `fx_discount_amount`. When the customer pays in your product's currency, the order has none of the `fx_` fields.
+
+<Warning>
+  Until December 16, 2026, `tax_amount`, `discount_amount`, `amount_due` and `amount_paid` on these
+  orders were in `fx_currency`. If your code reads them that way, switch to `fx_tax_amount`,
+  `fx_discount_amount`, `fx_amount_due` and `fx_amount_paid`.
+</Warning>
 
 ### subscription.active
 
@@ -1034,6 +1060,8 @@ CREEM checks once a day for subscriptions whose `current_period_end_date` fell o
 ### refund.created
 
 A refund was created by the merchant. CREEM sends the event once the refund reaches the `succeeded` status.
+
+`refund_amount` is in `refund_currency`, the currency the customer was charged in. To see how much of the payment was refunded, compare it with `transaction.amount_paid`, which is in the same currency. `order.amount_paid` is in your product's currency, so the two don't compare when the customer [paid in another currency](#orders-paid-in-another-currency).
 
 <AccordionGroup>
   <Accordion title="Sample Request Body">
