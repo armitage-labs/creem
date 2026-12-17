@@ -1,12 +1,12 @@
 ---
 title: 'FAQ'
-description: 'Answers to the most common questions about using Creem.'
+description: 'Answers to the most common questions about using CREEM.'
 ---
 
 ## Account & Onboarding
 
 <AccordionGroup>
-  <Accordion title="How do I sign up for Creem?">
+  <Accordion title="How do I sign up for CREEM?">
     Sign up at [creem.io](https://creem.io) - no invite code or waitlist required. Once your account is created, you can set up your store and go through the standard account review process.
   </Accordion>
   <Accordion title="How long does the account review take?">
@@ -22,13 +22,13 @@ description: 'Answers to the most common questions about using Creem.'
     Go to **Balance** → **Payout Account** in your dashboard. The verification process starts automatically when you begin setting up your payout account. You'll need a government-issued ID (for KYC) and business documents (for KYB, if applicable).
   </Accordion>
   <Accordion title="My KYC verification was rejected — what do I do?">
-    Common reasons for rejection include blurry photos, expired documents, or name mismatches. Contact [Creem support](https://creem.io/contact) with your Store ID, and we can help reset your verification or clarify the rejection reason.
+    Common reasons for rejection include blurry photos, expired documents, or name mismatches. Contact [CREEM support](https://creem.io/contact) with your Store ID, and we can help reset your verification or clarify the rejection reason.
   </Accordion>
   <Accordion title="Can I delete my store or account?">
     You can request store deletion from **Settings** in your dashboard. If your store has no live products or active transactions, deletion is processed automatically. If your store has live data, the deletion request will be reviewed by our team — no need to contact anyone separately. If you change your mind after requesting deletion, contact support immediately to cancel it.
   </Accordion>
   <Accordion title="Do I need a separate store for each website?">
-    **Yes.** Each website must have its own Creem store. During account review, we verify your website, support email, and product details — these are tied to a specific store. Using one store for multiple websites will cause review issues and is not supported.
+    **Yes.** Each website must have its own CREEM store. During account review, we verify your website, support email, and product details — these are tied to a specific store. Using one store for multiple websites will cause review issues and is not supported.
   </Accordion>
   <Accordion title="Can I use a social media profile or a free hosting subdomain as my website?">
     **No.** Your store needs a website on your own custom domain. Shared URLs such as social media profiles, marketplace or checkout pages, and free hosting subdomains are not accepted.
@@ -58,7 +58,7 @@ description: 'Answers to the most common questions about using Creem.'
   <Accordion title="Can I copy products from test mode to production?">
     No, test and production environments are completely separate. You'll need to recreate your products in live mode. This ensures your production catalog is intentional and reviewed.
   </Accordion>
-  <Accordion title="Does Creem support weekly billing?">
+  <Accordion title="Does CREEM support weekly billing?">
     Yes. For weekly billing, create a recurring product with `billing_period` set to `custom`, `recurring_interval` set to `week`, and `recurring_interval_count` set to `1`. Daily, monthly, 3-month, 6-month, and yearly cycles are available as presets. See [Create Product](/api-reference/endpoint/create-product).
   </Accordion>
   <Accordion title="If I change a product's price, will existing subscribers be charged the new amount?">
@@ -67,8 +67,8 @@ description: 'Answers to the most common questions about using Creem.'
   <Accordion title="Can customers switch subscription plans or tiers themselves?">
     Yes, if you group the plans in a [product bundle](/features/product-bundles) and turn on self-service upgrades. Customers can then switch between those products in the Customer Portal. To handle plan changes in your own application instead, use the [subscription upgrade API](/features/subscriptions/managing#programmatic-upgrades).
   </Accordion>
-  <Accordion title="Which currencies does Creem support?">
-    You can price products in **USD** and **EUR** today. Set the currency when creating a product (see [Create Your First Product](/guides/create-your-first-product)). Regardless of the currency you charge in, Creem handles tax collection and remittance as your [Merchant of Record](/merchant-of-record/what-is). Payout currency is handled separately — see [Payouts](/merchant-of-record/finance/payouts).
+  <Accordion title="Which currencies does CREEM support?">
+    You can price products in **USD** and **EUR** today. Set the currency when creating a product (see [Create Your First Product](/guides/create-your-first-product)). Regardless of the currency you charge in, CREEM handles tax collection and remittance as your [Merchant of Record](/merchant-of-record/what-is). Payout currency is handled separately — see [Payouts](/merchant-of-record/finance/payouts).
   </Accordion>
 </AccordionGroup>
 
@@ -81,36 +81,36 @@ description: 'Answers to the most common questions about using Creem.'
   <Accordion title="Why didn't I receive my payout?">
     Common reasons:
     - **Hold period**: Payments need 7-12 days to clear before they're available for payout. Only funds processed before the 8th (for a 15th payout) or before the 23rd (for a 1st payout) are eligible.
-    - **Identity mismatch**: The identity used during onboarding (KYC/KYB) must match the bank account holder. Creem verifies this before each payout and will not process payouts where there's a mismatch.
+    - **Identity mismatch**: The identity used during onboarding (KYC/KYB) must match the bank account holder. CREEM verifies this before each payout and will not process payouts where there's a mismatch.
     - **Payout fell on a weekend/holiday**: The payout will process on the next business day.
     - **Payout account not set as default**: Make sure your preferred account is marked as default.
 
-    If a payout fails, the funds will be returned to your Creem balance at least 3 days before the next payout window, so they're available for the next cycle.
+    If a payout fails, the funds will be returned to your CREEM balance at least 3 days before the next payout window, so they're available for the next cycle.
   </Accordion>
   <Accordion title="How do I change my payout bank account?">
     Go to **Balance** → **Payout Account**, add the new bank account, and set it as default. You cannot delete old payout accounts yourself — contact support if you need one removed. See [Payout Accounts](/merchant-of-record/finance/payout-accounts).
   </Accordion>
-  <Accordion title="Does Creem support PayPal payouts?">
-    Creem does not currently support PayPal for merchant payouts. Available payout methods are bank transfer (SEPA/international), Alipay (China), and USDC stablecoins via Polygon.
+  <Accordion title="Does CREEM support PayPal payouts?">
+    CREEM does not currently support PayPal for merchant payouts. Available payout methods are bank transfer (SEPA/international), Alipay (China), and USDC stablecoins via Polygon.
   </Accordion>
 </AccordionGroup>
 
 ## Tax & Compliance
 
 <AccordionGroup>
-  <Accordion title="How does Creem handle taxes?">
-    As your [Merchant of Record](/merchant-of-record/what-is), Creem handles all tax collection, remittance, and compliance automatically. The correct tax rate (VAT, GST, sales tax) is applied at checkout based on the customer's location. You don't need to register for tax in any country.
+  <Accordion title="How does CREEM handle taxes?">
+    As your [Merchant of Record](/merchant-of-record/what-is), CREEM handles all tax collection, remittance, and compliance automatically. The correct tax rate (VAT, GST, sales tax) is applied at checkout based on the customer's location. You don't need to register for tax in any country.
   </Accordion>
   <Accordion title="Can B2B customers get a tax exemption?">
-    Yes, for cross-border EU business purchases. At checkout, the customer ticks **I'm purchasing as a business** and enters their business name and **VAT / Tax ID**. If the VAT ID is valid and the sale qualifies for the EU reverse charge, no VAT is charged and the customer accounts for VAT in their own country. Their invoice shows their business name and VAT ID alongside Creem's, and states that the reverse charge applies.
+    Yes, for cross-border EU business purchases. At checkout, the customer ticks **I'm purchasing as a business** and enters their business name and **VAT / Tax ID**. If the VAT ID is valid and the sale qualifies for the EU reverse charge, no VAT is charged and the customer accounts for VAT in their own country. Their invoice shows their business name and VAT ID alongside CREEM's, and states that the reverse charge applies.
 
     For prices that include tax, a business customer pays the same total by default, with the VAT removed. To charge them the price without VAT instead, turn on **Business customers pay net price** on a one-time product priced with tax included.
   </Accordion>
   <Accordion title="Why are some transactions taxed differently?">
-    Tax rates vary by the customer's country, state, and sometimes city. A customer in France pays 20% VAT, while a customer in the US might pay 0-10% sales tax depending on their state. Creem calculates the correct rate automatically.
+    Tax rates vary by the customer's country, state, and sometimes city. A customer in France pays 20% VAT, while a customer in the US might pay 0-10% sales tax depending on their state. CREEM calculates the correct rate automatically.
   </Accordion>
-  <Accordion title="My country isn't in the supported countries list — can I still use Creem?">
-    Unfortunately, Creem can only support merchants in our [supported countries](/merchant-of-record/supported-countries). If your country is not listed, we're unable to onboard you at this time. We're continuously expanding our coverage — check back for updates.
+  <Accordion title="My country isn't in the supported countries list — can I still use CREEM?">
+    Unfortunately, CREEM can only support merchants in our [supported countries](/merchant-of-record/supported-countries). If your country is not listed, we're unable to onboard you at this time. We're continuously expanding our coverage — check back for updates.
   </Accordion>
 </AccordionGroup>
 
@@ -121,7 +121,7 @@ description: 'Answers to the most common questions about using Creem.'
     Go to the **Developers** section in the left sidebar of your dashboard. Make sure you're in the correct mode (test/live) using the toggle in the sidebar. See [Dashboard Overview](/getting-started/dashboard-overview) for a visual guide.
   </Accordion>
   <Accordion title="How do I test webhooks locally?">
-    Run `creem listen --forward-to http://localhost:3000/api/webhooks` with the [Creem CLI](/code/cli#local-webhooks). It receives your store's events and forwards them to your local server with the real signature header, then use **Send test event** on the endpoint in the dashboard or make test checkouts. If you prefer a public URL, a tunneling tool like [ngrok](https://ngrok.com) also works: set the tunnel URL as your webhook endpoint. See [Webhooks](/code/webhooks) for full setup instructions.
+    Run `creem listen --forward-to http://localhost:3000/api/webhooks` with the [CREEM CLI](/code/cli#local-webhooks). It receives your store's events and forwards them to your local server with the real signature header, then use **Send test event** on the endpoint in the dashboard or make test checkouts. If you prefer a public URL, a tunneling tool like [ngrok](https://ngrok.com) also works: set the tunnel URL as your webhook endpoint. See [Webhooks](/code/webhooks) for full setup instructions.
   </Accordion>
   <Accordion title="Does the webhook fire when a customer cancels?">
     Yes. The `subscription.canceled` event is fired when a subscription is canceled. If you want to revoke access immediately on cancellation (rather than at the end of the billing period), listen for this event. See [Subscriptions](/features/subscriptions/introduction).

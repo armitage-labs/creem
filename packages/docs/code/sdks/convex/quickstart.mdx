@@ -1,9 +1,9 @@
 ---
 title: "Quickstart"
-description: "Set up Creem billing in your Convex app: backend sync, webhook, and a working subscription pricing page."
+description: "Set up CREEM billing in your Convex app: backend sync, webhook, and a working subscription pricing page."
 ---
 
-`@creem_io/convex` connects your Convex backend to Creem. Webhooks keep billing state synced into your Convex database. Pre-built React and Svelte widgets handle checkout, plan switching, and cancellation.
+`@creem_io/convex` connects your Convex backend to CREEM. Webhooks keep billing state synced into your Convex database. Pre-built React and Svelte widgets handle checkout, plan switching, and cancellation.
 
 This page gets you to a working two-plan pricing page.
 
@@ -120,7 +120,7 @@ creem.registerRoutes(http);
 export default http;
 ```
 
-In your Creem dashboard, set the webhook endpoint to your **Convex site URL** plus `/creem/events`:
+In your CREEM dashboard, set the webhook endpoint to your **Convex site URL** plus `/creem/events`:
 
 ```text
 https://<your-deployment>.convex.site/creem/events
@@ -129,7 +129,7 @@ https://<your-deployment>.convex.site/creem/events
   </Step>
   <Step title="Create two products" id="create-products">
 
-This quickstart renders a Basic and a Premium plan, so create one Creem product
+This quickstart renders a Basic and a Premium plan, so create one CREEM product
 for each.
 
 <Tabs>
@@ -179,7 +179,7 @@ VITE_CREEM_SUB_PREMIUM_MONTHLY=prod_...
 
 <Note>
   Use whichever public prefix your framework expects: `VITE_*` for Vite, `NEXT_PUBLIC_*` for
-  Next.js, `PUBLIC_*` for SvelteKit. Your Creem API key is not a public value and stays in Convex
+  Next.js, `PUBLIC_*` for SvelteKit. Your CREEM API key is not a public value and stays in Convex
   env, as set above.
 </Note>
 
@@ -237,7 +237,7 @@ Then add the component styles to your CSS entry point, after the Tailwind import
   </Step>
   <Step title="Define your plans" id="define-plans">
 
-Map stable plan IDs to your Creem product IDs:
+Map stable plan IDs to your CREEM product IDs:
 
 <Tabs>
   <Tab title="React">
@@ -304,7 +304,7 @@ export const billingCatalog = defineBillingCatalog({
 
 `defineBillingCatalog` is the same framework-agnostic function in both entry points. It is re-exported from `/react` and `/svelte` so that browser code never has to import the server entry.
 
-Titles, descriptions, and prices come from the synced Creem product data.
+Titles, descriptions, and prices come from the synced CREEM product data.
 
   </Step>
   <Step title="Render the pricing page" id="render-pricing-page">

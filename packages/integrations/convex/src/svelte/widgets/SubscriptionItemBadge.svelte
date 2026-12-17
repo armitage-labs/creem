@@ -1,39 +1,38 @@
+<!--
+  @component
+  The card's badge: the current plan (with the days left of a trial), a
+  scheduled plan, or a recommended one. Renders nothing for other plans.
+-->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { getSubscriptionItemContext } from "./subscriptionItemContext.js";
+  import { partClass, planCardClasses } from "../../core/planCardClasses.js";
 
   interface Props {
-    /** Badge label override. Defaults to current/recommended labels when applicable. */
+    /** Badge text, replacing the label of the card's state. Shows on every card. */
     label?: string;
-    /** Badge CSS class. */
     class?: string;
-    /** Optional custom badge content. */
-    children?: import("svelte").Snippet;
+    /** Badge content of your own. Shows on every card; read the state from the item context. */
+    children?: Snippet;
   }
 
-  let {
-    label = undefined,
-    class: className = "",
-    children,
-  }: Props = $props();
+  let { label = undefined, class: className = undefined, children }: Props = $props();
 
   const ctx = getSubscriptionItemContext();
-  const text = $derived(
-    label ??
-      (ctx.isActive
-        ? ctx.labels.subscription.current
-        : ctx.isRecommended
-          ? ctx.labels.subscription.recommended
-          : null),
-  );
-  const show = $derived(text != null || children != null);
+  const badge = $derived(ctx.card.badge);
+  const text = $derived(label ?? badge?.label ?? null);
   const resolvedClass = $derived(
-    ctx.unstyled
-      ? className
-      : `creem-base:inline-block creem-base:rounded-full creem-base:bg-blue-100 creem-base:px-2.5 creem-base:py-0.5 creem-base:text-xs creem-base:font-medium creem-base:text-blue-800 dark:creem-base:bg-blue-900/30 dark:creem-base:text-blue-300 ${className}`,
+    partClass(
+      ctx.unstyled,
+      badge?.tone === "faded"
+        ? planCardClasses.badge.faded
+        : planCardClasses.badge.filled,
+      className ?? ctx.classes.badge,
+    ),
   );
 </script>
 
-{#if show}
+{#if children || text != null}
   <span class={resolvedClass}>
     {#if children}
       {@render children()}

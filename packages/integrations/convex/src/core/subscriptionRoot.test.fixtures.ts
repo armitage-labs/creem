@@ -4,6 +4,7 @@
  * other plans render only where a test lists them: app-owned free and trial
  * plans, a yearly-only plan and a monthly trial with a Creem product.
  */
+import { ConvexError } from "convex/values";
 import { defineBillingCatalog } from "./catalog.js";
 import type { ConnectedBillingApi } from "./connectedApi.js";
 import type { ConnectedBillingModel, ConnectedProduct } from "./model.js";
@@ -89,6 +90,7 @@ const activeSubscription = (
   id: string,
   productId: string,
   cancelAtPeriodEnd: boolean,
+  recurringInterval = "every-month",
 ) => ({
   id,
   productId,
@@ -97,12 +99,14 @@ const activeSubscription = (
   currentPeriodEnd: "2026-12-28T00:00:00.000Z",
   currentPeriodStart: "2026-11-28T00:00:00.000Z",
   units: 3,
-  recurringInterval: "every-month",
+  recurringInterval,
 });
 
 export const billingModel = ({
   cancelAtPeriodEnd = false,
   subscribed = true,
+  subscribedTo = "prod_team_m",
+  subscribedInterval = "every-month",
   alsoSubscribedTo,
   scheduledUpdate = false,
   entityId = "user_1",
@@ -110,6 +114,10 @@ export const billingModel = ({
   cancelAtPeriodEnd?: boolean;
   /** Without a subscription, a saved checkout intent resumes. */
   subscribed?: boolean;
+  /** The product of the subscription, `team` monthly unless named. */
+  subscribedTo?: string;
+  /** The subscription's billing interval. */
+  subscribedInterval?: string;
   /** A second active subscription, to this product. */
   alsoSubscribedTo?: string;
   /** A pending period-end switch of the first subscription, to `business`. */
@@ -139,12 +147,19 @@ export const billingModel = ({
     product("prod_trial_m", "Trial", 500),
   ],
   ownedProductIds: [],
-  subscriptionProductId: subscribed ? "prod_team_m" : null,
+  subscriptionProductId: subscribed ? subscribedTo : null,
   appPlanActivations: [],
   appPlanAssignments: [],
   activeSubscriptions: [
     ...(subscribed
-      ? [activeSubscription("sub_1", "prod_team_m", cancelAtPeriodEnd)]
+      ? [
+          activeSubscription(
+            "sub_1",
+            subscribedTo,
+            cancelAtPeriodEnd,
+            subscribedInterval,
+          ),
+        ]
       : []),
     ...(alsoSubscribedTo
       ? [activeSubscription("sub_2", alsoSubscribedTo, false)]
@@ -165,3 +180,106 @@ export const billingModel = ({
     : [],
   hasCreemCustomer: true,
 });
+
+/**
+ * A full default section: a paid plan with a Creem trial, a unit-based plan,
+ * an enterprise plan, and a trial-category plan the section shows in its own
+ * grid below the others.
+ */
+export const sectionCatalog = defineBillingCatalog({
+  version: "section",
+  plans: [
+    {
+      planId: "pro",
+      category: "paid",
+      billingType: "recurring",
+      trialDays: 14,
+      recommended: true,
+      creemProductIds: {
+        "every-month": "prod_pro_m",
+        "every-year": "prod_pro_y",
+      },
+    },
+    {
+      planId: "business",
+      category: "paid",
+      billingType: "recurring",
+      pricingModel: "unit",
+      creemProductIds: { "every-month": "prod_business_m" },
+    },
+    {
+      planId: "enterprise",
+      category: "enterprise",
+      billingType: "custom",
+      title: "Enterprise",
+      contactUrl: "https://example.com/sales",
+    },
+    {
+      planId: "trial",
+      category: "trial",
+      billingType: "recurring",
+      creemProductIds: { "every-month": "prod_trial_m" },
+    },
+  ],
+} as const);
+
+export const sectionPlans = ["pro", "business", "enterprise", "trial"];
+
+/**
+ * Markup without what differs between two renders of the same layout: the
+ * generated ids, and whitespace between tags, which a grid or flex box ignores.
+ */
+export const withoutIds = (html: string) =>
+  html
+    .replace(
+      /\s(id|for|name|data-ownedby|aria-labelledby|aria-controls)="[^"]*"/g,
+      "",
+    )
+    .replace(/>\s+</g, "><")
+    .trim();
+
+/** Failed app-plan activations and the message the root shows for each. */
+export const refusedActivations = () => [
+  {
+    name: "a code without a label shows the server's message",
+    error: new ConvexError({
+      code: "trial_already_used",
+      message: "This trial was already used",
+    }),
+    labels: undefined,
+    shown: "This trial was already used",
+  },
+  {
+    name: "a code with a label shows the label",
+    error: new ConvexError({
+      code: "trial_already_used",
+      message: "This trial was already used",
+    }),
+    labels: {
+      subscription: {
+        errors: { trial_already_used: "Diese Testphase wurde schon genutzt" },
+      },
+    },
+    shown: "Diese Testphase wurde schon genutzt",
+  },
+  {
+    name: "entity-changed shows its label",
+    error: new ConvexError({ code: "entity-changed", message: "server text" }),
+    labels: {
+      subscription: { entityChanged: "Die Organisation hat gewechselt" },
+    },
+    shown: "Die Organisation hat gewechselt",
+  },
+  {
+    name: "entity-changed shows its English default label",
+    error: new ConvexError({ code: "entity-changed", message: "server text" }),
+    labels: undefined,
+    shown: "The billing entity changed, so nothing was sent",
+  },
+  {
+    name: "a failure that isn't a ConvexError shows activateFailed",
+    error: new Error("network down"),
+    labels: undefined,
+    shown: "Activation failed",
+  },
+];

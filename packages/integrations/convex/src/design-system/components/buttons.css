@@ -80,6 +80,17 @@
       );
     }
   }
+
+  &:focus-visible {
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @variant dark {
+    &:focus-visible {
+      outline-color: var(--et-color-focus-ring-dark);
+    }
+  }
 }
 
 @utility button-faded {
@@ -160,6 +171,17 @@
         var(--et-color-foreground-default-dark) 10%,
         transparent
       );
+    }
+  }
+
+  &:focus-visible {
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @variant dark {
+    &:focus-visible {
+      outline-color: var(--et-color-focus-ring-dark);
     }
   }
 }
@@ -247,10 +269,32 @@
       );
     }
   }
+
+  &:focus-visible {
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @variant dark {
+    &:focus-visible {
+      outline-color: var(--et-color-focus-ring-dark);
+    }
+  }
 }
 
 @utility button-icon {
   width: 2rem;
   height: 2rem;
   padding: 0;
+
+  &:focus-visible {
+    outline: var(--et-focus-ring-width) solid var(--et-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @variant dark {
+    &:focus-visible {
+      outline-color: var(--et-color-focus-ring-dark);
+    }
+  }
 }

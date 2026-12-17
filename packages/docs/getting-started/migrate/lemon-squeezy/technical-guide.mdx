@@ -1,16 +1,16 @@
 ---
 title: "Lemon Squeezy migration: technical guide"
 sidebarTitle: "Lemon Squeezy technical guide"
-description: "Every step of moving a Lemon Squeezy store to Creem through the API: catalog, customers, checkout, webhooks, license keys and existing subscribers, with field and webhook mappings and the agent skill that runs it for you."
+description: "Every step of moving a Lemon Squeezy store to CREEM through the API: catalog, customers, checkout, webhooks, license keys and existing subscribers, with field and webhook mappings and the agent skill that runs it for you."
 keywords: "lemon squeezy migration api, lemon squeezy webhooks to creem, lemon squeezy license keys, lemon squeezy field mapping, migrate from lemon squeezy"
 icon: "code"
 ---
 
-This is the step-by-step version of [Migrate from Lemon Squeezy](/getting-started/migrate/lemon-squeezy). It covers what moves through the API, what you set up in the dashboard, what can't move yet, and how to move existing subscribers without charging them twice. Use it to run the migration yourself, or to check what your agent or the [Creem CLI](/getting-started/migrate/lemon-squeezy#with-the-creem-cli) did. To let an agent do it, see [Migrate with a coding agent](#migrate-with-a-coding-agent). Lemon Squeezy stops processing payments, including subscription renewals, on March 31, 2027.
+This is the step-by-step version of [Migrate from Lemon Squeezy](/getting-started/migrate/lemon-squeezy). It covers what moves through the API, what you set up in the dashboard, what can't move yet, and how to move existing subscribers without charging them twice. Use it to run the migration yourself, or to check what your agent or the [CREEM CLI](/getting-started/migrate/lemon-squeezy#with-the-creem-cli) did. To let an agent do it, see [Migrate with a coding agent](#migrate-with-a-coding-agent). Lemon Squeezy stops processing payments, including subscription renewals, on March 31, 2027.
 
 ## How the migration works
 
-During the migration, your app works with both providers. New customers buy on Creem, and existing subscribers keep renewing on Lemon Squeezy until each one moves. At any time, each subscription has exactly one system responsible for its next renewal.
+During the migration, your app works with both providers. New customers buy on CREEM, and existing subscribers keep renewing on Lemon Squeezy until each one moves. At any time, each subscription has exactly one system responsible for its next renewal.
 
 ```mermaid
 %%{init: {'theme':'base', 'themeVariables': {'primaryColor':'#FFBE98','primaryTextColor':'#000','primaryBorderColor':'#FFBE98','lineColor':'#B09CFB','fontSize':'12px'}}}%%
@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 <Steps>
-  <Step title="Set up Creem in test mode">
+  <Step title="Set up CREEM in test mode">
     Create your account and run the whole migration with test keys first.
   </Step>
   <Step title="Take stock of your Lemon Squeezy store">
@@ -33,7 +33,7 @@ flowchart LR
     Products, files, license key settings and discount codes.
   </Step>
   <Step title="Import customers">Create each customer with a stable ID of your own.</Step>
-  <Step title="Move new sales to Creem">
+  <Step title="Move new sales to CREEM">
     Checkout, webhooks, license checks and the customer portal, then go live.
   </Step>
   <Step title="Move existing subscribers">
@@ -46,9 +46,9 @@ flowchart LR
 
 ## What moves
 
-| Lemon Squeezy                                    | How it moves to Creem                                                                                                                                                          |
+| Lemon Squeezy                                    | How it moves to CREEM                                                                                                                                                          |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Products and variants                            | API. One Creem product per variant, because Creem has no variants                                                                                                              |
+| Products and variants                            | API. One CREEM product per variant, because CREEM has no variants                                                                                                              |
 | Prices, billing cadence and trials               | API. Any cadence from daily to every 3 years; trials in whole days                                                                                                             |
 | Pay what you want                                | API. The product price is the minimum, with an optional suggested price                                                                                                        |
 | Descriptions                                     | API, after converting the HTML to Markdown                                                                                                                                     |
@@ -59,26 +59,26 @@ flowchart LR
 | Customers                                        | API: email, name, country, your own ID and metadata                                                                                                                            |
 | Affiliates                                       | Create the program in the dashboard, then [invite each affiliate by API](/guides/affiliate-program-via-api)                                                                    |
 | Webhooks                                         | API, with new event names                                                                                                                                                      |
-| Checkout links, custom checkouts and the overlay | Your code: Creem product links, the [checkout API](/features/checkout/checkout-api) or the [embedded checkout](/features/checkout/embedded-checkout)                           |
+| Checkout links, custom checkouts and the overlay | Your code: CREEM product links, the [checkout API](/features/checkout/checkout-api) or the [embedded checkout](/features/checkout/embedded-checkout)                           |
 
 ### Not possible yet
 
 | Lemon Squeezy                                   | What to do instead                                                                                                                                                                                                                            |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Saved cards                                     | Each subscriber enters a card once on Creem. See [Move existing subscribers](#6-move-existing-subscribers). Moving saved cards from Lemon Squeezy is in development: email support@creem.io before you fill in Lemon Squeezy's migration form |
-| PayPal                                          | Creem's checkout doesn't take PayPal. Lemon Squeezy can't move PayPal subscriptions to any provider, so those subscribers pay by card on Creem                                                                                                |
-| Order and payment history                       | Export it from Lemon Squeezy before March 31, 2027. Creem only shows orders it processed                                                                                                                                                      |
-| Affiliate referral history                      | Lemon Squeezy affiliate links stop counting once sales move. Affiliates get new Creem links                                                                                                                                                   |
-| Tiered (graduated or volume) and package prices | Creem prices are flat per unit. Contact support before you change your pricing                                                                                                                                                                |
-| Usage meters that bill the last reported value  | Creem meters count, sum, average, take the minimum or maximum, or count unique values                                                                                                                                                         |
+| Saved cards                                     | Each subscriber enters a card once on CREEM. See [Move existing subscribers](#6-move-existing-subscribers). Moving saved cards from Lemon Squeezy is in development: email support@creem.io before you fill in Lemon Squeezy's migration form |
+| PayPal                                          | CREEM's checkout doesn't take PayPal. Lemon Squeezy can't move PayPal subscriptions to any provider, so those subscribers pay by card on CREEM                                                                                                |
+| Order and payment history                       | Export it from Lemon Squeezy before March 31, 2027. CREEM only shows orders it processed                                                                                                                                                      |
+| Affiliate referral history                      | Lemon Squeezy affiliate links stop counting once sales move. Affiliates get new CREEM links                                                                                                                                                   |
+| Tiered (graduated or volume) and package prices | CREEM prices are flat per unit. Contact support before you change your pricing                                                                                                                                                                |
+| Usage meters that bill the last reported value  | CREEM meters count, sum, average, take the minimum or maximum, or count unique values                                                                                                                                                         |
 | Prices from 0.01 to 0.99                        | A product is free or costs at least 1.00                                                                                                                                                                                                      |
 | Setup fees                                      | A [paid trial](/features/trials) can charge a different first amount, but only one lower than the plan price                                                                                                                                  |
-| Currencies other than USD and EUR               | Price your Creem products in USD or EUR                                                                                                                                                                                                       |
-| Marketing consent                               | Keep it in the customer's `metadata` for your records. Creem doesn't use it for marketing                                                                                                                                                     |
+| Currencies other than USD and EUR               | Price your CREEM products in USD or EUR                                                                                                                                                                                                       |
+| Marketing consent                               | Keep it in the customer's `metadata` for your records. CREEM doesn't use it for marketing                                                                                                                                                     |
 
-## 1. Set up Creem in test mode
+## 1. Set up CREEM in test mode
 
-1. Create your Creem account and store. Your account is reviewed before you can take live payments; see [account reviews](/merchant-of-record/account-reviews/account-reviews).
+1. Create your CREEM account and store. Your account is reviewed before you can take live payments; see [account reviews](/merchant-of-record/account-reviews/account-reviews).
 2. Switch the dashboard to [test mode](/getting-started/test-mode) and create a test API key (`creem_test_…`). Test requests go to `https://test-api.creem.io`.
 3. Run the whole migration in test mode first. Test and live mode don't share data, so you repeat the import with a live key at the end. Stable `external_id` values make that second run safe.
 
@@ -131,7 +131,7 @@ for (const resource of resources) {
 While you read, note what needs a decision:
 
 - **Current prices.** Lemon Squeezy keeps every price a variant ever had and doesn't flag the current one. Take the newest price of the variant's own category (`subscription` or `one_time`).
-- **Subscribers on older prices.** A Creem product has one current price, so plan a separate product for any older price you still honor.
+- **Subscribers on older prices.** A CREEM product has one current price, so plan a separate product for any older price you still honor.
 - **Subscriptions** with their status and `renews_at` date, especially the ones renewing before March 31, 2027.
 - **Variants with license keys or files**, and prices that are usage-based, tiered, use packages or carry a `setup_fee`.
 - **Your store currency**, if it isn't USD or EUR.
@@ -142,7 +142,7 @@ Export your customers, orders and subscriptions as CSV for your records with Lem
 
 ### Products
 
-Create one Creem product per Lemon Squeezy variant with [`POST /v1/products`](/api-reference/endpoint/create-product). Put the variant ID in `external_id`: with a key the call is an upsert, so a second run updates what the first one created instead of creating it again.
+Create one CREEM product per Lemon Squeezy variant with [`POST /v1/products`](/api-reference/endpoint/create-product). Put the variant ID in `external_id`: with a key the call is an upsert, so a second run updates what the first one created instead of creating it again.
 
 ```bash
 curl -X POST https://test-api.creem.io/v1/products \
@@ -165,9 +165,9 @@ curl -X POST https://test-api.creem.io/v1/products \
 
 The full field mapping is in the [reference](#products-and-variants) at the end of this page. Four things need care:
 
-- **Re-runs.** A create with an `external_id` already in use updates that product. Send `If-None-Match: *` to create only: Creem then answers `412` with the code `precondition_failed` and the product's id in `details.product_id`, so you skip it and keep any change made in Creem since. Without it, a call whose fields already match answers `write_result.result` `unchanged` and writes nothing. Add `?dry_run=true` to see what a call would do without writing anything, and stop unless the answer's `write_result.dry_run` is `true`. `POST /v1/catalog/validate` checks up to 100 product writes together the same way before you send the first one.
-- **Descriptions.** Lemon Squeezy stores descriptions as HTML; Creem's checkout renders Markdown and doesn't render HTML. Convert tag by tag: `<p>` to a paragraph, `<br>` to a line break, `<h1>`–`<h6>` to `#`–`######`, `<strong>`/`<b>` to `**bold**`, `<em>`/`<i>` to `_italic_`, `<s>`/`<del>` to `~~strike~~`, `<code>` to backticks, `<ul>`/`<ol>`/`<li>` to `-` and `1.` items (nested items indented), `<a>` to `[text](url)` and `<blockquote>` to `>`. Drop `<img>` and report it. Then turn three or more one-line paragraphs in a row, a list written one `<p>` per line, into a bullet list. Compare each description before and after.
-- **Images.** Creem stores the image URL and serves it through its image proxy; it doesn't copy the file. Re-upload each image in the dashboard so it keeps working after Lemon Squeezy's hosting goes away.
+- **Re-runs.** A create with an `external_id` already in use updates that product. Send `If-None-Match: *` to create only: CREEM then answers `412` with the code `precondition_failed` and the product's id in `details.product_id`, so you skip it and keep any change made in CREEM since. Without it, a call whose fields already match answers `write_result.result` `unchanged` and writes nothing. Add `?dry_run=true` to see what a call would do without writing anything, and stop unless the answer's `write_result.dry_run` is `true`. `POST /v1/catalog/validate` checks up to 100 product writes together the same way before you send the first one.
+- **Descriptions.** Lemon Squeezy stores descriptions as HTML; CREEM's checkout renders Markdown and doesn't render HTML. Convert tag by tag: `<p>` to a paragraph, `<br>` to a line break, `<h1>`–`<h6>` to `#`–`######`, `<strong>`/`<b>` to `**bold**`, `<em>`/`<i>` to `_italic_`, `<s>`/`<del>` to `~~strike~~`, `<code>` to backticks, `<ul>`/`<ol>`/`<li>` to `-` and `1.` items (nested items indented), `<a>` to `[text](url)` and `<blockquote>` to `>`. Drop `<img>` and report it. Then turn three or more one-line paragraphs in a row, a list written one `<p>` per line, into a bullet list. Compare each description before and after.
+- **Images.** CREEM stores the image URL and serves it through its image proxy; it doesn't copy the file. Re-upload each image in the dashboard so it keeps working after Lemon Squeezy's hosting goes away.
 - **Tax category.** Lemon Squeezy's `eservice` has no exact match. It maps closest to `digital-goods-service`; confirm the category for each product.
 
 ### Files and license keys
@@ -197,16 +197,16 @@ Both go on the product as `features`, on create or with [`PATCH /v1/products/{id
 
 Create each code with [`POST /v1/discounts`](/api-reference/endpoint/create-discount-code). The field mapping is in the [reference](#discount-codes). Mind these differences:
 
-- A discount needs at least one product, in `applies_to_products` (Creem ids) or `applies_to_product_external_ids` (your `ls_variant_<id>` keys), at most 100. A Lemon Squeezy code that applies to everything must list every Creem product, and products you create later aren't covered.
-- Give each discount an `external_id` such as `ls_discount_<id>` and create it with `If-None-Match: *`: on a re-run Creem answers `412` with the code `precondition_failed`, so you skip it. Edit a discount with [`PATCH /v1/discounts/{id}`](/api-reference/endpoint/update-discount-code). Once it has been redeemed, its amount, type, currency and duration are fixed, and changing them answers `409` with `discount_redeemed`; create a new code for new terms.
+- A discount needs at least one product, in `applies_to_products` (CREEM ids) or `applies_to_product_external_ids` (your `ls_variant_<id>` keys), at most 100. A Lemon Squeezy code that applies to everything must list every CREEM product, and products you create later aren't covered.
+- Give each discount an `external_id` such as `ls_discount_<id>` and create it with `If-None-Match: *`: on a re-run CREEM answers `412` with the code `precondition_failed`, so you skip it. Edit a discount with [`PATCH /v1/discounts/{id}`](/api-reference/endpoint/update-discount-code). Once it has been redeemed, its amount, type, currency and duration are fixed, and changing them answers `409` with `discount_redeemed`; create a new code for new terms.
 - A code can exist only once, so a new key whose code another discount already holds answers `409` with `discount_code_taken`.
 - Lemon Squeezy's start date and draft status have no equivalent. A repeating discount applies to subscriptions only.
-- Lemon Squeezy counts `duration_in_months` in months (`years x 12` for a yearly subscription) and discounts every charge whose billing period starts within them; Creem counts `duration_in_months` in billing cycles of the product bought. Convert per product, rounding up: 3 months are 3 cycles of a monthly product and 1 of a yearly one, 13 months are 2 cycles of a yearly one. Products that need different counts need separate codes, and weekly or daily products can't be counted in months.
-- Creem counts redemptions from zero. If the Lemon Squeezy code had a limit, set `max_redemptions` to what's left.
+- Lemon Squeezy counts `duration_in_months` in months (`years x 12` for a yearly subscription) and discounts every charge whose billing period starts within them; CREEM counts `duration_in_months` in billing cycles of the product bought. Convert per product, rounding up: 3 months are 3 cycles of a monthly product and 1 of a yearly one, 13 months are 2 cycles of a yearly one. Products that need different counts need separate codes, and weekly or daily products can't be counted in months.
+- CREEM counts redemptions from zero. If the Lemon Squeezy code had a limit, set `max_redemptions` to what's left.
 
 ### Product groups
 
-A Lemon Squeezy product with several subscription variants lets a subscriber switch between them. In Creem that is a product group: create it with `POST /v1/product-groups`, `external_id` `ls_product_<id>` and the variants' products in order as `products`, named by their `external_id`. With the key the call is an upsert too, and `products` is the complete list. A product is in one group at a time.
+A Lemon Squeezy product with several subscription variants lets a subscriber switch between them. In CREEM that is a product group: create it with `POST /v1/product-groups`, `external_id` `ls_product_<id>` and the variants' products in order as `products`, named by their `external_id`. With the key the call is an upsert too, and `products` is the complete list. A product is in one group at a time.
 
 ## 4. Import customers
 
@@ -229,7 +229,7 @@ curl -X POST https://test-api.creem.io/v1/customers \
 - **`name`** is optional. When the Lemon Squeezy customer has none, leave it out. Don't make one up from the email: it prints on invoices and emails.
 - **`country`** is the Lemon Squeezy `country`, a two-letter code. Tax on future renewals depends on it. Leave it out when it's empty (`null` is refused).
 - **Marketing status** has no field. Keep it in `metadata`.
-- Customers who later buy on Creem with the same email are matched to the customer you imported.
+- Customers who later buy on CREEM with the same email are matched to the customer you imported.
 
 <Warning>
   Creating a customer with an email that already exists in your store returns that customer and
@@ -238,11 +238,11 @@ curl -X POST https://test-api.creem.io/v1/customers \
   it.
 </Warning>
 
-## 5. Move new sales to Creem
+## 5. Move new sales to CREEM
 
 ### Checkout
 
-| Lemon Squeezy                          | Creem                                                                                                                                  |
+| Lemon Squeezy                          | CREEM                                                                                                                                  |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Buy links (`buy_now_url`)              | The product's `product_url`, for example `https://creem.io/payment/prod_xxxxx`. See [checkout links](/features/checkout/checkout-link) |
 | Custom checkout (`POST /v1/checkouts`) | [`POST /v1/checkouts`](/api-reference/endpoint/create-checkout). Your custom data goes in `metadata` and comes back in webhooks        |
@@ -264,9 +264,9 @@ const { checkout_url } = await response.json();
 
 ### Webhooks
 
-Create an endpoint with [`POST /v1/webhooks`](/api-reference/endpoint/create-webhook) or in the dashboard, and map your handlers to Creem's [events](/code/webhooks). The full mapping is in the [reference](#webhook-events). The common ones:
+Create an endpoint with [`POST /v1/webhooks`](/api-reference/endpoint/create-webhook) or in the dashboard, and map your handlers to CREEM's [events](/code/webhooks). The full mapping is in the [reference](#webhook-events). The common ones:
 
-| Lemon Squeezy                  | Creem                                             |
+| Lemon Squeezy                  | CREEM                                             |
 | ------------------------------ | ------------------------------------------------- |
 | `order_created`                | `checkout.completed`                              |
 | `subscription_created`         | `subscription.active`, or `subscription.trialing` |
@@ -275,37 +275,44 @@ Create an endpoint with [`POST /v1/webhooks`](/api-reference/endpoint/create-web
 | `subscription_expired`         | `subscription.canceled`                           |
 | `subscription_payment_failed`  | `subscription.past_due`                           |
 
-Both providers sign the raw request body with HMAC-SHA256. Lemon Squeezy sends the hex digest in `X-Signature`; Creem sends it in `creem-signature`. Creem makes up to five delivery attempts for each event, so make your handlers idempotent on the event `id`.
+Both providers sign the raw request body with HMAC-SHA256. Lemon Squeezy sends the hex digest in `X-Signature`; CREEM sends it in `creem-signature`. CREEM makes up to five delivery attempts for each event, so make your handlers idempotent on the event `id`.
 
 ### License keys
 
-Creem's license endpoints need your API key, so call them from your backend, never from the app you ship. Lemon Squeezy's License API needs no key, so apps often call it directly; route those calls through your server.
+Lemon Squeezy's License API needs no API key, so apps often call it directly. CREEM has the same: the `/v1/client/licenses/*` endpoints take the license key alone. They only answer for products whose **Let apps check keys without an API key** switch is on. It starts off, also on products you imported, so turn it on in the dashboard: open the product, go to its **Delivery** section and find the license key there. Do this in test mode and again in live mode.
 
-| Lemon Squeezy License API                                           | Creem                                                                                                     |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `POST /v1/licenses/activate`: `license_key`, `instance_name`        | [`POST /v1/licenses/activate`](/api-reference/endpoint/activate-license): `key`, `instance_name`          |
-| `POST /v1/licenses/validate`: `license_key`, optional `instance_id` | [`POST /v1/licenses/validate`](/api-reference/endpoint/validate-license): `key`, `instance_id` (required) |
-| `POST /v1/licenses/deactivate`: `license_key`, `instance_id`        | [`POST /v1/licenses/deactivate`](/api-reference/endpoint/deactivate-license): `key`, `instance_id`        |
+| Lemon Squeezy License API                                           | CREEM                                                                                                                 |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `POST /v1/licenses/activate`: `license_key`, `instance_name`        | [`POST /v1/client/licenses/activate`](/api-reference/endpoint/activate-client-license): `key`, `instance_name`        |
+| `POST /v1/licenses/validate`: `license_key`, optional `instance_id` | [`POST /v1/client/licenses/validate`](/api-reference/endpoint/validate-client-license): `key`, optional `instance_id` |
+| `POST /v1/licenses/deactivate`: `license_key`, `instance_id`        | [`POST /v1/client/licenses/deactivate`](/api-reference/endpoint/deactivate-client-license): `key`, `instance_id`      |
 
-During the migration, your app accepts both: Creem keys for purchases on Creem, Lemon Squeezy keys for customers who haven't moved. Ask Creem first, and ask Lemon Squeezy only when Creem answers `404`: it doesn't know the key or the instance. Every other answer is Creem's final one. Validate answers `200` with a `status` such as `expired` or `disabled`, and activate answers `400` for a disabled or expired key or a reached activation limit. Don't fall back on those: your agent imports keys with the same codes, so a key you refunded or disabled on Creem can still be valid on Lemon Squeezy.
+If your server makes the calls, use `/v1/licenses/*` with your API key instead. The bodies are the same, and there's no switch to turn on. [License keys](/features/addons/licenses) has examples for both, and the fields to check in the answer.
+
+<Warning>
+  Turn the switch on before you ship the app update. While it's off, CREEM answers `404` for every
+  key of that product, and the fallback below would send all of them to Lemon Squeezy.
+</Warning>
+
+During the migration, your app accepts both: CREEM keys for purchases on CREEM, Lemon Squeezy keys for customers who haven't moved. Ask CREEM first, and ask Lemon Squeezy only when CREEM answers `404`: it doesn't know the key or the instance. Every other answer is CREEM's final one. Validate answers `200` with a `status` such as `expired` or `disabled`, and activate answers `400` for a disabled or expired key or a reached activation limit. Don't fall back on those: your agent imports keys with the same codes, so a key you refunded or disabled on CREEM can still be valid on Lemon Squeezy.
 
 Lemon Squeezy hasn't said whether its License API keeps answering after March 31, 2027, so plan for it to stop.
 
 ### Customer portal
 
-Replace links to Lemon Squeezy's customer portal with Creem's [customer portal](/features/customer-portal). [`POST /v1/customers/billing`](/api-reference/endpoint/create-customer-billing) returns a signed-in `customer_portal_link` for a customer; customers can also sign in with their email.
+Replace links to Lemon Squeezy's customer portal with CREEM's [customer portal](/features/customer-portal). [`POST /v1/customers/billing`](/api-reference/endpoint/create-customer-billing) returns a signed-in `customer_portal_link` for a customer; customers can also sign in with their email.
 
-If you sell usage-based plans, send each subscriber's usage to Lemon Squeezy until they move, and to Creem [usage-based billing](/features/usage-based-billing) from then on.
+If you sell usage-based plans, send each subscriber's usage to Lemon Squeezy until they move, and to CREEM [usage-based billing](/features/usage-based-billing) from then on.
 
 ### Go live
 
-Once your account is approved, create a live API key, run the catalog and customer import again with it, and swap the links and API calls on your site. New customers now buy on Creem. Leave your Lemon Squeezy store running for the subscribers who haven't moved yet.
+Once your account is approved, create a live API key, run the catalog and customer import again with it, and swap the links and API calls on your site. New customers now buy on CREEM. Leave your Lemon Squeezy store running for the subscribers who haven't moved yet.
 
 ## 6. Move existing subscribers
 
 <Note>
   [Your agent](#migrate-with-a-coding-agent) imports each active subscription into the sandbox,
-  paused, with its Lemon Squeezy renewal date. Switching those subscribers on Creem, with their card
+  paused, with its Lemon Squeezy renewal date. Switching those subscribers on CREEM, with their card
   entered once and the first charge on that date, comes next. Until then, move a subscriber with one
   checkout, as below.
 </Note>
@@ -327,17 +334,17 @@ Move subscribers one at a time, close to each one's Lemon Squeezy renewal date (
 
   </Step>
   <Step title="Send them the link">
-    Creem doesn't send migration emails, so send your own: that Lemon Squeezy is shutting down, that Creem is now the seller on their statement and invoices, the link, and the date their Lemon Squeezy subscription would renew.
+    CREEM doesn't send migration emails, so send your own: that Lemon Squeezy is shutting down, that CREEM is now the seller on their statement and invoices, the link, and the date their Lemon Squeezy subscription would renew.
   </Step>
-  <Step title="Cancel on Lemon Squeezy only after Creem is active">
-    Creem copies the checkout's `metadata` to the subscription. When `subscription.active` arrives with your `ls_subscription_id` in it, cancel that subscription with the Lemon Squeezy API (`DELETE /v1/subscriptions/{id}`). It stays active until its paid period ends and doesn't renew. Never cancel on Lemon Squeezy first.
+  <Step title="Cancel on Lemon Squeezy only after CREEM is active">
+    CREEM copies the checkout's `metadata` to the subscription. When `subscription.active` arrives with your `ls_subscription_id` in it, cancel that subscription with the Lemon Squeezy API (`DELETE /v1/subscriptions/{id}`). It stays active until its paid period ends and doesn't renew. Never cancel on Lemon Squeezy first.
   </Step>
   <Step title="Track who has moved">
-    Store the Lemon Squeezy and Creem subscription IDs side by side in your database and remind the subscribers who haven't moved. Anyone still on Lemon Squeezy on March 31, 2027 stops renewing there.
+    Store the Lemon Squeezy and CREEM subscription IDs side by side in your database and remind the subscribers who haven't moved. Anyone still on Lemon Squeezy on March 31, 2027 stops renewing there.
   </Step>
 </Steps>
 
-**Subscriptions already cancelled on Lemon Squeezy.** A `cancelled` subscription stays active until its `ends_at` and doesn't renew. Your agent doesn't import it, because it would bill again on Creem later; the customer still comes over. Let it end on Lemon Squeezy, and keep the subscriber's access until `ends_at`. If they want to stay, send them a Creem checkout close to `ends_at`. If they resume it on Lemon Squeezy before `ends_at`, it renews there again: move it like any other active subscription.
+**Subscriptions already cancelled on Lemon Squeezy.** A `cancelled` subscription stays active until its `ends_at` and doesn't renew. Your agent doesn't import it, because it would bill again on CREEM later; the customer still comes over. Let it end on Lemon Squeezy, and keep the subscriber's access until `ends_at`. If they want to stay, send them a CREEM checkout close to `ends_at`. If they resume it on Lemon Squeezy before `ends_at`, it renews there again: move it like any other active subscription.
 
 <Warning>
   Before you cancel real subscriptions, test a cancellation in Lemon Squeezy's test mode: check
@@ -349,33 +356,33 @@ Move subscribers one at a time, close to each one's Lemon Squeezy renewal date (
 
 - **Reconcile.** Compare products, discount codes, customers and subscriptions in both systems, and confirm that each subscription renews in exactly one place.
 - **Unpublish your Lemon Squeezy products** in the Lemon Squeezy dashboard so nobody buys there; the Lemon Squeezy API can't change products.
-- **Re-upload product images** in the Creem dashboard if you haven't yet.
+- **Re-upload product images** in the CREEM dashboard if you haven't yet.
 - **Keep your Lemon Squeezy webhook handlers** until the last Lemon Squeezy subscription has ended, then remove the Lemon Squeezy code paths.
 - **Delete your Lemon Squeezy API key.**
 
 ## Migrate with a coding agent
 
-Creem publishes the migration as an agent skill. Give your agent one prompt:
+CREEM publishes the migration as an agent skill. Give your agent one prompt:
 
 ```text
 Read https://creem.io/SKILL.md and move my Lemon Squeezy store to Creem.
 My Lemon Squeezy API key is in LEMONSQUEEZY_API_KEY. Never print, log or commit it.
 ```
 
-- **[`SKILL.md`](https://creem.io/SKILL.md)** is Creem's main agent skill, and the one to use in most cases. It routes your agent to the migration guide and teaches it the rest of Creem (checkout, webhooks, license checks, the CLI), which it needs for [step 5](#5-move-new-sales-to-creem) in your code.
+- **[`SKILL.md`](https://creem.io/SKILL.md)** is CREEM's main agent skill, and the one to use in most cases. It routes your agent to the migration guide and teaches it the rest of CREEM (checkout, webhooks, license checks, the CLI), which it needs for [step 5](#5-move-new-sales-to-creem) in your code.
 - **[`MIGRATE-LEMONSQUEEZY.md`](https://creem.io/MIGRATE-LEMONSQUEEZY.md)** holds the migration alone. Use it directly when your agent only does the migration and doesn't touch your app.
 
-Your agent creates a Creem sandbox, reads your Lemon Squeezy store read-only, shows you a plan and waits for your yes. Then it brings over products, discounts, customers with their country, active and trialing subscriptions (paused, on their Lemon Squeezy renewal date) and license keys with the same codes. It charges, emails and cancels nothing, and hands you a claim link for [creem.io/claim](https://creem.io/claim) and a report of what didn't move. Running it again is safe.
+Your agent creates a CREEM sandbox, reads your Lemon Squeezy store read-only, shows you a plan and waits for your yes. Then it brings over products, discounts, customers with their country, active and trialing subscriptions (paused, on their Lemon Squeezy renewal date) and license keys with the same codes. It charges, emails and cancels nothing, and hands you a claim link for [creem.io/claim](https://creem.io/claim) and a report of what didn't move. Running it again is safe.
 
-## Use the Creem CLI
+## Use the CREEM CLI
 
-For the catalog, the Creem CLI copies products, discount codes, license key settings and files in one command, keyed by `external_id` so you can run it again. See [With the Creem CLI](/getting-started/migrate/lemon-squeezy#with-the-creem-cli) for the commands and what it skips. Prefer help? Email support@creem.io and our team can run the migration with you.
+For the catalog, the CREEM CLI copies products, discount codes, license key settings and files in one command, keyed by `external_id` so you can run it again. See [With the CREEM CLI](/getting-started/migrate/lemon-squeezy#with-the-creem-cli) for the commands and what it skips. Prefer help? Email support@creem.io and our team can run the migration with you.
 
 ## Reference
 
 ### API basics
 
-|             | Lemon Squeezy                          | Creem                                                             |
+|             | Lemon Squeezy                          | CREEM                                                             |
 | ----------- | -------------------------------------- | ----------------------------------------------------------------- |
 | Base URL    | `https://api.lemonsqueezy.com/v1`      | `https://api.creem.io` (live), `https://test-api.creem.io` (test) |
 | Auth header | `Authorization: Bearer <key>`          | `x-api-key: <key>`                                                |
@@ -386,14 +393,14 @@ For the catalog, the Creem CLI copies products, discount codes, license key sett
 
 ### Objects
 
-| Lemon Squeezy       | Creem                                                   |
+| Lemon Squeezy       | CREEM                                                   |
 | ------------------- | ------------------------------------------------------- |
 | Product and variant | Product, one per variant                                |
 | Price               | The product's price                                     |
 | File                | File download feature on the product                    |
 | Discount            | Discount code                                           |
 | Customer            | Customer                                                |
-| Order               | Not imported. Creem creates orders for its own payments |
+| Order               | Not imported. CREEM creates orders for its own payments |
 | Subscription        | Imported paused by the agent skill, or a checkout       |
 | License key         | Imported with the same code by the agent skill          |
 | Affiliate           | Affiliate, after accepting an invite                    |
@@ -403,7 +410,7 @@ For the catalog, the Creem CLI copies products, discount codes, license key sett
 
 ### Products and variants
 
-| Lemon Squeezy                                                      | Creem product field                                                | Notes                                                                                                                                                                                                                   |
+| Lemon Squeezy                                                      | CREEM product field                                                | Notes                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Product name, plus the variant name when a product has several     | `name`                                                             |                                                                                                                                                                                                                         |
 | `description` (HTML)                                               | `description` (Markdown)                                           | Convert as described in [Rebuild your catalog](#3-rebuild-your-catalog)                                                                                                                                                 |
@@ -412,7 +419,7 @@ For the catalog, the Creem CLI copies products, discount codes, license key sett
 | `is_subscription`                                                  | `billing_type`                                                     | `recurring` or `onetime`                                                                                                                                                                                                |
 | `interval`, `interval_count`                                       | `billing_period`, `recurring_interval`, `recurring_interval_count` | Presets: `every-day`, `every-month`, `every-three-months`, `every-six-months`, `every-year`. Anything else: `custom` with a `recurring_interval` of `day`, `week`, `month` or `year` and a count up to 365, 52, 24 or 3 |
 | `has_free_trial`, `trial_interval`, `trial_interval_count`         | `trial_period_days`                                                | Whole days. Convert weeks, months and years to days                                                                                                                                                                     |
-| `pay_what_you_want`, `min_price`, `suggested_price`                | `pay_what_you_want`, `price`, `suggested_price`                    | The Creem `price` is the minimum                                                                                                                                                                                        |
+| `pay_what_you_want`, `min_price`, `suggested_price`                | `pay_what_you_want`, `price`, `suggested_price`                    | The CREEM `price` is the minimum                                                                                                                                                                                        |
 | Price `tax_code`: `saas`, `eservice`, `ebook`                      | `tax_category`: `saas`, `digital-goods-service`, `ebooks`          | Confirm `eservice` products                                                                                                                                                                                             |
 | Tax-inclusive prices                                               | `tax_mode`                                                         | `inclusive` or `exclusive`                                                                                                                                                                                              |
 | `large_thumb_url`                                                  | `image_url`                                                        | Re-upload the image in the dashboard                                                                                                                                                                                    |
@@ -423,7 +430,7 @@ For the catalog, the Creem CLI copies products, discount codes, license key sett
 
 ### Discount codes
 
-| Lemon Squeezy                               | Creem discount field                                                                            |
+| Lemon Squeezy                               | CREEM discount field                                                                            |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `name`                                      | `name`                                                                                          |
 | `code`                                      | `code`                                                                                          |
@@ -438,7 +445,7 @@ For the catalog, the Creem CLI copies products, discount codes, license key sett
 
 ### Customers
 
-| Lemon Squeezy                        | Creem customer field                          |
+| Lemon Squeezy                        | CREEM customer field                          |
 | ------------------------------------ | --------------------------------------------- |
 | `email`                              | `email`                                       |
 | `name`                               | `name`, optional                              |
@@ -449,7 +456,7 @@ For the catalog, the Creem CLI copies products, discount codes, license key sett
 
 ### Subscription statuses
 
-| Lemon Squeezy                        | Creem              |
+| Lemon Squeezy                        | CREEM              |
 | ------------------------------------ | ------------------ |
 | `on_trial`                           | `trialing`         |
 | `active`                             | `active`           |
@@ -459,11 +466,11 @@ For the catalog, the Creem CLI copies products, discount codes, license key sett
 | `cancelled` (active until `ends_at`) | `scheduled_cancel` |
 | `expired`                            | `canceled`         |
 
-Creem's `expired` status isn't Lemon Squeezy's: it means the period ended without a successful payment while retries can still succeed. `canceled` is final.
+CREEM's `expired` status isn't Lemon Squeezy's: it means the period ended without a successful payment while retries can still succeed. `canceled` is final.
 
 ### Webhook events
 
-| Lemon Squeezy                                                                           | Creem                                                                    |
+| Lemon Squeezy                                                                           | CREEM                                                                    |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `order_created`                                                                         | `checkout.completed`. License keys arrive in its `license_keys`          |
 | `subscription_created`                                                                  | `subscription.active`, or `subscription.trialing` for a trial            |
@@ -473,15 +480,15 @@ Creem's `expired` status isn't Lemon Squeezy's: it means the period ended withou
 | `subscription_resumed`, `subscription_unpaused`                                         | `subscription.active`                                                    |
 | `subscription_paused`                                                                   | `subscription.paused`                                                    |
 | `subscription_expired`                                                                  | `subscription.canceled`                                                  |
-| `subscription_payment_failed`                                                           | `subscription.past_due`. Creem retries the payment                       |
+| `subscription_payment_failed`                                                           | `subscription.past_due`. CREEM retries the payment                       |
 | `subscription_payment_recovered`                                                        | `subscription.paid`, and `subscription.active` when the status returns   |
 | `order_refunded`, `subscription_payment_refunded`                                       | `refund.created`                                                         |
-| `license_key_created`, `license_key_updated`, `customer_updated`, `affiliate_activated` | No Creem webhook                                                         |
+| `license_key_created`, `license_key_updated`, `customer_updated`, `affiliate_activated` | No CREEM webhook                                                         |
 | No equivalent                                                                           | `dispute.created`                                                        |
 
 ### Checkout fields
 
-| Lemon Squeezy custom checkout               | Creem checkout                                 |
+| Lemon Squeezy custom checkout               | CREEM checkout                                 |
 | ------------------------------------------- | ---------------------------------------------- |
 | `checkout_data.email`, `checkout_data.name` | `customer.email`, or `customer.id`             |
 | `checkout_data.discount_code`               | `discount_code`                                |

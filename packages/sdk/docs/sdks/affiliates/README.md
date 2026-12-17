@@ -89,7 +89,7 @@ run();
 
 ## listInvites
 
-Retrieve a paginated list of the invitations you have sent, with their status (`pending` until accepted, `accepted` once the affiliate has joined).
+Retrieve a paginated list of the invitations you have sent, with their status (`pending` until accepted, `accepted` once the affiliate has joined). The invitation `id` is returned to API keys only; an OAuth access token gets each invitation without it.
 
 ### Example Usage
 

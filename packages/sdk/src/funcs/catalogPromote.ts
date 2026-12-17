@@ -37,6 +37,8 @@ import { Result } from "../types/fp.js";
  * One page of a store's real runs runs at a time: a promote sent while a page of another run of the store runs answers `409` `promote_in_progress`; send it again after `Retry-After` (up to 5 minutes after a page that failed). A page sent again with the same cursor (its answer was lost, for example to a `504`) answers the items recorded after that cursor as they were answered, never writing them twice, then goes on with the items left.
  *
  * Requires `products:write`, `meters:write` when meters are promoted, and `discounts:write` when discounts are (an omitted `select` promotes every kind). Answers `503` `test_environment_unavailable` when the test environment can’t be reached, or when the catalogs couldn’t be read within one page many pages in a row; try again later with the same cursor.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function catalogPromote(
   client: CreemCore,
@@ -108,7 +110,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

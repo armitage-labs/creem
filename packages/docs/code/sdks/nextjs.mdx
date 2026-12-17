@@ -1,10 +1,10 @@
 ---
 title: "Next.js adapter"
-description: "Create Creem checkout, customer portal, and webhook routes in the Next.js App Router."
+description: "Create CREEM checkout, customer portal, and webhook routes in the Next.js App Router."
 keywords: "nextjs payments, react payments, creem nextjs, subscription billing"
 ---
 
-`@creem_io/nextjs` is a small App Router adapter around the Creem SDK. It provides route-handler
+`@creem_io/nextjs` is a small App Router adapter around the CREEM SDK. It provides route-handler
 factories for checkout, the customer portal, and webhooks, plus React link components for starting
 checkout or opening the portal.
 
@@ -75,7 +75,7 @@ export default function PricingPage() {
 
 | Prop           | Required | Description                                         |
 | -------------- | -------- | --------------------------------------------------- |
-| `productId`    | Yes      | Creem product ID.                                   |
+| `productId`    | Yes      | CREEM product ID.                                   |
 | `requestId`    | No       | Idempotency key for the checkout request.           |
 | `units`        | No       | Number of units to purchase.                        |
 | `discountCode` | No       | Discount code applied at checkout.                  |
@@ -171,7 +171,7 @@ import { CreemPortal } from "@creem_io/nextjs";
 
 ## Handle webhooks
 
-Create a POST route and register its public URL in the Creem dashboard:
+Create a POST route and register its public URL in the CREEM dashboard:
 
 ```typescript app/api/webhook/creem/route.ts
 import { Webhook } from "@creem_io/nextjs";
@@ -285,16 +285,16 @@ string before using it, as shown in the [webhook example](#handle-webhooks).
 
 | Option              | Type      | Default  | Description                            |
 | ------------------- | --------- | -------- | -------------------------------------- |
-| `apiKey`            | `string`  | Required | Server-side Creem API key.             |
-| `testMode`          | `boolean` | `false`  | Uses the Creem test API.               |
+| `apiKey`            | `string`  | Required | Server-side CREEM API key.             |
+| `testMode`          | `boolean` | `false`  | Uses the CREEM test API.               |
 | `defaultSuccessUrl` | `string`  | —        | Return URL when the request omits one. |
 
 ### `Portal(options)`
 
 | Option     | Type      | Default  | Description                |
 | ---------- | --------- | -------- | -------------------------- |
-| `apiKey`   | `string`  | Required | Server-side Creem API key. |
-| `testMode` | `boolean` | `false`  | Uses the Creem test API.   |
+| `apiKey`   | `string`  | Required | Server-side CREEM API key. |
+| `testMode` | `boolean` | `false`  | Uses the CREEM test API.   |
 
 ### `Webhook(options)`
 

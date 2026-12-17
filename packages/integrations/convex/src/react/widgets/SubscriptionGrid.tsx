@@ -1,17 +1,22 @@
 import { useContext, type PropsWithChildren } from "react";
 import { SubscriptionContext } from "./subscriptionContext.js";
-import { subscriptionGridClasses } from "../../core/gridColumns.js";
+import { partClass } from "../../core/planCardClasses.js";
+import {
+  pricingSectionGridClasses,
+  pricingSectionTrialGridClasses,
+} from "../../core/gridColumns.js";
 
 /**
- * Responsive card layout for subscription plans.
+ * A grid of composed cards, laid out like the default section's grids.
  *
- * Column count comes from the root's `columns` prop, so a composed layout and
- * the default pricing cards resolve it the same way. In `unstyled` mode the
- * built-in classes are dropped entirely.
+ * The main grid takes the root's `columns`; `"auto"` narrows and widens with
+ * the root's plans as the default section does. With `trials`, it is the grid
+ * the default section shows trial plans in, one column below the main one. In
+ * `unstyled` mode the built-in classes are dropped entirely.
  *
  * @example
  * ```tsx
- * <Subscription.Root unstyled plans={["basic", "pro"]} columns={2}>
+ * <Subscription.Root plans={["basic", "pro"]}>
  *   <Subscription.Grid>
  *     <Subscription.Item planId="basic">…</Subscription.Item>
  *     <Subscription.Item planId="pro">…</Subscription.Item>
@@ -22,13 +27,31 @@ import { subscriptionGridClasses } from "../../core/gridColumns.js";
 export const SubscriptionGrid = ({
   className,
   class: classProp,
+  trials = false,
   children,
-}: PropsWithChildren<{ className?: string; class?: string }>) => {
+}: PropsWithChildren<{
+  className?: string;
+  class?: string;
+  /** The grid holds trial plans: one column, below the main grid. */
+  trials?: boolean;
+}>) => {
   const rootContext = useContext(SubscriptionContext);
   const incomingClassName = className ?? classProp ?? "";
-  const resolvedClassName = rootContext?.unstyled
-    ? incomingClassName
-    : `${subscriptionGridClasses(rootContext?.columns ?? "auto")} ${incomingClassName}`;
+  const defaults = trials
+    ? pricingSectionTrialGridClasses
+    : pricingSectionGridClasses(
+        rootContext?.columns ?? "auto",
+        rootContext?.sectionLayout ?? {
+          count: 3,
+          showUnitPicker: false,
+          hasEnterprise: false,
+        },
+      );
+  const resolvedClassName = partClass(
+    rootContext?.unstyled ?? false,
+    defaults,
+    incomingClassName,
+  );
 
   return <div className={resolvedClassName}>{children}</div>;
 };

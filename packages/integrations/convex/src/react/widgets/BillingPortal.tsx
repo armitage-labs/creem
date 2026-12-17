@@ -9,8 +9,7 @@ import {
 import type { BillingPermissions, ConnectedBillingModel } from "./types.js";
 import { resolveBillingI18n } from "../../core/i18n.js";
 import {
-  getConvexErrorCode,
-  getConvexErrorMessage,
+  getBillingErrorMessage,
   SHARED_CUSTOMER_ERROR_CODE,
 } from "../../core/convexError.js";
 
@@ -72,9 +71,14 @@ const BillingPortalContent = ({
       // Without this the rejection is unhandled and the user gets no feedback
       // at all — the button just stops spinning.
       setError(
-        getConvexErrorCode(cause) === SHARED_CUSTOMER_ERROR_CODE
-          ? i18n.labels.portal.sharedCustomer
-          : getConvexErrorMessage(cause, i18n.labels.portal.failedToOpen),
+        getBillingErrorMessage(
+          cause,
+          i18n.labels.portal.failedToOpen,
+          i18n.labels.subscription,
+          {
+            [SHARED_CUSTOMER_ERROR_CODE]: i18n.labels.portal.sharedCustomer,
+          },
+        ),
       );
     } finally {
       setIsLoading(false);
@@ -96,7 +100,10 @@ const BillingPortalContent = ({
         {children ?? i18n.labels.portal.manageBilling}
       </CustomerPortalButton>
       {error ? (
-        <p role="alert" className="text-error-foreground-default text-sm">
+        <p
+          role="alert"
+          className="creem-base:text-sm creem-base:text-error-foreground-default"
+        >
           {error}
         </p>
       ) : null}

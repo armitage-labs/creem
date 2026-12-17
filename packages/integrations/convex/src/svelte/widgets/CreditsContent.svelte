@@ -20,7 +20,7 @@
   import { resolveBillingI18n } from "../../core/i18n.js";
   import {
     getConvexErrorCode,
-    getConvexErrorMessage,
+    getBillingErrorMessage,
   } from "../../core/convexError.js";
 
   interface Props {
@@ -86,7 +86,7 @@
         balance = null;
         balanceEntityId = undefined;
       }
-      error = getConvexErrorMessage(cause, i18n.labels.credits.loadFailed);
+      error = getBillingErrorMessage(cause, i18n.labels.credits.loadFailed, i18n.labels.subscription);
     } finally {
       loading = false;
     }

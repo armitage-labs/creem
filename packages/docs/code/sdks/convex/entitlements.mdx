@@ -1,6 +1,6 @@
 ---
 title: "Entitlements & Account UI"
-description: "Feature gating, usage limits, billing snapshot, billing history, payment recovery, and the customer portal in the Creem Convex component."
+description: "Feature gating, usage limits, billing snapshot, billing history, payment recovery, and the customer portal in the CREEM Convex component."
 ---
 
 import SetupPrerequisites from "/snippets/convex-setup-prerequisites.mdx";
@@ -96,7 +96,7 @@ Disabled permissions render greyed-out buttons. This is cosmetic gating only. En
 
 ### Billing portal
 
-Opens the Creem customer portal, which is where payment methods, billing details, and invoice documents live. It hides itself when the entity has no Creem customer record yet, since customers are created on first checkout:
+Opens the CREEM customer portal, which is where payment methods, billing details, and invoice documents live. It hides itself when the entity has no CREEM customer record yet, since customers are created on first checkout:
 
 ```tsx title="Account page"
 <BillingPortal />
@@ -107,15 +107,15 @@ Requires `customers.portalUrl` in the connected API.
 
 ### Billing email
 
-The Creem customer portal does not let a customer change the email address
-invoices and receipts go to. `<BillingEmail>` does: it shows the address Creem
-currently uses, and saves a new one through Creem's customer API.
+The CREEM customer portal does not let a customer change the email address
+invoices and receipts go to. `<BillingEmail>` does: it shows the address CREEM
+currently uses, and saves a new one through CREEM's customer API.
 
 ```tsx title="Account page"
 <BillingEmail />
 ```
 
-Like the portal button, it renders nothing until the entity has a Creem
+Like the portal button, it renders nothing until the entity has a CREEM
 customer, and nothing when `canManageBillingEmail` is `false`. It reloads when
 the billing entity changes. Each request also carries the entity the form
 shows, and the generated actions refuse it when your resolver now returns a
@@ -138,9 +138,9 @@ check, and check the role before calling
 `creem.customers.updateBillingEmail`, as in
 [Advanced → Custom auth and RBAC](/code/sdks/convex/advanced#custom-auth-and-rbac).
 
-Creem rejects an address that another customer of your store already uses. The
+CREEM rejects an address that another customer of your store already uses. The
 widget then shows its generic save error. When the same person checked out for
-several of your billing entities, those entities share one Creem customer; the
+several of your billing entities, those entities share one CREEM customer; the
 widget then refuses the change and says the address is shared, because it is
 also the other entities' billing address.
 
@@ -167,7 +167,7 @@ every part.
 
 ### Billing history
 
-Paginated transaction history, backed by Creem's transaction search. This renders transaction rows, not invoice documents:
+Paginated transaction history, backed by CREEM's transaction search. This renders transaction rows, not invoice documents:
 
 ```tsx title="Account page"
 <BillingHistory pageSize={5} />
@@ -190,7 +190,7 @@ Requires `transactions.search` in the connected API. Export `transactionsSearch`
 
 <Note>
   **Portal-only today.** Payment methods, billing details, and invoice documents are handled by
-  Creem's hosted portal, which `<BillingPortal>` opens for the customer. Prefer them embedded in
+  CREEM's hosted portal, which `<BillingPortal>` opens for the customer. Prefer them embedded in
   your own UI as Widgets? Vote for [payment method, billing preference, and invoice
   APIs](https://creem.featurebase.app/p/payment-method-billing-preference-and-invoice-apis).
 </Note>
@@ -219,9 +219,11 @@ When a subscription is past due or a payment failed, surface it and route the us
 
 The banner derives its state from `snapshot.paymentRecoveryState` (or accepts an explicit state). The button reads `customers.portalUrl` from the provider like every other connected widget, and renders nothing when no portal action is wired.
 
+The banner uses the warning colour roles, and the error roles once access is blocked; the button is the primary action. Their defaults are `creem-base:` classes, so a class you pass wins over them: `class` (React: `className`) on the banner and the button, and `errorClass` (React: `errorClassName`) on the button's error message. With `unstyled`, each keeps only your classes. `PaymentWarningBanner` takes `className` and `unstyled` the same way.
+
 ### Checkout success
 
-Show a confirmation banner when the user returns from checkout. Creem's query parameters are parsed for you:
+Show a confirmation banner when the user returns from checkout. CREEM's query parameters are parsed for you:
 
 ```tsx title="Account page"
 <CheckoutSuccessSummary />

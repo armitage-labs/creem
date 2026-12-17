@@ -3,18 +3,31 @@ import {
   useCallback,
   useMemo,
   useEffect,
+  useReducer,
   useRef,
   useContext,
   type ComponentProps,
   type PropsWithChildren,
+  type ReactNode,
 } from "react";
 import { useQuery, useConvex } from "convex/react";
 import { Dialog } from "@ark-ui/react/dialog";
 import { Portal } from "@ark-ui/react/portal";
 
 import { PricingSection } from "../primitives/PricingSection.js";
-import { PlanChoice } from "../primitives/PlanChoice.js";
-import { choiceCycles, choiceSells } from "../../core/planChoice.js";
+import {
+  actionErrorClasses,
+  confirmDialogClasses,
+  partClass,
+  type PlanCardPartClasses,
+} from "../../core/planCardClasses.js";
+
+// One object for every root without classNames, so the context stays stable.
+const EMPTY_CLASSES: PlanCardPartClasses = {};
+import {
+  pricingSectionLayout,
+  reservesTrialCaption,
+} from "../../core/gridColumns.js";
 import { expectedEntityArg } from "../../core/billingGate.js";
 import {
   useBillingGate,
@@ -29,7 +42,11 @@ import {
   isCheckoutIntentFor,
   pendingCheckout,
 } from "../../core/pendingCheckout.js";
-import { getConvexErrorMessage } from "../../core/convexError.js";
+import {
+  billingFailure,
+  getBillingErrorMessage,
+  type BillingFailure,
+} from "../../core/convexError.js";
 
 import type {
   PlanCatalog,
@@ -62,7 +79,10 @@ import {
   resolveActiveOrScheduledPlanIds,
   resolveActivePlanId,
   resolveEffectiveCycle,
+  resolveFollowedCycle,
   resolveMatchedSubscription,
+  resolveSavedCheckout,
+  resolveStartingCycle,
   resolveUIPlans,
 } from "../../core/subscriptionModel.js";
 import {
@@ -128,12 +148,13 @@ const SubscriptionRootContent = ({
   updateBehavior,
   appPlanUpdateBehavior,
   unstyled = false,
-  layout = "cards",
+  classNames,
   onBeforeCheckout,
   onBeforePlanChange,
   onBeforePlanActivation,
   labels: labelOverrides,
   i18n,
+  renderItem,
   children,
 }: PropsWithChildren<{
   catalog?: PlanCatalog;
@@ -168,14 +189,23 @@ const SubscriptionRootContent = ({
   updateBehavior?: UpdateBehaviorSetting;
   /** Cancellation behavior for paid-to-app-owned plan switches. */
   appPlanUpdateBehavior?: AppPlanUpdateBehaviorSetting;
+  /**
+   * Render every part (the cards and their parts, the grid, the group and
+   * interval selectors) with only the classes you pass.
+   */
   unstyled?: boolean;
   /**
-   * Default layout without children: `"cards"`, a card and a button per plan,
-   * or `"choice"`, the plans as one single choice with one checkout button
-   * (`PlanChoice`), for a checkout that only buys. `"choice"` offers no plan
-   * switch or cancellation.
+   * Classes for the parts of every card, keyed by part, such as
+   * `{ price: { suffix: "…" }, badge: "…" }`. They land after the defaults,
+   * and a part's own className replaces its entry. Change a few classes here;
+   * compose the cards to change their structure.
    */
-  layout?: "cards" | "choice";
+  classNames?: PlanCardPartClasses;
+  /**
+   * The parts of each default card (`Subscription.Item*`), given the plan.
+   * The default section keeps its selector, grids and alignment around them.
+   */
+  renderItem?: (plan: UIPlanEntry) => ReactNode;
   onBeforeCheckout?: (intent: CheckoutIntent) => Promise<boolean> | boolean;
   onBeforePlanChange?: (intent: PlanChangeIntent) => Promise<boolean> | boolean;
   onBeforePlanActivation?: (intent: {
@@ -186,8 +216,6 @@ const SubscriptionRootContent = ({
 }>) => {
   const provider = useCreemConvex();
   const resolvedApi = requireCreemConvexApi("Subscription.Root", provider);
-  const resolvedDefaultCycle =
-    defaultCycle ?? provider?.defaultCycle ?? "every-month";
   const resolvedPermissions = permissions ?? provider?.permissions;
   const resolvedOnBeforeCheckout =
     onBeforeCheckout ?? provider?.onBeforeCheckout;
@@ -245,8 +273,14 @@ const SubscriptionRootContent = ({
     [model?.catalog, provider?.catalog, catalog],
   );
 
-  const [selectedCycle, setSelectedCycle] =
-    useState<RecurringCycle>(resolvedDefaultCycle);
+  // Read once, like any initial value: a later prop change does not move the
+  // cards.
+  const [explicitDefaultCycle] = useState(
+    () => defaultCycle ?? provider?.defaultCycle,
+  );
+  // The person's own pick. Until they make one, the cards follow the starting
+  // cycle, which can change when the subscription loads after mount.
+  const [pickedCycle, setPickedCycle] = useState<RecurringCycle | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(
     defaultGroup ?? null,
   );
@@ -255,7 +289,22 @@ const SubscriptionRootContent = ({
   // two clicks landing in the same React batch both read the same rendered
   // state, so only a synchronously-updated ref can reject the second one.
   const actionInFlightRef = useRef(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  // The confirmation dialogs drop their built-in classes when unstyled.
+  const dialogClass = (part: keyof typeof confirmDialogClasses) =>
+    unstyled ? "" : confirmDialogClasses[part];
+  // Each failure is a new value, also with the same message, so the alert
+  // below is announced and scrolled into view again.
+  const [actionError, setActionError] = useReducer(
+    (_: BillingFailure | null, message: string | null) =>
+      message == null ? null : billingFailure(message),
+    null,
+  );
+  const actionErrorBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (actionError) {
+      actionErrorBox.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [actionError]);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [pendingUpdate, setPendingUpdate] = useState<
     | {
@@ -398,8 +447,10 @@ const SubscriptionRootContent = ({
   // The switch permission from each commit on, for a handler that awaited a
   // guard: what it captured when clicked may be stale.
   const canChangeRef = useRef(canChange);
+  const canCheckoutRef = useRef(canCheckout);
   useIsomorphicInsertionEffect(() => {
     canChangeRef.current = canChange;
+    canCheckoutRef.current = canCheckout;
   });
   // Every billing mutation and checkout of this root, and of a `Product.Root`
   // inside it, goes through this gate: a call goes out only while the root
@@ -448,25 +499,21 @@ const SubscriptionRootContent = ({
 
   // Cycles come from the plans that actually render, so a plan hidden by
   // eligibility never contributes an interval to the selector.
-  // The single choice sells only mapped products, so its cycles (`custom`
-  // included) come from those, and it never opens on an empty cycle.
-  // Every active subscription's product, so the choice never sells a second
-  // subscribed tier again.
-  const subscribedProductIds = useMemo(
-    () =>
-      (model?.activeSubscriptions ?? []).map(
-        (subscription) => subscription.productId,
-      ),
-    [model?.activeSubscriptions],
-  );
-  const showsChoice = layout === "choice" && !children;
   const availableCycles = useMemo(
-    () =>
-      showsChoice
-        ? choiceCycles(visiblePlans, subscribedProductIds)
-        : deriveAvailableCycles(visiblePlans),
-    [showsChoice, subscribedProductIds, visiblePlans],
+    () => deriveAvailableCycles(visiblePlans),
+    [visiblePlans],
   );
+  const startingCycle = useMemo(
+    () =>
+      resolveStartingCycle({
+        defaultCycle: explicitDefaultCycle,
+        subscription: matchedSubscription,
+        plans,
+        availableCycles,
+      }),
+    [availableCycles, explicitDefaultCycle, matchedSubscription, plans],
+  );
+  const selectedCycle = pickedCycle ?? startingCycle;
   const effectiveCycle = useMemo(
     () =>
       resolveEffectiveCycle({
@@ -482,7 +529,7 @@ const SubscriptionRootContent = ({
         availableCycles.length === 0 || availableCycles.includes(next)
           ? next
           : (availableCycles[0] ?? next);
-      setSelectedCycle(nextEffectiveCycle);
+      setPickedCycle(nextEffectiveCycle);
       onCycleChange?.(nextEffectiveCycle);
     },
     [availableCycles, onCycleChange],
@@ -497,27 +544,36 @@ const SubscriptionRootContent = ({
         model,
         activePlanId,
         activeOrScheduledPlanIds,
-        ...(showsChoice
-          ? {
-              cyclesOf: (groupPlans: readonly UIPlanEntry[]) =>
-                choiceCycles(groupPlans, subscribedProductIds),
-            }
-          : {}),
       }),
-    [
-      activeOrScheduledPlanIds,
-      activePlanId,
-      groupItems,
-      model,
-      plans,
-      showsChoice,
-      subscribedProductIds,
-    ],
+    [activeOrScheduledPlanIds, activePlanId, groupItems, model, plans],
   );
 
   const clampCycleForGroup = useCallback(
     (groupId: string | null) => {
-      const targetCycles = getCyclesForGroup(groupId);
+      // The group the cards will render: an unregistered ID falls back to the
+      // first group, as it does when rendering.
+      const targetCycles = getCyclesForGroup(
+        resolveActiveGroupId({ groupItems, requestedGroupId: groupId }),
+      );
+      // Only a root without an explicit default follows the subscription; one
+      // with a default keeps clamping into a stored pick, as before.
+      if (
+        cycle == null &&
+        pickedCycle == null &&
+        explicitDefaultCycle == null
+      ) {
+        // Nothing to store: the cards keep following the starting cycle,
+        // which the new group's cycles derive again. A yearly subscriber who
+        // visits a monthly-only group comes back to the yearly cycle.
+        const nextCycle = resolveFollowedCycle({
+          defaultCycle: explicitDefaultCycle,
+          subscription: matchedSubscription,
+          plans,
+          availableCycles: targetCycles,
+        });
+        if (nextCycle !== effectiveCycle) onCycleChange?.(nextCycle);
+        return;
+      }
       const requestedCycle = cycle ?? selectedCycle;
       if (targetCycles.length === 0 || targetCycles.includes(requestedCycle)) {
         return;
@@ -525,11 +581,22 @@ const SubscriptionRootContent = ({
       const nextCycle = targetCycles[0];
       if (!nextCycle) return;
       if (cycle == null) {
-        setSelectedCycle(nextCycle);
+        setPickedCycle(nextCycle);
       }
       onCycleChange?.(nextCycle);
     },
-    [cycle, getCyclesForGroup, onCycleChange, selectedCycle],
+    [
+      cycle,
+      effectiveCycle,
+      explicitDefaultCycle,
+      getCyclesForGroup,
+      groupItems,
+      matchedSubscription,
+      onCycleChange,
+      pickedCycle,
+      plans,
+      selectedCycle,
+    ],
   );
 
   const handleGroupChange = useCallback(
@@ -670,15 +737,20 @@ const SubscriptionRootContent = ({
           });
         } catch (error) {
           setActionError(
-            getConvexErrorMessage(
+            getBillingErrorMessage(
               error,
               resolvedI18n.labels.subscription.checkoutFailed,
+              resolvedI18n.labels.subscription,
             ),
           );
           return;
         }
         if (!proceed) return;
       }
+      // Checked here, after the guard, so a click, a resumed intent and a
+      // guard that awaited all meet the same permission before anything goes
+      // out.
+      if (!canCheckoutRef.current) return;
       if (actionInFlightRef.current) return;
       actionInFlightRef.current = true;
       setIsActionLoading(true);
@@ -713,9 +785,10 @@ const SubscriptionRootContent = ({
         window.location.href = url;
       } catch (error) {
         setActionError(
-          getConvexErrorMessage(
+          getBillingErrorMessage(
             error,
             resolvedI18n.labels.subscription.checkoutFailed,
+            resolvedI18n.labels.subscription,
           ),
         );
       } finally {
@@ -731,7 +804,7 @@ const SubscriptionRootContent = ({
       entityId,
       successUrl,
       resolvedOnBeforeCheckout,
-      resolvedI18n.labels.subscription.checkoutFailed,
+      resolvedI18n.labels.subscription,
     ],
   );
 
@@ -740,24 +813,31 @@ const SubscriptionRootContent = ({
   // started: under StrictMode the effect runs twice, and a consuming read on the
   // first run would throw the intent away before anything could resume it.
   const pendingCheckoutHandled = useRef(false);
+  // A `Subscription.Item` registers its plan from its own effect, which runs
+  // in the same commit as this root's effects, before its plan is part of
+  // `plans`. So the intent is judged one commit later, against the plans the
+  // items registered: the first effect only asks for that commit.
+  const [resumeCheck, setResumeCheck] = useState(0);
   useEffect(() => {
     if (!model?.user || pendingCheckoutHandled.current) return;
+    if (!pendingCheckout.peek()) return;
+    queueMicrotask(() => setResumeCheck((count) => count + 1));
+  }, [model?.user]);
+  useEffect(() => {
+    if (resumeCheck === 0 || !model?.user) return;
+    if (pendingCheckoutHandled.current) return;
     const pending = pendingCheckout.peek();
     // An intent saved for another entity is left for the root that bills it.
     if (!pending || !isCheckoutIntentFor(pending, entityId)) return;
     pendingCheckoutHandled.current = true;
+    const decision = resolveSavedCheckout({
+      visiblePlans,
+      productId: pending.productId,
+      subscribed: ownsActiveSubscription,
+    });
+    if (decision === "leave") return;
     pendingCheckout.clear();
-    const active = model.activeSubscriptions ?? [];
-    // With the cards, a subscriber's checkout would be a plan switch, so the
-    // intent is dropped; the choice only buys, so it resumes when the choice
-    // would sell that product now (no active subscription to its tier).
-    if (
-      showsChoice
-        ? !choiceSells(visiblePlans, pending.productId, subscribedProductIds)
-        : active.length > 0
-    ) {
-      return;
-    }
+    if (decision === "drop") return;
     // Deferred so the effect body does not update state synchronously, and
     // deliberately NOT cleared on cleanup: StrictMode's simulated unmount would
     // cancel the resume, and the ref guard above already prevents a duplicate.
@@ -769,7 +849,7 @@ const SubscriptionRootContent = ({
       );
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model?.user]);
+  }, [resumeCheck]);
 
   const handlePricingCheckout = useCallback(
     async (payload: {
@@ -800,19 +880,16 @@ const SubscriptionRootContent = ({
         );
       } catch (cause) {
         setActionError(
-          getConvexErrorMessage(
+          getBillingErrorMessage(
             cause,
-            resolvedI18n.labels.subscription.switchFailed,
+            resolvedI18n.labels.subscription.activateFailed ??
+              "Activation failed",
+            resolvedI18n.labels.subscription,
           ),
         );
       }
     },
-    [
-      activateAppPlanRef,
-      billingGate,
-      client,
-      resolvedI18n.labels.subscription.switchFailed,
-    ],
+    [activateAppPlanRef, billingGate, client, resolvedI18n.labels.subscription],
   );
 
   const requestSwitchPlan = useCallback(
@@ -825,24 +902,39 @@ const SubscriptionRootContent = ({
       if (!canChange) return;
       const requestedEntityId = entityId;
       const requestedExpectedEntityId = displayedEntityId;
-      // Consent gate: onBeforePlanChange
-      if (resolvedOnBeforePlanChange) {
-        const proceed = await resolvedOnBeforePlanChange({
-          fromPlanId: activePlanId,
-          toPlanId: payload.plan.planId,
-          productId: payload.productId,
-          appPlanId: payload.appPlanId,
-          units: payload.units,
-        });
-        if (!proceed) return;
-      }
       const appPlanId = payload.appPlanId;
-      // Consent gate: onBeforePlanActivation
-      if (resolvedOnBeforePlanActivation && appPlanId) {
-        const proceed = await resolvedOnBeforePlanActivation({
-          planId: appPlanId,
-        });
-        if (!proceed) return;
+      const subscriptionLabels = resolvedI18n.labels.subscription;
+      // A guard that throws shows its error like the action would.
+      try {
+        // Consent gate: onBeforePlanChange
+        if (resolvedOnBeforePlanChange) {
+          const proceed = await resolvedOnBeforePlanChange({
+            fromPlanId: activePlanId,
+            toPlanId: payload.plan.planId,
+            productId: payload.productId,
+            appPlanId,
+            units: payload.units,
+          });
+          if (!proceed) return;
+        }
+        // Consent gate: onBeforePlanActivation
+        if (resolvedOnBeforePlanActivation && appPlanId) {
+          const proceed = await resolvedOnBeforePlanActivation({
+            planId: appPlanId,
+          });
+          if (!proceed) return;
+        }
+      } catch (error) {
+        setActionError(
+          getBillingErrorMessage(
+            error,
+            appPlanId && !matchedSubscription?.id
+              ? (subscriptionLabels.activateFailed ?? "Activation failed")
+              : subscriptionLabels.switchFailed,
+            subscriptionLabels,
+          ),
+        );
+        return;
       }
       // The guards await: the permission may be gone once they resolve. The
       // gate refuses the call itself if the scope changed meanwhile.
@@ -872,6 +964,7 @@ const SubscriptionRootContent = ({
       matchedSubscription?.id,
       resolvedOnBeforePlanChange,
       resolvedOnBeforePlanActivation,
+      resolvedI18n.labels.subscription,
     ],
   );
 
@@ -953,11 +1046,12 @@ const SubscriptionRootContent = ({
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           update.kind === "plan-switch"
             ? resolvedI18n.labels.subscription.switchFailed
             : resolvedI18n.labels.subscription.unitUpdateFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
@@ -975,8 +1069,7 @@ const SubscriptionRootContent = ({
     client,
     billingUiModelRef,
     resolveUpdateBehavior,
-    resolvedI18n.labels.subscription.switchFailed,
-    resolvedI18n.labels.subscription.unitUpdateFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const handleUpdateUnits = useCallback(
@@ -1214,9 +1307,10 @@ const SubscriptionRootContent = ({
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.cancelFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
@@ -1230,7 +1324,7 @@ const SubscriptionRootContent = ({
     client,
     billingUiModelRef,
     ownProductIds,
-    resolvedI18n.labels.subscription.cancelFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const resumeSubscription = useCallback(async () => {
@@ -1272,9 +1366,10 @@ const SubscriptionRootContent = ({
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.resumeFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
@@ -1290,7 +1385,7 @@ const SubscriptionRootContent = ({
     client,
     billingUiModelRef,
     ownProductIds,
-    resolvedI18n.labels.subscription.resumeFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const undoScheduledUpdate = useCallback(async () => {
@@ -1333,9 +1428,10 @@ const SubscriptionRootContent = ({
       );
     } catch (error) {
       setActionError(
-        getConvexErrorMessage(
+        getBillingErrorMessage(
           error,
           resolvedI18n.labels.subscription.resumeFailed,
+          resolvedI18n.labels.subscription,
         ),
       );
     } finally {
@@ -1350,7 +1446,7 @@ const SubscriptionRootContent = ({
     client,
     entityId,
     matchedSubscription,
-    resolvedI18n.labels.subscription.resumeFailed,
+    resolvedI18n.labels.subscription,
   ]);
 
   const openCancelDialog = useCallback(() => {
@@ -1382,14 +1478,17 @@ const SubscriptionRootContent = ({
       subscribedUnits: localSubscribedUnits,
       units,
       showUnitPicker,
-      reserveTrialCaption: visiblePlans.some(
-        (candidate) => (candidate.trialDays ?? 0) > 0,
-      ),
+      reserveTrialCaption: (plan: UIPlanEntry) =>
+        reservesTrialCaption(visiblePlans, plan),
+      sectionLayout: pricingSectionLayout(visiblePlans, showUnitPicker),
       isGroupSubscribed: ownsActiveSubscription,
       disableCheckout: !canCheckout,
       disableSwitch: !canChange,
       disableUnits: !canUpdateUnits,
       unstyled,
+      canSwitchPlan: updateRef != null,
+      canActivatePlan: activateAppPlanRef != null,
+      classes: classNames ?? EMPTY_CLASSES,
       columns,
       labels: resolvedI18n.labels,
       cycleBadges,
@@ -1438,6 +1537,7 @@ const SubscriptionRootContent = ({
       canUpdateUnits,
       canUpdateSubscribedUnits,
       unstyled,
+      classNames,
       columns,
       resolvedI18n,
       cycleBadges,
@@ -1467,24 +1567,24 @@ const SubscriptionRootContent = ({
             : `creem-base:space-y-4 ${resolvedClassName}`
         }
       >
+        {/* Announced, and scrolled into view: the action that failed can be far below. */}
         {actionError && (
           <div
-            className={
-              unstyled
-                ? ""
-                : "creem-base:rounded-lg creem-base:border creem-base:border-red-300 creem-base:bg-red-50 creem-base:px-3 creem-base:py-2 creem-base:text-sm creem-base:text-red-700"
-            }
+            key={actionError.id}
+            ref={actionErrorBox}
+            role="alert"
+            className={partClass(
+              unstyled,
+              actionErrorClasses,
+              classNames?.actionError,
+            )}
           >
-            {actionError}
+            {actionError.message}
           </div>
         )}
 
         {!model ? (
-          <p
-            className={
-              unstyled ? "" : "creem-base:text-sm creem-base:text-zinc-500"
-            }
-          >
+          <p className={unstyled ? "" : "creem-base:text-sm"}>
             {resolvedI18n.labels.subscription.loadingBillingModel}
           </p>
         ) : (
@@ -1507,6 +1607,7 @@ const SubscriptionRootContent = ({
                 }
                 labels={resolvedI18n.labels}
                 formatDate={resolvedI18n.formatDate}
+                unstyled={unstyled}
               />
             )}
 
@@ -1541,36 +1642,13 @@ const SubscriptionRootContent = ({
                 onValueChange={handleCycleChange}
                 unstyled={unstyled}
                 labels={resolvedI18n.labels}
+                // The default section's selector keeps this space too.
+                className={unstyled ? "" : "creem-base:mb-6"}
               />
             )}
 
             {children ? (
               children
-            ) : layout === "choice" ? (
-              <>
-                {intervalSelector === "auto" && availableCycles.length > 1 && (
-                  <IntervalSelector
-                    cycles={availableCycles}
-                    value={effectiveCycle}
-                    cycleBadges={cycleBadges}
-                    onValueChange={handleCycleChange}
-                    unstyled={unstyled}
-                    labels={resolvedI18n.labels}
-                  />
-                )}
-                <PlanChoice
-                  plans={visiblePlans}
-                  selectedCycle={effectiveCycle}
-                  products={allProducts}
-                  subscribedProductIds={subscribedProductIds}
-                  disableCheckout={!canCheckout}
-                  units={units}
-                  onCheckout={canCheckout ? handlePricingCheckout : undefined}
-                  unstyled={unstyled}
-                  labels={resolvedI18n.labels}
-                  formatCurrency={resolvedI18n.formatCurrency}
-                />
-              </>
             ) : (
               <PricingSection
                 plans={visiblePlans}
@@ -1603,6 +1681,8 @@ const SubscriptionRootContent = ({
                     ? requestSwitchPlan
                     : undefined
                 }
+                canSwitchPlan={updateRef != null}
+                canActivatePlan={activateAppPlanRef != null}
                 onUpdateUnits={
                   updateRef && canUpdateSubscribedUnits
                     ? handleUpdateUnits
@@ -1618,6 +1698,9 @@ const SubscriptionRootContent = ({
                 }
                 labels={resolvedI18n.labels}
                 formatCurrency={resolvedI18n.formatCurrency}
+                unstyled={unstyled}
+                classNames={classNames}
+                renderItem={renderItem}
               />
             )}
 
@@ -1629,18 +1712,20 @@ const SubscriptionRootContent = ({
               }
             >
               <Portal>
-                <Dialog.Backdrop className="dialog-backdrop" />
-                <Dialog.Positioner className="dialog-positioner">
-                  <Dialog.Content className="dialog-content">
+                <Dialog.Backdrop className={dialogClass("backdrop")} />
+                <Dialog.Positioner className={dialogClass("positioner")}>
+                  <Dialog.Content className={dialogClass("content")}>
                     <Dialog.CloseTrigger
-                      className="icon-button-ghost-sm absolute right-2 top-2"
+                      className={dialogClass("close")}
                       aria-label={resolvedI18n.labels.accessibility.closeDialog}
                     >
                       <svg
                         aria-hidden="true"
                         viewBox="0 0 24 24"
                         fill="none"
-                        className="h-4 w-4"
+                        width="16"
+                        height="16"
+                        className={dialogClass("closeIcon")}
                       >
                         <path
                           d="M18 6L6 18M6 6L18 18"
@@ -1651,21 +1736,21 @@ const SubscriptionRootContent = ({
                         />
                       </svg>
                     </Dialog.CloseTrigger>
-                    <Dialog.Title className="dialog-title">
+                    <Dialog.Title className={dialogClass("title")}>
                       {resolvedI18n.labels.subscription.dialogs.cancelTitle}
                     </Dialog.Title>
-                    <Dialog.Description className="dialog-description">
+                    <Dialog.Description className={dialogClass("description")}>
                       {cancelDescription}
                     </Dialog.Description>
-                    <div className="dialog-actions">
+                    <div className={dialogClass("actions")}>
                       <button
                         type="button"
-                        className="dialog-action-danger"
+                        className={dialogClass("danger")}
                         onClick={confirmCancelSubscription}
                       >
                         {resolvedI18n.labels.subscription.dialogs.confirmCancel}
                       </button>
-                      <Dialog.CloseTrigger className="button-faded h-8 w-full">
+                      <Dialog.CloseTrigger className={dialogClass("dismiss")}>
                         {
                           resolvedI18n.labels.subscription.dialogs
                             .keepSubscription
@@ -1686,18 +1771,20 @@ const SubscriptionRootContent = ({
               }}
             >
               <Portal>
-                <Dialog.Backdrop className="dialog-backdrop" />
-                <Dialog.Positioner className="dialog-positioner">
-                  <Dialog.Content className="dialog-content">
+                <Dialog.Backdrop className={dialogClass("backdrop")} />
+                <Dialog.Positioner className={dialogClass("positioner")}>
+                  <Dialog.Content className={dialogClass("content")}>
                     <Dialog.CloseTrigger
-                      className="icon-button-ghost-sm absolute right-2 top-2"
+                      className={dialogClass("close")}
                       aria-label={resolvedI18n.labels.accessibility.closeDialog}
                     >
                       <svg
                         aria-hidden="true"
                         viewBox="0 0 24 24"
                         fill="none"
-                        className="h-4 w-4"
+                        width="16"
+                        height="16"
+                        className={dialogClass("closeIcon")}
                       >
                         <path
                           d="M18 6L6 18M6 6L18 18"
@@ -1708,33 +1795,35 @@ const SubscriptionRootContent = ({
                         />
                       </svg>
                     </Dialog.CloseTrigger>
-                    <Dialog.Title className="dialog-title">
+                    <Dialog.Title className={dialogClass("title")}>
                       {updateSummary?.title}
                     </Dialog.Title>
                     {updateSummary && (
                       <>
-                        <div className="my-3 flex flex-col gap-1 rounded-lg bg-surface-subtle px-3 py-2.5">
-                          <span className="label-m text-foreground-muted">
+                        <div className={dialogClass("change")}>
+                          <span className={dialogClass("changeFrom")}>
                             {updateSummary.currentLabel}
                           </span>
                           {updateSummary.currentCaption && (
-                            <span className="body-s text-foreground-placeholder">
+                            <span className={dialogClass("changeMeta")}>
                               {updateSummary.currentCaption}
                             </span>
                           )}
-                          <span className="body-s text-foreground-placeholder">
+                          <span className={dialogClass("changeMeta")}>
                             {"\u2192"}
                           </span>
-                          <span className="label-m text-foreground-default">
+                          <span className={dialogClass("changeTo")}>
                             {updateSummary.newLabel}
                           </span>
                           {updateSummary.newCaption && (
-                            <span className="body-s text-foreground-placeholder">
+                            <span className={dialogClass("changeMeta")}>
                               {updateSummary.newCaption}
                             </span>
                           )}
                         </div>
-                        <Dialog.Description className="dialog-description">
+                        <Dialog.Description
+                          className={dialogClass("description")}
+                        >
                           {updateSummary.description}
                           {updateSummary.dateNote && (
                             <> {updateSummary.dateNote}</>
@@ -1742,16 +1831,16 @@ const SubscriptionRootContent = ({
                         </Dialog.Description>
                       </>
                     )}
-                    <div className="dialog-actions">
+                    <div className={dialogClass("actions")}>
                       <button
                         type="button"
-                        className="button-filled h-8 w-full"
+                        className={dialogClass("confirm")}
                         onClick={confirmUpdate}
                       >
                         {updateSummary?.confirmLabel ??
                           resolvedI18n.labels.common.confirm}
                       </button>
-                      <Dialog.CloseTrigger className="button-faded h-8 w-full">
+                      <Dialog.CloseTrigger className={dialogClass("dismiss")}>
                         {resolvedI18n.labels.common.cancel}
                       </Dialog.CloseTrigger>
                     </div>

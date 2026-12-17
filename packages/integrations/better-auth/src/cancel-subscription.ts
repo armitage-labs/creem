@@ -2,6 +2,7 @@ import { APIError, createAuthEndpoint, getSessionFromCtx } from "better-auth/api
 import { type GenericEndpointContext, logger } from "better-auth";
 import { Creem } from "creem";
 import { z } from "zod";
+import { resolveOwnedSubscription } from "./ownership.js";
 import type { CreemOptions, SubscriptionRecord } from "./types.js";
 import type {
   CancelSubscriptionInput,
@@ -35,51 +36,45 @@ const createCancelSubscriptionHandler = (creem: Creem, options: CreemOptions) =>
         throw new APIError("BAD_REQUEST", { message: "User must be logged in" });
       }
 
-      let subscriptionId = body.id;
-
-      // Check if database persistence is enabled
+      const userId = session.user.id;
       const shouldPersist = options.persistSubscriptions !== false;
 
-      if (shouldPersist) {
-        // If database persistence is enabled, fetch the user's subscription from the database
-        const userId = session.user.id;
-
-        logger.debug(`[creem] Cancel: looking up subscriptions for user ${userId}`);
-
-        // Find all subscriptions for this user
-        const subscriptions = await ctx.context.adapter.findMany<SubscriptionRecord>({
-          model: "creem_subscription",
-          where: [{ field: "referenceId", value: userId }],
-        });
-
-        if (subscriptions && subscriptions.length > 0) {
-          // Find an active subscription (active, trialing, or any non-expired subscription)
-          const activeSubscription = subscriptions.find(
-            (sub) =>
-              sub.status === "active" ||
-              sub.status === "trialing" ||
-              sub.status === "unpaid" ||
-              sub.status === "past_due",
-          );
-
-          if (activeSubscription && activeSubscription.creemSubscriptionId) {
-            // Use the subscription ID from the database
-            subscriptionId = activeSubscription.creemSubscriptionId;
-          } else if (!subscriptionId) {
-            // If no active subscription and no ID provided, return error
-            throw new APIError("NOT_FOUND", {
-              message: "No active subscription found for this user",
-            });
-          }
-        } else if (!subscriptionId) {
-          // No subscriptions in database and no ID provided
-          throw new APIError("NOT_FOUND", { message: "No subscription found for this user" });
-        }
-      } else if (!subscriptionId) {
-        // If persistence is disabled and no ID provided, return error
+      if (!shouldPersist && !body.id) {
         throw new APIError("BAD_REQUEST", {
           message: "Subscription ID is required when database persistence is disabled",
         });
+      }
+
+      const records = shouldPersist
+        ? await ctx.context.adapter.findMany<SubscriptionRecord>({
+            model: "creem_subscription",
+            where: [{ field: "referenceId", value: userId }],
+          })
+        : [];
+
+      let subscriptionId: string;
+
+      if (body.id) {
+        ({ id: subscriptionId } = await resolveOwnedSubscription(creem, body.id, userId, records));
+      } else {
+        // Find an active subscription (active, trialing, or any non-expired subscription)
+        const activeSubscription = records.find(
+          (sub) =>
+            sub.status === "active" ||
+            sub.status === "trialing" ||
+            sub.status === "unpaid" ||
+            sub.status === "past_due",
+        );
+
+        if (!activeSubscription?.creemSubscriptionId) {
+          throw new APIError("NOT_FOUND", {
+            message: records.length
+              ? "No active subscription found for this user"
+              : "No subscription found for this user",
+          });
+        }
+
+        subscriptionId = activeSubscription.creemSubscriptionId;
       }
 
       logger.debug(`[creem] Cancelling subscription: ${subscriptionId}`);
@@ -107,10 +102,11 @@ const createCancelSubscriptionHandler = (creem: Creem, options: CreemOptions) =>
  * depending on your Creem settings.
  *
  * **Behavior:**
- * - If database persistence is enabled (persistSubscriptions: true), the endpoint
- *   will automatically find the authenticated user's active subscription and cancel it.
- *   The `id` parameter is optional in this case.
- * - If database persistence is disabled, the `id` parameter is required.
+ * - With an `id`, that subscription is canceled if it belongs to the signed-in user:
+ *   it is stored for the user, or its `referenceId` metadata is the user's ID.
+ *   Otherwise the endpoint returns a 404.
+ * - Without an `id`, the endpoint finds the user's active subscription. This needs
+ *   database persistence (persistSubscriptions: true).
  *
  * @param creem - The Creem client instance
  * @param options - Plugin configuration options

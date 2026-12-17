@@ -176,7 +176,6 @@ const creem = new Creem({
 async function run() {
   const result = await creem.licenses.validate({
     key: "<key>",
-    instanceId: "<id>",
   });
 
   console.log(result);
@@ -202,7 +201,6 @@ const creem = new CreemCore({
 async function run() {
   const res = await licensesValidate(creem, {
     key: "<key>",
-    instanceId: "<id>",
   });
   if (res.ok) {
     const { value: result } = res;

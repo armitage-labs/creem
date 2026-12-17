@@ -23,9 +23,9 @@ The whole setup is built on one idea: **every user of your app has a credit bala
 
 If your app doesn't work with a balance yet (credits, tokens, coins or any other unit), that is the first change to make. Everything in this guide builds on it.
 
-With [Customer Credits](/features/customer-credits/introduction), Creem keeps that balance for you in a fully audited ledger. You credit, debit and read each user's balance through the API, without writing ledger code and without storing balances in your own database.
+With [Customer Credits](/features/customer-credits/introduction), CREEM keeps that balance for you in a fully audited ledger. You credit, debit and read each user's balance through the API, without writing ledger code and without storing balances in your own database.
 
-- **Purchases credit the balance automatically.** When a user buys a credit pack or a subscription renews, Creem adds the credits as part of the payment. You never apply purchased credits yourself, so you don't have to handle double crediting, retries, or failed webhooks.
+- **Purchases credit the balance automatically.** When a user buys a credit pack or a subscription renews, CREEM adds the credits as part of the payment. You never apply purchased credits yourself, so you don't have to handle double crediting, retries, or failed webhooks.
 - **You can still give credits yourself.** Free credits at signup, rewards or promotions are a single API call.
 - **Every spend is linked to a screened prompt.** Each debit carries the ID of the [Moderation API](/features/moderation) result that cleared the prompt, so every generation can be traced back to a content check.
 
@@ -37,7 +37,7 @@ The integration connects five objects through their IDs:
 
 | Object                    | ID              | What it is                                                                                                                   |
 | ------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Customer**              | `cust_...`      | The Creem customer for one of your users. Its `external_id` is your own user ID.                                             |
+| **Customer**              | `cust_...`      | The CREEM customer for one of your users. Its `external_id` is your own user ID.                                             |
 | **Generation wallet**     | `cca_...`       | The user's credits account named `generation`. It holds the AI generation credits, and spending from it requires moderation. |
 | **AI generation credits** | Product feature | A feature on your products. Every purchase or renewal of the product adds its credits to the buyer's generation wallet.      |
 | **Moderation result**     | `id`            | The Moderation API's decision on one prompt: `allow`, `flag` or `deny`.                                                      |
@@ -48,10 +48,10 @@ The integration connects five objects through their IDs:
 In practice, the most common flow looks like this:
 
 1. A user signs up on your app.
-2. You create a Creem customer for that user, linked to your own user ID.
+2. You create a CREEM customer for that user, linked to your own user ID.
 3. You create a generation wallet for that customer.
 4. The user buys credits, through a subscription or a one time credit pack.
-5. Creem adds the credits to the user's wallet automatically.
+5. CREEM adds the credits to the user's wallet automatically.
 6. The user wants to generate content.
 7. You check that the wallet has enough credits for the generation.
 8. You screen the user's prompt with the Moderation API.
@@ -101,9 +101,9 @@ export const creem = new Creem({
 });
 ```
 
-## Step 1: Create a Creem customer for each user
+## Step 1: Create a CREEM customer for each user
 
-When a user signs up, or the first time they open your generator, create a Creem customer and set `external_id` to your own user ID. This links the Creem customer, and the wallet you create next, to your user.
+When a user signs up, or the first time they open your generator, create a CREEM customer and set `external_id` to your own user ID. This links the CREEM customer, and the wallet you create next, to your user.
 
 <CodeGroup>
 
@@ -167,13 +167,13 @@ curl -X POST https://api.creem.io/v1/customer-credits/accounts \
 </Tip>
 
 <Note>
-  Free credits work like paid ones. Spending them still requires a moderation result ID, and Creem
+  Free credits work like paid ones. Spending them still requires a moderation result ID, and CREEM
   refuses the debit without one.
 </Note>
 
 ## Step 3: Sell credits with AI generation credits
 
-Add **AI generation credits** to every product that sells credits for generations: credit packs and subscription plans. When a user pays, Creem adds the product's credits to their generation wallet as part of the payment. Subscriptions add them again on every renewal.
+Add **AI generation credits** to every product that sells credits for generations: credit packs and subscription plans. When a user pays, CREEM adds the product's credits to their generation wallet as part of the payment. Subscriptions add them again on every renewal.
 
 You don't need the API for this step. You can create the product in the dashboard instead, or use the API if you manage products in code.
 
@@ -256,10 +256,10 @@ curl -X POST https://api.creem.io/v1/checkouts \
 
 </CodeGroup>
 
-When the payment succeeds, Creem adds the credits to the wallet. There is no credit call to write and no webhook to handle.
+When the payment succeeds, CREEM adds the credits to the wallet. There is no credit call to write and no webhook to handle.
 
 <Warning>
-  Don't also add credits from a webhook such as `checkout.completed` or `subscription.paid`. Creem
+  Don't also add credits from a webhook such as `checkout.completed` or `subscription.paid`. CREEM
   already adds them, so your users would get the credits twice. To refresh the balance in your UI,
   listen for the `credits.granted` webhook instead.
 </Warning>
@@ -334,7 +334,7 @@ See the [Moderation API](/features/moderation) for the full response and pricing
 
 ## Step 7: Debit the wallet with the moderation ID
 
-Debit the generation wallet and attach the moderation result ID from Step 6 as `moderation_id`. Without a valid one, Creem refuses the debit and nothing is taken.
+Debit the generation wallet and attach the moderation result ID from Step 6 as `moderation_id`. Without a valid one, CREEM refuses the debit and nothing is taken.
 
 <CodeGroup>
 

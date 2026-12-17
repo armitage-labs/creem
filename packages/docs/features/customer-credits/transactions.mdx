@@ -206,7 +206,7 @@ The per-account `/accounts/{account_id}/reverse` endpoint above does the same fo
 
 ### Find every transaction for a reference
 
-Because you set `reference` on each write, you can list everything Creem recorded for one event in your system — an order, a campaign, a support ticket.
+Because you set `reference` on each write, you can list everything CREEM recorded for one event in your system — an order, a campaign, a support ticket.
 
 ```bash
 curl "https://api.creem.io/v1/customer-credits/transactions?reference=order_789" \
@@ -237,7 +237,7 @@ An `idempotency_key` is a unique string you include with every credit or debit r
 
 Imagine your app credits a customer 500 points for an order. The request goes through, but your app doesn't get the response back (network hiccup, timeout, server restart). Without protection, retrying would give the customer 1,000 points instead of 500.
 
-The `idempotency_key` prevents this. When you retry with the same key, Creem recognizes it's the same request and returns the original result — no double-crediting.
+The `idempotency_key` prevents this. When you retry with the same key, CREEM recognizes it's the same request and returns the original result — no double-crediting.
 
 <Tip>
   Use a key that's tied to the business event, like `reward_order_789` or `topup_sub_123_2026-04`. This way, even if your code accidentally fires twice for the same order, the customer only gets credited once.

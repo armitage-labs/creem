@@ -14,7 +14,7 @@ export const tool$affiliatesListInvites: ToolDefinition<typeof args> = {
   name: "affiliates-list-invites",
   description: `List affiliate invitations
 
-Retrieve a paginated list of the invitations you have sent, with their status (\`pending\` until accepted, \`accepted\` once the affiliate has joined).`,
+Retrieve a paginated list of the invitations you have sent, with their status (\`pending\` until accepted, \`accepted\` once the affiliate has joined). The invitation \`id\` is returned to API keys only; an OAuth access token gets each invitation without it.`,
   args,
   tool: async (client, args, ctx) => {
     const [result, apiCall] = await affiliatesListInvites(

@@ -1,13 +1,13 @@
 ---
 title: AI Agents
-description: Integrate Creem faster with AI coding assistants like Claude Code, Cursor, Windsurf, and other AI-powered development tools using our official skill.
+description: Integrate CREEM faster with AI coding assistants like Claude Code, Cursor, Windsurf, and other AI-powered development tools using our official skill.
 ---
 
-AI coding assistants like Claude Code, Cursor, and Windsurf are transforming how developers build software. To help you integrate Creem faster and with best practices built-in, we've created an official **Creem API Skill** that gives AI assistants deep knowledge about our payment infrastructure.
+AI coding assistants like Claude Code, Cursor, and Windsurf are transforming how developers build software. To help you integrate CREEM faster and with best practices built-in, we've created an official **CREEM API Skill** that gives AI assistants deep knowledge about our payment infrastructure.
 
 ## Quick Install for Claude Code
 
-Install the Creem skill with a single command:
+Install the CREEM skill with a single command:
 
 ```bash
 /plugin marketplace add armitage-labs/creem
@@ -29,22 +29,22 @@ Then install the skill using either method:
 ```
 
 <Tip>
-  That's it! Claude Code now has complete knowledge of the Creem API and will generate
+  That's it! Claude Code now has complete knowledge of the CREEM API and will generate
   production-ready integration code when you ask about payments, subscriptions, webhooks, or
   licenses.
 </Tip>
 
 <Note>
-  The skill teaches your assistant how Creem works. If you also want it to **act** — create
+  The skill teaches your assistant how CREEM works. If you also want it to **act** — create
   products, open checkouts, cancel subscriptions — connect the [hosted
-  MCP](/ai/for-agents/hosted-mcp) and sign in with your Creem account.
+  MCP](/ai/for-agents/hosted-mcp) and sign in with your CREEM account.
 </Note>
 
 ---
 
 ## What is a Skill?
 
-A skill is a structured set of instructions and reference materials that AI assistants use to provide more accurate, contextual help for specific tasks. When you load the Creem skill, your AI assistant gains comprehensive knowledge about:
+A skill is a structured set of instructions and reference materials that AI assistants use to provide more accurate, contextual help for specific tasks. When you load the CREEM skill, your AI assistant gains comprehensive knowledge about:
 
 - Every documented API endpoint with request/response schemas
 - Webhook events and signature verification
@@ -72,8 +72,8 @@ A skill is a structured set of instructions and reference materials that AI assi
     icon="download"
     href="https://github.com/armitage-labs/creem/tree/main/packages/docs/skills/creem-api"
   >
-    Copy the folder into your project: `npx degit armitage-labs/creem/packages/docs/skills/creem-api/skills/creem-api
-    creem-skill`
+    Copy the folder into your project: `npx degit
+    armitage-labs/creem/packages/docs/skills/creem-api/skills/creem-api creem-skill`
   </Card>
 </CardGroup>
 
@@ -174,7 +174,7 @@ Claude Code's plugin marketplace makes installation effortless:
 
   </Step>
   <Step title="Start Building">
-    Ask Claude to help with Creem integration:
+    Ask Claude to help with CREEM integration:
     ```
     Help me create a checkout flow for my SaaS product
     ```
@@ -243,7 +243,7 @@ When working with Creem payment integration:
 
 **Option 3: Docs Integration**
 
-Add the Creem documentation to Cursor's docs:
+Add the CREEM documentation to Cursor's docs:
 
 1. Open Cursor Settings → Features → Docs
 2. Add: `https://docs.creem.io`
@@ -282,7 +282,7 @@ For other AI coding assistants (GitHub Copilot Chat, Cody, Continue, etc.):
    ```
 
 2. **Add that folder** to your tool's context or knowledge base
-3. **Reference in context** when asking questions about Creem integration
+3. **Reference in context** when asking questions about CREEM integration
 4. **Copy relevant sections** into your conversation when needed
 
 Most AI tools support adding files to conversation context - simply include the relevant skill file when working on payment integration.
@@ -390,9 +390,10 @@ import Store from "electron-store";
 import { machineIdSync } from "node-machine-id";
 
 const store = new Store<{ license: LicenseState }>();
-// Your backend proxies these calls to Creem. The merchant API key
-// never ships inside the desktop binary.
-const LICENSE_API = "https://yourapp.com/api/license";
+// Takes the license key alone, so no API key ships inside the desktop binary.
+// Turn on "Let apps check keys without an API key" on the product first.
+const LICENSE_API = "https://test-api.creem.io/v1/client/licenses";
+const PRODUCT_ID = "prod_YOUR_PRODUCT_ID";
 
 export async function activateLicense(licenseKey: string) {
   const instanceName = machineIdSync();
@@ -408,10 +409,13 @@ export async function activateLicense(licenseKey: string) {
 
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.message || "Activation failed");
+    throw new Error(error.message?.[0] ?? "Activation failed");
   }
 
   const license = await response.json();
+  if (license.product_id !== PRODUCT_ID) {
+    throw new Error("This license key is for another product.");
+  }
   store.set("license", {
     key: licenseKey,
     instanceId: license.instance.id,
@@ -434,8 +438,16 @@ export async function validateLicense() {
     }),
   });
 
+  // 429 and 5xx say nothing about the license: let the caller keep the last answer
+  if (!response.ok && response.status !== 404) {
+    throw new Error("CREEM could not check the license");
+  }
+  if (response.status === 404) return { valid: false, status: "invalid" };
+
   const license = await response.json();
-  return { valid: license.status === "active", status: license.status };
+  // A key stays active while another device uses it, so check this device too
+  const status = license.status === "active" ? license.instance.status : license.status;
+  return { valid: status === "active", status };
 }
 ```
 
@@ -471,7 +483,7 @@ export async function validateLicense() {
 
 ## Skill vs SDK
 
-The Creem skill is designed for **direct API integration** and complements our SDKs:
+The CREEM skill is designed for **direct API integration** and complements our SDKs:
 
 | Use the Skill When              | Use an SDK When                           |
 | ------------------------------- | ----------------------------------------- |

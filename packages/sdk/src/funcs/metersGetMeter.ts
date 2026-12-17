@@ -30,6 +30,8 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Get one meter by ID. Archived meters ARE returned here — a fetch by explicit ID is an intentional lookup.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function metersGetMeter(
   client: CreemCore,
@@ -100,7 +102,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

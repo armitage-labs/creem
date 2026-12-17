@@ -1,3 +1,4 @@
+import { narrowSubscriptionUpdateArgs } from "./narrowUpdateArgs.js";
 import { v, type Infer, type ObjectType } from "convex/values";
 import schema from "../component/schema.js";
 
@@ -418,112 +419,20 @@ export type SubscriptionUpdateWireArgs = ObjectType<
  * Rejects a variant that is missing its target or carries a behavior the
  * variant does not support — the guarantees the validator itself cannot
  * express.
+ *
+ * Also rejects `"proration-none"`: the args come from a client, and a customer
+ * who may choose it takes an upgrade without paying for it. Use
+ * `creem.subscriptions.updateFromClient` to allow it through a server policy.
  */
 export const parseSubscriptionUpdateArgs = (
   args: SubscriptionUpdateWireArgs,
 ): SubscriptionUpdateArgs => {
-  const target = parseSubscriptionUpdateTarget(args);
-  return args.expectedEntityId === undefined
-    ? target
-    : { ...target, expectedEntityId: args.expectedEntityId };
-};
-
-const parseSubscriptionUpdateTarget = (
-  args: SubscriptionUpdateWireArgs,
-): SubscriptionUpdateArgs => {
-  const paidBehaviors = new Set([
-    "proration-charge-immediately",
-    "proration-charge",
-    "proration-none",
-    "period-end",
-  ]);
-
-  switch (args.kind) {
-    case "plan": {
-      if (!args.productId) {
-        throw new Error('kind: "plan" requires productId');
-      }
-      if (args.appPlanId) {
-        throw new Error('kind: "plan" cannot also set appPlanId');
-      }
-      if (args.units !== undefined) {
-        throw new Error(
-          'kind: "plan" cannot also set units — send a separate kind: "units" update',
-        );
-      }
-      if (args.updateBehavior && !paidBehaviors.has(args.updateBehavior)) {
-        throw new Error(
-          `updateBehavior: "${args.updateBehavior}" is not valid for a paid plan switch`,
-        );
-      }
-      return {
-        kind: "plan",
-        productId: args.productId,
-        ...(args.subscriptionId ? { subscriptionId: args.subscriptionId } : {}),
-        ...(args.updateBehavior
-          ? {
-              updateBehavior: args.updateBehavior as Infer<
-                typeof paidSubscriptionUpdateBehaviorValidator
-              >,
-            }
-          : {}),
-      };
-    }
-    case "units": {
-      if (args.units === undefined) {
-        throw new Error('kind: "units" requires units');
-      }
-      if (args.productId || args.appPlanId) {
-        throw new Error('kind: "units" cannot also set productId or appPlanId');
-      }
-      if (args.updateBehavior && !paidBehaviors.has(args.updateBehavior)) {
-        throw new Error(
-          `updateBehavior: "${args.updateBehavior}" is not valid for a unit update`,
-        );
-      }
-      return {
-        kind: "units",
-        units: args.units,
-        ...(args.subscriptionId ? { subscriptionId: args.subscriptionId } : {}),
-        ...(args.updateBehavior
-          ? {
-              updateBehavior: args.updateBehavior as Infer<
-                typeof paidSubscriptionUpdateBehaviorValidator
-              >,
-            }
-          : {}),
-      };
-    }
-    case "app-plan": {
-      if (!args.appPlanId) {
-        throw new Error('kind: "app-plan" requires appPlanId');
-      }
-      if (args.productId || args.units !== undefined) {
-        throw new Error('kind: "app-plan" cannot also set productId or units');
-      }
-      if (
-        args.updateBehavior &&
-        args.updateBehavior !== "period-end" &&
-        args.updateBehavior !== "immediate"
-      ) {
-        throw new Error(
-          `updateBehavior: "${args.updateBehavior}" is not valid for an app-plan switch`,
-        );
-      }
-      return {
-        kind: "app-plan",
-        appPlanId: args.appPlanId,
-        ...(args.subscriptionId ? { subscriptionId: args.subscriptionId } : {}),
-        ...(args.updateBehavior
-          ? {
-              updateBehavior: args.updateBehavior as Infer<
-                typeof appPlanUpdateBehaviorValidator
-              >,
-            }
-          : {}),
-      };
-    }
+  if (args.updateBehavior === "proration-none") {
+    throw new Error(
+      'updateBehavior: "proration-none" is not accepted from a client. Use creem.subscriptions.updateFromClient and set updateBehavior on new Creem(...) to allow it',
+    );
   }
+  return narrowSubscriptionUpdateArgs(args);
 };
 
 /**

@@ -8,6 +8,7 @@ import {
 import { defineBillingCatalog } from "../core/catalog.js";
 import type { ComponentApi } from "../component/_generated/component.js";
 import type {
+  PlanCatalog,
   SubscriptionUpdateArgs,
   SubscriptionUpdateWireArgs,
 } from "../core/types.js";
@@ -1855,12 +1856,17 @@ describe("registerRoutes", () => {
     refundAmount,
     orderAmount,
     productId = "prod_credits",
+    charged,
   }: {
     id: string;
     refundAmount: number;
     orderAmount: number;
     productId?: string;
+    /** Set when the buyer was charged in another currency than `currency`. */
+    charged?: { currency: string; amount: number };
   }) {
+    const chargedAmount = charged?.amount ?? orderAmount;
+    const chargedCurrency = charged?.currency ?? "USD";
     return JSON.stringify({
       id: `evt_${id}`,
       eventType: "refund.created",
@@ -1870,18 +1876,18 @@ describe("registerRoutes", () => {
         object: "refund",
         status: "succeeded",
         refund_amount: refundAmount,
-        refund_currency: "USD",
+        refund_currency: chargedCurrency,
         reason: "requested_by_customer",
         transaction: {
           id: `tran_${id}`,
           object: "transaction",
-          amount: orderAmount,
-          amount_paid: orderAmount,
-          currency: "USD",
+          amount: chargedAmount,
+          amount_paid: chargedAmount,
+          currency: chargedCurrency,
           type: "payment",
           tax_country: "US",
           tax_amount: 0,
-          status: refundAmount >= orderAmount ? "refunded" : "partialRefund",
+          status: refundAmount >= chargedAmount ? "refunded" : "partialRefund",
           refunded_amount: refundAmount,
           order: `ord_${id}`,
           customer: "cust_6aVJrSJi8h9r7cGzWPVBF0",
@@ -1899,6 +1905,15 @@ describe("registerRoutes", () => {
           tax_amount: 0,
           amount_due: orderAmount,
           amount_paid: orderAmount,
+          ...(charged
+            ? {
+                fx_currency: charged.currency,
+                fx_amount: charged.amount,
+                fx_rate: charged.amount / orderAmount,
+                fx_amount_due: charged.amount,
+                fx_amount_paid: charged.amount,
+              }
+            : {}),
           status: "paid",
           type: "onetime",
           transaction: `tran_${id}`,
@@ -2002,6 +2017,82 @@ describe("registerRoutes", () => {
     const response = await signAndSend(handler!, ctx, body, SECRET);
     expect(response.status).toBe(202);
     // Should have called insertCustomer and createOrder
+    expect(ctx.runMutation).toHaveBeenCalled();
+  });
+
+  it("mirrors a resent event whose product predates external_id and metadata", async () => {
+    const creem = new Creem(mockComponent, {
+      apiKey: "k",
+      webhookSecret: SECRET,
+    });
+    const { handler } = setupWebhookHandler(creem);
+    const ctx = createMockCtx();
+
+    // Creem resends the body it recorded, from before products carried
+    // `external_id` and `metadata`, which the SDK's types now require.
+    const body = JSON.stringify({
+      id: "evt_checkout_order_resent",
+      eventType: "checkout.completed",
+      created_at: 1772265126979,
+      object: {
+        id: "ch_6u5rCq19LEsXpltlDGtc9Y",
+        object: "checkout",
+        request_id: "6e75be93-e116-4f30-9d83-c6a5a0021f90",
+        order: {
+          object: "order",
+          id: "ord_7ZKxZkpnNcs0d1TxbBPcr0",
+          customer: "cust_6aVJrSJi8h9r7cGzWPVBF0",
+          product: "prod_35PR89LmiAjsR8JJwO7uM7",
+          amount: 2999,
+          currency: "USD",
+          sub_total: 2999,
+          tax_amount: 500,
+          amount_due: 2999,
+          amount_paid: 2999,
+          status: "paid",
+          type: "onetime",
+          transaction: "tran_78fYacdKnQu3Bw3wOwtG60",
+          created_at: "2026-02-28T07:52:06.979Z",
+          updated_at: "2026-02-28T07:52:06.979Z",
+          mode: "test",
+        },
+        product: {
+          id: "prod_35PR89LmiAjsR8JJwO7uM7",
+          object: "product",
+          name: "Test Product",
+          description: "A test product",
+          price: 2999,
+          currency: "USD",
+          billing_type: "onetime",
+          billing_period: "once",
+          status: "active",
+          tax_mode: "exclusive",
+          tax_category: "saas",
+          default_success_url: null,
+          created_at: "2026-02-28T07:52:06.979Z",
+          updated_at: "2026-02-28T07:52:06.979Z",
+          mode: "test",
+        },
+        units: 1,
+        success_url: "https://example.com/success",
+        customer: {
+          id: "cust_6aVJrSJi8h9r7cGzWPVBF0",
+          object: "customer",
+          email: "test-customer@creem.io",
+          name: "Test Customer",
+          country: "US",
+          created_at: "2026-02-28T07:52:06.979Z",
+          updated_at: "2026-02-28T07:52:06.979Z",
+          mode: "test",
+        },
+        status: "completed",
+        mode: "test",
+        metadata: { convexUserId: "user_1" },
+      },
+    });
+
+    const response = await signAndSend(handler!, ctx, body, SECRET);
+    expect(response.status).toBe(202);
     expect(ctx.runMutation).toHaveBeenCalled();
   });
 
@@ -2242,6 +2333,94 @@ describe("registerRoutes", () => {
       },
     });
   });
+
+  // A refund is in the currency the buyer was charged in, the order's
+  // `amount_paid` in the product's currency.
+  it.each([
+    {
+      name: "keeps the credits for a partial refund of a PHP charge",
+      refundBehavior: undefined,
+      orderAmount: 795,
+      charged: { currency: "PHP", amount: 53038 },
+      refundAmount: 26519,
+      debited: undefined,
+    },
+    {
+      name: "debits all credits for a full refund of a EUR charge",
+      refundBehavior: undefined,
+      orderAmount: 1000,
+      charged: { currency: "EUR", amount: 880 },
+      refundAmount: 880,
+      debited: "100",
+    },
+    {
+      name: "prorates a partial refund of a PHP charge",
+      refundBehavior: "prorate" as const,
+      orderAmount: 795,
+      charged: { currency: "PHP", amount: 53038 },
+      refundAmount: 26519,
+      debited: "50",
+    },
+    {
+      name: "prorates a full refund of a EUR charge",
+      refundBehavior: "prorate" as const,
+      orderAmount: 1000,
+      charged: { currency: "EUR", amount: 880 },
+      refundAmount: 880,
+      debited: "100",
+    },
+  ])(
+    "$name",
+    async ({ refundBehavior, orderAmount, charged, refundAmount, debited }) => {
+      const creem = new Creem(mockComponent, {
+        apiKey: "k",
+        webhookSecret: SECRET,
+        billingCatalog: defineBillingCatalog({
+          version: "test",
+          plans: [
+            {
+              planId: "ai-credits-100",
+              category: "paid",
+              billingType: "onetime",
+              creemProductIds: { custom: "prod_credits" },
+              creditGrant: { amount: "100", refundBehavior },
+            },
+          ],
+        }),
+      });
+      const debitAccount = vi.fn(async (_request: unknown) => ({}));
+      vi.spyOn(creem.sdk as any, "customerCredits", "get").mockReturnValue({
+        listAccounts: vi.fn(async () => ({
+          data: [{ id: "cred_acct_1", name: "credits" }],
+        })),
+        debitAccount,
+      });
+      const { handler } = setupWebhookHandler(creem);
+
+      const response = await signAndSend(
+        handler!,
+        createMockCtx(),
+        refundWebhookBody({
+          id: "ref_local_currency",
+          refundAmount,
+          orderAmount,
+          charged,
+        }),
+        SECRET,
+      );
+
+      expect(response.status).toBe(202);
+      expect(debitAccount.mock.calls.map(([request]) => request)).toEqual(
+        debited === undefined
+          ? []
+          : [
+              expect.objectContaining({
+                debitRequestDto: expect.objectContaining({ amount: debited }),
+              }),
+            ],
+      );
+    },
+  );
 
   it("tolerates Customer Credits response validation drift after debit requests", async () => {
     const creem = new Creem(mockComponent, {
@@ -2963,6 +3142,230 @@ describe("api() convenience exports", () => {
     });
   });
 
+  describe("subscriptions.update server policy", () => {
+    const catalog: PlanCatalog = {
+      version: "1",
+      plans: [
+        {
+          planId: "basic",
+          category: "paid",
+          billingType: "recurring",
+          creemProductIds: { "every-month": "prod_1" },
+        },
+        {
+          planId: "premium",
+          category: "paid",
+          billingType: "recurring",
+          creemProductIds: { "every-month": "prod_2" },
+        },
+        {
+          planId: "lifetime",
+          category: "paid",
+          billingType: "onetime",
+          creemProductIds: { custom: "prod_lifetime" },
+        },
+      ],
+    };
+    const upgrade = { kind: "plan", productId: "prod_2" } as const;
+
+    const run = async (
+      config: ConstructorParameters<typeof Creem>[1],
+      args: SubscriptionUpdateWireArgs,
+      via: "api" | "updateFromClient" = "api",
+    ) => {
+      const configured = new Creem(mockComponent, {
+        apiKey: "k",
+        webhookSecret: "s",
+        ...config,
+      });
+      resolve.mockResolvedValue({ entityId: "user_1" });
+      const ctx = createMockCtx({
+        [REFS.getCurrentSubscription]: ACTIVE_SUB,
+      });
+      const query = ctx.runQuery.getMockImplementation()!;
+      ctx.runQuery.mockImplementation(async (ref, queryArgs) =>
+        ref === REFS.getProduct
+          ? {
+              price:
+                (queryArgs as { id: string }).id === "prod_1" ? 500 : 50_000,
+            }
+          : query(ref, queryArgs),
+      );
+      const result =
+        via === "api"
+          ? extractHandler(
+              configured.api({ resolve }).subscriptions.update as never,
+            )(ctx, args)
+          : configured.subscriptions.updateFromClient(ctx as never, {
+              entityId: "user_1",
+              ...args,
+            });
+      return { ctx, result: result as Promise<unknown> };
+    };
+    const sentBehavior = (ctx: ReturnType<typeof createMockCtx>) =>
+      (
+        ctx.scheduler.runAfter.mock.calls as unknown as [
+          number,
+          symbol,
+          { updateBehavior?: string },
+        ][]
+      ).find(([, ref]) => ref === REFS.executeSubscriptionUpdate)?.[2]
+        .updateBehavior;
+    const expectRefused = async (
+      outcome: Awaited<ReturnType<typeof run>>,
+      message: RegExp,
+    ) => {
+      await expect(outcome.result).rejects.toThrow(message);
+      expect(outcome.ctx.runMutation).not.toHaveBeenCalled();
+      expect(outcome.ctx.scheduler.runAfter).not.toHaveBeenCalled();
+    };
+
+    it.each(["api", "updateFromClient"] as const)(
+      "%s refuses proration-none from the client without a server policy",
+      async (via) => {
+        for (const args of [upgrade, { kind: "units", units: 500 } as const]) {
+          await expectRefused(
+            await run({}, { ...args, updateBehavior: "proration-none" }, via),
+            /proration-none.*server/,
+          );
+        }
+      },
+    );
+
+    it.each([
+      "proration-charge-immediately",
+      "proration-charge",
+      undefined,
+    ] as const)("accepts %s without a server policy", async (behavior) => {
+      const { ctx, result } = await run(
+        {},
+        { ...upgrade, ...(behavior ? { updateBehavior: behavior } : {}) },
+      );
+      await result;
+      expect(sentBehavior(ctx)).toBe(behavior);
+    });
+
+    it("applies the server policy when the client names no behavior", async () => {
+      const { ctx, result } = await run(
+        { updateBehavior: "proration-none" },
+        upgrade,
+      );
+      await result;
+      expect(sentBehavior(ctx)).toBe("proration-none");
+    });
+
+    it("accepts a client behavior that matches the server policy", async () => {
+      const { ctx, result } = await run(
+        { updateBehavior: "proration-none" },
+        { ...upgrade, updateBehavior: "proration-none" },
+      );
+      await result;
+      expect(sentBehavior(ctx)).toBe("proration-none");
+    });
+
+    it("refuses a client behavior that differs from the server policy", async () => {
+      await expectRefused(
+        await run(
+          { updateBehavior: "period-end" },
+          { ...upgrade, updateBehavior: "proration-charge-immediately" },
+        ),
+        /period-end/,
+      );
+    });
+
+    it("gives a policy resolver the stored plans, prices and units", async () => {
+      const policy = vi.fn(() => "proration-charge-immediately" as const);
+      const config = { updateBehavior: policy, billingCatalog: catalog };
+      await (
+        await run(config, upgrade)
+      ).result;
+      expect(policy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: "plan-switch",
+          target: "paid-plan",
+          fromPlanId: "basic",
+          toPlanId: "premium",
+          fromProductId: "prod_1",
+          toProductId: "prod_2",
+          fromPrice: 500,
+          toPrice: 50_000,
+        }),
+      );
+      await (
+        await run(config, { kind: "units", units: 7 })
+      ).result;
+      expect(policy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          kind: "unit-update",
+          target: "units",
+          fromPrice: 500,
+          toPrice: 500,
+          currentUnits: ACTIVE_SUB.seats ?? null,
+          targetUnits: 7,
+        }),
+      );
+    });
+
+    it("leaves app-plan switches to the client's choice", async () => {
+      const { ctx, result } = await run(
+        { updateBehavior: "proration-none", billingCatalog: catalog },
+        { kind: "app-plan", appPlanId: "free", updateBehavior: "immediate" },
+      );
+      await result;
+      expect(ctx.runMutation).toHaveBeenCalledWith(
+        REFS.assignAppPlan,
+        expect.objectContaining({ planId: "free", status: "active" }),
+      );
+    });
+
+    it.each(["prod_unlisted", "prod_lifetime"])(
+      "refuses a switch to %s, which is no recurring plan of the catalog",
+      async (productId) => {
+        await expectRefused(
+          await run({ billingCatalog: catalog }, { kind: "plan", productId }),
+          /billing catalog/,
+        );
+      },
+    );
+
+    it("accepts any product when no catalog is configured", async () => {
+      const { ctx, result } = await run(
+        {},
+        { kind: "plan", productId: "prod_unlisted" },
+      );
+      await result;
+      expect(ctx.runMutation).toHaveBeenCalledWith(
+        REFS.patchSubscription,
+        expect.objectContaining({ productId: "prod_unlisted" }),
+      );
+    });
+
+    it("trusts direct server calls to subscriptions.update", async () => {
+      const configured = new Creem(mockComponent, {
+        apiKey: "k",
+        webhookSecret: "s",
+        billingCatalog: catalog,
+      });
+      const ctx = createMockCtx({ [REFS.getCurrentSubscription]: ACTIVE_SUB });
+      await configured.subscriptions.update(ctx as never, {
+        entityId: "user_1",
+        kind: "plan",
+        productId: "prod_unlisted",
+        updateBehavior: "proration-none",
+      });
+      expect(sentBehavior(ctx)).toBe("proration-none");
+    });
+
+    it("keeps wrappers that spread parseSubscriptionUpdateArgs safe", () => {
+      expect(() =>
+        parseSubscriptionUpdateArgs({
+          ...upgrade,
+          updateBehavior: "proration-none",
+        }),
+      ).toThrow(/updateFromClient/);
+    });
+  });
+
   describe("subscriptions.cancelScheduledUpdate", () => {
     it("cancels a scheduled update via resolved entityId", async () => {
       resolve.mockResolvedValue({ entityId: "user_1" });
@@ -3091,7 +3494,7 @@ describe("api() convenience exports", () => {
 
   describe("subscription ownership", () => {
     it.each([
-      ["update", { subscriptionId: "sub_other", units: 2 }],
+      ["update", { kind: "units", subscriptionId: "sub_other", units: 2 }],
       ["cancel", { subscriptionId: "sub_other" }],
       ["resume", { subscriptionId: "sub_other" }],
       ["pause", { subscriptionId: "sub_other" }],

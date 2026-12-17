@@ -1,6 +1,6 @@
 ---
 title: "Webhooks and access"
-description: "Verify Creem webhooks, synchronize subscription state, and provision application access."
+description: "Verify CREEM webhooks, synchronize subscription state, and provision application access."
 ---
 
 When `webhookSecret` is configured, the plugin registers a verified webhook handler at:
@@ -11,14 +11,14 @@ When `webhookSecret` is configured, the plugin registers a verified webhook hand
 
 `/api/auth` is Better Auth's default base path. The plugin route itself is `/creem/webhook`.
 
-Add the full public URL in the Creem dashboard. Test-mode webhooks and production webhooks have
+Add the full public URL in the CREEM dashboard. Test-mode webhooks and production webhooks have
 separate configuration and signing secrets.
 
 ## Persist subscription state
 
 With `persistSubscriptions: true`, verified webhook events update the plugin's local customer and
 subscription fields. Your application can query that state through `hasAccessGranted()` without
-making a Creem API request on each page load.
+making a CREEM API request on each page load.
 
 Webhook delivery is asynchronous. Treat the success redirect as confirmation that checkout
 completed in the browser, not as the source of truth for granting durable access.
@@ -131,7 +131,7 @@ creem({
 ## Trial tracking
 
 Persistence adds `hadTrial` to the user model. When a user enters a trial, the plugin records it and
-can tell Creem to skip later trials for that user. This protects the Better Auth account boundary;
+can tell CREEM to skip later trials for that user. This protects the Better Auth account boundary;
 it is not a substitute for any additional identity or abuse controls your product requires.
 
 ## Custom webhook handlers

@@ -1,18 +1,18 @@
 ---
 title: Hosted MCP Server
-description: Connect Claude, Claude Code, ChatGPT, Codex, Cursor or any remote MCP client to your Creem store at mcp.creem.io. Sign in with your Creem account, no API key.
+description: Connect Claude, Claude Code, ChatGPT, Codex, Cursor or any remote MCP client to your CREEM store at mcp.creem.io. Sign in with your CREEM account, no API key.
 ---
 
-Creem runs an [MCP](https://modelcontextprotocol.io) server at `https://mcp.creem.io/mcp`. Add it to Claude, Claude Code, ChatGPT, Codex, Cursor or another MCP client, sign in with your Creem account, and your agent can look up customers, subscriptions and payments, create products, checkout links and discount codes, and cancel subscriptions. There is nothing to install and no API key to paste.
+CREEM runs an [MCP](https://modelcontextprotocol.io) server at `https://mcp.creem.io/mcp`. Add it to Claude, Claude Code, ChatGPT, Codex, Cursor or another MCP client, sign in with your CREEM account, and your agent can look up customers, subscriptions and payments, create products, checkout links and discount codes, and cancel subscriptions. There is nothing to install and no API key to paste.
 
 <Tip>
-  Want to use Creem in the Claude or ChatGPT app without the technical detail? See [Use Creem in
+  Want to use CREEM in the Claude or ChatGPT app without the technical detail? See [Use CREEM in
   Claude and ChatGPT](/ai/for-humans/ai-assistants).
 </Tip>
 
 ## Requirements
 
-- A Creem account with at least one store ([sign up](https://creem.io/dashboard))
+- A CREEM account with at least one store ([sign up](https://creem.io/dashboard))
 - An MCP client: [Claude](#claude), [Claude Code](#claude-code), [ChatGPT](#chatgpt), [Codex](#codex) 0.147 or newer, [Cursor](#cursor), or [another client](#other-clients) that supports remote MCP servers
 
 ## Quickstart
@@ -21,7 +21,7 @@ Creem runs an [MCP](https://modelcontextprotocol.io) server at `https://mcp.cree
 claude mcp add --transport http creem https://mcp.creem.io/mcp
 ```
 
-Then run `/mcp` in Claude Code, select **creem** and choose **Authenticate**. Your browser opens the Creem sign-in. On the consent screen, pick **Test mode** to try things out first: **Live mode** is preselected. For other clients, see below.
+Then run `/mcp` in Claude Code, select **creem** and choose **Authenticate**. Your browser opens the CREEM sign-in. On the consent screen, pick **Test mode** to try things out first: **Live mode** is preselected. For other clients, see below.
 
 ## Claude
 
@@ -30,7 +30,7 @@ In Claude, open **Customize → Connectors**, select **Add custom connector** an
 - **Name:** `Creem`
 - **Remote MCP server URL:** `https://mcp.creem.io/mcp`
 
-Select **Add** (if Claude shows sign-in settings first, keep the ones it detected), then **Connect**, and sign in with your Creem account. Add the connector on claude.ai or in Claude Desktop; once connected, it also works in the Claude mobile apps. On Team and Enterprise plans, an Owner adds the connector for the organization in **Organization settings → Connectors** first, and each member then connects from **Customize → Connectors**.
+Select **Add** (if Claude shows sign-in settings first, keep the ones it detected), then **Connect**, and sign in with your CREEM account. Add the connector on claude.ai or in Claude Desktop; once connected, it also works in the Claude mobile apps. On Team and Enterprise plans, an Owner adds the connector for the organization in **Organization settings → Connectors** first, and each member then connects from **Customize → Connectors**.
 
 ## Claude Code
 
@@ -38,7 +38,7 @@ Select **Add** (if Claude shows sign-in settings first, keep the ones it detecte
 claude mcp add --transport http creem https://mcp.creem.io/mcp
 ```
 
-`--transport http` is required: without it, Claude Code treats the URL as a local command. Add `--scope user` to use Creem in every project.
+`--transport http` is required: without it, Claude Code treats the URL as a local command. Add `--scope user` to use CREEM in every project.
 
 ## ChatGPT
 
@@ -54,7 +54,7 @@ Custom MCP servers work in ChatGPT on the web, and your plan or workspace has to
     understand and want to continue**, then select **Create as a plugin**.
   </Step>
   <Step title="Sign in">
-    Install the plugin and sign in with your Creem account when ChatGPT asks.
+    Install the plugin and sign in with your CREEM account when ChatGPT asks.
   </Step>
 </Steps>
 
@@ -65,11 +65,11 @@ codex mcp add creem --url https://mcp.creem.io/mcp
 codex mcp login creem
 ```
 
-`codex mcp login` opens your browser for the Creem sign-in. The Codex CLI, the IDE extension and the ChatGPT desktop app share one configuration, so adding the server once works in all three.
+`codex mcp login` opens your browser for the CREEM sign-in. The Codex CLI, the IDE extension and the ChatGPT desktop app share one configuration, so adding the server once works in all three.
 
 ## Cursor
 
-Add the following to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` to make Creem available in every project:
+Add the following to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` to make CREEM available in every project:
 
 ```json
 {
@@ -81,7 +81,7 @@ Add the following to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.js
 }
 ```
 
-Open **Customize** in Cursor's sidebar, connect `creem` and sign in with your Creem account. Cursor's cloud agents can't connect: sign-in only completes on your own machine.
+Open **Customize** in Cursor's sidebar, connect `creem` and sign in with your CREEM account. Cursor's cloud agents can't connect: sign-in only completes on your own machine.
 
 ## Other clients
 
@@ -104,13 +104,13 @@ If it only supports local commands, use the [`mcp-remote`](https://www.npmjs.com
 }
 ```
 
-The example pins `mcp-remote` to a version because the bridge holds your Creem sign-in tokens. Update the version on purpose, not on every start.
+The example pins `mcp-remote` to a version because the bridge holds your CREEM sign-in tokens. Update the version on purpose, not on every start.
 
-Your browser opens the Creem sign-in the first time the client starts the server. A client not listed above can sign in only if it completes sign-in on your own machine, as `mcp-remote` does. If your client sends the sign-in back to its own website instead, connect it through `mcp-remote`.
+Your browser opens the CREEM sign-in the first time the client starts the server. A client not listed above can sign in only if it completes sign-in on your own machine, as `mcp-remote` does. If your client sends the sign-in back to its own website instead, connect it through `mcp-remote`.
 
 ## Sign-in and permissions
 
-When you connect, your browser opens Creem's sign-in and consent screen. You sign in, pick a store and a [mode](#test-and-live-mode), and choose what the agent can do. A connection works on one store; picking another store later replaces it.
+When you connect, your browser opens CREEM's sign-in and consent screen. You sign in, pick a store and a [mode](#test-and-live-mode), and choose what the agent can do. A connection works on one store; picking another store later replaces it.
 
 On a first connect every permission the client asks for is ticked. Untick what the agent doesn't need:
 
@@ -118,7 +118,7 @@ On a first connect every permission the client asks for is ticked. Untick what t
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **View your store**                               | Read products, checkouts, discount codes, customers, transactions, subscriptions, disputes, revenue and your business details |
 | **Manage products, checkout links and discounts** | Create, edit and archive products, create checkout links, and create and delete discount codes                                |
-| **Fill in and submit your business details**      | Save your business details as a draft and submit them to Creem for review. Today's tools only save a draft                    |
+| **Fill in and submit your business details**      | Save your business details as a draft and submit them to CREEM for review. Today's tools only save a draft                    |
 | **Manage subscriptions**                          | Change, upgrade, pause, resume or cancel your customers' subscriptions. Today's tools can only cancel                         |
 
 When the agent calls a tool the connection has no permission for, your client asks you to sign in again. Tick the permission on the consent screen; it keeps what you already allowed. A client that can't do this shows an authorization error instead. Connect again from your client and tick the permission.
@@ -133,7 +133,7 @@ Each connection works in one mode at a time. **Test mode** uses your store's [te
 
 You choose the mode on the consent screen. **Live mode** is preselected on every new connection; pick **Test mode** to try things out first. If live payments aren't enabled for your store yet, no real payments run until they are. Every tool result says which mode it ran in, and every confirmation starts with `[Test mode]` or `[LIVE mode]`.
 
-To change mode later, ask your agent (for example "switch Creem to live mode") or use **Settings → Connected apps** in the dashboard. Switching to live asks you to confirm.
+To change mode later, ask your agent (for example "switch CREEM to live mode") or use **Settings → Connected apps** in the dashboard. Switching to live asks you to confirm.
 
 ## Available tools
 
@@ -156,7 +156,7 @@ To change mode later, ask your agent (for example "switch Creem to live mode") o
 
 ## Security
 
-Some tools change your store and can't be undone. By default, Creem asks **you**, not the agent, to confirm them before anything happens.
+Some tools change your store and can't be undone. By default, CREEM asks **you**, not the agent, to confirm them before anything happens.
 
 | Tool                  | Asks you to confirm                                                                          |
 | --------------------- | -------------------------------------------------------------------------------------------- |
@@ -173,7 +173,7 @@ To let a connection act without asking, turn off **Ask before risky actions** fo
 
 <Warning>
   With confirmations off, the agent may also act on text your buyers wrote, such as a customer name,
-  without asking you. Someone could hide instructions in that text. Creem recommends keeping
+  without asking you. Someone could hide instructions in that text. CREEM recommends keeping
   confirmations on.
 </Warning>
 
@@ -221,8 +221,8 @@ The result ends with `Ran in test mode: test data, no real money.` If you get an
     Your client isn't listed on this page and sends the sign-in back to its own website instead of
     your machine. Connect it with the `mcp-remote` bridge (see [Other clients](#other-clients)).
   </Accordion>
-  <Accordion title="Every call fails with “The Creem MCP isn't enabled for this store yet”">
-    The hosted server isn't enabled for the store this connection uses. Creem refuses every request,
+  <Accordion title="Every call fails with “The CREEM MCP isn't enabled for this store yet”">
+    The hosted server isn't enabled for the store this connection uses. CREEM refuses every request,
     including the first one when your client connects, so your client may only say it can't connect.
     If another of your stores has access, disconnect and connect again, choosing that store.
     Otherwise contact [support](mailto:support@creem.io). Once the store is enabled, the same
@@ -234,16 +234,16 @@ The result ends with `Ran in test mode: test data, no real money.` If you get an
   </Accordion>
   <Accordion title="My client asks me to sign in again">
     The connection ended. It was disconnected in Connected apps by you or the store owner, you
-    didn't use it for 7 days, you were removed from the store, the store was deleted, or your Creem
+    didn't use it for 7 days, you were removed from the store, the store was deleted, or your CREEM
     account was locked or signed out everywhere. Sign in again to create a new connection.
   </Accordion>
   <Accordion title="A call fails with rate_limited">
-    See [Limits](#limits). Creem refuses calls over a limit before anything runs, including the
+    See [Limits](#limits). CREEM refuses calls over a limit before anything runs, including the
     first request when your client connects, so your client may only say it can't connect. Wait for
     the minute to pass and try again.
   </Accordion>
   <Accordion title="A call fails with unavailable">
-    Creem couldn't complete the call. Try again in a moment. If it was a write, check whether it ran
+    CREEM couldn't complete the call. Try again in a moment. If it was a write, check whether it ran
     first, for example with `list_products` after creating a product.
   </Accordion>
 </AccordionGroup>

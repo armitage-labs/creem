@@ -1,22 +1,22 @@
 ---
 title: 'Embedded Checkout'
-description: 'Embed Creem checkout directly in your site — as a modal overlay or inline — without redirecting customers away.'
+description: 'Embed CREEM checkout directly in your site — as a modal overlay or inline — without redirecting customers away.'
 ---
 
-Embedded checkout runs the entire Creem payment flow **inside your own site** instead of sending customers to a hosted page. Drop in a small script, open checkout as a modal or inline iframe, and get a callback when payment completes.
+Embedded checkout runs the entire CREEM payment flow **inside your own site** instead of sending customers to a hosted page. Drop in a small script, open checkout as a modal or inline iframe, and get a callback when payment completes.
 
-<Frame caption="Creem embedded checkout shown as a modal overlay on a merchant's site">
+<Frame caption="CREEM embedded checkout shown as a modal overlay on a merchant's site">
   <img
     style={{ borderRadius: '0.5rem' }}
     src="https://nucn5fajkcc6sgrd.public.blob.vercel-storage.com/embed-checkout-4sSl5sCtTb30kDoLuhCZHtZaW1qPp4.png"
-    alt="Creem embedded checkout as a modal overlay on a merchant's site"
+    alt="CREEM embedded checkout as a modal overlay on a merchant's site"
   />
 </Frame>
 
 ## How it works
 
 1. Create a **checkout session** on your server with your secret API key (see [Checkout API](/features/checkout/checkout-api)) and read its `checkoutUrl`.
-2. Load the Creem embed script on your page.
+2. Load the CREEM embed script on your page.
 3. Open the checkout as an overlay or inline, and handle `onComplete`.
 
 <Tip>
@@ -326,12 +326,12 @@ By default the checkout follows the customer's **browser language**. Pass `local
 
 ## Affiliate attribution
 
-If you run the Creem [Affiliate Program](/features/affiliate-program), embedded checkout still credits referred sales to the right affiliate — and the SDKs and script loader handle it for you. Here's what happens, and the one edge case worth knowing.
+If you run the CREEM [Affiliate Program](/features/affiliate-program), embedded checkout still credits referred sales to the right affiliate — and the SDKs and script loader handle it for you. Here's what happens, and the one edge case worth knowing.
 
 **How it works**
 
 - An affiliate link (`creem.io/affiliate?code=…`) sends the visitor to your site and appends a `creem_ref` token to the landing URL.
-- On the **hosted** checkout, attribution rides a first-party cookie on Creem's domain — nothing to do.
+- On the **hosted** checkout, attribution rides a first-party cookie on CREEM's domain — nothing to do.
 - Inside the **embed**, the checkout runs in a cross-site iframe, so the browser doesn't send that cookie there — in any browser. Attribution instead rides the token: the SDK/loader reads `creem_ref` from your page, **persists it in your site's own first-party storage**, and forwards it into the checkout iframe, so it works uniformly everywhere. No code needed for the common case.
 
 <Note>
@@ -449,5 +449,5 @@ window.addEventListener('message', (event) => {
 <ParamField path="type" type="string">`"ready"` when the UI has rendered, then `"completed"` on payment.</ParamField>
 
 <Note>
-  **Digital wallets.** **Google Pay** works inside the embedded iframe. **Apple Pay does not** — this is an Apple platform restriction, not an embed limitation. In a cross-origin iframe, Safari only presents the Apple Pay sheet when the **top-level page's domain** (your site) is registered as an Apple Pay merchant domain and the merchant session is validated against that top-level domain, not the iframe's. Your site isn't registered under Creem's Apple Pay account, so Safari suppresses the button — Google Pay has no equivalent top-level-domain requirement, which is why it still appears. Card and 3-D Secure payments always work in the embed. If Apple Pay is critical for you, use the hosted checkout page, where payment runs on Creem's own registered domain.
+  **Digital wallets.** **Google Pay** works inside the embedded iframe. **Apple Pay does not** — this is an Apple platform restriction, not an embed limitation. In a cross-origin iframe, Safari only presents the Apple Pay sheet when the **top-level page's domain** (your site) is registered as an Apple Pay merchant domain and the merchant session is validated against that top-level domain, not the iframe's. Your site isn't registered under CREEM's Apple Pay account, so Safari suppresses the button — Google Pay has no equivalent top-level-domain requirement, which is why it still appears. Card and 3-D Secure payments always work in the embed. If Apple Pay is critical for you, use the hosted checkout page, where payment runs on CREEM's own registered domain.
 </Note>

@@ -2,6 +2,7 @@ import { APIError, createAuthEndpoint, getSessionFromCtx } from "better-auth/api
 import { type GenericEndpointContext, logger } from "better-auth";
 import { Creem } from "creem";
 import { z } from "zod";
+import { resolveOwnedSubscription } from "./ownership.js";
 import type { CreemOptions, SubscriptionRecord } from "./types.js";
 import type { RetrieveSubscriptionInput, SubscriptionData } from "./retrieve-subscription-types.js";
 
@@ -32,48 +33,33 @@ const createRetrieveSubscriptionHandler = (creem: Creem, options: CreemOptions) 
         throw new APIError("BAD_REQUEST", { message: "User must be logged in" });
       }
 
-      let subscriptionId = body.id;
-
-      // Check if database persistence is enabled
+      const userId = session.user.id;
       const shouldPersist = options.persistSubscriptions !== false;
 
-      if (shouldPersist) {
-        // If database persistence is enabled, fetch the user's subscription from the database
-        const userId = session.user.id;
-
-        logger.debug(`[creem] Retrieve: looking up subscriptions for user ${userId}`);
-
-        // Find all subscriptions for this user
-        const subscriptions = await ctx.context.adapter.findMany<SubscriptionRecord>({
-          model: "creem_subscription",
-          where: [{ field: "referenceId", value: userId }],
-        });
-
-        if (subscriptions && subscriptions.length > 0) {
-          // Get the first subscription for this user
-          const userSubscription = subscriptions[0];
-
-          if (userSubscription && userSubscription.creemSubscriptionId) {
-            // Use the subscription ID from the database
-            subscriptionId = userSubscription.creemSubscriptionId;
-          } else if (!subscriptionId) {
-            // If subscription doesn't have a Creem ID and no ID provided, return error
-            throw new APIError("NOT_FOUND", { message: "No subscription found for this user" });
-          }
-        } else if (!subscriptionId) {
-          // No subscriptions in database and no ID provided
-          throw new APIError("NOT_FOUND", { message: "No subscription found for this user" });
-        }
-      } else if (!subscriptionId) {
-        // If persistence is disabled and no ID provided, return error
+      if (!shouldPersist && !body.id) {
         throw new APIError("BAD_REQUEST", {
           message: "Subscription ID is required when database persistence is disabled",
         });
       }
 
-      logger.debug(`[creem] Retrieving subscription: ${subscriptionId}`);
+      const records = shouldPersist
+        ? await ctx.context.adapter.findMany<SubscriptionRecord>({
+            model: "creem_subscription",
+            where: [{ field: "referenceId", value: userId }],
+          })
+        : [];
 
-      const subscription = await creem.subscriptions.get({ subscriptionId: subscriptionId });
+      const requestedId = body.id || records[0]?.creemSubscriptionId;
+      if (!requestedId) {
+        throw new APIError("NOT_FOUND", { message: "No subscription found for this user" });
+      }
+
+      const owned = await resolveOwnedSubscription(creem, requestedId, userId, records);
+
+      logger.debug(`[creem] Retrieving subscription: ${owned.id}`);
+
+      const subscription =
+        owned.subscription ?? (await creem.subscriptions.get({ subscriptionId: owned.id }));
 
       return ctx.json(subscription);
     } catch (error) {
@@ -92,10 +78,11 @@ const createRetrieveSubscriptionHandler = (creem: Creem, options: CreemOptions) 
  * including its status, product details, customer information, and billing dates.
  *
  * **Behavior:**
- * - If database persistence is enabled (persistSubscriptions: true), the endpoint
- *   will automatically find the authenticated user's subscription and retrieve it.
- *   The `id` parameter is optional in this case.
- * - If database persistence is disabled, the `id` parameter is required.
+ * - With an `id`, that subscription is returned if it belongs to the signed-in user:
+ *   it is stored for the user, or its `referenceId` metadata is the user's ID.
+ *   Otherwise the endpoint returns a 404.
+ * - Without an `id`, the endpoint returns the user's stored subscription. This needs
+ *   database persistence (persistSubscriptions: true).
  *
  * @param creem - The Creem client instance
  * @param options - Plugin configuration options

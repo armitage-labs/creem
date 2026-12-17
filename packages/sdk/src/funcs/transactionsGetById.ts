@@ -31,6 +31,8 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Retrieve a single transaction by ID. View payment details, status, and associated order information.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function transactionsGetById(
   client: CreemCore,
@@ -99,7 +101,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,
