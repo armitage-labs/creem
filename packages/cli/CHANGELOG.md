@@ -1,5 +1,12 @@
 # @creem_io/cli
 
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [f916c94]
+  - creem@2.5.0
+
 ## 0.15.0
 
 ### Minor Changes
