@@ -1856,12 +1856,17 @@ describe("registerRoutes", () => {
     refundAmount,
     orderAmount,
     productId = "prod_credits",
+    charged,
   }: {
     id: string;
     refundAmount: number;
     orderAmount: number;
     productId?: string;
+    /** Set when the buyer was charged in another currency than `currency`. */
+    charged?: { currency: string; amount: number };
   }) {
+    const chargedAmount = charged?.amount ?? orderAmount;
+    const chargedCurrency = charged?.currency ?? "USD";
     return JSON.stringify({
       id: `evt_${id}`,
       eventType: "refund.created",
@@ -1871,18 +1876,18 @@ describe("registerRoutes", () => {
         object: "refund",
         status: "succeeded",
         refund_amount: refundAmount,
-        refund_currency: "USD",
+        refund_currency: chargedCurrency,
         reason: "requested_by_customer",
         transaction: {
           id: `tran_${id}`,
           object: "transaction",
-          amount: orderAmount,
-          amount_paid: orderAmount,
-          currency: "USD",
+          amount: chargedAmount,
+          amount_paid: chargedAmount,
+          currency: chargedCurrency,
           type: "payment",
           tax_country: "US",
           tax_amount: 0,
-          status: refundAmount >= orderAmount ? "refunded" : "partialRefund",
+          status: refundAmount >= chargedAmount ? "refunded" : "partialRefund",
           refunded_amount: refundAmount,
           order: `ord_${id}`,
           customer: "cust_6aVJrSJi8h9r7cGzWPVBF0",
@@ -1900,6 +1905,15 @@ describe("registerRoutes", () => {
           tax_amount: 0,
           amount_due: orderAmount,
           amount_paid: orderAmount,
+          ...(charged
+            ? {
+                fx_currency: charged.currency,
+                fx_amount: charged.amount,
+                fx_rate: charged.amount / orderAmount,
+                fx_amount_due: charged.amount,
+                fx_amount_paid: charged.amount,
+              }
+            : {}),
           status: "paid",
           type: "onetime",
           transaction: `tran_${id}`,
@@ -2319,6 +2333,94 @@ describe("registerRoutes", () => {
       },
     });
   });
+
+  // A refund is in the currency the buyer was charged in, the order's
+  // `amount_paid` in the product's currency.
+  it.each([
+    {
+      name: "keeps the credits for a partial refund of a PHP charge",
+      refundBehavior: undefined,
+      orderAmount: 795,
+      charged: { currency: "PHP", amount: 53038 },
+      refundAmount: 26519,
+      debited: undefined,
+    },
+    {
+      name: "debits all credits for a full refund of a EUR charge",
+      refundBehavior: undefined,
+      orderAmount: 1000,
+      charged: { currency: "EUR", amount: 880 },
+      refundAmount: 880,
+      debited: "100",
+    },
+    {
+      name: "prorates a partial refund of a PHP charge",
+      refundBehavior: "prorate" as const,
+      orderAmount: 795,
+      charged: { currency: "PHP", amount: 53038 },
+      refundAmount: 26519,
+      debited: "50",
+    },
+    {
+      name: "prorates a full refund of a EUR charge",
+      refundBehavior: "prorate" as const,
+      orderAmount: 1000,
+      charged: { currency: "EUR", amount: 880 },
+      refundAmount: 880,
+      debited: "100",
+    },
+  ])(
+    "$name",
+    async ({ refundBehavior, orderAmount, charged, refundAmount, debited }) => {
+      const creem = new Creem(mockComponent, {
+        apiKey: "k",
+        webhookSecret: SECRET,
+        billingCatalog: defineBillingCatalog({
+          version: "test",
+          plans: [
+            {
+              planId: "ai-credits-100",
+              category: "paid",
+              billingType: "onetime",
+              creemProductIds: { custom: "prod_credits" },
+              creditGrant: { amount: "100", refundBehavior },
+            },
+          ],
+        }),
+      });
+      const debitAccount = vi.fn(async (_request: unknown) => ({}));
+      vi.spyOn(creem.sdk as any, "customerCredits", "get").mockReturnValue({
+        listAccounts: vi.fn(async () => ({
+          data: [{ id: "cred_acct_1", name: "credits" }],
+        })),
+        debitAccount,
+      });
+      const { handler } = setupWebhookHandler(creem);
+
+      const response = await signAndSend(
+        handler!,
+        createMockCtx(),
+        refundWebhookBody({
+          id: "ref_local_currency",
+          refundAmount,
+          orderAmount,
+          charged,
+        }),
+        SECRET,
+      );
+
+      expect(response.status).toBe(202);
+      expect(debitAccount.mock.calls.map(([request]) => request)).toEqual(
+        debited === undefined
+          ? []
+          : [
+              expect.objectContaining({
+                debitRequestDto: expect.objectContaining({ amount: debited }),
+              }),
+            ],
+      );
+    },
+  );
 
   it("tolerates Customer Credits response validation drift after debit requests", async () => {
     const creem = new Creem(mockComponent, {
