@@ -39,6 +39,7 @@ import {
   executeMigration,
 } from "../lib/migration/writer";
 import { addGlobalOptions, outputFormat } from "./resource";
+import { GUMROAD_SCOPE, gumroad } from "./migrate-gumroad";
 import { PADDLE_SCOPE, paddle } from "./migrate-paddle";
 import { STRIPE_SCOPE, stripeSource } from "./migrate-stripe";
 import { writeResult } from "../utils/results";
@@ -54,6 +55,8 @@ const NOT_MIGRATED_LABELS: Record<string, string> = {
   transactions: "transactions",
   notification_settings: "notification settings",
   license_keys: "issued license keys",
+  sales: "sales",
+  workflows: "workflows and emails",
   discounts: "discounts (--exclude-discounts)",
   checkout_links: "checkout links",
   webhooks: "webhooks",
@@ -669,6 +672,7 @@ ${chalk.dim("Available migrations:")}
   ${chalk.cyan("creem migrate lemon-squeezy")}    Migrate ${LS_SCOPE} from Lemon Squeezy
   ${chalk.cyan("creem migrate paddle")}           Migrate ${PADDLE_SCOPE} from Paddle Billing
   ${chalk.cyan("creem migrate polar")}            Migrate ${POLAR_SCOPE} from Polar
+  ${chalk.cyan("creem migrate gumroad")}          Migrate ${GUMROAD_SCOPE} from Gumroad
 
 ${chalk.dim("Options:")}
   --dry-run               Check the plan with Creem's dry run and write nothing
@@ -681,7 +685,8 @@ ${chalk.dim("Options:")}
   --polar-files-dir <dir> Your copies of the Polar benefit files, to upload
   --paddle-key <key>      Paddle API key (or PADDLE_API_KEY)
   --paddle-environment    sandbox or production (default: the key's own environment)
-  --include-archived      Write archived Polar products, archived Paddle prices and inactive Stripe prices and products as archived Creem products
+  --gumroad-token <token> Gumroad access token (or GUMROAD_ACCESS_TOKEN)
+  --include-archived      Write archived Polar products, archived Paddle prices, unpublished Gumroad products and inactive Stripe prices and products as archived Creem products
   --adopt [key=id|new]    Answer adoption proposals (alone: adopt every single match)
   --force                 Write even when Creem's check refuses items (they are left out)
   --yes                   Write without asking
@@ -695,11 +700,13 @@ ${chalk.dim("Examples:")}
   ${chalk.cyan("creem migrate lemon-squeezy --ls-api-key ls_xxx --ls-store-id 123 --yes")}  Non-interactive run
   ${chalk.cyan("creem migrate lemon-squeezy --json > plan.json")} Export the plan as JSON
   ${chalk.cyan("creem migrate polar --polar-server sandbox --dry-run")}  Print the plan for a Polar sandbox
+  ${chalk.cyan("creem migrate gumroad --dry-run")}               Print the plan for a Gumroad account
 `,
     );
   command.addCommand(createSourceCommand(context, stripeSource));
   command.addCommand(createSourceCommand(context, lemonSqueezy));
   command.addCommand(createSourceCommand(context, paddle));
   command.addCommand(createSourceCommand(context, polar));
+  command.addCommand(createSourceCommand(context, gumroad));
   return command;
 }

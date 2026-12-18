@@ -236,7 +236,7 @@ function mapPrice(
 }
 
 /** A stored feature sent back as it is, so a per-type replace keeps it. */
-function keepFeature(feature: FeatureEntity): Feature | undefined {
+export function keepFeature(feature: FeatureEntity): Feature | undefined {
   const base = { id: feature.id, description: feature.description };
   if (feature.type === "licenseKey" && feature.licenseKey)
     return { ...base, type: "licenseKey", licenseKey: feature.licenseKey };
