@@ -1,0 +1,124 @@
+---
+title: "Local Currency Checkout"
+description: "Let customers pay in their own currency. The billing country decides the currency, and the customer pays a small conversion fee."
+---
+
+Local currency checkout shows your price in the customer's own currency and charges them in that currency. You keep your price in USD or EUR. Creem does the conversion.
+
+<Note>Local currency checkout is on for all stores. You do not need to set anything up.</Note>
+
+## How It Works
+
+- The customer's **billing country** decides the currency. Creem does not use the card country or the IP address.
+- Creem converts your product price at a market reference rate.
+- Creem adds a **conversion fee** of 4%. The customer pays this fee.
+- The customer sees one total in their currency and pays that total.
+- You receive the sale in your product currency, USD or EUR.
+
+## When It Applies
+
+Local currency checkout applies to **one-time payment** products with a fixed price and tax-exclusive pricing.
+
+It does not apply to:
+
+- Subscriptions
+- Products with a paid trial
+- Tax-inclusive prices
+- [Pay what you want](/features/pay-what-you-want) products
+
+It also does not apply when your product price is already in the customer's currency. For example, a customer in the Netherlands who buys a EUR product pays in EUR with no conversion.
+
+In all these cases, the customer pays in your product currency.
+
+## Key Benefits
+
+- **Familiar prices.** Customers see the price in the currency they use every day.
+- **Clear totals.** Customers know the exact amount before they pay.
+- **No setup for you.** Your price, your product currency and your payouts stay as you set them.
+
+## Customer Experience
+
+<Steps>
+  <Step title="Checkout opens in your product currency">
+    Before the customer enters a billing country, checkout shows your price in your product
+    currency.
+  </Step>
+  <Step title="The customer enters a billing country">
+    If the country has a supported currency, checkout changes the prices to that currency. If the
+    customer changes the country, checkout updates the currency again.
+  </Step>
+  <Step title="Checkout shows the exchange rate">
+    Checkout shows one exchange rate, for example `Exchange rate: 1 USD = PLN 3.797`. This rate
+    includes the conversion fee.
+  </Step>
+  <Step title="The customer pays">
+    The customer pays the total in their currency. The quoted price holds for 15 minutes.
+  </Step>
+</Steps>
+
+## Conversion and Fees
+
+Creem converts your product price at a market reference rate. Then Creem adds a 4% conversion fee. The fee applies to every supported currency.
+
+Checkout does not show the fee as a separate line. The exchange rate that checkout shows includes the fee.
+
+**Example:** You sell a product for USD 10.00. A customer in Poland buys it.
+
+| Step                           | Amount        |
+| ------------------------------ | ------------- |
+| Product price                  | USD 10.00     |
+| Converted at reference rate    | PLN 36.51     |
+| Conversion fee (4%)            | PLN 1.46      |
+| **Customer pays (before tax)** | **PLN 37.97** |
+
+Checkout shows `Exchange rate: 1 USD = PLN 3.797`. The reference rate in this example is 3.6512. Rates change every day.
+
+## What You Receive
+
+- You receive the sale in your product currency, USD or EUR.
+- Your product price stays as you set it.
+- The customer pays the conversion fee. On a sale, the conversion fee does not reduce your earnings.
+- Your normal [platform fee](/merchant-of-record/finance/payouts) applies, the same as for any other sale.
+
+## Supported Currencies
+
+| Currency code | Currency name     | Countries            |
+| ------------- | ----------------- | -------------------- |
+| BRL           | Brazilian real    | Brazil               |
+| CAD           | Canadian dollar   | Canada               |
+| EUR           | Euro              | Belgium, Netherlands |
+| IDR           | Indonesian rupiah | Indonesia            |
+| PHP           | Philippine peso   | Philippines          |
+| PLN           | Polish złoty      | Poland               |
+
+Customers in other countries pay in your product currency.
+
+## Refunds
+
+- The customer gets the refund in the currency they paid.
+- A full refund returns the full amount the customer paid. This amount includes the conversion fee.
+- You can also refund part of the amount.
+
+See [Refunds and Chargebacks](/merchant-of-record/finance/refunds-and-chargebacks) for the general refund rules.
+
+## Taxes
+
+Creem calculates tax on the converted price. The customer pays the tax in the same currency as the price. As your Merchant of Record, Creem collects and remits the tax.
+
+## Orders, API and Webhooks
+
+- The checkout API has no field to choose the currency. The billing country always decides.
+- The order object shows your product price in `currency` and `amount`.
+- When the customer paid in another currency, the order also has `fx_currency`, `fx_amount` and `fx_rate`. These fields show the customer's currency, the converted amount and the exchange rate. The rate includes the fee.
+- When the customer paid in your product currency, these three fields are not set.
+
+## Turn Off Local Currency Checkout
+
+Local currency checkout is on for all stores. To turn it off for your store, contact [Creem support](mailto:support@creem.io). You cannot turn it off in the dashboard.
+
+## Related Pages
+
+- [One-Time Payments](/features/one-time-payment)
+- [Checkout Localization](/features/checkout/checkout-localization)
+- [Payouts](/merchant-of-record/finance/payouts)
+- [Refunds and Chargebacks](/merchant-of-record/finance/refunds-and-chargebacks)
