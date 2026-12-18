@@ -10,7 +10,7 @@ const sdkFile = "packages/sdk/openapi.json";
 const docsFile = "packages/docs/api-reference/openapi.json";
 const manifestFile = "packages/cli/src/operation-manifest.json";
 
-const operationList = (spec) =>
+export const operationList = (spec) =>
   Object.entries(spec.paths).flatMap(([path, item]) =>
     Object.entries(item)
       .filter(([, op]) => op && typeof op === "object" && op.operationId)
@@ -251,13 +251,19 @@ export function checkParity({
       assert.deepEqual(
         row.body.schema,
         normalizeSchema(body, spec),
-        `${row.operationId}: request-body schema drift`,
+        `${row.operationId}: request-body schema drift. Fix: node packages/cli/scripts/sync-schemas.mjs`,
       );
-      for (const flag of Object.values(row.body.primaryFlags))
+      for (const [field, flag] of Object.entries(row.body.primaryFlags)) {
         assert.ok(
           cmd.options.some((o) => o.long === flag),
           `${row.operationId}: missing body flag ${flag}`,
         );
+        // sync-schemas.mjs drops a removed field from the schema, not its flag.
+        assert.ok(
+          Object.hasOwn(row.body.schema.properties ?? {}, field.split(".")[0]),
+          `${row.operationId}: ${flag} sets ${field}, which is not in the request body`,
+        );
+      }
     }
     if (row.pagination !== "none")
       assert.ok(
