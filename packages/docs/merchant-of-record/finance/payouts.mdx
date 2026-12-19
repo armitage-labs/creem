@@ -64,40 +64,36 @@ For transactions recovered through abandoned cart functionality, an additional *
 
 These additional fees help cover the specialized infrastructure and processing costs associated with these advanced features.
 
-## Currency Conversion Fee
+## Local Currency Checkout
 
 In some countries, customers pay in their local currency instead of your product's currency. The currency follows the billing country the customer selects at checkout. Charging in the local currency lets us accept more local payment methods and leads to a higher acceptance rate on payments.
 
-This applies to one-time payments on stores where local currency checkout is enabled. We add new countries regularly. Subscriptions, paid trials, tax-inclusive prices and pay-what-you-want prices are charged in your product's currency.
+This applies to one-time payments on stores where local currency checkout is enabled. We add new countries regularly. Subscriptions, paid trials and pay-what-you-want prices are charged in your product's currency.
 
 ### What the customer pays
 
-The price is converted at the market rate plus a **currency conversion fee**. The customer pays this fee. The exchange rate shown at checkout includes it.
-
-No currency conversion fee applies between USD and EUR.
+The price is converted to the customer's currency at our exchange rate. Checkout shows the rate and the converted price before the customer pays.
 
 ### What you receive
 
-You are paid in your product's currency, as if the customer had paid in it. The sale, the platform fee and your balance are all in your product's currency. You pay no currency conversion fee, and later exchange rate changes do not change what you receive.
+You are paid in your product's currency, as if the customer had paid in it. The sale, the platform fee and your balance are all in your product's currency. Exchange rate changes after the sale do not change what you receive.
 
 Here's an example breakdown where someone in Sweden buys a $20.00 product and pays in SEK. The rate is an example, and tax is left out.
 
 | Description                           | Amount            |
 | ------------------------------------- | ----------------- |
 | Product price                         | $20.00            |
-| Market rate (example)                 | 1 USD = 10.00 SEK |
-| Converted product price               | 200.00 SEK        |
-| Currency conversion fee               | In checkout rate  |
-| Total paid by the customer            | 200.00 SEK + fee  |
+| Exchange rate (example)               | 1 USD = 10.00 SEK |
+| Total paid by the customer            | 200.00 SEK        |
 | Your sale                             | $20.00            |
 | Platform fee (3.9% + $0.40)           | $1.18             |
 | Net profit (your sale - platform fee) | $18.82            |
 
 ### Refunds and chargebacks
 
-When you refund, your balance is debited in your product's currency ($20.00 in the example). The customer gets that amount in their local currency at the market rate on the day of the refund, never more than they paid. This can be a little more or less than the price they paid. The currency conversion fee is not refunded.
+A refund returns what the customer paid, in their local currency (200.00 SEK in the example). Your balance is debited that amount in your product's currency, converted at the market rate on the day of the refund. The debit can be more or less than your sale.
 
-Chargebacks are also debited in your product's currency.
+Chargebacks work the same way: your balance is debited the amount taken, converted at the market rate on the day the dispute is lost.
 
 ## Payout Fees
 
