@@ -1,6 +1,6 @@
 /* Components: Dialog */
 
-@utility dialog-backdrop {
+@utility creem-dialog-backdrop {
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -28,7 +28,7 @@
   }
 }
 
-@utility dialog-positioner {
+@utility creem-dialog-positioner {
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -38,7 +38,7 @@
   padding: 1rem;
 }
 
-@utility dialog-content {
+@utility creem-dialog-content {
   position: relative;
   width: 100%;
   max-width: 24rem;
@@ -59,7 +59,7 @@
   }
 }
 
-@utility dialog-title {
+@utility creem-dialog-title {
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-title-l-font-weight);
   font-size: var(--et-type-title-l-size-desktop);
@@ -72,7 +72,7 @@
   }
 }
 
-@utility dialog-description {
+@utility creem-dialog-description {
   margin-top: 1.5rem;
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-body-m-font-weight);
@@ -86,7 +86,7 @@
   }
 }
 
-@utility dialog-actions {
+@utility creem-dialog-actions {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -94,7 +94,7 @@
   padding-top: 2rem;
 }
 
-@utility dialog-action-danger {
+@utility creem-dialog-action-danger {
   position: relative;
   display: inline-flex;
   align-items: center;

@@ -8,7 +8,7 @@
     children?: import("svelte").Snippet;
   }
 
-  let { class: className = "title-s text-foreground-default", children }: Props =
+  let { class: className = "creem-title-s creem-text-foreground-default", children }: Props =
     $props();
   const credits = getCreditsContext();
 </script>

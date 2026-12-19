@@ -119,7 +119,7 @@
 </script>
 
 <section
-  class={`w-full max-w-sm space-y-4 radius-xl border border-border-subtle bg-surface-base p-6 text-foreground-default ${className}`}
+  class={`w-full max-w-sm space-y-4 creem-radius-xl border creem-border-border-subtle creem-bg-surface-base p-6 creem-text-foreground-default ${className}`}
 >
   {#if children}
     {@render children(contextValue)}

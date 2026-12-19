@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useCredits } from "./creditsContext.js";
 
 export const CreditsTitle = ({
-  className = "title-s text-foreground-default",
+  className = "creem-title-s creem-text-foreground-default",
   class: classProp,
   children,
 }: {
@@ -22,8 +22,8 @@ export const CreditsTitle = ({
 export const CreditsAmount = ({
   className = "flex items-baseline gap-2",
   class: classProp,
-  amountClassName = "heading-s tabular-nums text-foreground-default",
-  unitClassName = "label-m text-foreground-muted",
+  amountClassName = "creem-heading-s tabular-nums creem-text-foreground-default",
+  unitClassName = "creem-label-m creem-text-foreground-muted",
 }: {
   class?: string;
   className?: string;
@@ -33,7 +33,7 @@ export const CreditsAmount = ({
   const credits = useCredits();
   if (credits.loading && credits.balance === null) {
     return (
-      <div className="body-m py-3 text-foreground-muted">
+      <div className="creem-body-m py-3 creem-text-foreground-muted">
         {credits.labels.credits.loading}
       </div>
     );
@@ -47,7 +47,7 @@ export const CreditsAmount = ({
 };
 
 export const CreditsRefresh = ({
-  className = "icon-button-ghost-sm",
+  className = "creem-icon-button-ghost-sm",
   class: classProp,
   label,
 }: {
@@ -88,7 +88,7 @@ export const CreditsError = ({
 };
 
 export const CreditsStatus = ({
-  className = "label-s text-foreground-muted",
+  className = "creem-label-s creem-text-foreground-muted",
   class: classProp,
   loadingLabel,
   idleLabel = "",

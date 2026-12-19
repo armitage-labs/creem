@@ -58,7 +58,7 @@ export const CheckoutButton = ({
     return (
       <button
         type="button"
-        className={`button-filled disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`creem-button-filled disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
         // Disable while in flight, not just when the caller says so: every card
         // passes its own `children`, which hides the loading label, so without
         // this the button looks idle and invites a second checkout session.
@@ -77,7 +77,7 @@ export const CheckoutButton = ({
   if (!href) return null;
 
   return (
-    <a href={href} className={`button-filled ${className}`}>
+    <a href={href} className={`creem-button-filled ${className}`}>
       {children ?? labels.checkout.checkout}
     </a>
   );

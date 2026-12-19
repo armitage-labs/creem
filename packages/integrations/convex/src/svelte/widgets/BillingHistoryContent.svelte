@@ -84,7 +84,7 @@
     transaction.amountPaid ?? transaction.amount;
 
   const paginationItemClassName = (isCurrentPage: boolean) =>
-    `${isCurrentPage ? "button-filled" : "button-faded"} h-8 min-w-8 px-2`;
+    `${isCurrentPage ? "creem-button-filled" : "creem-button-faded"} h-8 min-w-8 px-2`;
 
   // Clicking through pages faster than the responses arrive would otherwise let
   // whichever response lands last win — which can be a stale page, displayed as
@@ -154,7 +154,7 @@
     {:else}
       <Pagination.Ellipsis
         index={index}
-        class="body-s px-1 text-foreground-muted"
+        class="creem-body-s px-1 creem-text-foreground-muted"
       >
         ...
       </Pagination.Ellipsis>
@@ -165,9 +165,9 @@
 {#if searchRef}
   <section class={`space-y-3 ${className}`}>
     <div class="flex items-center justify-between gap-3">
-      <h2 class="title-m text-foreground-default">{i18n.labels.billingHistory.title}</h2>
+      <h2 class="creem-title-m creem-text-foreground-default">{i18n.labels.billingHistory.title}</h2>
       {#if isLoading}
-        <span class="body-s text-foreground-placeholder">{i18n.labels.billingHistory.loading}</span>
+        <span class="creem-body-s creem-text-foreground-placeholder">{i18n.labels.billingHistory.loading}</span>
       {/if}
     </div>
 
@@ -177,11 +177,11 @@
       </div>
     {/if}
 
-    <div class="overflow-hidden rounded-xl border border-border-subtle">
+    <div class="overflow-hidden rounded-xl border creem-border-border-subtle">
       <div class="overflow-x-auto">
         <table class="w-full min-w-[40rem] border-collapse text-left">
-          <thead class="bg-surface-subtle">
-            <tr class="label-s text-foreground-muted">
+          <thead class="creem-bg-surface-subtle">
+            <tr class="creem-label-s creem-text-foreground-muted">
               <th class="px-4 py-3 font-medium">{i18n.labels.billingHistory.columns.date}</th>
               <th class="px-4 py-3 font-medium">{i18n.labels.billingHistory.columns.description}</th>
               <th class="px-4 py-3 font-medium">{i18n.labels.billingHistory.columns.type}</th>
@@ -189,10 +189,10 @@
               <th class="px-4 py-3 text-right font-medium">{i18n.labels.billingHistory.columns.amount}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-border-subtle bg-surface-base">
+          <tbody class="divide-y divide-border-subtle creem-bg-surface-base">
             {#if transactions.length > 0}
               {#each transactions as transaction (transaction.id)}
-                <tr class="body-s text-foreground-default">
+                <tr class="creem-body-s creem-text-foreground-default">
                   <td class="px-4 py-3">{formatTransactionDate(transaction.createdAt)}</td>
                   <td class="px-4 py-3">{transaction.description ?? transaction.id}</td>
                   <td class="px-4 py-3">{formatStatus(transaction.type)}</td>
@@ -206,7 +206,7 @@
               <tr>
                 <td
                   colspan="5"
-                  class="px-4 py-8 text-center body-s text-foreground-muted"
+                  class="px-4 py-8 text-center creem-body-s creem-text-foreground-muted"
                 >
                   {isLoading ? i18n.labels.billingHistory.loadingHistory : i18n.labels.billingHistory.empty}
                 </td>
@@ -229,14 +229,14 @@
         class={`flex items-center justify-end gap-2 ${isLoading ? "pointer-events-none opacity-60" : ""}`}
       >
         <Pagination.PrevTrigger
-          class="icon-button-ghost-sm"
+          class="creem-icon-button-ghost-sm"
           aria-label={i18n.labels.accessibility.previousPage}
         >
           <ChevronLeft aria-hidden="true" class="size-4" />
         </Pagination.PrevTrigger>
         <Pagination.Context render={paginationItems} />
         <Pagination.NextTrigger
-          class="icon-button-ghost-sm"
+          class="creem-icon-button-ghost-sm"
           aria-label={i18n.labels.accessibility.nextPage}
         >
           <ChevronRight aria-hidden="true" class="size-4" />

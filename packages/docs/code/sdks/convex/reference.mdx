@@ -411,6 +411,11 @@ They are plain CSS, with the default theme values as fallbacks, so the
 stylesheet builds in an app that resets Tailwind's palette or scales, and
 their responsive rules follow your breakpoints.
 
+The stylesheet's own utilities, such as `creem-button-filled`, `creem-body-m`
+or `creem-text-foreground-default`, carry a `creem-` prefix, so your classes
+never pick up their rules, even where your design system uses a generic name
+such as `dialog-content`. Before 0.9.0 they had no prefix (`button-filled`).
+
 **Theme tokens.** The same stylesheet defines the widgets' colour roles,
 typefaces, weights and radii as CSS variables on `:root`, in `@layer base`.
 From 0.8.0 these are public: `--et-color-<role>` with its `-dark` twin (the
