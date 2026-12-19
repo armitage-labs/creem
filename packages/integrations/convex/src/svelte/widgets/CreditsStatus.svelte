@@ -11,7 +11,7 @@
   }
 
   let {
-    class: className = "label-s text-foreground-muted",
+    class: className = "creem-label-s creem-text-foreground-muted",
     loadingLabel = undefined,
     idleLabel = "",
   }: Props = $props();

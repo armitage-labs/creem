@@ -25,10 +25,10 @@ describe("BillingHistory pagination styling", () => {
       "<Pagination.Context render={paginationItems} />",
     );
 
-    expect(reactSource).toContain("button-filled");
-    expect(svelteSource).toContain("button-filled");
-    expect(reactSource).toContain("button-faded");
-    expect(svelteSource).toContain("button-faded");
+    expect(reactSource).toContain("creem-button-filled");
+    expect(svelteSource).toContain("creem-button-filled");
+    expect(reactSource).toContain("creem-button-faded");
+    expect(svelteSource).toContain("creem-button-faded");
   });
 
   it("does not use non-existent selected pagination utility classes", () => {

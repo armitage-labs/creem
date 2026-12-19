@@ -1,6 +1,6 @@
 /* Components: Badges */
 
-@utility badge {
+@utility creem-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -16,7 +16,7 @@
   white-space: nowrap;
 }
 
-@utility badge-s {
+@utility creem-badge-s {
   height: 1.25rem;
   padding-inline: 8px;
   padding-block: 0;
@@ -25,7 +25,7 @@
   letter-spacing: var(--et-type-label-s-tracking-desktop);
 }
 
-@utility badge-neutral-faded {
+@utility creem-badge-neutral-faded {
   background-color: var(--et-color-surface-tonal);
   color: var(--et-color-foreground-muted);
   @variant dark {
@@ -34,7 +34,7 @@
   }
 }
 
-@utility badge-primary-filled {
+@utility creem-badge-primary-filled {
   background-color: var(--et-color-primary-surface-filled);
   color: var(--et-color-primary-foreground-on-filled);
   box-shadow:
@@ -47,10 +47,10 @@
   }
 }
 
-/* Precomposed badge classes for direct markup usage, e.g. <span class="badge-filled-sm"> */
+/* Precomposed badge classes for direct markup usage, e.g. <span class="creem-badge-filled-sm"> */
 /* The interval selector's discount badge, such as "2 months free": dark
    primary in both modes. */
-@utility badge-primary-inverse {
+@utility creem-badge-primary-inverse {
   background-color: var(--et-color-primary-surface-inverse);
   color: var(--et-color-primary-foreground-on-inverse-primary);
 
@@ -60,18 +60,18 @@
   }
 }
 
-@utility badge-filled-sm {
-  @apply badge badge-s badge-primary-filled;
+@utility creem-badge-filled-sm {
+  @apply creem-badge creem-badge-s creem-badge-primary-filled;
 }
 
-@utility badge-filled-md {
-  @apply badge badge-primary-filled;
+@utility creem-badge-filled-md {
+  @apply creem-badge creem-badge-primary-filled;
 }
 
-@utility badge-faded-sm {
-  @apply badge badge-s badge-neutral-faded;
+@utility creem-badge-faded-sm {
+  @apply creem-badge creem-badge-s creem-badge-neutral-faded;
 }
 
-@utility badge-faded-md {
-  @apply badge badge-neutral-faded;
+@utility creem-badge-faded-md {
+  @apply creem-badge creem-badge-neutral-faded;
 }
