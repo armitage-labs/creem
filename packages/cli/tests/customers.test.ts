@@ -161,3 +161,21 @@ it("customers generateBillingLinks sends the exact SDK arguments", async () => {
   expect(result.stderr).toContain("SDK_SENTINEL");
   expect(result.stdout).toBe("");
 });
+it("customers billing opens one subscription with subscriptionId in --data", async () => {
+  const h = harness();
+  const spy = vi
+    .spyOn(h.client.customers, "generateBillingLinks")
+    .mockRejectedValue(new Error("SDK_SENTINEL"));
+  const result = await h.run([
+    "customers",
+    "billing",
+    "cust_1",
+    "--data",
+    JSON.stringify({ subscriptionId: "sub_1" }),
+    "--json",
+  ]);
+  expect(spy, result.stderr).toHaveBeenCalledExactlyOnceWith(
+    { customerId: "cust_1", subscriptionId: "sub_1" },
+    expect.objectContaining({ retries: { strategy: "none" } }),
+  );
+});

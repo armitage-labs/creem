@@ -36,6 +36,8 @@ import {
  *
  * @remarks
  * Retrieve a paginated list of all customers. Filter and search through your customer base.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function customersList(
   client: CreemCore,
@@ -111,7 +113,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

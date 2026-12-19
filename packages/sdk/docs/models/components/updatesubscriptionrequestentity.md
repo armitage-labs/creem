@@ -5,7 +5,13 @@
 ```typescript
 import { UpdateSubscriptionRequestEntity } from "creem/models/components";
 
-let value: UpdateSubscriptionRequestEntity = {};
+let value: UpdateSubscriptionRequestEntity = {
+  items: [
+    {
+      productExternalId: "pro-monthly",
+    },
+  ],
+};
 ```
 
 ## Fields

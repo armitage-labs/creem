@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.5.0
+
+### Minor Changes
+
+- f916c94: Orders charged in another currency than the product price now separate the two currencies. This follows a change in the API that has been live since December 16, 2026 and applies to every SDK version.
+  - `taxAmount`, `discountAmount`, `amountDue` and `amountPaid` on an order are now in `currency`, the currency of the product price. Before, they were in `fxCurrency` on these orders. If your code reads them as the amount the buyer was charged, switch to the new fields below.
+  - The new `fxTaxAmount`, `fxDiscountAmount`, `fxAmountDue` and `fxAmountPaid` hold the amounts the buyer was charged, in `fxCurrency`.
+  - Orders charged in the product's currency are unchanged and have none of the `fx` fields.
+
+  The order on checkouts, on `customers.getOrders()` and in the checkout, refund and dispute webhooks changes this way. A refund's `refundAmount` stays in the currency the buyer was charged in, so compare it with `transaction.amountPaid` and not with `order.amountPaid`.
+
+## 2.4.0
+
+### Minor Changes
+
+- d7c8b33: Regenerate the SDK from the live Creem API contract.
+  - `clientLicenses.activate()`, `clientLicenses.validate()` and `clientLicenses.deactivate()` check a license with the key alone, for apps that cannot keep an API key secret. They only answer for products with client access turned on in the dashboard.
+  - `checkouts.create()`, `subscriptions.upgrade()` and the items of `subscriptions.update()` accept `productExternalId` instead of `productId`. For the first two, send exactly one of them; `productId` is now optional in their request types.
+  - `customers.generateBillingLinks()` accepts `subscriptionId` to open one subscription in the customer portal, and returns `expiresAt`.
+  - `licenses.validate()` no longer needs `instanceId`. Leave it out to validate the key alone.
+  - `transactions.refund()` also returns `transactionId`, `amount` and `currency`.
+  - The SDK now refuses a fractional split share (`recipients[].amount`) before it sends the request. The API only ever accepted whole percentages, and the type stays `number`.
+
+- ae02f52: Regenerate the SDK from the live Creem API contract.
+  - `subscriptions.endTrial({ id })` ends a subscription's trial now and charges the full price of the first billing period to the saved payment method. The subscription becomes `active` when the payment succeeds; a declined payment leaves the trial as it was.
+
+### Patch Changes
+
+- ec334d9: Update the libraries bundled into the `mcp` binary to versions without known vulnerabilities: body-parser 1.20.9, express 4.22.3, fast-uri 3.1.9, `@modelcontextprotocol/sdk` 1.32.2, path-to-regexp 0.1.13, proxy-addr 2.0.8, qs 6.16.3 and zod 4.6.7. The binary is one prebuilt file, so `npm audit` could not report the old copies. The SDK's own dependency ranges are unchanged.
+- e265df0: Security: `mcp start --transport sse` now accepts connections from the same machine only. Before, it listened on every network interface without authentication, so anyone who could reach the port could call the tools with your API key. It also rejects requests whose `Host` is not `localhost`, `127.0.0.1` or `[::1]`. The default `stdio` transport is unchanged.
+
+  If you reached the `sse` server from another machine or through a published container port, run it next to the client, or use Creem's hosted MCP server at `https://mcp.creem.io/mcp`.
+
 ## 2.3.0
 
 ### Minor Changes

@@ -31,7 +31,7 @@ export type CreateSplitRecipientRequestEntity = {
    */
   recipientReference: string;
   /**
-   * The recipient's share as a percentage of the split net, from 1 to 100. The sum of all recipient shares must not exceed 100.
+   * The recipient's share as a whole percentage of the split net, from 1 to 100. The sum of all recipient shares must not exceed 100.
    */
   amount: number;
 };
@@ -53,7 +53,7 @@ export const CreateSplitRecipientRequestEntity$inboundSchema: z.ZodType<
 > = z.object({
   recipient_type: RecipientType$inboundSchema,
   recipient_reference: z.string(),
-  amount: z.number(),
+  amount: z.number().int(),
 }).transform((v) => {
   return remap$(v, {
     "recipient_type": "recipientType",
@@ -75,7 +75,7 @@ export const CreateSplitRecipientRequestEntity$outboundSchema: z.ZodType<
 > = z.object({
   recipientType: RecipientType$outboundSchema,
   recipientReference: z.string(),
-  amount: z.number(),
+  amount: z.number().int(),
 }).transform((v) => {
   return remap$(v, {
     recipientType: "recipient_type",

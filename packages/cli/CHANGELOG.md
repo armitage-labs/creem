@@ -1,5 +1,36 @@
 # @creem_io/cli
 
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [f916c94]
+  - creem@2.5.0
+
+## 0.15.0
+
+### Minor Changes
+
+- d7c8b33: Add `creem client-licenses activate`, `validate` and `deactivate`. They check a license with the key alone, as your app does, so you can test a product with client access turned on.
+  - `licenses validate` no longer needs `--instance-id`. Leave it out to validate the key alone.
+  - `checkouts create` and `subscriptions upgrade` accept `productExternalId` in `--data`, instead of `--product`. The items of `subscriptions update` accept it instead of `productId`.
+  - `customers billing` accepts `subscriptionId` in `--data`, to open one subscription in the customer portal.
+
+- ae02f52: Add `creem subscriptions end-trial <id>`. It ends a subscription's trial now and charges the full price of the first billing period to the saved payment method. It asks for confirmation before it charges; pass `--yes` to skip the prompt.
+
+### Patch Changes
+
+- 38ec592: Show the renewal cadence for subscriptions with custom billing periods in the terminal UI.
+- 63af70f: `creem splits create` now refuses a fractional recipient share before sending the request. The API only accepts whole percentages from 1 to 100.
+- 88b5d30: Accept fractional usage unit prices in `products create` and `products update` when supplied through `--data`.
+- 3451a96: The interactive mode no longer drops emoji and other characters outside the Basic Multilingual Plane typed into search or command input, and backspace removes them whole.
+- 856802c: Show the interval and count for custom recurring products in the terminal UI.
+- Updated dependencies [ec334d9]
+- Updated dependencies [e265df0]
+- Updated dependencies [d7c8b33]
+- Updated dependencies [ae02f52]
+  - creem@2.4.0
+
 ## 0.14.0
 
 ### Minor Changes

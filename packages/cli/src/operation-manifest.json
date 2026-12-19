@@ -1040,6 +1040,9 @@
         "properties": {
           "customerId": {
             "type": "string"
+          },
+          "subscriptionId": {
+            "type": "string"
           }
         },
         "required": ["customerId"]
@@ -1234,6 +1237,9 @@
                 "productId": {
                   "type": "string"
                 },
+                "productExternalId": {
+                  "type": "string"
+                },
                 "priceId": {
                   "type": "string"
                 },
@@ -1285,12 +1291,15 @@
           "productId": {
             "type": "string"
           },
+          "productExternalId": {
+            "type": "string"
+          },
           "updateBehavior": {
             "type": "string",
             "enum": ["proration-charge-immediately", "proration-charge", "proration-none"]
           }
         },
-        "required": ["productId"]
+        "required": []
       },
       "primaryFlags": {
         "productId": "--product",
@@ -1416,6 +1425,9 @@
             "type": "string"
           },
           "productId": {
+            "type": "string"
+          },
+          "productExternalId": {
             "type": "string"
           },
           "units": {
@@ -1544,7 +1556,7 @@
             "additionalProperties": true
           }
         },
-        "required": ["productId"]
+        "required": []
       },
       "primaryFlags": {
         "requestId": "--request-id",
@@ -1640,7 +1652,7 @@
             "type": "string"
           }
         },
-        "required": ["key", "instanceId"]
+        "required": ["key"]
       },
       "primaryFlags": {
         "key": "--key",
@@ -1689,6 +1701,93 @@
       }
     ],
     "pagination": "page",
+    "destructive": false
+  },
+  {
+    "operationId": "activateClientLicense",
+    "sdkMethod": "clientLicenses.activate",
+    "cliPath": "client-licenses activate",
+    "disposition": "implemented",
+    "description": "Activate a license key with the key alone.",
+    "parameters": [],
+    "body": {
+      "viaData": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "instanceName": {
+            "type": "string"
+          }
+        },
+        "required": ["key", "instanceName"]
+      },
+      "primaryFlags": {
+        "key": "--key",
+        "instanceName": "--instance-name"
+      }
+    },
+    "pagination": "none",
+    "destructive": false
+  },
+  {
+    "operationId": "deactivateClientLicense",
+    "sdkMethod": "clientLicenses.deactivate",
+    "cliPath": "client-licenses deactivate",
+    "disposition": "implemented",
+    "description": "Deactivate a license key instance with the key alone.",
+    "parameters": [],
+    "body": {
+      "viaData": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "instanceId": {
+            "type": "string"
+          }
+        },
+        "required": ["key", "instanceId"]
+      },
+      "primaryFlags": {
+        "key": "--key",
+        "instanceId": "--instance-id"
+      }
+    },
+    "pagination": "none",
+    "destructive": true
+  },
+  {
+    "operationId": "validateClientLicense",
+    "sdkMethod": "clientLicenses.validate",
+    "cliPath": "client-licenses validate",
+    "disposition": "implemented",
+    "description": "Validate a license key or instance with the key alone.",
+    "parameters": [],
+    "body": {
+      "viaData": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "instanceId": {
+            "type": "string"
+          }
+        },
+        "required": ["key"]
+      },
+      "primaryFlags": {
+        "key": "--key",
+        "instanceId": "--instance-id"
+      }
+    },
+    "pagination": "none",
     "destructive": false
   },
   {
@@ -2983,7 +3082,7 @@
                   "type": "string"
                 },
                 "amount": {
-                  "type": "number",
+                  "type": "integer",
                   "minimum": 1,
                   "maximum": 100
                 }

@@ -7,7 +7,13 @@ import { UpdateSubscriptionRequest } from "creem/models/operations";
 
 let value: UpdateSubscriptionRequest = {
   id: "<id>",
-  updateSubscriptionRequestEntity: {},
+  updateSubscriptionRequestEntity: {
+    items: [
+      {
+        productExternalId: "pro-monthly",
+      },
+    ],
+  },
 };
 ```
 

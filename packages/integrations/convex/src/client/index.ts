@@ -1383,10 +1383,13 @@ export class Creem {
     const grant = this.getCreditGrantForProduct(productId);
     if (!grant) return;
 
+    // `refundAmount` is in the currency the buyer was charged in, and so is the
+    // transaction's `amountPaid`. The order's `amountPaid` is in the product's
+    // currency, so it only compares when the two are the same.
     const amount = this.getRefundCreditDebitAmount(
       grant,
       refund.refundAmount,
-      order?.amountPaid ?? order?.amount,
+      refund.transaction.amountPaid ?? order?.amountPaid ?? order?.amount,
     );
     if (!amount) return;
 

@@ -97,6 +97,7 @@ const creem = new Creem({
 async function run() {
   const result = await creem.checkouts.create({
     productId: "prod_1234567890",
+    productExternalId: "pro-monthly",
     units: 1,
     customPrice: 1500,
     trialPeriodDays: 92,
@@ -151,6 +152,7 @@ const creem = new CreemCore({
 async function run() {
   const res = await checkoutsCreate(creem, {
     productId: "prod_1234567890",
+    productExternalId: "pro-monthly",
     units: 1,
     customPrice: 1500,
     trialPeriodDays: 92,

@@ -4,6 +4,7 @@ import { handlers as customers } from "./customers";
 import { handlers as subscriptions } from "./subscriptions";
 import { handlers as checkouts } from "./checkouts";
 import { handlers as licenses } from "./licenses";
+import { handlers as clientLicenses } from "./client-licenses";
 import { handlers as discounts } from "./discounts";
 import { handlers as transactions } from "./transactions";
 import { handlers as stats } from "./stats";
@@ -23,6 +24,7 @@ export const handlers = {
   ...subscriptions,
   ...checkouts,
   ...licenses,
+  ...clientLicenses,
   ...discounts,
   ...transactions,
   ...stats,
