@@ -514,7 +514,7 @@
         },
         "x-mcp-name": "search_customers",
         "x-mcp-title": "Search customers",
-        "x-mcp-description": "List the customers of the store this API key belongs to, newest first, one page at a time (page_number from 1; page_size 1 to 100, default 50): each customer's id, and how many there are. Use it to find a customer id, then get_customer. Does not search by email or name. Read-only; never creates or changes a customer.",
+        "x-mcp-description": "List the customers of the store this API key belongs to, newest first, one page at a time (page_number from 1; page_size 1 to 100, default 50): each customer's id, email, name, country, external id and creation date, and how many there are. Use it to find a customer id, then get_customer. With email, returns the one customer matching that exact email (case-insensitive), or an empty list. Does not match partial emails or names. Read-only; never creates or changes a customer.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -523,7 +523,7 @@
         },
         "x-speakeasy-name-override": "list",
         "summary": "List all customers",
-        "description": "Retrieve a paginated list of all customers. Filter and search through your customer base.",
+        "description": "List customers, optionally filtered by exact email (case-insensitive).",
         "parameters": [
           {
             "name": "page_number",
@@ -545,6 +545,15 @@
               "default": 50,
               "example": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "description": "Exact customer email address (case-insensitive).",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1597,7 +1606,7 @@
         "operationId": "retrieveCheckout",
         "x-mcp-name": "get_checkout",
         "x-mcp-title": "Get checkout",
-        "x-mcp-description": "Get one checkout session of the store this API key belongs to, by checkout id: its status (pending, processing, completed or expired), mode and units, and the ids of the license keys issued for its order. Use it to check whether a checkout link was paid. Read-only; never creates, changes or expires a checkout. A checkout id from another store is not found.",
+        "x-mcp-description": "Get one checkout session of the store this API key belongs to, by checkout id: its status (pending, processing, completed or expired), mode, units, URLs, metadata, related records and issued license keys, including their values. More than 100 keys fails the whole read. Use it to check whether a checkout link was paid. Read-only; never creates, changes or expires a checkout. A checkout id from another store is not found.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -1705,6 +1714,15 @@
     "/v1/licenses/activate": {
       "post": {
         "operationId": "activateLicense",
+        "x-mcp-name": "activate_license",
+        "x-mcp-title": "Activate a license key",
+        "x-mcp-description": "Activate a license key on a device. This uses an activation slot.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "activate",
         "summary": "Activates a license key.",
         "description": "Activate a license key for a specific device or instance. Register new activations and track usage limits.",
@@ -1752,6 +1770,15 @@
     "/v1/licenses/deactivate": {
       "post": {
         "operationId": "deactivateLicense",
+        "x-mcp-name": "deactivate_license",
+        "x-mcp-title": "Deactivate a license instance",
+        "x-mcp-description": "Deactivate a license instance. This frees a slot and stops the key working on that device.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "deactivate",
         "summary": "Deactivate a license key instance.",
         "description": "Remove a device activation from a license key. Free up activation slots for new devices.",
@@ -2317,6 +2344,15 @@
       },
       "post": {
         "operationId": "createDiscount",
+        "x-mcp-name": "create_discount",
+        "x-mcp-title": "Create discount",
+        "x-mcp-description": "Create an active percentage or fixed-amount discount without confirmation for 1–100 distinct products in this store. Use minor units and currency for fixed amounts. Repeating discounts require duration_in_months. Omit code to generate one. An existing external_id is refused, never updated. Stripe stores also create a coupon and promotion code only when every selected product has a Stripe copy. Set dry_run to true to preview without saving.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "x-speakeasy-name-override": "create",
         "summary": "Creates a discount, or updates the one with the same external_id.",
         "description": "Create promotional discount codes for products. Set percentage or fixed amount discounts with expiration dates. With an `external_id` the call is an upsert: it creates the discount when the key is new and updates the discount that holds the key otherwise. It matches by `external_id` only, never by `code`. Only the fields you send change, each with the meaning `PATCH /v1/discounts/{id}` gives it; the code cannot change, and a different code is ignored with a `field_not_writable` warning (a difference only in case is no change). A request that changes nothing answers `unchanged` and writes nothing, so retrying after a timeout is safe. The discount comes back with `write_result`. Send `If-None-Match: *` to create only.",
