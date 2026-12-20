@@ -48,3 +48,29 @@ it("checkouts create sends the exact SDK arguments", async () => {
   expect(result.stderr).toContain("SDK_SENTINEL");
   expect(result.stdout).toBe("");
 });
+it("checkouts create takes productExternalId through --data", async () => {
+  const h = harness();
+  const spy = vi.spyOn(h.client.checkouts, "create").mockRejectedValue(new Error("SDK_SENTINEL"));
+  const result = await h.run([
+    "checkouts",
+    "create",
+    "--data",
+    JSON.stringify({ productExternalId: "pro" }),
+    "--json",
+  ]);
+  expect(spy, result.stderr).toHaveBeenCalledExactlyOnceWith(
+    { productExternalId: "pro" },
+    expect.objectContaining({ retries: { strategy: "none" } }),
+  );
+});
+it.each([{ units: 2 }, { productId: "prod_1", productExternalId: "pro" }])(
+  "checkouts create needs exactly one product: %j",
+  async (body) => {
+    const h = harness();
+    const spy = vi.spyOn(h.client.checkouts, "create");
+    const result = await h.run(["checkouts", "create", "--data", JSON.stringify(body), "--json"]);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("Supply one product");
+    expect(spy).not.toHaveBeenCalled();
+  },
+);

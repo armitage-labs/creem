@@ -35,7 +35,9 @@ import {
  * List affiliate invitations
  *
  * @remarks
- * Retrieve a paginated list of the invitations you have sent, with their status (`pending` until accepted, `accepted` once the affiliate has joined).
+ * Retrieve a paginated list of the invitations you have sent, with their status (`pending` until accepted, `accepted` once the affiliate has joined). The invitation `id` is returned to API keys only; an OAuth access token gets each invitation without it.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function affiliatesListInvites(
   client: CreemCore,
@@ -112,7 +114,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

@@ -1,5 +1,400 @@
 # Changelog
 
+## 0.8.1
+
+### Patch Changes
+
+- f916c94: Refunds of a purchase paid in another currency than the product price
+  take back the right number of credits again. Since December 16, 2026 the API
+  reports the order's `amount_paid` in the product's currency, while the refund
+  stays in the currency the buyer was charged in. The component compared the
+  two, so a partial refund could take back all credits and a full refund could
+  take back none. It now compares the refund with the transaction, which is in
+  the same currency.
+
+  This affects products with a `creditGrant` whose `refundBehavior` is
+  `"revoke_on_full_refund"` (the default) or `"prorate"`. Check the credits of
+  customers who got a refund for such a purchase since then.
+
+- Updated dependencies [f916c94]
+  - creem@2.5.0
+
+## 0.8.0
+
+### Minor Changes
+
+- 2cdfdd6: **The cards start on the current subscription's cycle.** A
+  `Subscription.Root` without a `defaultCycle` now starts on the billing cycle
+  of the customer's current subscription to one of its plans, so a yearly
+  subscriber opens on the yearly cycle with their plan's card marked current;
+  before, every root started on `every-month`. Without a subscription, or when
+  the visible plans don't offer its cycle, the cards still start on
+  `every-month`. The subscription loads after the first render, so the cycle
+  switches when it arrives, but only until the customer picks a cycle: their
+  pick stays. Without a `defaultCycle`, a group change doesn't count as a pick:
+  a group without the subscription's cycle shows one it offers, and the group
+  you came from shows the subscription's cycle again when you go back.
+  `onCycleChange` reports the customer's picks and, when the customer picks a
+  group in a group selector, the cycle that group would show, including that
+  return; with a controlled `group`, your app may still decline the group after
+  the callback. A switch when the subscription loads, or a group change made
+  only through the `group` prop, is not reported. A root with a `defaultCycle`
+  handles group changes as before. The order is the controlled `cycle`, then the
+  customer's pick, then `defaultCycle` (the root's, then the provider's), then
+  the subscription's cycle, then `every-month`. An explicit `defaultCycle` still
+  wins over the subscription.
+
+  `createCreemReact` and `createCreemSvelte` no longer fill in
+  `defaultCycle: "every-month"` when you don't pass one: spread onto the
+  provider, that value counted as an explicit default and kept the cards off the
+  subscription's cycle. `binding.defaultCycle` is now an optional key, present
+  only when you pass one, so `<CreemConvexProvider {...billing}>` still
+  type-checks under `exactOptionalPropertyTypes`. Code that reads it and needs a
+  value can use `binding.defaultCycle ?? "every-month"`. Remove
+  `defaultCycle: "every-month"` from your binding to get the new start, or keep
+  it to always start on the monthly cycle.
+
+- 2cdfdd6: One pricing card, built from its parts. The single-choice layout from
+  0.7.0 is removed.
+
+  **Removed:** the `layout` prop of `<Subscription.Root>` (remove
+  `layout="cards"` too; `layout="choice"` has no replacement prop), the
+  `PlanChoice` primitive (React and Svelte) with React's `PlanChoiceProps`, and
+  the optional labels `subscription.continueToCheckout` and
+  `subscription.choosePlan`. A label object that still sets those two no longer
+  type-checks; delete them. To offer a purchase-only choice, keep
+  `<Subscription.Root entityId>`, which renders the cards and starts only new
+  checkouts, and compose the cards as below.
+
+  **A named entity's purchases.** A `Subscription.Root` with `entityId` never
+  starts a second subscription to its plans: while the entity has an active
+  subscription to one of them, the others are plan switches, which a
+  purchase-only root doesn't offer. The single-choice layout allowed that second
+  subscription; the cards don't. A checkout saved before sign-in follows the
+  same rule, judged once the root's `Subscription.Item`s have registered their
+  plans: it resumes only when a plan the root shows, after its group and plan
+  filters, sells the saved product, and it is dropped while the entity has an
+  active subscription to one of the root's plans; subscriptions to plans outside
+  the root don't block it. A root that shows no plan with the product, for
+  example because the selected group hides it, leaves the intent for a root that
+  shows it; before, an unsubscribed entity's intent resumed there. Like a click,
+  a resumed checkout goes out only while `permissions.canCheckout` allows it.
+
+  **The default card is `Subscription.Item` rendering its parts.** With
+  children, an item renders them in the same card frame and with the same state,
+  so a card composed of the default parts renders the same markup as the default
+  card:
+
+  ```svelte
+  <Subscription.Item planId="pro">
+    <Subscription.ItemHeader>
+      <Subscription.ItemTitle />
+      <Subscription.ItemBadge />
+    </Subscription.ItemHeader>
+    <Subscription.ItemPrice />
+    <Subscription.ItemPriceCaption />
+    <Subscription.ItemActions>
+      <Subscription.ItemUnitPicker />
+      <Subscription.ItemCTA />
+      <Subscription.ItemCancel />
+      <Subscription.ItemTrialCaption />
+    </Subscription.ItemActions>
+    <Subscription.ItemDescription />
+  </Subscription.Item>
+  ```
+
+  Reorder the parts, leave some out, or put your own markup between them. To
+  recompose every card and keep the default section around them (interval
+  selector, paid and trial grids, columns, alignment), give the root an item
+  snippet: `{#snippet item(plan)}` in Svelte, `renderItem={(plan) => …}` in
+  React. A section whose item snippet lists the default parts renders the same
+  markup as the default section. Every built-in class of the card, its parts,
+  the grid and the selectors sits in the `creem-base:` variant, so your
+  `class`/`className` always wins, and `<Subscription.Root unstyled>` leaves
+  only your classes on all of them.
+  - New parts: `ItemHeader` (title and badge row), `ItemActions` (the column
+    under the price, which keeps the action and trial rows as tall on every card
+    of a grid) and `ItemTrialCaption` ("14 days free", or an empty row while a
+    sibling card offers a trial).
+  - Renamed: `Subscription.UnitPicker` is `Subscription.ItemUnitPicker` and
+    `Subscription.Cancel` is `Subscription.ItemCancel`. The old names still work
+    and are deprecated.
+  - New types: `SubscriptionItemContextValue` from the React and Svelte entry
+    points; `PlanCardState`, `PlanCardBadge`, `PlanCardPrice`, `PlanCardAction`
+    and `PlanCardPartClasses` from `@creem_io/convex/core` and the React and
+    Svelte entry points; and React's `PricingCardProps`. The item context's new
+    `card` field holds the resolved state the parts render, and `runAction` runs
+    the card's call to action, for a part of your own.
+  - `PricingCard` takes `children` (its parts) and `unstyled`; `PricingSection`
+    takes `item`/`renderItem` and `unstyled`; `NumberInput` takes `unstyled`,
+    and in Svelte the field shows the clamped value when you type one outside
+    its range, as in React.
+  - `Subscription.Grid` lays out composed items like the default section: its
+    gap is now the section's (`gap-1`, it was `gap-4`), `"auto"` columns narrow
+    and widen with the root's plans as the section's do, and the new `trials`
+    prop makes it the section's trial-plan grid (one column, below). Each grid
+    keeps its own trial caption row: a trial plan no longer makes every paid
+    card reserve one. With children and `intervalSelector="auto"`, the root
+    keeps the same space under the interval selector as the default section.
+
+  **Changing a few classes without composing.** `<Subscription.Root>` takes one
+  object of classes keyed by part and inner element: `classes` in Svelte,
+  `classNames` in React, typed as `PlanCardPartClasses` (from
+  `@creem_io/convex/core`, `/react` or `/svelte`). For example,
+  `{ price: { suffix: "text-violet-600" }, badge: "bg-violet-600 text-white" }`.
+  It reaches every card of the root, the parts of a composed card included. Each
+  class lands after the part's defaults, and `unstyled` strips only the
+  defaults. A part's own class prop for the same element replaces the root's
+  class. Reach for it first to change a few classes; compose the cards to change
+  their structure. `PricingCard` and `PricingSection` take it too.
+
+  **A failed action's message.** When a checkout, plan switch or activation,
+  unit update, cancellation or resume fails, `Subscription.Root`:
+  - shows its message with `role="alert"` and scrolls it into view
+    (`block: "nearest"`), so a phone that scrolled down to the card's button
+    sees it;
+  - picks the text from `labels.subscription.errors[code]` for a `ConvexError`
+    with that `code`, then the new `labels.subscription.entityChanged` for an
+    action refused because the billing entity changed, then the error's message,
+    then the action's own label;
+  - uses the new `labels.subscription.activateFailed` ("Activation failed") for
+    a failed app-owned plan activation, which used to show `switchFailed`. The
+    three labels are optional;
+  - styles the box with the error colour roles, dark mode included, in
+    `creem-base:`. The root's `classes`/`classNames` take an `actionError` key
+    for it, and `unstyled` drops its defaults.
+
+  In Svelte, the root's message for a billing model that failed to load uses the
+  same defaults, `actionError` key and labels, with `billingModelFailed` last.
+  `Product.Root`, `BillingPortal`, `PaymentRecoveryButton`, `BillingHistory` and
+  `Credits` read `errors[code]` and `entityChanged` too before falling back to
+  their own label, so an `entity-changed` refusal is translated everywhere.
+  Their error messages have `role="alert"` and use the error colour roles in
+  `creem-base:` instead of a fixed red. `Credits.Error` keeps its class prop,
+  which replaces its defaults as before.
+
+  A plan-change or activation guard (`onBeforePlanChange`,
+  `onBeforePlanActivation`) that throws shows its error the same way, with
+  `switchFailed` or `activateFailed` last, instead of an unhandled rejection.
+  `labels.subscription.errors` is read for its own string entries only, so a
+  code such as `constructor` falls back to the message.
+  `errors["shared-customer"]` replaces `portal.sharedCustomer` in
+  `BillingPortal` and `PaymentRecoveryButton`, which stays the default.
+  `Credits.Error` has `role="alert"` and its defaults in `creem-base:`; a class
+  you pass still replaces them.
+
+  The cancel and plan-change confirmations and the scheduled-change banner drop
+  their built-in classes under `unstyled` too, and `ScheduledChangeBanner` takes
+  `unstyled`.
+
+  `getBillingErrorMessage` from `@creem_io/convex/core` resolves a message the
+  same way for an app's own UI. It takes an optional fourth argument, the
+  widget's own labels by code.
+
+  **Behaviour changes for composed cards.** The parts now show exactly what the
+  default card shows:
+  - A composed `Subscription.Item` renders inside the card frame (rounded
+    surface, padding, a border on a recommended plan). Its `class` styles the
+    frame and wins over those defaults; under `unstyled` the frame keeps only
+    your class, as before.
+  - `ItemPrice` renders the amount, interval and trailing text as three spans.
+    Its `class` styles the row; style the amount with `mainClass` (React:
+    `mainClassName`), the interval with `suffixClass` and the rest with
+    `tailClass`. A `class` that set the amount's font, such as `display-s`,
+    moves to `mainClass` in a styled root.
+  - `ItemCTA` uses the card's labels ("Subscribe", "Start free trial", "Buy
+    now", "Switch interval", "Get started"), offers contact sales and the
+    scheduled plan's disabled button, and renders nothing on the subscribed
+    card, where it used to render a disabled "Current plan" button;
+    `activeLabel` is removed. `checkoutLabel` now also names an app-owned plan's
+    activation.
+  - `ItemBadge` shows "Current plan" (it showed "Current"), a trial's days left,
+    and "Scheduled" on a pending switch's target.
+  - `ItemDescription` renders Markdown, as the default card does.
+  - `ItemCancel` renders only on the card of the subscribed product, and steps
+    aside while the change-units flow is open.
+  - `ItemUnitPicker` renders where the default card shows unit controls, and
+    follows the root's `showUnitPicker` as the default card does, so a composed
+    item shows it only with `showUnitPicker` set. On the subscribed card without
+    unit updates it shows the quantity only with `detailed`.
+  - A card's action runs only through its own handler and permission, from
+    `ItemCTA` and from a part of your own calling the item context's `runAction`
+    alike. A switch card without a switch handler (the API has no
+    `subscriptions.update` or `plans.activate`, or
+    `permissions.canChangeSubscription` is `false`) shows no call to action,
+    where it used to show a "Switch plan" button that started a new checkout; an
+    app-owned plan never falls back to a checkout either. With
+    `permissions.canCheckout: false`, `runAction` and `onCheckout` run no
+    checkout. A switch needs `subscriptions.update` and an app-owned plan's
+    activation `plans.activate`; a card offers neither without its function. A
+    quantity a part sets with `setCheckoutUnits` is what the card's checkout
+    buys, also while the built-in unit picker is hidden and when the part starts
+    the checkout in the same click; without one, the root's `units` apply. Each
+    failure shows as a new message, so an identical second failure is announced
+    and scrolled into view again. With `renderItem`, a `null` result renders an
+    empty card frame, as an empty Svelte snippet does.
+  - The parts' default look is the card's, instead of the earlier zinc and blue
+    utilities.
+
+  **Defaults below every app style.** `@creem_io/convex/styles` now defines
+  every `creem-base:` class the widgets render in Tailwind's top-level `base`
+  cascade layer (generated as `src/creem-base.css`), along with `.creem-prose`.
+  Before, Tailwind emitted them as a `creem-base` variant inside
+  `@layer utilities`, where they beat an app's `@layer components` classes. Now
+  an app's components, utilities and unlayered CSS all win over them. The
+  `creem-base` custom variant is gone; the class names in the markup are
+  unchanged. The file is plain CSS: each theme variable it reads carries the
+  default value as its fallback dark mode uses `@variant dark` and breakpoints
+  their variants (`@variant md`), so the app's dark variant and breakpoints
+  apply and the stylesheet builds, and the cards look the same, in an app that
+  resets Tailwind's palette or scales (`--color-*: initial`, for example). A
+  rule that depends on a child (`:has()`) is wrapped in `:where()`, so it is no
+  more specific than the class alone.
+
+  **Theme tokens, documented.** The widgets' colour roles, typefaces, weights
+  and radii are CSS variables that `@creem_io/convex/styles` defines on `:root`,
+  and from 0.8.0 they are public: `--et-color-<role>` with its `-dark` twin (the
+  neutral `surface-*`, `border-*` and `foreground-*` roles, the same roles
+  except `surface-backdrop`, prefixed `primary-`, `success-`, `warning-` and
+  `error-`, and `focus-ring`), `--et-typeface-brand`/`--et-typeface-plain`,
+  `--et-font-weight-brand`/`--et-font-weight-plain` `--et-radius-s`, `-m`, `-l`,
+  `-xl` and `-full`, and `--et-focus-ring-width`. Setting them on `:root` after
+  the import is the lightest way to restyle the cards; dark mode reads the
+  `-dark` twins, so set both to change a colour in both modes. The docs now list
+  four ways to restyle, lightest first: theme tokens, root classes, part classes
+  or composition, and `unstyled`. The other `--et-*` variables stay internal.
+
+  **Recommended badge in dark mode.** The text on the filled primary badge
+  ("Recommended") measured 4.39:1 against its dark fill, below the 4.5:1 WCAG AA
+  asks of its size. `--et-color-primary-foreground-on-filled-dark` is now
+  `oklch(0.21 0.1035 267.86)`, which gives 4.7:1; the fill and light mode are
+  unchanged.
+
+  **Call to action names.** Every default card's call to action had the same
+  accessible name ("Subscribe", or the switch or trial label), so a screen
+  reader moving between the cards' buttons heard it once per plan and couldn't
+  tell them apart. The card's own label is now named `<label>, <plan title>`,
+  such as "Subscribe, Pro", through `aria-label`; the visible label is unchanged
+  and starts the name (WCAG 2.5.3). A label the app passes (`checkoutLabel`,
+  `switchLabel`) stays the button's whole name, which is how an app sets other
+  wording, and `null` counts as no label, in the prop types as at runtime.
+
+  **Markdown descriptions in dark mode.** The plan descriptions' Markdown
+  (blockquotes, table borders, inline code) switched to dark colours on the
+  device's colour scheme, while every other default follows the app's `dark`
+  variant. An app in class-based dark mode on a light-mode device showed
+  near-black quotes on a dark card. They now follow the app's `dark` variant
+  too, their colours are colour roles (`foreground-muted` and `border-default`
+  for quotes, `border-subtle` for table borders, `surface-elevated` for code), a
+  focused link in a description shows the focus ring, and a hovered link
+  thickens its underline instead of fading, so it keeps its contrast in a quote.
+
+  **Discount badge and loading text.** The interval selector's discount badge
+  (`cycleBadges`) used Tailwind's blue palette and the root's loading text its
+  zinc palette, so the theme tokens didn't reach them. The badge now uses the
+  primary role (`surface-inverse` with `foreground-on-inverse-primary`, and
+  `surface-elevated` with `foreground-default` in dark mode), close to its
+  former navy, and its corners `--et-radius-full`. The loading text, which sits
+  on the app's page rather than a card, now takes the page's text colour. The
+  subscription widgets now read no Tailwind palette colour; the cards of
+  `Product.Root`'s default `legacy` look and `CheckoutSuccessSummary` still do.
+
+  **Card state attributes.** The default card frame now carries its state as
+  data attributes: `data-recommended`, `data-current`, `data-trial` (the
+  customer's plan is in its trial: a trialing subscription or an active
+  app-owned trial plan) and `data-scheduled` (a pending switch's target). They
+  are the supported way to style a card by state, for example
+  `[data-recommended]` in CSS or `data-recommended:ring-2` in the root's
+  `classes.card` (Svelte) or `classNames.card` (React), instead of selecting the
+  package's own class names. They combine and stay under `unstyled`.
+
+  **Keyboard focus.** The interval and group selectors' segments, the inputs and
+  the icon buttons showed keyboard focus as a 2 px ring in the resting border's
+  grey, 1.35:1 against the light card and 2.35:1 against the dark one, below the
+  3:1 WCAG 2.2 asks. The buttons (call to action, cancel, unit picker and
+  confirmations) had no focus style of their own. Every interactive part now
+  shows focus as a 2 px outline, offset 2 px (none on the selectors' segments,
+  so the ring stays inside their track), in the new `--et-color-focus-ring`
+  token (with its `-dark` twin), which defaults to the primary role's
+  `foreground-on-tonal`, at the width of the new `--et-focus-ring-width` token
+  (2 px). The colour reaches at least 4:1 in light and 6.4:1 in dark against the
+  card, the unit row and the selector track, and at least 3.5:1 against the
+  resting border.
+
+  **CSS aimed at the card's classes.** The card's built-in classes are now
+  `creem-base:` classes, for example `creem-base:text-foreground-placeholder`
+  where the price's interval had `text-foreground-placeholder`. A stylesheet
+  that selected the old class names no longer matches. Set the classes on the
+  root's `classes`/`classNames` instead, which needs no composing, or pass them
+  to the part; either way they win over the defaults. The part props are: the
+  card frame through `Subscription.Item`'s `class`/`className`; the title,
+  badge, unit breakdown, call to action, cancel button, trial caption and
+  description through their part's `class`/`className`; the price's amount,
+  interval and trailing text through `ItemPrice`'s `mainClass`, `suffixClass`
+  and `tailClass` (`mainClassName`, `suffixClassName`, `tailClassName` in
+  React); the unit picker's elements through `ItemUnitPicker`'s `rowClass`,
+  `labelClass`, `actionsClass`, `secondaryClass`, `primaryClass` and
+  `numberInputClass`; the grid through `Subscription.Grid`'s
+  `class`/`className`.
+
+  **Payment banners and the recovery button.** `PaymentRecoveryBanner`,
+  `PaymentRecoveryButton` and `PaymentWarningBanner` put their defaults in the
+  `creem-base:` layer like the cards, so a class you pass wins over them: an app
+  can change the banner's padding with one class, where `p-0` used to lose to
+  the default `px-4 py-3`. Each takes `unstyled`, which keeps only your classes,
+  and `PaymentRecoveryButton` takes `errorClass` (React: `errorClassName`) for
+  its error message. The recovery button is now the primary action
+  (`button-filled`): it was a red, destructive-looking button, though it is the
+  way out of a failed payment. The banners keep their warning colours, and
+  `PaymentRecoveryBanner` its error colours once access is blocked.
+  `PaymentWarningBanner` now uses the warning colour roles and the theme tokens
+  instead of Tailwind's rose palette, and the shared banner shape (`radius-m`,
+  `body-m` text).
+
+- 655aada: Security: the server now decides how a customer's plan switch or unit
+  change is charged. Before, a customer could send
+  `updateBehavior: "proration-none"` themselves and upgrade without paying for
+  the current period.
+
+  **Action needed if your `<Subscription.Root>` uses
+  `updateBehavior="proration-none"`,** also from a resolver: those changes are
+  now rejected until you allow them on the server. Pass the same value or
+  resolver to `new Creem(components.creem, { updateBehavior })`.
+  - **New `updateBehavior` option on `new Creem(...)`.** It takes what the
+    widget's prop takes. With it set, a request naming another behavior is
+    rejected. Without it, the client's choice applies, except
+    `"proration-none"`. Set it if your downgrades must wait for the period end.
+  - **Plan switches follow the catalog.** With a `billingCatalog` on
+    `new Creem(...)`, customers can only switch to its recurring plans. Add any
+    plan you offer that is missing there.
+  - **New `creem.subscriptions.updateFromClient(ctx, { entityId, ...args })`**
+    for your own mutations. It replaces
+    `creem.subscriptions.update(ctx, { entityId, ...parseSubscriptionUpdateArgs(args) })`,
+    which keeps working but now rejects `"proration-none"`.
+    `creem.subscriptions.update` applies no policy and is for changes your
+    server decides.
+
+### Patch Changes
+
+- 2cdfdd6: A resent webhook whose expanded product predates `external_id` and
+  `metadata` is mirrored again. creem 2.1's types require both keys, and Creem
+  resends an event with the body it recorded, so such an event passed its
+  signature check and was then refused with HTTP 400. After the signature check,
+  the webhook route now gives the event's expanded products without those keys
+  both as `null` (the event object's `product`, its `subscription.product`, its
+  `checkout.product` and `checkout.subscription.product`), and so does
+  `parseGeneratedWebhookEvent`. An event type this version doesn't know is
+  parsed by the SDK as sent, with nothing filled, so its `raw` is the signed
+  body. Metadata and other objects are left as sent, and the filled event is
+  validated as parsed rather than written back to JSON, so every value (such as
+  `-0`) stays as sent. The price label split behind the cards' split price is
+  now a single linear scan, with the same results.
+- Updated dependencies [ec334d9]
+- Updated dependencies [e265df0]
+- Updated dependencies [d7c8b33]
+- Updated dependencies [ae02f52]
+  - creem@2.4.0
+
 ## 0.7.0
 
 ### Minor Changes

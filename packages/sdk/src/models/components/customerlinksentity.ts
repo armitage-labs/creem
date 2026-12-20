@@ -13,6 +13,10 @@ export type CustomerLinksEntity = {
    * Customer portal link.
    */
   customerPortalLink: string;
+  /**
+   * When the link stops signing the customer in. It can stay valid longer if Creem emails the customer a link in the meantime.
+   */
+  expiresAt: Date;
 };
 
 /** @internal */
@@ -22,14 +26,17 @@ export const CustomerLinksEntity$inboundSchema: z.ZodType<
   unknown
 > = z.object({
   customer_portal_link: z.string(),
+  expires_at: z.string().datetime({ offset: true }).transform(v => new Date(v)),
 }).transform((v) => {
   return remap$(v, {
     "customer_portal_link": "customerPortalLink",
+    "expires_at": "expiresAt",
   });
 });
 /** @internal */
 export type CustomerLinksEntity$Outbound = {
   customer_portal_link: string;
+  expires_at: string;
 };
 
 /** @internal */
@@ -39,9 +46,11 @@ export const CustomerLinksEntity$outboundSchema: z.ZodType<
   CustomerLinksEntity
 > = z.object({
   customerPortalLink: z.string(),
+  expiresAt: z.date().transform(v => v.toISOString()),
 }).transform((v) => {
   return remap$(v, {
     customerPortalLink: "customer_portal_link",
+    expiresAt: "expires_at",
   });
 });
 

@@ -9,6 +9,7 @@ let value: UpgradeSubscriptionRequest = {
   id: "<id>",
   upgradeSubscriptionRequestEntity: {
     productId: "prod_123",
+    productExternalId: "pro-monthly",
   },
 };
 ```

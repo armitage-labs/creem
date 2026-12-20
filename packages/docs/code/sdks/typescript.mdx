@@ -252,6 +252,19 @@ const deactivatedLicense = await creem.licenses.deactivate({
 });
 ```
 
+These calls use your API key, so make them from your server. From an app you ship to customers, use `clientLicenses` (`creem` 2.4.0 and later), which takes the license key alone. It only answers for products whose **Let apps check keys without an API key** switch is on:
+
+```ts
+const creem = new Creem(); // No API key
+
+const { result: license } = await creem.clientLicenses.validate({
+  key: "license_key_here",
+  instanceId: "inst_abc123",
+});
+```
+
+See [License Keys](/features/addons/licenses) for the whole flow.
+
 ### Discounts
 
 ```ts

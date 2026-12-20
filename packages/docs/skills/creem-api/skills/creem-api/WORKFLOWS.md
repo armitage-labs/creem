@@ -450,30 +450,29 @@ User purchases
       ↓
 Creem issues the key and sends checkout.completed (license_keys[])
       ↓
-Your backend stores / emails the key → user enters it in the app
+User gets the key by email and enters it in the app
       ↓
-App calls your backend (which holds the API key)
-      ↓
-Creem licenses API (activate / validate / deactivate)
+App calls CREEM's client license endpoints with the license key alone
+(/v1/client/licenses/activate, validate, deactivate)
 ```
 
-The CREEM API key is a merchant credential and must never ship inside the
-desktop binary — anyone can extract it from the app bundle. The desktop app
-calls your backend; only your backend calls CREEM.
+The app needs no API key and no backend of yours. Never ship the CREEM API key
+inside the desktop binary: anyone can extract it from the app bundle.
 
 ### How you receive the key
 
-CREEM generates the key and delivers it to you on the `checkout.completed`
-webhook, in the `license_keys` array on the checkout object. You do not have to
-poll or call the Licenses API to discover what was issued:
+CREEM generates the key and puts it in the customer's email receipt. If you also
+want to store it, read it from the `checkout.completed` webhook, in the
+`license_keys` array on the checkout object. You do not have to poll or call the
+Licenses API to discover what was issued:
 
 ```typescript
 if (event.eventType === "checkout.completed") {
   for (const license of event.object.license_keys ?? []) {
     await db.licenses.create({
       userId: user.id,
-      key: license.key,           // "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY"
-      licenseId: license.id,      // "lk_..." — needed for activate/validate
+      key: license.key, // "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY"
+      licenseId: license.id, // "lk_...", to find the license again
       activationLimit: license.activation_limit,
       expiresAt: license.expires_at,
     });
@@ -492,42 +491,11 @@ Create a product in the dashboard with:
 - Enable "License Key" feature
 - Set activation limit (e.g., 3 devices)
 - Set expiration (or unlimited)
+- Turn on "Let apps check keys without an API key". It starts off, also on
+  duplicated and imported products, and while it's off the client endpoints
+  answer `404` for every key of the product
 
-### Step 2: License Proxy on Your Backend
-
-```typescript
-// app/api/license/[action]/route.ts (Next.js) - the only place the key lives
-import { NextRequest, NextResponse } from "next/server";
-
-const BASE_URL =
-  process.env.NODE_ENV === "production" ? "https://api.creem.io" : "https://test-api.creem.io";
-const ACTIONS = new Set(["activate", "validate", "deactivate"]);
-
-export async function POST(req: NextRequest, { params }: { params: { action: string } }) {
-  if (!ACTIONS.has(params.action)) {
-    return NextResponse.json({ error: "Unknown action" }, { status: 404 });
-  }
-
-  // Forward only the license fields, never merchant credentials
-  const { key, instance_name, instance_id } = await req.json();
-
-  const response = await fetch(`${BASE_URL}/v1/licenses/${params.action}`, {
-    method: "POST",
-    headers: {
-      "x-api-key": process.env.CREEM_API_KEY!,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ key, instance_name, instance_id }),
-  });
-
-  return NextResponse.json(await response.json(), { status: response.status });
-}
-```
-
-Consider rate limiting this route per license key so the proxy cannot be used
-to brute-force keys.
-
-### Step 3: Desktop App Activation Flow
+### Step 2: Desktop App Activation Flow
 
 ```typescript
 // Desktop app - activation.ts
@@ -538,12 +506,15 @@ interface LicenseState {
   instanceId: string;
   expiresAt: string | null;
   activatedAt: string;
+  lastStatus: string; // The last answer CREEM gave, for when it can't be reached
 }
 
 const store = new Store<{ license: LicenseState }>();
 
-// Your backend's license proxy from Step 2. No Creem API key in the app.
-const LICENSE_API = "https://yourapp.com/api/license";
+// Takes the license key alone. No CREEM API key in the app.
+// Production: https://api.creem.io/v1/client/licenses
+const LICENSE_API = "https://test-api.creem.io/v1/client/licenses";
+const PRODUCT_ID = "prod_YOUR_PRODUCT_ID";
 
 export async function activateLicense(licenseKey: string): Promise<boolean> {
   // Generate unique instance name from machine
@@ -559,21 +530,26 @@ export async function activateLicense(licenseKey: string): Promise<boolean> {
   });
 
   if (!response.ok) {
+    // 400 "Activation limit reached", "License key is disabled" or "License key is expired",
+    // 404 "License key not found"
     const error = await response.json();
-    if (response.status === 403) {
-      throw new Error("Activation limit reached. Deactivate another device first.");
-    }
-    throw new Error(error.message || "Activation failed");
+    throw new Error(error.message?.[0] ?? "Activation failed");
   }
 
   const license = await response.json();
 
-  // Store license locally
+  // The endpoint answers for other stores' keys too
+  if (license.product_id !== PRODUCT_ID) {
+    throw new Error("This license key is for another product.");
+  }
+
+  // Store license locally. Each activate call uses up an activation, so keep the instance ID.
   store.set("license", {
     key: licenseKey,
     instanceId: license.instance.id,
     expiresAt: license.expires_at,
     activatedAt: new Date().toISOString(),
+    lastStatus: "active",
   });
 
   return true;
@@ -590,28 +566,43 @@ export async function validateLicense(): Promise<{
     return { valid: false, status: "not_activated", expiresAt: null };
   }
 
-  const response = await fetch(`${LICENSE_API}/validate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      key: storedLicense.key,
-      instance_id: storedLicense.instanceId,
-    }),
-  });
+  // Offline, 429 or 5xx says nothing about the license: use the last answer.
+  // Limit how long you accept it, for example to 7 days.
+  const lastAnswer = {
+    valid: storedLicense.lastStatus === "active",
+    status: storedLicense.lastStatus,
+    expiresAt: storedLicense.expiresAt,
+  };
 
-  if (!response.ok) {
-    // Clear invalid license
+  let response: Response;
+  try {
+    response = await fetch(`${LICENSE_API}/validate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        key: storedLicense.key,
+        instance_id: storedLicense.instanceId,
+      }),
+    });
+  } catch {
+    return lastAnswer;
+  }
+
+  if (response.status === 404) {
+    // CREEM doesn't know this key or instance
     store.delete("license");
     return { valid: false, status: "invalid", expiresAt: null };
   }
+  if (!response.ok) {
+    return lastAnswer;
+  }
 
   const license = await response.json();
+  // The key stays active while another device uses it, so check this device too
+  const status = license.status === "active" ? license.instance.status : license.status;
+  store.set("license", { ...storedLicense, expiresAt: license.expires_at, lastStatus: status });
 
-  return {
-    valid: license.status === "active",
-    status: license.status,
-    expiresAt: license.expires_at,
-  };
+  return { valid: status === "active", status, expiresAt: license.expires_at };
 }
 
 export async function deactivateLicense(): Promise<boolean> {
@@ -639,7 +630,7 @@ export async function deactivateLicense(): Promise<boolean> {
 }
 ```
 
-### Step 4: App Startup Check
+### Step 3: App Startup Check
 
 ```typescript
 // main.ts (Electron)

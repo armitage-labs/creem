@@ -36,6 +36,8 @@ import {
  *
  * @remarks
  * Retrieve a paginated list of an affiliate’s commissions. Filter by settlement status (pending, approved, paid).
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function affiliatesListCommissions(
   client: CreemCore,
@@ -119,7 +121,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

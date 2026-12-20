@@ -46,7 +46,7 @@ export type CustomerCredits = {
    */
   requiresModeration?: boolean | undefined;
   /**
-   * Unused credits from subscription grants expire at each renewal; credits from one-time purchases never expire. The reset runs on every paid subscription transaction of the product: renewals, and also the first paid charge after a trial and plan changes charged immediately. Each time, the part of the previous grant the customer did not spend expires before the new grant lands. Subscription products only (422 `credits_reset_requires_subscription` on a one-time product). Defaults to `false` on create. On update, omitting it keeps the stored setting only when the feature's `id` is sent; a feature sent without `id` is replaced and defaults to `false`. Always present on reads.
+   * Unused credits from subscription grants expire at each renewal and when the subscription ends; credits from one-time purchases never expire. The reset runs on every paid subscription transaction of the product: renewals, and also the first paid charge after a trial and plan changes charged immediately. Each time, the part of the previous grant the customer did not spend expires before the new grant lands. When the subscription ends (its status becomes `canceled` or `expired`), the unused part of its last grant expires: at once on an immediate cancel, and the day after `current_period_end` on a cancel scheduled for the period end. Subscription products only (422 `credits_reset_requires_subscription` on a one-time product). Defaults to `false` on create. On update, omitting it keeps the stored setting only when the feature's `id` is sent; a feature sent without `id` is replaced and defaults to `false`. Always present on reads.
    */
   resetsEachPeriod?: boolean | undefined;
 };

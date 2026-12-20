@@ -26,9 +26,13 @@ export type UpgradeSubscriptionRequestEntityUpdateBehavior = ClosedEnum<
 
 export type UpgradeSubscriptionRequestEntity = {
   /**
-   * The ID of the product to upgrade to
+   * The ID of the product to upgrade to. Required unless `product_external_id` is sent.
    */
-  productId: string;
+  productId?: string | undefined;
+  /**
+   * The `external_id` of the product, instead of `product_id`. Send exactly one of the two. The key is resolved to a product of your store, archived products included, and the call then runs as it does with that product's id. A key no product of the store has answers `400` with code `reference_not_found` (`details.field`, `details.key`).
+   */
+  productExternalId?: string | undefined;
   /**
    * The update behavior for the subscription (defaults to proration-charge-immediately)
    */
@@ -50,18 +54,21 @@ export const UpgradeSubscriptionRequestEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  product_id: z.string(),
+  product_id: z.string().optional(),
+  product_external_id: z.string().optional(),
   update_behavior: UpgradeSubscriptionRequestEntityUpdateBehavior$inboundSchema
     .default("proration-charge-immediately"),
 }).transform((v) => {
   return remap$(v, {
     "product_id": "productId",
+    "product_external_id": "productExternalId",
     "update_behavior": "updateBehavior",
   });
 });
 /** @internal */
 export type UpgradeSubscriptionRequestEntity$Outbound = {
-  product_id: string;
+  product_id?: string | undefined;
+  product_external_id?: string | undefined;
   update_behavior: string;
 };
 
@@ -71,12 +78,14 @@ export const UpgradeSubscriptionRequestEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   UpgradeSubscriptionRequestEntity
 > = z.object({
-  productId: z.string(),
+  productId: z.string().optional(),
+  productExternalId: z.string().optional(),
   updateBehavior: UpgradeSubscriptionRequestEntityUpdateBehavior$outboundSchema
     .default("proration-charge-immediately"),
 }).transform((v) => {
   return remap$(v, {
     productId: "product_id",
+    productExternalId: "product_external_id",
     updateBehavior: "update_behavior",
   });
 });

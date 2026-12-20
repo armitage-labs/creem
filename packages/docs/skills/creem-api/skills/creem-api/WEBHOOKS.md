@@ -580,7 +580,7 @@ Fired when the billing period ends without successful payment. Retries may still
 
 ### refund.created
 
-Fired when a refund is processed and reaches the `succeeded` status.
+Fired when a refund is processed and reaches the `succeeded` status. `refund_amount` is in `refund_currency`, the currency the customer was charged in. Compare it with `transaction.amount_paid`, which is in the same currency. `order.amount_paid` is in the product's currency, which can differ.
 
 ```json
 {
