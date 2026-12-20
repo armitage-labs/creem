@@ -46,6 +46,12 @@ export interface FromGumroadOptions {
   adoption?: Record<string, string>;
   /** Write unpublished Gumroad products as archived Creem products instead of skipping them. */
   includeArchived?: boolean;
+  /**
+   * Apply offer codes to memberships too, discounting every renewal. Gumroad's
+   * API doesn't answer how many payments a code discounts, so by default the
+   * codes leave the memberships out.
+   */
+  includeMembershipCodes?: boolean;
 }
 
 /**
@@ -106,10 +112,52 @@ const RECURRENCE_NAMES: Record<string, string> = {
 
 const DISCOUNT_CODE_MAX = 14;
 
+/**
+ * The node types Gumroad looks into for file embeds (`RichContent`'s
+ * `FILE_EMBED_CONTAINER_NODE_TYPES`); a `fileEmbed` anywhere else gives buyers no file.
+ */
+const FILE_EMBED_CONTAINERS = new Set([
+  "fileEmbedGroup",
+  "orderedList",
+  "bulletList",
+  "listItem",
+  "blockquote",
+]);
+
+/**
+ * The ids of the files rich content pages embed, in order and once each, as
+ * Gumroad finds them (`RichContent#embedded_product_file_ids_in_order`): each
+ * page's top-level `fileEmbed` nodes and those nested in a `fileEmbedGroup`, a
+ * list or a quote. The id is the file's id in GET /products/:id `files`.
+ */
+export function embeddedFileIds(
+  pages: { description?: { content?: unknown[] } | null }[],
+): string[] {
+  const ids: string[] = [];
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const { type, attrs, content } = node as {
+      type?: unknown;
+      attrs?: { id?: unknown };
+      content?: unknown;
+    };
+    if (type === "fileEmbed") {
+      if (typeof attrs?.id === "string" && attrs.id && !ids.includes(attrs.id)) ids.push(attrs.id);
+      return;
+    }
+    if (typeof type === "string" && FILE_EMBED_CONTAINERS.has(type) && Array.isArray(content))
+      content.forEach(visit);
+  };
+  for (const page of pages) for (const node of page.description?.content ?? []) visit(node);
+  return ids;
+}
+
 /** A Creem product the plan makes from a Gumroad product, or why it is skipped. */
 export interface MappedGumroadProduct {
   key: string;
   name: string;
+  /** The Gumroad option or tier it is made from, by name. */
+  option?: string;
   source: MigrationItem["source"];
   body?: ProductBody;
   skip?: MigrationIssue;
@@ -348,11 +396,12 @@ export function mapProduct(
     source: MigrationItem["source"],
     price: Parameters<typeof priceFields>[1],
     limits: { of: string; count: number | null | undefined }[],
+    option?: string,
   ): MappedGumroadProduct & { label: string } => {
     const warnings: MigrationIssue[] = [];
     const priced = priceFields(product, price, warnings);
     if ("skip" in priced)
-      return { key, label, name: product.name, source, skip: priced.skip, warnings: [] };
+      return { key, label, name: product.name, option, source, skip: priced.skip, warnings: [] };
     if (product.custom_fields?.length)
       warnings.push(
         issue(
@@ -376,6 +425,7 @@ export function mapProduct(
       key,
       label,
       name: product.name,
+      option,
       source,
       body: { externalId: key, name: product.name, description, ...priced.fields },
       warnings,
@@ -415,12 +465,15 @@ export function mapProduct(
             amount:
               product.price + (option.price_difference ?? variant.price_difference_cents ?? 0),
             recurrence: product.subscription_duration,
-            pwyw: option.is_pay_what_you_want ?? Boolean(product.customizable_price),
+            // Outside tiered memberships, Gumroad decides by the product's own
+            // setting (`Purchase#customizable_price?`), whatever the option answers.
+            pwyw: Boolean(product.customizable_price),
             ppp:
               hasPrices(option.purchasing_power_parity_prices) ||
               hasPrices(product.purchasing_power_parity_prices),
           },
           limits,
+          option.name,
         ),
       );
       continue;
@@ -440,6 +493,7 @@ export function mapProduct(
         key: variantKey(variant.id),
         label: option.name,
         name: product.name,
+        option: option.name,
         source,
         skip: issue(
           "tier_prices_missing",
@@ -460,6 +514,7 @@ export function mapProduct(
             ppp: hasPrices(prices[recurrence].purchasing_power_parity_prices),
           },
           limits,
+          option.name,
         ),
       );
   }
@@ -513,15 +568,19 @@ function differences(p: ProductEntity, body: ProductBody): string[] {
  * The Creem discount for an offer code, or `undefined` with the skip reason on
  * the item. `migrated` are the migrated Creem products by Gumroad product id
  * (every option and tier of a product with variants); `productIds` the
- * products under whose list the code appeared.
+ * products under whose list the code appeared, which for a universal code are
+ * the ones it applies to. Gumroad's API doesn't answer how many membership
+ * payments a code discounts, so memberships are left out unless
+ * `includeMembershipCodes`, and then discounted on every renewal.
  */
 function planDiscount(
   code: GumroadOfferCode,
   productIds: string[],
   migrated: Map<string, MigratedProduct[]>,
-  now: Date,
+  options: { now: Date; includeMembershipCodes: boolean },
   item: MigrationItem,
 ): (DiscountBody & { code: string }) | undefined {
+  const { now } = options;
   const skip = (reason: string, message: string) => {
     item.reason = issue(reason, message);
     return undefined;
@@ -571,22 +630,34 @@ function planDiscount(
       return skip("discount_amount_unsupported", "The code takes no amount off.");
     Object.assign(body, { type: "fixed", amount: code.amount_cents, currency });
   }
-  const scope = code.universal ? [...migrated.keys()] : productIds;
-  const inScope = scope.flatMap((id) => migrated.get(id) ?? []);
-  const applies = inScope.filter((p) => !currency || p.currency === currency).map((p) => p.key);
-  const missing = scope.filter((id) => !migrated.has(id));
+  // A product's list holds its own codes and the universal ones that apply to
+  // it, so a universal code's products leave out those the seller excluded.
+  const inScope = productIds.flatMap((id) => migrated.get(id) ?? []);
+  const inCurrency = inScope.filter((p) => !currency || p.currency === currency);
+  const memberships = inCurrency.filter((p) => p.body.billingType === "recurring");
+  const applies = (
+    options.includeMembershipCodes
+      ? inCurrency
+      : inCurrency.filter((p) => p.body.billingType !== "recurring")
+  ).map((p) => p.key);
+  const missing = productIds.filter((id) => !migrated.has(id));
   if (!applies.length)
-    return skip(
-      "discount_products_not_migrated",
-      inScope.length
-        ? `None of the code's migrated products is in ${currency}, and Creem converts no amount.`
-        : "None of the code's products is migrated.",
-    );
+    return memberships.length
+      ? skip(
+          "discount_memberships_only",
+          "The code's migrated products are memberships, and Gumroad's API doesn't answer how many payments it discounts. Pass --include-membership-codes to apply it to every renewal, or create it in Creem.",
+        )
+      : skip(
+          "discount_products_not_migrated",
+          inScope.length
+            ? `None of the code's migrated products is in ${currency}, and Creem converts no amount.`
+            : "None of the code's products is migrated.",
+        );
   if (code.universal)
     item.warnings.push(
       issue(
         "applies_to_migrated_products",
-        `Gumroad applies the code to every product, also to later ones; in Creem it applies to the ${applies.length} migrated products. Add new products to it in Creem.`,
+        `Gumroad applies the code to every product the seller didn't exclude, also to later ones; in Creem it applies to the ${applies.length} migrated products it covers. Add new products to it in Creem.`,
       ),
     );
   else if (missing.length)
@@ -596,17 +667,31 @@ function planDiscount(
         `The code applies only to the migrated products; not migrated: ${missing.join(", ")}.`,
       ),
     );
-  if (applies.length < inScope.length)
+  if (inCurrency.length < inScope.length)
     item.warnings.push(
       issue(
         "discount_currency_products_excluded",
         `A fixed discount is in one currency: it leaves out the migrated products not in ${currency}.`,
       ),
     );
+  if (memberships.length && !options.includeMembershipCodes)
+    item.warnings.push(
+      issue(
+        "discount_memberships_excluded",
+        `Gumroad's API doesn't answer how many membership payments the code discounts, so it leaves out the code's ${memberships.length} migrated membership products. Pass --include-membership-codes to apply it to every renewal, or add them in Creem.`,
+      ),
+    );
+  else if (memberships.length)
+    item.warnings.push(
+      issue(
+        "discount_duration_assumed",
+        "Gumroad's API doesn't answer how many membership payments the code discounts. It applies forever, to every renewal, so no buyer pays more than in Gumroad; check its duration in Creem.",
+      ),
+    );
   item.warnings.push(
     issue(
-      "discount_duration_assumed",
-      "Gumroad's API answers neither how many membership payments the code discounts nor the products it excludes. It applies forever, to every renewal, so no buyer pays more than in Gumroad; check its duration and products in Creem.",
+      "discount_limits_unknown",
+      "Gumroad's API doesn't answer whether the code is limited to certain options, to new or existing customers, or to a minimum quantity; the Creem discount has none of these limits. Check the code in Gumroad.",
     ),
   );
   if (body.percentage === 100) {
@@ -639,7 +724,8 @@ function planDiscount(
  * category, and per tier and recurrence of a tiered membership; one product
  * group per Gumroad product that makes two or more recurring Creem products;
  * one file feature per uploaded file, on every Creem product made from its
- * product; and one discount per offer code. Every object is keyed by its
+ * product; and one discount per offer code, on the one-time products it
+ * applies to (and its memberships with `includeMembershipCodes`). Every object is keyed by its
  * Gumroad id and sent whole as a keyed upsert; Creem's dry run says which
  * fields an update changes, or that it is unchanged.
  */
@@ -664,17 +750,50 @@ export function fromGumroad(
   const migrated = new Map<string, MigratedProduct[]>();
 
   /**
+   * The ids of the files Gumroad gives the buyers of a Creem product made from
+   * `product` (from its option or tier `option`), as
+   * `UrlRedirect#alive_product_files` finds them: the files the buyer's pages
+   * embed, or every file of the product when its pages embed none. With content
+   * per option, an option whose pages embed no file gets none, with a warning:
+   * Gumroad then gives the option's own files, which its API doesn't answer.
+   */
+  const deliveredFiles = (
+    product: GumroadProduct,
+    option: string | undefined,
+    warnings: MigrationIssue[],
+  ): Set<string> => {
+    const detail = objects.details[product.id];
+    if (!detail) return new Set();
+    const known = new Set(detail.files.map((f) => f.id));
+    if (detail.optionEmbeds && option !== undefined) {
+      const ids = (detail.optionEmbeds[option] ?? []).filter((id) => known.has(id));
+      if (!ids.length && known.size)
+        warnings.push(
+          issue(
+            "option_files_unknown",
+            `In Gumroad, buyers of "${option}" get the files its own content embeds, and it embeds none of the product's files. The migrator doesn't guess which files they get, so the product gets none; attach them in Creem.`,
+          ),
+        );
+      return new Set(ids);
+    }
+    const ids = detail.embedded.filter((id) => known.has(id));
+    return ids.length ? new Set(ids) : known;
+  };
+
+  /**
    * The Creem file each uploaded Gumroad file of a product is, for every Creem
    * product made from it (`existing` are the stored ones): a stored file with
    * the same name and SHA-256 in any of them is kept; any other is uploaded
    * once from the downloaded copy in the real run. `id` is unset when there is
-   * none to attach.
+   * none to attach. A file no buyer gets (`delivered` holds the others) is
+   * reported and not copied.
    */
   const planFiles = (
     product: GumroadProduct,
     existing: (ProductEntity | undefined)[],
-  ): { key: string; name: string; id?: string }[] => {
-    const planned: { key: string; name: string; id?: string }[] = [];
+    delivered: Set<string>,
+  ): { fileId: string; key: string; name: string; id?: string }[] => {
+    const planned: { fileId: string; key: string; name: string; id?: string }[] = [];
     for (const file of objects.details[product.id]?.files ?? []) {
       const key = fileKey(file.id);
       const name = file.name || file.id;
@@ -686,6 +805,13 @@ export function fromGumroad(
         action: "skip",
       });
       fileItems.set(key, item);
+      if (!delivered.has(file.id)) {
+        item.reason = issue(
+          "file_not_delivered",
+          "Gumroad gives no buyer of a migrated product this file: their content embeds other files. It isn't copied.",
+        );
+        continue;
+      }
       if (file.filetype === "link") {
         item.reason = issue(
           "file_link_unsupported",
@@ -732,7 +858,7 @@ export function fromGumroad(
           "file_not_downloaded",
           `The file couldn't be downloaded from Gumroad: ${objects.fileFailures[file.id] ?? "no download"}.`,
         );
-      planned.push({ key, name, id });
+      planned.push({ fileId: file.id, key, name, id });
     }
     return planned;
   };
@@ -784,7 +910,12 @@ export function fromGumroad(
       );
       continue;
     }
-    const writes: { item: MigrationItem; body: ProductBody; existing?: ProductEntity }[] = [];
+    const writes: {
+      item: MigrationItem;
+      body: ProductBody;
+      existing?: ProductEntity;
+      files: Set<string>;
+    }[] = [];
     for (const planned of mapped.products) {
       const { key, body } = planned;
       const item = newItem({
@@ -829,17 +960,27 @@ export function fromGumroad(
         item.reason = found.rejected ?? adoption.unconfirmed("product", key, found.pending!);
         continue;
       }
-      writes.push({ item, body, existing: found.existing });
+      writes.push({
+        item,
+        body,
+        existing: found.existing,
+        files: deliveredFiles(product, planned.option, item.warnings),
+      });
     }
     if (!writes.length) continue;
-    // A product's files go on every Creem product made from it, uploaded once.
-    const files = planFiles(
+    // Each Creem product gets the files its Gumroad buyers get; each file is uploaded once.
+    const productFiles = planFiles(
       product,
       writes.map((w) => w.existing),
+      new Set(writes.flatMap((w) => [...w.files])),
     );
-    for (const { item, body, existing } of writes) {
+    for (const { item, body, existing, files } of writes) {
       const { key } = item;
-      const features = fileFeatures(files, existing, item.warnings);
+      const features = fileFeatures(
+        productFiles.filter((f) => files.has(f.fileId)),
+        existing,
+        item.warnings,
+      );
       if (features.length) {
         // `features` replaces the stored file features: the merchant's own are sent back.
         const keys = new Set(features.map((f) => f.externalId));
@@ -977,7 +1118,16 @@ export function fromGumroad(
     });
     discountItems.push(item);
     item.creem_id = discountsByKey.get(key)?.id ?? null;
-    const body = planDiscount(code, productIds, migrated, options.now ?? new Date(), item);
+    const body = planDiscount(
+      code,
+      productIds,
+      migrated,
+      {
+        now: options.now ?? new Date(),
+        includeMembershipCodes: Boolean(options.includeMembershipCodes),
+      },
+      item,
+    );
     if (!body) continue;
     const found = adoption.match(
       "discount",

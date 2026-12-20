@@ -25,11 +25,11 @@ product_group gumroad_product_Mb-tiered.3D.3D create -
 file gumroad_file_Fl-zip.2B1.3D.3D create -
 file gumroad_file_Fl-link.3D.3D skip file_link_unsupported
 file gumroad_file_Fl-guide.3D.3D create -
-discount gumroad_offer_Oc-pct20.3D.3D create - !discount_duration_assumed
+discount gumroad_offer_Oc-pct20.3D.3D create - !discount_memberships_excluded !discount_limits_unknown
 discount gumroad_offer_Oc-later.3D.3D skip start_date_unsupported
-discount gumroad_offer_Oc-fix5.3D.3D create - !applies_to_migrated_products !discount_currency_products_excluded !discount_duration_assumed !auto_apply_not_migrated
-discount gumroad_offer_Oc-font10.3D.3D create - !discount_duration_assumed
-discount gumroad_offer_Oc-full.3D.3D create - !discount_duration_assumed !discount_forever_repeating
-discount gumroad_offer_Oc-studio.3D.3D create - !discount_duration_assumed
+discount gumroad_offer_Oc-fix5.3D.3D create - !applies_to_migrated_products !discount_memberships_excluded !discount_limits_unknown !auto_apply_not_migrated
+discount gumroad_offer_Oc-font10.3D.3D create - !discount_limits_unknown
+discount gumroad_offer_Oc-full.3D.3D skip discount_memberships_only
+discount gumroad_offer_Oc-studio.3D.3D skip discount_memberships_only
 discount gumroad_offer_Oc-min.3D.3D skip minimum_amount_unsupported
 discount gumroad_offer_Oc-bundle.3D.3D skip discount_products_not_migrated

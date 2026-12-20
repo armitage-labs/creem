@@ -24,9 +24,10 @@ export const gumroad: MigrationSource = {
         "--gumroad-token <token>",
         "Gumroad access token (or GUMROAD_ACCESS_TOKEN; stays on this machine)",
       )
+      .option("--include-archived", "Write unpublished Gumroad products as archived Creem products")
       .option(
-        "--include-archived",
-        "Write unpublished Gumroad products as archived Creem products",
+        "--include-membership-codes",
+        "Apply offer codes to memberships too, on every renewal (Gumroad's API doesn't answer a code's duration)",
       ),
   check(options, context) {
     if (
@@ -66,6 +67,7 @@ export const gumroad: MigrationSource = {
     print(chalk.dim(`Gumroad account: ${user.name ?? ""} (${user.id ?? user.user_id ?? ""})`));
     print(chalk.dim("Reading the Gumroad catalog…"));
     const includeArchived = Boolean(options.includeArchived);
+    const includeMembershipCodes = Boolean(options.includeMembershipCodes);
     const { objects, failures } = await fetchGumroadCatalog(client, {
       user,
       downloadDir,
@@ -73,7 +75,7 @@ export const gumroad: MigrationSource = {
     });
     return {
       plan: (catalog, adoption, now) =>
-        fromGumroad(objects, catalog, { now, adoption, includeArchived }),
+        fromGumroad(objects, catalog, { now, adoption, includeArchived, includeMembershipCodes }),
       failures,
       files: objects.fileDigests,
     };

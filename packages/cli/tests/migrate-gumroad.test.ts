@@ -48,7 +48,10 @@ async function gumroadObjects(
   });
   return { ...read, gumroad };
 }
-async function plan(catalog = emptyCatalog, options: { includeArchived?: boolean } = {}) {
+async function plan(
+  catalog = emptyCatalog,
+  options: { includeArchived?: boolean; includeMembershipCodes?: boolean } = {},
+) {
   const { objects } = await gumroadObjects(gumroadDocs(), options);
   return fromGumroad(objects, catalog, { now: NOW, ...options });
 }
@@ -72,7 +75,11 @@ const codes = (p: Pick<MigrationPlan, "report">, key: string) =>
 
 async function migrate(
   creem: ReturnType<typeof fakeCreem>,
-  options: { adoption?: Record<string, string>; includeArchived?: boolean } = {},
+  options: {
+    adoption?: Record<string, string>;
+    includeArchived?: boolean;
+    includeMembershipCodes?: boolean;
+  } = {},
 ) {
   const { objects, gumroad } = await gumroadObjects(gumroadDocs(), options);
   const catalog = await readCreemCatalog(creem.client);
@@ -349,7 +356,9 @@ describe("fromGumroad against an empty Creem store", () => {
     const [font, tiered] = [ID.variant, ID.tiered].map(
       (id) => docs.products.find((p) => p.id === id)!,
     );
-    font.variants[0].options[0].is_pay_what_you_want = true;
+    // Outside tiered memberships the product's setting decides, for every
+    // option; Gumroad answers the option's own flag false.
+    font.customizable_price = true;
     tiered.variants[0].options[1].is_pay_what_you_want = true;
     tiered.variants[0].options[1].recurrence_prices.monthly.suggested_price_cents = 2000;
     const { objects } = await gumroadObjects(docs);
@@ -358,7 +367,16 @@ describe("fromGumroad against an empty Creem store", () => {
       price: 2000,
       payWhatYouWant: true,
     });
-    expect(bodyOf(p, variantKey(ID.optionCommercial))?.payWhatYouWant).toBeUndefined();
+    expect(bodyOf(p, variantKey(ID.optionCommercial))).toMatchObject({
+      price: 5000,
+      payWhatYouWant: true,
+    });
+    // An option's flag alone doesn't make a product with options pay what you want.
+    const plain = gumroadDocs();
+    plain.products.find((p) => p.id === ID.variant)!.variants[0].options[0].is_pay_what_you_want =
+      true;
+    const fixed = fromGumroad((await gumroadObjects(plain)).objects, emptyCatalog, { now: NOW });
+    expect(bodyOf(fixed, variantKey(ID.optionPersonal))?.payWhatYouWant).toBeUndefined();
     const [proMonthly] = tierKeys(ID.tierPro);
     expect(bodyOf(p, proMonthly)).toMatchObject({ price: 1500, billingType: "recurring" });
     expect(bodyOf(p, proMonthly)?.payWhatYouWant).toBeUndefined();
@@ -462,6 +480,7 @@ describe("fromGumroad against an empty Creem store", () => {
 
   it("maps percentage and fixed codes, scoped to the products they appeared under", async () => {
     const p = await plan();
+    // The membership it also applies to is left out: Gumroad doesn't answer the duration.
     expect(discount(p, ID.codePercent)).toEqual({
       externalId: offerKey(ID.codePercent),
       name: "SAVE20",
@@ -471,19 +490,41 @@ describe("fromGumroad against an empty Creem store", () => {
       duration: "forever",
       maxRedemptions: 60,
       expiryDate: new Date("2027-06-30T23:59:59Z"),
-      appliesToProductExternalIds: [productKey(ID.oneTime), productKey(ID.membership)],
+      appliesToProductExternalIds: [productKey(ID.oneTime)],
     });
-    expect(codes(p, offerKey(ID.codePercent))).toEqual(["discount_duration_assumed"]);
+    expect(item(p, offerKey(ID.codePercent)).warnings).toEqual([
+      expect.objectContaining({
+        code: "discount_memberships_excluded",
+        message: expect.stringContaining("--include-membership-codes"),
+      }),
+      expect.objectContaining({
+        code: "discount_limits_unknown",
+        message: expect.stringMatching(
+          /certain options.*new or existing customers.*minimum quantity/,
+        ),
+      }),
+    ]);
     const fixed = discount(p, ID.codeFixed)!;
     expect(fixed).toMatchObject({ type: "fixed", amount: 500, currency: "USD" });
+    expect(fixed.appliesToProductExternalIds).toContain(productKey(ID.oneTime));
     expect(fixed.appliesToProductExternalIds).not.toContain(productKey(ID.eur));
-    expect(fixed.appliesToProductExternalIds).toContain(productKey(ID.pwyw));
     expect(codes(p, offerKey(ID.codeFixed))).toEqual([
       "applies_to_migrated_products",
-      "discount_currency_products_excluded",
-      "discount_duration_assumed",
+      "discount_memberships_excluded",
+      "discount_limits_unknown",
       "auto_apply_not_migrated",
     ]);
+  });
+
+  it("applies a universal code only to the products Gumroad lists it under", async () => {
+    const p = await plan();
+    const applies = discount(p, ID.codeFixed)!.appliesToProductExternalIds;
+    // The seller excluded the brush set from it.
+    expect(applies).not.toContain(productKey(ID.pwyw));
+    expect(applies).toEqual(expect.arrayContaining([productKey(ID.oneTime), productKey(ID.free)]));
+    expect(item(p, offerKey(ID.codeFixed)).warnings[0].message).toContain(
+      "every product the seller didn't exclude",
+    );
   });
 
   it("applies a code of a product with variants to every product made from it", async () => {
@@ -492,14 +533,43 @@ describe("fromGumroad against an empty Creem store", () => {
       variantKey(ID.optionPersonal),
       variantKey(ID.optionCommercial),
     ]);
-    expect(discount(p, ID.codeTier)?.appliesToProductExternalIds).toEqual([
+    // A universal code covers them too.
+    expect(discount(p, ID.codeFixed)?.appliesToProductExternalIds).toEqual(
+      expect.arrayContaining([variantKey(ID.optionPersonal), variantKey(ID.optionCommercial)]),
+    );
+    const members = await plan(emptyCatalog, { includeMembershipCodes: true });
+    expect(discount(members, ID.codeTier)?.appliesToProductExternalIds).toEqual([
       ...tierKeys(ID.tierBasic),
       ...tierKeys(ID.tierPro),
     ]);
-    // A universal code covers them too.
-    expect(discount(p, ID.codeFixed)?.appliesToProductExternalIds).toEqual(
-      expect.arrayContaining([variantKey(ID.optionPersonal), ...tierKeys(ID.tierPro)]),
+  });
+
+  it("leaves memberships out of codes unless --include-membership-codes, then discounts every renewal", async () => {
+    const p = await plan();
+    // Codes of memberships only are skipped.
+    for (const id of [ID.codeTier, ID.codeFull])
+      expect(item(p, offerKey(id)).reason).toMatchObject({
+        code: "discount_memberships_only",
+        message: expect.stringContaining("--include-membership-codes"),
+      });
+    const universal = discount(p, ID.codeFixed)!.appliesToProductExternalIds!;
+    for (const key of [productKey(ID.membership), ...tierKeys(ID.tierPro)])
+      expect(universal).not.toContain(key);
+
+    const members = await plan(emptyCatalog, { includeMembershipCodes: true });
+    expect(discount(members, ID.codePercent)).toMatchObject({
+      duration: "forever",
+      appliesToProductExternalIds: [productKey(ID.oneTime), productKey(ID.membership)],
+    });
+    expect(codes(members, offerKey(ID.codePercent))).toEqual([
+      "discount_duration_assumed",
+      "discount_limits_unknown",
+    ]);
+    expect(discount(members, ID.codeFixed)?.appliesToProductExternalIds).toEqual(
+      expect.arrayContaining([productKey(ID.membership), ...tierKeys(ID.tierPro)]),
     );
+    // A code of one-time products only says nothing about memberships.
+    expect(codes(members, offerKey(ID.codeVariant))).toEqual(["discount_limits_unknown"]);
   });
 
   it("attaches a product's files to every product made from it, uploaded once", async () => {
@@ -525,8 +595,121 @@ describe("fromGumroad against an empty Creem store", () => {
     ]);
   });
 
+  describe("with content per option", () => {
+    const file = (id: string, name: string) => ({
+      id,
+      name,
+      size: FILE_BYTES.length,
+      filetype: name.split(".").pop(),
+      filegroup: "archive",
+      stream_only: false,
+    });
+    const embed = (id: string) => ({ type: "fileEmbed", attrs: { id, uid: `u-${id}` } });
+    const page = (...content: unknown[]) => ({
+      title: "Download",
+      description: { type: "doc", content },
+    });
+    /** The Font product with a file per option, and one no option embeds. */
+    const fontDocs = (pages: Record<string, unknown[]>, shared = false) => {
+      const docs = gumroadDocs();
+      docs.files[ID.variant] = [
+        file(ID.filePersonal, "personal.zip"),
+        file(ID.fileCommercial, "commercial.zip"),
+        file(ID.fileExtras, "extras.zip"),
+      ];
+      docs.optionContent[ID.variant] = { shared, pages };
+      return docs;
+    };
+    const fileIds = (p: MigrationPlan, key: string) =>
+      (bodyOf(p, key)?.features ?? []).map((f) => f.externalId);
+
+    it("attaches to each option only the files its own content embeds, nested or not", async () => {
+      const docs = fontDocs({
+        Personal: [page({ type: "fileEmbedGroup", content: [embed(ID.filePersonal)] })],
+        Commercial: [
+          page(
+            embed(ID.filePersonal),
+            {
+              type: "bulletList",
+              content: [{ type: "listItem", content: [embed(ID.fileCommercial)] }],
+            },
+            // Gumroad doesn't look for file embeds in a paragraph.
+            { type: "paragraph", content: [embed(ID.fileExtras)] },
+          ),
+        ],
+      });
+      const { objects } = await gumroadObjects(docs);
+      const p = fromGumroad(objects, emptyCatalog, { now: NOW });
+      expect(fileIds(p, variantKey(ID.optionPersonal))).toEqual([fileKey(ID.filePersonal)]);
+      expect(fileIds(p, variantKey(ID.optionCommercial))).toEqual([
+        fileKey(ID.filePersonal),
+        fileKey(ID.fileCommercial),
+      ]);
+      // Each file is uploaded once; one no buyer gets isn't copied.
+      expect(p.requests.filter((r) => r.type === "upload_file").map((r) => r.key)).toEqual(
+        expect.arrayContaining([fileKey(ID.filePersonal), fileKey(ID.fileCommercial)]),
+      );
+      expect(p.requests.filter((r) => r.key === fileKey(ID.filePersonal))).toHaveLength(1);
+      expect(p.requests.some((r) => r.key === fileKey(ID.fileExtras))).toBe(false);
+      expect(item(p, fileKey(ID.fileExtras))).toMatchObject({
+        action: "skip",
+        reason: { code: "file_not_delivered" },
+      });
+      for (const key of [variantKey(ID.optionPersonal), variantKey(ID.optionCommercial)]) {
+        expect(codes(p, key)).toContain("rich_content_not_migrated");
+        expect(codes(p, key)).not.toContain("option_files_unknown");
+      }
+    });
+
+    it("gives an option whose content embeds no file none, with a warning, and never guesses", async () => {
+      const docs = fontDocs({
+        Personal: [page({ type: "paragraph", content: [{ type: "text", text: "Thanks!" }] })],
+        Commercial: [page(embed(ID.fileCommercial))],
+      });
+      const { objects } = await gumroadObjects(docs);
+      const p = fromGumroad(objects, emptyCatalog, { now: NOW });
+      expect(bodyOf(p, variantKey(ID.optionPersonal))?.features).toBeUndefined();
+      expect(item(p, variantKey(ID.optionPersonal)).warnings).toContainEqual(
+        expect.objectContaining({
+          code: "option_files_unknown",
+          message: expect.stringContaining('"Personal"'),
+        }),
+      );
+      expect(fileIds(p, variantKey(ID.optionCommercial))).toEqual([fileKey(ID.fileCommercial)]);
+      expect(item(p, fileKey(ID.filePersonal)).reason?.code).toBe("file_not_delivered");
+    });
+
+    it("treats option pages as per-option content even when Gumroad's flag says shared", async () => {
+      // Gumroad answers an option's pages only when buyers get them.
+      const docs = fontDocs({ Personal: [page(embed(ID.filePersonal))], Commercial: [] }, true);
+      const { objects } = await gumroadObjects(docs);
+      const p = fromGumroad(objects, emptyCatalog, { now: NOW });
+      expect(fileIds(p, variantKey(ID.optionPersonal))).toEqual([fileKey(ID.filePersonal)]);
+      expect(codes(p, variantKey(ID.optionCommercial))).toContain("option_files_unknown");
+    });
+
+    it("attaches every file to every option when the options share the product's content", async () => {
+      const docs = fontDocs({}, true);
+      const { objects } = await gumroadObjects(docs);
+      const p = fromGumroad(objects, emptyCatalog, { now: NOW });
+      const all = [ID.filePersonal, ID.fileCommercial, ID.fileExtras].map(fileKey);
+      expect(fileIds(p, variantKey(ID.optionPersonal))).toEqual(all);
+      expect(fileIds(p, variantKey(ID.optionCommercial))).toEqual(all);
+    });
+
+    it("attaches only the embedded files when the product's own content embeds some", async () => {
+      const docs = gumroadDocs();
+      docs.richContent[ID.oneTime] = [page(embed(ID.fileZip))];
+      docs.files[ID.oneTime].push(file(ID.fileExtras, "extras.zip"));
+      const { objects } = await gumroadObjects(docs);
+      const p = fromGumroad(objects, emptyCatalog, { now: NOW });
+      expect(fileIds(p, productKey(ID.oneTime))).toEqual([fileKey(ID.fileZip)]);
+      expect(item(p, fileKey(ID.fileExtras)).reason?.code).toBe("file_not_delivered");
+    });
+  });
+
   it("makes a 100% code repeating, and skips scheduled, minimum-amount and unmigrated-product codes", async () => {
-    const p = await plan();
+    const p = await plan(emptyCatalog, { includeMembershipCodes: true });
     expect(discount(p, ID.codeFull)).toMatchObject({
       duration: "repeating",
       durationInMonths: 1200,
@@ -557,40 +740,43 @@ describe("fromGumroad against an empty Creem store", () => {
 });
 
 describe("fromGumroad against a Creem store", () => {
-  it("writes everything, uploads the file once, and finds everything unchanged on a second run", async () => {
-    const creem = fakeCreem();
-    const first = await migrate(creem);
-    expect(first.report.summary.failed).toBe(0);
-    expect(item({ report: first.report }, fileKey(ID.fileZip)).status).toBe("done");
-    expect(item({ report: first.report }, fileKey(ID.fileGuide)).status).toBe("done");
-    expect(first.slotPosts.map((s) => s.file.toString())).toEqual([
-      FILE_BYTES.toString(),
-      FILE_BYTES.toString(),
-    ]);
-    const group = creem.state.productGroups.find((g) => g.external_id === productKey(ID.tiered));
-    expect(group?.products.map((m: { external_id: string }) => m.external_id)).toEqual([
-      variantKey(ID.tierBasic, "monthly"),
-      variantKey(ID.tierPro, "monthly"),
-      variantKey(ID.tierBasic, "yearly"),
-      variantKey(ID.tierPro, "yearly"),
-    ]);
-    // The four tier products hold the one uploaded copy of the guide.
-    const guideIds = creem.state.products
-      .filter((p) => p.external_id?.startsWith("gumroad_variant_Tv-"))
-      .map((p) => p.features[0].file.files[0].id);
-    expect(guideIds).toHaveLength(4);
-    expect(new Set(guideIds).size).toBe(1);
-    const writes = creem.writes().length;
-    const second = await migrate(creem);
-    const planned = second.checked.report.items.filter((i) => i.action !== "skip");
-    expect(planned.length).toBeGreaterThan(0);
-    expect(planned.filter((i) => i.action !== "unchanged")).toEqual([]);
-    expect(planned.filter((i) => i.kind === "product_group").map((i) => i.key)).toEqual([
-      productKey(ID.tiered),
-    ]);
-    expect(second.slotPosts).toEqual([]);
-    expect(creem.writes()).toHaveLength(writes);
-  });
+  it.each([false, true])(
+    "writes everything, uploads the file once, and finds everything unchanged on a second run (membership codes: %s)",
+    async (includeMembershipCodes) => {
+      const creem = fakeCreem();
+      const first = await migrate(creem, { includeMembershipCodes });
+      expect(first.report.summary.failed).toBe(0);
+      expect(item({ report: first.report }, fileKey(ID.fileZip)).status).toBe("done");
+      expect(item({ report: first.report }, fileKey(ID.fileGuide)).status).toBe("done");
+      expect(first.slotPosts.map((s) => s.file.toString())).toEqual([
+        FILE_BYTES.toString(),
+        FILE_BYTES.toString(),
+      ]);
+      const group = creem.state.productGroups.find((g) => g.external_id === productKey(ID.tiered));
+      expect(group?.products.map((m: { external_id: string }) => m.external_id)).toEqual([
+        variantKey(ID.tierBasic, "monthly"),
+        variantKey(ID.tierPro, "monthly"),
+        variantKey(ID.tierBasic, "yearly"),
+        variantKey(ID.tierPro, "yearly"),
+      ]);
+      // The four tier products hold the one uploaded copy of the guide.
+      const guideIds = creem.state.products
+        .filter((p) => p.external_id?.startsWith("gumroad_variant_Tv-"))
+        .map((p) => p.features[0].file.files[0].id);
+      expect(guideIds).toHaveLength(4);
+      expect(new Set(guideIds).size).toBe(1);
+      const writes = creem.writes().length;
+      const second = await migrate(creem, { includeMembershipCodes });
+      const planned = second.checked.report.items.filter((i) => i.action !== "skip");
+      expect(planned.length).toBeGreaterThan(0);
+      expect(planned.filter((i) => i.action !== "unchanged")).toEqual([]);
+      expect(planned.filter((i) => i.kind === "product_group").map((i) => i.key)).toEqual([
+        productKey(ID.tiered),
+      ]);
+      expect(second.slotPosts).toEqual([]);
+      expect(creem.writes()).toHaveLength(writes);
+    },
+  );
 });
 
 describe("fromGumroad adoption", () => {
@@ -669,6 +855,17 @@ describe("creem migrate gumroad", () => {
     const second = await h.run(["--json", ...base, "--yes"]);
     expect(JSON.parse(second.stdout).summary).toMatchObject({ create: 0, update: 0 });
     expect(creem.writes()).toHaveLength(writes);
+  });
+
+  it("--include-membership-codes applies codes to memberships", async () => {
+    const { h } = setup();
+    const without = JSON.parse((await h.run(["--json", ...base])).stdout);
+    const tier = (report: { items: { key: string; action: string }[] }) =>
+      report.items.find((i) => i.key === offerKey(ID.codeTier))?.action;
+    expect(tier(without)).toBe("skip");
+    const r = await h.run(["--json", ...base, "--include-membership-codes"]);
+    expect(r.code, r.stderr).toBe(0);
+    expect(tier(JSON.parse(r.stdout))).toBe("create");
   });
 
   it("prints the plan and says what isn't migrated", async () => {

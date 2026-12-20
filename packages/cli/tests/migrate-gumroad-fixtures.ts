@@ -39,6 +39,9 @@ export const ID = {
   fileZip: "Fl-zip+1==",
   fileLink: "Fl-link==",
   fileGuide: "Fl-guide==",
+  filePersonal: "Fl-personal==",
+  fileCommercial: "Fl-comm/1==",
+  fileExtras: "Fl-extras==",
   categoryLicense: "Vc-license==",
   optionPersonal: "Vv-personal==",
   optionCommercial: "Vv-comm+rcl/==",
@@ -318,9 +321,17 @@ export function gumroadDocs() {
       string,
       unknown[]
     >,
-    /** Each product's own codes; the universal ones are added to every list. */
+    /**
+     * GET /products/:id's `has_same_rich_content_for_all_variants` (true unless
+     * set here) and each option's pages by option name, which Gumroad answers
+     * empty while the options share the product's content.
+     */
+    optionContent: {} as Record<string, { shared: boolean; pages: Record<string, unknown[]> }>,
+    /** Each product's own codes; the universal ones are added to the lists they apply to. */
     codes,
     universal: [universal],
+    /** The products the seller excluded a universal code from, by code id. */
+    universalExcluded: { [ID.codeFixed]: [ID.pwyw] } as Record<string, string[]>,
     variantCategories,
   };
 }
@@ -405,16 +416,36 @@ export function gumroadFetch(
     const found = match && docs.products.find((p) => p.id === decodeURIComponent(match[1]));
     if (!found) return Response.json({ success: false, message: "Not found" }, { status: 404 });
     if (match[2]) {
-      const codes = [...(docs.codes[found.id] ?? []), ...docs.universal];
+      // As `Link#universal_offer_codes`: not the ones excluding the product,
+      // and a fixed one only in the product's currency.
+      const universal = docs.universal.filter(
+        (c) =>
+          !docs.universalExcluded[c.id]?.includes(found.id) &&
+          (c.percent_off != null || c.currency_type === found.currency),
+      );
+      const codes = [...(docs.codes[found.id] ?? []), ...universal];
       return page(codes, "offer_codes", url, options.codePageSize ?? 10);
     }
     const files = (docs.files[found.id] ?? []).map((f) => ({
       url: `https://files.gumroad.test/${encodeURIComponent(f.id)}?X-Amz-Signature=SIGNED`,
       ...f,
     }));
+    const content = docs.optionContent[found.id];
     return Response.json({
       success: true,
-      product: { ...found, files, rich_content: docs.richContent[found.id] ?? [] },
+      product: {
+        ...found,
+        variants: (found.variants as Json[]).map((category) => ({
+          ...category,
+          options: (category.options as Json[]).map((o) => ({
+            ...o,
+            rich_content: content?.pages[o.name] ?? [],
+          })),
+        })),
+        files,
+        rich_content: docs.richContent[found.id] ?? [],
+        has_same_rich_content_for_all_variants: content?.shared ?? true,
+      },
     });
   });
   return {

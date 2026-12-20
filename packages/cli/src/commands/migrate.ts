@@ -686,6 +686,7 @@ ${chalk.dim("Options:")}
   --paddle-key <key>      Paddle API key (or PADDLE_API_KEY)
   --paddle-environment    sandbox or production (default: the key's own environment)
   --gumroad-token <token> Gumroad access token (or GUMROAD_ACCESS_TOKEN)
+  --include-membership-codes  Apply Gumroad offer codes to memberships too, on every renewal
   --include-archived      Write archived Polar products, archived Paddle prices, unpublished Gumroad products and inactive Stripe prices and products as archived Creem products
   --adopt [key=id|new]    Answer adoption proposals (alone: adopt every single match)
   --force                 Write even when Creem's check refuses items (they are left out)

@@ -3,7 +3,7 @@ import { createWriteStream } from "node:fs";
 import { join } from "node:path";
 import { redact } from "../../errors";
 import { contentTypeFor, type FetchFailure, type FileDigest } from "../lemon-squeezy/source";
-import { encodeGumroadId, productSkip, variantsNeeded } from "./map";
+import { embeddedFileIds, encodeGumroadId, productSkip, variantsNeeded } from "./map";
 
 /**
  * The Gumroad side of `creem migrate gumroad`: the Gumroad API v2 types the
@@ -18,8 +18,16 @@ import { encodeGumroadId, productSkip, variantsNeeded } from "./map";
  * (`variants[].options[]`) without an id; their ids come from the read-only
  * Variants API (GET /products/:id/variant_categories and
  * GET /products/:id/variant_categories/:id/variants). `files` is only in
- * GET /products/:id, with signed download URLs. Offer codes answer neither
- * their duration in billing cycles nor excluded products.
+ * GET /products/:id, with signed download URLs, next to the rich content:
+ * the product's pages (`rich_content`) and each option's own pages
+ * (`variants[].options[].rich_content`), which buyers of that option get
+ * when `has_same_rich_content_for_all_variants` is false. A page's `fileEmbed`
+ * nodes name the files buyers get by id (`UrlRedirect#alive_product_files`).
+ * A product's offer codes (GET /products/:id/offer_codes) are its own and the
+ * universal codes that apply to it: those the seller excluded it from, and
+ * fixed ones in another currency, are left out (`Link#universal_offer_codes`).
+ * Offer codes answer neither their duration in billing cycles nor their limits
+ * to certain options, to new or existing customers, or to a minimum quantity.
  */
 
 export interface GumroadUser {
@@ -114,11 +122,33 @@ export interface GumroadOfferCode {
   times_used?: number | null;
 }
 
+/** A rich content page as GET /products/:id answers it. */
+export interface GumroadRichContentPage {
+  title?: string | null;
+  variant_id?: string | null;
+  description?: { type?: string; content?: unknown[] } | null;
+}
+
+/** What GET /products/:id adds for a product the plan writes. */
+export interface GumroadDetail {
+  files: GumroadFile[];
+  /** Whether the product or any option has rich content (the page buyers get). */
+  richContent: boolean;
+  /** The file ids the product's own pages embed, in order. */
+  embedded: string[];
+  /**
+   * When buyers get their option's own content: the file ids each option's
+   * pages embed, by option name. `undefined` when the options share the
+   * product's content.
+   */
+  optionEmbeds?: Record<string, string[]>;
+}
+
 export interface GumroadObjects {
   user: GumroadUser;
   products: GumroadProduct[];
   /** Files and rich content of the products the plan writes, by product id. */
-  details: Record<string, { files: GumroadFile[]; richContent: boolean }>;
+  details: Record<string, GumroadDetail>;
   /** Each offer code once, with the products under whose list it appeared. */
   offerCodes: { code: GumroadOfferCode; productIds: string[] }[];
   /** Downloaded copies, by Gumroad file id. */
@@ -322,7 +352,15 @@ export async function fetchGumroadCatalog(
     if (!productSkip(product, Boolean(options.includeArchived))) {
       try {
         const { product: detail } = await client.get<{
-          product: { files?: (GumroadFile & { url?: string })[]; rich_content?: unknown[] };
+          product: {
+            files?: (GumroadFile & { url?: string })[];
+            rich_content?: GumroadRichContentPage[] | null;
+            has_same_rich_content_for_all_variants?: boolean;
+            variants?: {
+              title: string;
+              options: { name: string; rich_content?: GumroadRichContentPage[] | null }[];
+            }[];
+          };
         }>(path);
         const files: GumroadFile[] = [];
         for (const { url, ...file } of detail.files ?? []) {
@@ -341,9 +379,27 @@ export async function fetchGumroadCatalog(
             objects.fileFailures[file.id] = message(error);
           }
         }
+        const choices = (detail.variants ?? []).flatMap((c) => c.options);
+        // Gumroad answers an option's pages only when buyers get them (an empty
+        // list while the options share the product's content), so pages on any
+        // option also mean per-option content, as in Gumroad's recoverable state.
+        const perOption =
+          choices.length > 0 &&
+          (detail.has_same_rich_content_for_all_variants === false ||
+            choices.some((o) => o.rich_content?.length));
         objects.details[product.id] = {
           files,
-          richContent: Boolean(detail.rich_content?.length),
+          richContent: Boolean(
+            detail.rich_content?.length || choices.some((o) => o.rich_content?.length),
+          ),
+          embedded: embeddedFileIds(detail.rich_content ?? []),
+          ...(perOption
+            ? {
+                optionEmbeds: Object.fromEntries(
+                  choices.map((o) => [o.name, embeddedFileIds(o.rich_content ?? [])]),
+                ),
+              }
+            : {}),
         };
       } catch (error) {
         failures.push({ kind: `product ${product.id}`, message: message(error) });
