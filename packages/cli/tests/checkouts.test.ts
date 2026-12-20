@@ -63,6 +63,31 @@ it("checkouts create takes productExternalId through --data", async () => {
     expect.objectContaining({ retries: { strategy: "none" } }),
   );
 });
+it("checkouts create takes the product's key through --product-external-id", async () => {
+  const h = harness();
+  const spy = vi.spyOn(h.client.checkouts, "create").mockRejectedValue(new Error("SDK_SENTINEL"));
+  const result = await h.run(["checkouts", "create", "--product-external-id", "pro", "--json"]);
+  expect(spy, result.stderr).toHaveBeenCalledExactlyOnceWith(
+    { productExternalId: "pro" },
+    expect.objectContaining({ retries: { strategy: "none" } }),
+  );
+});
+it("checkouts create refuses --product together with --product-external-id", async () => {
+  const h = harness();
+  const spy = vi.spyOn(h.client.checkouts, "create");
+  const result = await h.run([
+    "checkouts",
+    "create",
+    "--product",
+    "prod_1",
+    "--product-external-id",
+    "pro",
+    "--json",
+  ]);
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("Supply one product");
+  expect(spy).not.toHaveBeenCalled();
+});
 it.each([{ units: 2 }, { productId: "prod_1", productExternalId: "pro" }])(
   "checkouts create needs exactly one product: %j",
   async (body) => {

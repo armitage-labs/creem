@@ -1303,6 +1303,7 @@
       },
       "primaryFlags": {
         "productId": "--product",
+        "productExternalId": "--product-external-id",
         "updateBehavior": "--update-behavior"
       }
     },
@@ -1561,6 +1562,7 @@
       "primaryFlags": {
         "requestId": "--request-id",
         "productId": "--product",
+        "productExternalId": "--product-external-id",
         "units": "--units",
         "customPrice": "--custom-price",
         "discountCode": "--discount",
