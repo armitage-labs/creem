@@ -31,6 +31,8 @@ import { Result } from "../types/fp.js";
  *
  * @remarks
  * Upgrade a subscription to a different product or plan. Handle proration and plan changes seamlessly.
+ *
+ * If set, this operation will use {@link Security.apiKey} from the global security.
  */
 export function subscriptionsUpgrade(
   client: CreemCore,
@@ -105,7 +107,7 @@ async function $do(
 
   const secConfig = await extractSecurity(client._options.apiKey);
   const securityInput = secConfig == null ? {} : { apiKey: secConfig };
-  const requestSecurity = resolveGlobalSecurity(securityInput);
+  const requestSecurity = resolveGlobalSecurity(securityInput, [0]);
 
   const context = {
     options: client._options,

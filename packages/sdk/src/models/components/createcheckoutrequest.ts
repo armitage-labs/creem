@@ -26,9 +26,13 @@ export type CreateCheckoutRequest = {
    */
   requestId?: string | undefined;
   /**
-   * The ID of the product associated with the checkout session.
+   * The ID of the product associated with the checkout session. Required unless `product_external_id` is sent.
    */
-  productId: string;
+  productId?: string | undefined;
+  /**
+   * The `external_id` of the product, instead of `product_id`. Send exactly one of the two. The key is resolved to a product of your store, archived products included, and the call then runs as it does with that product's id. A key no product of the store has answers `400` with code `reference_not_found` (`details.field`, `details.key`).
+   */
+  productExternalId?: string | undefined;
   /**
    * The number of units for the order.
    */
@@ -80,7 +84,8 @@ export const CreateCheckoutRequest$inboundSchema: z.ZodType<
   unknown
 > = z.object({
   request_id: z.string().optional(),
-  product_id: z.string(),
+  product_id: z.string().optional(),
+  product_external_id: z.string().optional(),
   units: z.number().optional(),
   custom_price: z.number().int().optional(),
   trial_period_days: z.number().int().optional(),
@@ -95,6 +100,7 @@ export const CreateCheckoutRequest$inboundSchema: z.ZodType<
   return remap$(v, {
     "request_id": "requestId",
     "product_id": "productId",
+    "product_external_id": "productExternalId",
     "custom_price": "customPrice",
     "trial_period_days": "trialPeriodDays",
     "discount_code": "discountCode",
@@ -107,7 +113,8 @@ export const CreateCheckoutRequest$inboundSchema: z.ZodType<
 /** @internal */
 export type CreateCheckoutRequest$Outbound = {
   request_id?: string | undefined;
-  product_id: string;
+  product_id?: string | undefined;
+  product_external_id?: string | undefined;
   units?: number | undefined;
   custom_price?: number | undefined;
   trial_period_days?: number | undefined;
@@ -127,7 +134,8 @@ export const CreateCheckoutRequest$outboundSchema: z.ZodType<
   CreateCheckoutRequest
 > = z.object({
   requestId: z.string().optional(),
-  productId: z.string(),
+  productId: z.string().optional(),
+  productExternalId: z.string().optional(),
   units: z.number().optional(),
   customPrice: z.number().int().optional(),
   trialPeriodDays: z.number().int().optional(),
@@ -142,6 +150,7 @@ export const CreateCheckoutRequest$outboundSchema: z.ZodType<
   return remap$(v, {
     requestId: "request_id",
     productId: "product_id",
+    productExternalId: "product_external_id",
     customPrice: "custom_price",
     trialPeriodDays: "trial_period_days",
     discountCode: "discount_code",

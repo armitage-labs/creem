@@ -72,8 +72,8 @@ A skill is a structured set of instructions and reference materials that AI assi
     icon="download"
     href="https://github.com/armitage-labs/creem/tree/main/packages/docs/skills/creem-api"
   >
-    Copy the folder into your project: `npx degit armitage-labs/creem/packages/docs/skills/creem-api/skills/creem-api
-    creem-skill`
+    Copy the folder into your project: `npx degit
+    armitage-labs/creem/packages/docs/skills/creem-api/skills/creem-api creem-skill`
   </Card>
 </CardGroup>
 
@@ -390,9 +390,10 @@ import Store from "electron-store";
 import { machineIdSync } from "node-machine-id";
 
 const store = new Store<{ license: LicenseState }>();
-// Your backend proxies these calls to Creem. The merchant API key
-// never ships inside the desktop binary.
-const LICENSE_API = "https://yourapp.com/api/license";
+// Takes the license key alone, so no API key ships inside the desktop binary.
+// Turn on "Let apps check keys without an API key" on the product first.
+const LICENSE_API = "https://test-api.creem.io/v1/client/licenses";
+const PRODUCT_ID = "prod_YOUR_PRODUCT_ID";
 
 export async function activateLicense(licenseKey: string) {
   const instanceName = machineIdSync();
@@ -408,10 +409,13 @@ export async function activateLicense(licenseKey: string) {
 
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.message || "Activation failed");
+    throw new Error(error.message?.[0] ?? "Activation failed");
   }
 
   const license = await response.json();
+  if (license.product_id !== PRODUCT_ID) {
+    throw new Error("This license key is for another product.");
+  }
   store.set("license", {
     key: licenseKey,
     instanceId: license.instance.id,
@@ -434,8 +438,16 @@ export async function validateLicense() {
     }),
   });
 
+  // 429 and 5xx say nothing about the license: let the caller keep the last answer
+  if (!response.ok && response.status !== 404) {
+    throw new Error("CREEM could not check the license");
+  }
+  if (response.status === 404) return { valid: false, status: "invalid" };
+
   const license = await response.json();
-  return { valid: license.status === "active", status: license.status };
+  // A key stays active while another device uses it, so check this device too
+  const status = license.status === "active" ? license.instance.status : license.status;
+  return { valid: status === "active", status };
 }
 ```
 

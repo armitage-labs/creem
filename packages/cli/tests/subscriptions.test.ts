@@ -179,3 +179,33 @@ it("subscriptions end-trial asks before it charges", async () => {
   const result = await h.run(["subscriptions", "end-trial", "sub_1", "--json"]);
   expect(spy, result.stderr).not.toHaveBeenCalled();
 });
+it("subscriptions upgrade takes productExternalId through --data", async () => {
+  const h = harness();
+  const spy = vi
+    .spyOn(h.client.subscriptions, "upgrade")
+    .mockRejectedValue(new Error("SDK_SENTINEL"));
+  const result = await h.run([
+    "subscriptions",
+    "upgrade",
+    "sub_1",
+    "--data",
+    JSON.stringify({ productExternalId: "pro" }),
+    "--yes",
+    "--json",
+  ]);
+  expect(spy, result.stderr).toHaveBeenCalledExactlyOnceWith(
+    {
+      id: "sub_1",
+      upgradeSubscriptionRequestEntity: expect.objectContaining({ productExternalId: "pro" }),
+    },
+    expect.objectContaining({ retries: { strategy: "none" } }),
+  );
+});
+it("subscriptions upgrade needs a product", async () => {
+  const h = harness();
+  const spy = vi.spyOn(h.client.subscriptions, "upgrade");
+  const result = await h.run(["subscriptions", "upgrade", "sub_1", "--yes", "--json"]);
+  expect(result.code).toBe(2);
+  expect(result.stderr).toContain("Supply one product");
+  expect(spy).not.toHaveBeenCalled();
+});

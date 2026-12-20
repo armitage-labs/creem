@@ -23,6 +23,9 @@ import { tool$catalogPromote } from "./tools/catalogPromote.js";
 import { tool$catalogValidate } from "./tools/catalogValidate.js";
 import { tool$checkoutsCreate } from "./tools/checkoutsCreate.js";
 import { tool$checkoutsRetrieve } from "./tools/checkoutsRetrieve.js";
+import { tool$clientLicensesActivate } from "./tools/clientLicensesActivate.js";
+import { tool$clientLicensesDeactivate } from "./tools/clientLicensesDeactivate.js";
+import { tool$clientLicensesValidate } from "./tools/clientLicensesValidate.js";
 import { tool$customerCreditsCloseAccount } from "./tools/customerCreditsCloseAccount.js";
 import { tool$customerCreditsCreateAccount } from "./tools/customerCreditsCreateAccount.js";
 import { tool$customerCreditsCreditAccount } from "./tools/customerCreditsCreditAccount.js";
@@ -118,7 +121,7 @@ export function createMCPServer(deps: {
 }) {
   const server = new McpServer({
     name: "Creem",
-    version: "2.3.0",
+    version: "2.5.0",
   });
 
   const client = new CreemCore({
@@ -176,6 +179,9 @@ export function createMCPServer(deps: {
   tool(tool$licensesDeactivate);
   tool(tool$licensesValidate);
   tool(tool$licensesListInstances);
+  tool(tool$clientLicensesActivate);
+  tool(tool$clientLicensesDeactivate);
+  tool(tool$clientLicensesValidate);
   tool(tool$discountsSearch);
   tool(tool$discountsGet);
   tool(tool$discountsCreate);
