@@ -31,6 +31,11 @@ Validate schemas and exact SDK arguments when changing mappings. Do not replace
 SDK calls with raw Creem HTTP requests. The read-only source clients of the
 migrators (Lemon Squeezy, Paddle, Polar, Stripe) are the only external-API exceptions.
 
+When the contract changes the inputs of an existing command, run
+`node packages/cli/scripts/sync-schemas.mjs` from the repository root instead of
+editing schemas by hand; the daily OpenAPI sync does this too. Commands for new
+operations, new parameters and flags are added by hand.
+
 After updating mappings, run `node packages/cli/scripts/sync-reference.mjs` from
 the repository root. Also run CLI `lint`, `parity:check --strict`, and
 `test:packed`, in addition to build/typecheck/test. The packed check installs

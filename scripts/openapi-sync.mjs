@@ -233,6 +233,7 @@ export function renderBody({
   sdkFilesRemoved = [],
   methods = [],
   docsError = "",
+  cliSchemas = "",
   changesetPath,
   report,
   specUrl,
@@ -292,6 +293,21 @@ export function renderBody({
     );
   }
 
+  if (cliSchemas.trim()) {
+    sections.push(
+      "",
+      "## CLI commands that changed",
+      "",
+      "The sync copied the new input schemas into `packages/cli/src/operation-manifest.json`. New fields already work through `--data`. Check:",
+      "",
+      "- Does a new field need its own flag?",
+      "- When a required field became optional, the CLI no longer asks for it. Does the API still need it in some cases, for example one of two fields? Then check that in `validateOperation` (`packages/cli/src/lib/input.ts`).",
+      "- Should users read about it? Then add a changeset for `@creem_io/cli`.",
+      "",
+      cliSchemas.trim().slice(0, 8000),
+    );
+  }
+
   if (docsError.trim()) {
     sections.push(
       "",
@@ -314,7 +330,7 @@ export function renderBody({
     "| --- | --- | --- |",
     "| `merge-gate` build, typecheck or tests | The regenerated SDK breaks hand-written code (CLI, integrations) | Fix the code in this pull request |",
     "| `merge-gate` docs steps | API reference pages or navigation are out of date | Update `packages/docs` in this pull request |",
-    "| `cli-parity` | The CLI does not cover new parameters or request bodies | Update the CLI manifest, flags and reference in this pull request |",
+    "| `cli-parity` | The CLI does not cover a new endpoint or parameter, or a flag sets a removed field | Update the CLI manifest, flags and reference in this pull request |",
     "| The sync workflow itself (Speakeasy step) | Speakeasy cannot generate from the contract | Fix the API annotations in the backend; the next daily run picks the fix up |",
     "",
     "Do not edit `packages/sdk/openapi.json` here: the next run replaces it with the live contract. Once this pull request has a commit that the workflow did not make, the workflow stops updating it and comments instead.",
@@ -395,6 +411,7 @@ export function main(argv = process.argv.slice(2)) {
       sdkFilesRemoved,
       methods,
       docsError: readOptional(args["docs-error"]),
+      cliSchemas: readOptional(args["cli-schemas"]),
       changesetPath: args.changeset,
       report,
       specUrl: args["spec-url"],
