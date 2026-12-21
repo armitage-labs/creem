@@ -905,6 +905,7 @@ export function fromPolar(
       const create = discountCreate(
         discount.id,
         body,
+        body.code,
         creemCatalog.discounts,
         item,
         repeating ? unsettled(body.appliesToProductExternalIds ?? []) : undefined,

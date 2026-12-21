@@ -237,20 +237,52 @@ describe("writes", () => {
   it("skips a new discount whose code a stored one holds", () => {
     const taken = item("d", "discount");
     const stored = [discount({ id: "c1", code: "SAVE" })];
-    expect(discountCreate("d", { code: "save", name: "S" }, stored, taken)).toBeUndefined();
+    expect(discountCreate("d", { code: "save", name: "S" }, "save", stored, taken)).toBeUndefined();
     expect(taken.creem_id).toBe("c1");
     expect(taken.reason).toEqual(
       issue("code_taken", "Creem discount c1 already uses the code save."),
     );
 
     const created = item("d", "discount");
-    expect(discountCreate("d", { code: "NEW", name: "N" }, stored, created, ["k"])).toEqual({
+    expect(discountCreate("d", { code: "NEW", name: "N" }, "NEW", stored, created, ["k"])).toEqual({
       type: "upsert_discount",
       key: "d",
       request: { createDiscountRequestEntity: { code: "NEW", name: "N" } },
       dependsOn: ["k"],
     });
     expect(created).toMatchObject({ action: "create", status: "pending" });
+  });
+
+  it("checks the source's code, also one the body leaves to Creem", () => {
+    const stored = [discount({ id: "c1", code: "" })];
+    const empty = item("d", "discount");
+    expect(discountCreate("d", { name: "S" }, "", stored, empty)).toBeUndefined();
+    expect(empty.reason?.code).toBe("code_taken");
+    const none = item("d", "discount");
+    expect(discountCreate("d", { name: "S" }, undefined, stored, none)?.type).toBe(
+      "upsert_discount",
+    );
+  });
+
+  it("adopts a discount and clears its fields in one PATCH, keeping an empty dependsOn", () => {
+    const existing = discount({ id: "c1", maxRedemptions: 5, appliesToProducts: [] });
+    const { update } = discountChanges(
+      { externalId: "d", name: "N", appliesToProductExternalIds: [] },
+      existing,
+      [],
+      new Map(),
+      new Set(),
+    );
+    const adopted = item("d", "discount", { adopted_from: "c1" });
+    expect(discountWrite("d", "c1", update, adopted, [])).toEqual({
+      type: "adopt_discount",
+      key: "d",
+      request: {
+        id: "c1",
+        updateDiscountRequestEntity: { externalId: "d", name: "N", maxRedemptions: null },
+      },
+      dependsOn: [],
+    });
   });
 });
 
@@ -358,6 +390,17 @@ describe("what the merchant added in Creem", () => {
     expect(it_.warnings.map((w) => w.code)).toEqual(["feature_kept"]);
   });
 
+  it("never replaces an unkeyed stored feature with an unkeyed migrated one", () => {
+    const body: { features?: Feature[] } = {};
+    setFeatures(
+      body,
+      [{ type: "custom", description: "New", privateNote: "x" }],
+      stored,
+      item("k"),
+    );
+    expect(body.features?.map((f) => f.id ?? "migrated")).toEqual(["migrated", "f1", "f2"]);
+  });
+
   it("leaves the body alone without migrated features", () => {
     const body: { features?: Feature[] } = {};
     setFeatures(body, [], stored, item("k"));
@@ -376,14 +419,16 @@ describe("what the merchant added in Creem", () => {
     } as unknown as ProductEntity);
     const body = {
       billingType: "onetime" as const,
-      usagePrices: [{ meterExternalId: "meter_1", unitPrice: 5 }],
+      usagePrices: [
+        { meterExternalId: "meter_1", unitPrice: 5, settlementMode: "postpaid" as const },
+      ],
     };
     const it_ = item("k");
     keepStored("Test", body, existing, it_, new Map([["meter_1", meter({ id: "m_ours" })]]));
     expect(body).toEqual({
       billingType: "onetime",
       usagePrices: [
-        { meterExternalId: "meter_1", unitPrice: 5 },
+        { meterExternalId: "meter_1", unitPrice: 5, settlementMode: "postpaid" },
         { meterId: "m_theirs", unitPrice: 2, settlementMode: "postpaid", cap: null },
       ],
       payWhatYouWant: false,
@@ -457,7 +502,7 @@ describe("file features", () => {
       description: "Downloads",
       file: { files: [{ id: "upload:f" }] },
     });
-    expect(b?.file?.files).toEqual([{ id: "upload:f" }]);
+    expect(b).toMatchObject({ file: { files: [{ id: "upload:f" }] } });
     expect(files.uploads).toEqual([
       {
         type: "upload_file",
@@ -499,6 +544,23 @@ describe("file features", () => {
     expect(warnings.map((w) => w.message)).toEqual([
       "Creem file file_stored (a.pdf) isn't one of the source's files; it stays in the feature. Remove it in Creem if buyers shouldn't get it.",
     ]);
+  });
+
+  it("finds a stored copy by the digest's SHA-256 when the source names none", () => {
+    const stored = withFile("p1", "b1", "file_stored", "a.pdf", "sha_a");
+    const files = filePlanner([stored]);
+    const warnings: ReturnType<typeof issue>[] = [];
+    const feature = files.feature(
+      "b1",
+      "D",
+      [file({ key: "a", name: "a.pdf", digest: digest("sha_a") })],
+      stored,
+      "the",
+      warnings,
+    );
+    expect(feature).toMatchObject({ file: { files: [{ id: "file_stored" }] } });
+    expect(files.uploads).toEqual([]);
+    expect(warnings).toEqual([]);
   });
 
   it("gives a file it can't migrate a reason, and no feature without files", () => {
@@ -627,6 +689,35 @@ describe("adoption", () => {
     expect(found).toEqual({ existing: candidate });
     expect(adopted.adopted_from).toBe("p1");
   });
+
+  it("names no candidate when several wait, and puts a rejected answer before the given reason", () => {
+    const a = product({ id: "p1", name: "Pro" });
+    const b = product({ id: "p2", name: "Pro" });
+    const several = item("k");
+    adoptionMatcher({}).resolve("product", "k", new Map(), [a, b], [a, b], () => [], several);
+    expect(several.creem_id).toBeNull();
+    expect(several.reason?.code).toBe("adoption_unconfirmed");
+
+    const matcher = adoptionMatcher({ "adopt:k": "p9" });
+    const rejected = item("k", "product", { creem_id: "p1" });
+    const custom = issue("adoption_unconfirmed", "Move the key.");
+    const found = matcher.resolve("product", "k", new Map(), [a], [a], () => [], rejected, custom);
+    expect(found).toBeUndefined();
+    expect(rejected.creem_id).toBeNull();
+    expect(rejected.reason?.code).toBe("adoption_answer_invalid");
+    expect(matcher.answerErrors.map((e) => e.code)).toEqual(["adoption_answer_invalid"]);
+  });
+
+  it("creates a new object when the answer is `new`", () => {
+    const candidate = product({ id: "p1", name: "Pro" });
+    const matcher = adoptionMatcher({ "adopt:k": "new" });
+    const it_ = item("k");
+    expect(
+      matcher.resolve("product", "k", new Map(), [candidate], [candidate], () => [], it_),
+    ).toEqual({ existing: undefined });
+    expect(it_.reason).toBeNull();
+    expect(matcher.proposals.map((p) => p.decision)).toEqual(["declined"]);
+  });
 });
 
 describe("the plan", () => {
@@ -683,6 +774,42 @@ describe("the plan", () => {
     expect(plan.requests.map((r) => r.type)).toEqual([
       "detach_discount_products",
       "upsert_product",
+    ]);
+
+    const unguarded = finishPlan(
+      catalog({ products: [stored, other], discounts: [held] }),
+      {
+        source: { provider: "test", store_id: "s", store_name: "S", currency: null },
+        items: [item("k", "product", { action: "update", status: "pending" })],
+        notMigrated: [],
+        requests: [write],
+        matchers: [],
+      },
+      { guardPeriods: false },
+    );
+    expect(unguarded.requests).toEqual([write]);
+  });
+
+  it("lists every matcher's proposals and rejected answers, in order", () => {
+    const candidate = product({ id: "p1", name: "Pro" });
+    const first = adoptionMatcher({ "adopt:typo": "new" });
+    const second = adoptionMatcher({ "adopt:other": "new" });
+    second.resolve("product", "k", new Map(), [candidate], [candidate], () => [], item("k"));
+    const plan = finishPlan(
+      catalog(),
+      {
+        source: { provider: "test", store_id: "s", store_name: "S", currency: null },
+        items: [],
+        notMigrated: [],
+        requests: [],
+        matchers: [first, second],
+      },
+      { guardPeriods: false },
+    );
+    expect(plan.report.proposals.map((p) => p.key)).toEqual(["k"]);
+    expect(plan.answerErrors.map((e) => e.message.split(":")[0])).toEqual([
+      "--adopt typo=new",
+      "--adopt other=new",
     ]);
   });
 });

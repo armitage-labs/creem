@@ -609,14 +609,20 @@ export function fromPaddle(
       key,
       discountsByKey,
       creemCatalog.discounts,
-      discountsWithCode(creemCatalog.discounts, body.code),
+      discountsWithCode(creemCatalog.discounts, discount.code ?? undefined),
       (d) => discountDifferences(d, body),
       item,
     );
     if (!found) continue;
     const { existing } = found;
     if (!existing) {
-      const create = discountCreate(key, body, creemCatalog.discounts, item);
+      const create = discountCreate(
+        key,
+        body,
+        discount.code ?? undefined,
+        creemCatalog.discounts,
+        item,
+      );
       if (create) discountRequests.push(create);
       continue;
     }

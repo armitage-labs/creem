@@ -221,23 +221,23 @@ export function plannedProductWrite(
 }
 
 /**
- * A new discount: skipped when a stored discount already holds its code
- * (`code_taken`), else created by its keyed upsert. `undefined` when skipped.
+ * A new discount: skipped when a stored discount already holds the source's
+ * `code` (`code_taken`), else created by its keyed upsert. `undefined` when
+ * skipped. The code is the source's, not the body's: a body leaves out a code
+ * Creem should generate, and an empty one still collides with an empty one.
  */
 export function discountCreate(
   key: string,
   body: DiscountBody,
+  code: string | undefined,
   discounts: DiscountEntity[],
   item: MigrationItem,
   dependsOn?: string[],
 ): MigrationRequest | undefined {
-  const [taken] = discountsWithCode(discounts, body.code);
+  const [taken] = discountsWithCode(discounts, code);
   if (taken) {
     item.creem_id = taken.id;
-    item.reason = issue(
-      "code_taken",
-      `Creem discount ${taken.id} already uses the code ${body.code}.`,
-    );
+    item.reason = issue("code_taken", `Creem discount ${taken.id} already uses the code ${code}.`);
     return undefined;
   }
   item.action = "create";
@@ -329,6 +329,7 @@ export function keepFeature(feature: FeatureEntity): Feature | undefined {
  * Puts the migrated features on a planned body. `features` replaces the stored
  * features of each type it names, so the merchant's other features of those
  * types are sent back as they are; an unkeyed one is reported (`feature_kept`).
+ * Only a stored feature with a migrated feature's key is replaced.
  */
 export function setFeatures(
   body: ProductBody,
@@ -338,10 +339,10 @@ export function setFeatures(
 ): void {
   if (!features.length) return;
   const types = new Set(features.map((f) => f.type));
-  const keys = new Set(features.map((f) => f.externalId));
+  const keys = new Set(features.flatMap((f) => (f.externalId ? [f.externalId] : [])));
   for (const stored of existing?.features ?? []) {
-    if (!types.has(stored.type as Feature["type"]) || keys.has(stored.externalId ?? undefined))
-      continue;
+    if (!types.has(stored.type as Feature["type"])) continue;
+    if (stored.externalId && keys.has(stored.externalId)) continue;
     const kept = keepFeature(stored);
     if (!kept) continue;
     features.push(kept);
@@ -379,7 +380,9 @@ export function keepStored(
   metersByKey: Map<string, MeterApiResponseDto>,
 ): void {
   if (existing && body.usagePrices) {
-    const ours = new Set(body.usagePrices.map((u) => metersByKey.get(u.meterExternalId!)?.id));
+    const ours = new Set(
+      body.usagePrices.map((u) => u.meterId ?? metersByKey.get(u.meterExternalId ?? "")?.id),
+    );
     for (const u of existing.usagePrices ?? [])
       if (!ours.has(u.meterId)) body.usagePrices.push({ ...u, cap: u.cap ?? null });
   }
@@ -404,7 +407,7 @@ export interface SourceFile {
   name: string;
   /** The source product it is migrated for. */
   productId: string;
-  /** Its SHA-256, to find a stored copy; unknown without one. */
+  /** Its SHA-256, to find a stored copy; the `digest`'s when unset. */
   sha256?: string;
   /** The local copy the run uploads when no stored copy is found. */
   digest?: { contentType: string; size: number; sha256: string };
@@ -469,8 +472,9 @@ export function filePlanner(products: ProductEntity[]) {
         item.reason = file.skip;
         continue;
       }
-      const same = storedFiles.find((f) => f.fileName === file.name && f.sha256 === file.sha256);
-      const reused = same?.id ?? creemFiles.get(nameAndHash(file.name, file.sha256) ?? "");
+      const sha256 = file.sha256 ?? file.digest?.sha256;
+      const same = storedFiles.find((f) => f.fileName === file.name && f.sha256 === sha256);
+      const reused = same?.id ?? creemFiles.get(nameAndHash(file.name, sha256) ?? "");
       if (reused) {
         if (same) kept.add(same.id);
         ids.push({ id: reused });

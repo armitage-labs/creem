@@ -15,6 +15,15 @@ import type {
 import { billing, FULL_DISCOUNT_CYCLES, trialDays } from "../billing";
 import type { CreemCatalog } from "../catalog";
 import { adoptionMatcher, issue, sameName, type MigrationPlan } from "../plan";
+import {
+  changesTerms,
+  countKept,
+  cycleReason,
+  cyclesOf,
+  plural,
+  storedCount,
+  type Repeating,
+} from "../repeating";
 import type { MigrationRequest } from "../plan";
 import {
   byKey,
@@ -321,22 +330,6 @@ const periodDays = (b: ProductBody) => {
     return (UNIT_DAYS[b.recurringInterval ?? ""] ?? 0) * (b.recurringIntervalCount ?? 1);
   return b.billingPeriod === "every-day" ? 1 : 0;
 };
-/** The billing cycles of a `period`-month product that start within `months` months. */
-const cyclesOf = (months: number, period: number) => Math.ceil(months / period);
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-/** Why a product with this period in months doesn't take the discount's count. */
-const cycleReason = (months: number, period: number | undefined) =>
-  period === undefined
-    ? "not billed in whole months"
-    : `${plural(months, "month")} are ${plural(cyclesOf(months, period), "billing cycle")} of ${plural(period, "month")}`;
-
-/** A repeating coupon's months in Stripe, its cycle count in Creem, and the products it leaves out. */
-interface Repeating {
-  months: number;
-  /** `undefined` when only one-time products keep the discount. */
-  cycles: number | undefined;
-  dropped: { key: string; why: string }[];
-}
 const narrowedWarning = ({ months, cycles, dropped }: Repeating) => {
   const list = dropped.map((p) => `${p.key} (${p.why})`).join(", ");
   return issue(
@@ -379,45 +372,6 @@ function repeatingCycles(
     .map((key) => ({ key, why: cycleReason(months, periodOf(key)) }));
   return { months, cycles: best?.[0], keep: [...kept], dropped };
 }
-
-/**
- * A redeemed discount keeps its count in Creem (`discount_redeemed`), so a
- * planned count that differs gives way to the stored one, on the products it
- * fits: those whose cycles are that count, and the one-time ones. `undefined`
- * when no product fits it: the update then fails as before.
- */
-function storedCount(
-  { months }: Repeating,
-  applies: string[],
-  cycles: number,
-  periodOf: (key: string) => number | undefined,
-): (Repeating & { keep: string[] }) | undefined {
-  const fits = (k: string) => {
-    const period = periodOf(k);
-    return period === 0 || (!!period && cyclesOf(months, period) === cycles);
-  };
-  if (!applies.some(fits)) return undefined;
-  const dropped = applies.filter((k) => !fits(k));
-  return {
-    months,
-    cycles,
-    keep: applies.filter(fits),
-    dropped: dropped.map((key) => ({ key, why: cycleReason(months, periodOf(key)) })),
-  };
-}
-
-/** Whether `body` changes what a redeemed discount keeps: amount, type, currency and duration. */
-const changesTerms = (d: DiscountEntity, body: Partial<DiscountBody>) =>
-  (["type", "percentage", "amount", "currency", "duration", "durationInMonths"] as const).some(
-    (k) => body[k] !== undefined && body[k] !== d[k],
-  );
-
-/** The `discount_count_kept` warning. */
-const countKept = (id: string, stored: number, planned: number) =>
-  issue(
-    "discount_count_kept",
-    `Creem discount ${id} has been redeemed, so its ${plural(stored, "billing cycle")} can't change to ${plural(planned, "billing cycle")} (\`discount_redeemed\`): it keeps them, on the products they fit. For the new count, create a new discount code in Creem.`,
-  );
 
 /** Why a fixed discount leaves out `keys`: they are in another currency. */
 const currencyWarning = (currency: string, keys: string[]) =>

@@ -1079,6 +1079,7 @@ export function fromLemonSqueezy(
       const create = discountCreate(
         item.key,
         planned,
+        discount.attributes.code,
         creemCatalog.discounts,
         item,
         repeating ? waitFor(planned.appliesToProductExternalIds ?? []) : undefined,
