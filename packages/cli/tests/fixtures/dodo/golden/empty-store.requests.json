@@ -1,0 +1,440 @@
+[
+  {
+    "type": "upsert_meter",
+    "key": "mtr_0NYapiRequests",
+    "request": {
+      "createMeterApiRequestDto": {
+        "externalId": "mtr_0NYapiRequests",
+        "name": "API requests",
+        "eventName": "api.request",
+        "aggregation": "sum",
+        "aggregationProperty": "count",
+        "filter": {
+          "conjunction": "and",
+          "clauses": [
+            {
+              "property": "region",
+              "operator": "equals",
+              "value": "eu"
+            },
+            {
+              "property": "status",
+              "operator": "lt",
+              "value": 500
+            }
+          ]
+        },
+        "unitLabel": "requests"
+      }
+    }
+  },
+  {
+    "type": "upload_file",
+    "key": "dgf_0NYguidePdf",
+    "lsFileId": "dgf_0NYguidePdf",
+    "request": {
+      "purpose": "product_file",
+      "filename": "pricing-guide.pdf",
+      "contentType": "application/pdf",
+      "size": 25,
+      "sha256": "W6ykpAQK+YbTJtAhJoE0QHPFm1ucTdXuYZouumkwTtY="
+    }
+  },
+  {
+    "type": "upload_file",
+    "key": "dgf_0NYlegacyZip",
+    "lsFileId": "dgf_0NYlegacyZip",
+    "request": {
+      "purpose": "product_file",
+      "filename": "worksheets.zip",
+      "contentType": "application/zip",
+      "size": 26,
+      "sha256": "0PFwjCP2K37CIAFE6jXZBGi7YYha2qJjg5NHsczKNJ4="
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYonetimeTemplates",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYonetimeTemplates",
+        "name": "Notion Templates",
+        "description": "Notion Templates from the Example Studio catalog.",
+        "price": 2900,
+        "currency": "USD",
+        "billingType": "onetime",
+        "taxCategory": "digital-goods-service",
+        "features": [
+          {
+            "externalId": "ent_0NYlicenseTemplates",
+            "description": "Template license",
+            "type": "licenseKey",
+            "licenseKey": {
+              "activationLimit": 3,
+              "expiry": {
+                "interval": "year",
+                "intervalCount": 1
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYpwywZine",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYpwywZine",
+        "name": "Pay What You Want Zine",
+        "description": "Pay What You Want Zine from the Example Studio catalog.",
+        "price": 500,
+        "currency": "USD",
+        "billingType": "onetime",
+        "payWhatYouWant": true,
+        "suggestedPrice": 1000,
+        "taxCategory": "ebooks"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYebookGuide",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYebookGuide",
+        "name": "The Pricing Guide",
+        "description": "The Pricing Guide from the Example Studio catalog.",
+        "price": 1500,
+        "currency": "USD",
+        "billingType": "onetime",
+        "taxCategory": "ebooks",
+        "features": [
+          {
+            "type": "file",
+            "externalId": "ent_0NYfilesGuide",
+            "description": "Guide downloads",
+            "file": {
+              "files": [
+                {
+                  "id": "upload:dgf_0NYguidePdf"
+                }
+              ]
+            }
+          },
+          {
+            "type": "file",
+            "externalId": "pdt_0NYebookGuide:files",
+            "description": "Downloads",
+            "file": {
+              "files": [
+                {
+                  "id": "upload:dgf_0NYlegacyZip"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYlegacyLicense",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYlegacyLicense",
+        "name": "Desktop App",
+        "description": "Desktop App from the Example Studio catalog.",
+        "price": 4900,
+        "currency": "USD",
+        "billingType": "onetime",
+        "taxCategory": "saas",
+        "features": [
+          {
+            "externalId": "pdt_0NYlegacyLicense:license_key",
+            "description": "License key",
+            "type": "licenseKey",
+            "licenseKey": {
+              "activationLimit": 2,
+              "expiry": {
+                "interval": "day",
+                "intervalCount": 14
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYproMonthly",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYproMonthly",
+        "name": "Pro Monthly",
+        "description": "Pro Monthly from the Example Studio catalog.",
+        "price": 1900,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-month",
+        "trialPeriodDays": 14,
+        "taxMode": "exclusive",
+        "taxCategory": "saas"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYproQuarterly",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYproQuarterly",
+        "name": "Pro Quarterly",
+        "description": "Pro Quarterly from the Example Studio catalog.",
+        "price": 4900,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-three-months",
+        "taxCategory": "saas"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYproYearly",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYproYearly",
+        "name": "Pro Yearly",
+        "description": "Pro Yearly from the Example Studio catalog.",
+        "price": 19000,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-year",
+        "taxMode": "inclusive",
+        "taxCategory": "saas"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYweeklyBox",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYweeklyBox",
+        "name": "Weekly Snippets",
+        "description": "Weekly Snippets from the Example Studio catalog.",
+        "price": 500,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "custom",
+        "recurringInterval": "week",
+        "recurringIntervalCount": 1,
+        "taxCategory": "saas"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYpaidTrial",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYpaidTrial",
+        "name": "Studio Paid Trial",
+        "description": "Studio Paid Trial from the Example Studio catalog.",
+        "price": 2900,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-month",
+        "trialPeriodDays": 7,
+        "trialPrice": 100,
+        "taxCategory": "saas"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYcheapTrial",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYcheapTrial",
+        "name": "Studio Cheap Trial",
+        "description": "Studio Cheap Trial from the Example Studio catalog.",
+        "price": 2900,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-month",
+        "taxCategory": "saas"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYapiUsage",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYapiUsage",
+        "name": "API Usage",
+        "description": "API Usage from the Example Studio catalog.",
+        "price": 1000,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-month",
+        "taxCategory": "saas",
+        "usagePrices": [
+          {
+            "meterExternalId": "mtr_0NYapiRequests",
+            "unitPrice": 0.5,
+            "freeAllowance": 1000,
+            "settlementMode": "postpaid"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "pdt_0NYedtechCourse",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYedtechCourse",
+        "name": "Live Cohort",
+        "description": "Live Cohort from the Example Studio catalog.",
+        "price": 29900,
+        "currency": "USD",
+        "billingType": "onetime",
+        "taxCategory": "digital-goods-service"
+      }
+    }
+  },
+  {
+    "type": "upsert_product_group",
+    "key": "pdc_0NYplans",
+    "request": {
+      "createProductGroupRequestEntity": {
+        "externalId": "pdc_0NYplans",
+        "name": "Pro plans",
+        "products": [
+          {
+            "externalId": "pdt_0NYproMonthly"
+          },
+          {
+            "externalId": "pdt_0NYproQuarterly"
+          },
+          {
+            "externalId": "pdt_0NYproYearly"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "dsc_0NYlaunch",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "dsc_0NYlaunch",
+        "name": "Launch 12.5%",
+        "code": "LAUNCH125",
+        "type": "percentage",
+        "duration": "repeating",
+        "percentage": 12.5,
+        "durationInMonths": 3,
+        "maxRedemptions": 90,
+        "expiryDate": "2027-06-30T23:59:59.000Z",
+        "appliesToProductExternalIds": [
+          "pdt_0NYonetimeTemplates",
+          "pdt_0NYpwywZine",
+          "pdt_0NYebookGuide",
+          "pdt_0NYlegacyLicense",
+          "pdt_0NYproMonthly",
+          "pdt_0NYproQuarterly",
+          "pdt_0NYproYearly",
+          "pdt_0NYweeklyBox",
+          "pdt_0NYpaidTrial",
+          "pdt_0NYcheapTrial",
+          "pdt_0NYapiUsage",
+          "pdt_0NYedtechCourse"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "dsc_0NYflatFive",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "dsc_0NYflatFive",
+        "name": "FIVEOFF",
+        "code": "FIVEOFF",
+        "type": "fixed",
+        "duration": "forever",
+        "amount": 500,
+        "currency": "USD",
+        "appliesToProductExternalIds": [
+          "pdt_0NYonetimeTemplates"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "dsc_0NYwelcome",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "dsc_0NYwelcome",
+        "name": "WELCOME",
+        "code": "WELCOME",
+        "type": "percentage",
+        "duration": "once",
+        "percentage": 15,
+        "appliesToProductExternalIds": [
+          "pdt_0NYonetimeTemplates",
+          "pdt_0NYpwywZine",
+          "pdt_0NYebookGuide",
+          "pdt_0NYlegacyLicense",
+          "pdt_0NYproMonthly",
+          "pdt_0NYproQuarterly",
+          "pdt_0NYproYearly",
+          "pdt_0NYweeklyBox",
+          "pdt_0NYpaidTrial",
+          "pdt_0NYcheapTrial",
+          "pdt_0NYapiUsage",
+          "pdt_0NYedtechCourse"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "dsc_0NYfriends",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "dsc_0NYfriends",
+        "name": "FRIENDS",
+        "code": "FRIENDS",
+        "type": "percentage",
+        "duration": "repeating",
+        "percentage": 100,
+        "durationInMonths": 1200,
+        "appliesToProductExternalIds": [
+          "pdt_0NYonetimeTemplates",
+          "pdt_0NYpwywZine",
+          "pdt_0NYebookGuide",
+          "pdt_0NYlegacyLicense",
+          "pdt_0NYproMonthly",
+          "pdt_0NYproQuarterly",
+          "pdt_0NYproYearly",
+          "pdt_0NYweeklyBox",
+          "pdt_0NYpaidTrial",
+          "pdt_0NYcheapTrial",
+          "pdt_0NYapiUsage",
+          "pdt_0NYedtechCourse"
+        ]
+      }
+    }
+  }
+]

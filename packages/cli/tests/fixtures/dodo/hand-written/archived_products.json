@@ -1,0 +1,42 @@
+[
+  {
+    "product_id": "pdt_0NYoldPlan",
+    "brand_id": "bra_0NYexampleBrand01",
+    "business_id": "bus_0NYexampleStudio01",
+    "created_at": "2026-10-01T09:00:00Z",
+    "updated_at": "2026-12-01T09:00:00Z",
+    "name": "Legacy Plan",
+    "description": "Legacy Plan from the Example Studio catalog.",
+    "image": null,
+    "is_recurring": true,
+    "price": {
+      "type": "recurring_price",
+      "currency": "USD",
+      "price": 900,
+      "payment_frequency_count": 1,
+      "payment_frequency_interval": "Month",
+      "subscription_period_count": 20,
+      "subscription_period_interval": "Year",
+      "discount": 0,
+      "discount_bps": 0,
+      "purchasing_power_parity": false,
+      "tax_inclusive": null,
+      "trial_amount": null,
+      "trial_apply_discounts": null,
+      "trial_period_days": 0
+    },
+    "tax_category": "saas",
+    "metadata": {},
+    "entitlements": [],
+    "credit_entitlements": [],
+    "addons": null,
+    "license_key_enabled": false,
+    "license_key_activation_message": null,
+    "license_key_activations_limit": null,
+    "license_key_duration": null,
+    "digital_product_delivery": null,
+    "pricing_mode": null,
+    "product_collection_id": null,
+    "receipt_note": null
+  }
+]
