@@ -15,14 +15,26 @@ import type { CreemCatalog } from "../catalog";
 import {
   UPLOAD_PREFIX,
   adoptionMatcher,
-  clearsField,
   issue,
-  sameName,
   type MigrationPlan,
   type MigrationRequest,
 } from "../plan";
 import { FULL_DISCOUNT_CYCLES, billing, trialDays } from "../billing";
-import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
+import { billingPeriodKey } from "../period-guard";
+import {
+  byKey,
+  changedWrite,
+  detachRequest,
+  discountCreate,
+  discountsWithCode,
+  discountWrite,
+  finishPlan,
+  outOfScope,
+  productKeys,
+  productLookalikes,
+  productWrite,
+  taxCategoryWarning,
+} from "../planner";
 import {
   countKept,
   narrowedWarning,
@@ -32,15 +44,7 @@ import {
   storedProductsKept,
   type Repeating,
 } from "../repeating";
-import {
-  MIGRATION_REPORT_SCHEMA,
-  MIGRATION_REPORT_VERSION,
-  newItem,
-  summarize,
-  type MigrationIssue,
-  type MigrationItem,
-  type MigrationReport,
-} from "../report";
+import { newItem, type MigrationIssue, type MigrationItem } from "../report";
 import type {
   LemonSqueezyObjects,
   LSDiscount,
@@ -98,11 +102,11 @@ const LS_VARIANT_KEY = /^ls_variant_\d+$/;
 /** The changes Creem refuses on a redeemed discount (`discount_redeemed`). */
 const TERMS = ["type", "percentage", "amount", "currency", "duration", "duration_in_months"];
 
-const NOT_MIGRATED = [
-  issue("out_of_scope", "Customers are not migrated: the migrator reads no customers."),
-  issue("out_of_scope", "Subscriptions are not migrated; move subscribers as the guide describes."),
-  issue("out_of_scope", "Orders are not migrated; export them from Lemon Squeezy."),
-  issue("out_of_scope", "License keys already issued in Lemon Squeezy are not migrated."),
+const NOT_MIGRATED: [string, string][] = [
+  ["customers", "Customers are not migrated: the migrator reads no customers."],
+  ["subscriptions", "Subscriptions are not migrated; move subscribers as the guide describes."],
+  ["orders", "Orders are not migrated; export them from Lemon Squeezy."],
+  ["license_keys", "License keys already issued in Lemon Squeezy are not migrated."],
 ];
 
 // Removes tags until none is left: one pass would turn "<<b>b>" into "<b>".
@@ -413,14 +417,6 @@ function productDifferences(p: ProductEntity, create: CreateProductBody): string
   return differences;
 }
 
-/** Candidates in order: same billing type, then active before archived, then closest price. */
-function rankProducts(create: CreateProductBody) {
-  return (a: ProductEntity, b: ProductEntity) =>
-    Number(a.billingType !== create.billingType) - Number(b.billingType !== create.billingType) ||
-    Number(a.status === "archived") - Number(b.status === "archived") ||
-    Math.abs(a.price - create.price) - Math.abs(b.price - create.price);
-}
-
 function isoDate(value: Date | string | null | undefined): string | null {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
@@ -441,17 +437,10 @@ export function fromLemonSqueezy(
   if (currency !== "USD" && currency !== "EUR")
     throw new Error(`Lemon Squeezy store currency ${currency} is not USD or EUR`);
   const adoption = adoptionMatcher(options.adoption ?? {});
-  const { match, unconfirmed, proposals, answerErrors } = adoption;
   const prices = new Map(objects.prices.map((p) => [p.id, p]));
-  const productsByKey = new Map<string, ProductEntity>();
-  for (const product of creemCatalog.products)
-    if (product.externalId) productsByKey.set(product.externalId, product);
-  const discountsByKey = new Map<string, DiscountEntity>();
-  for (const discount of creemCatalog.discounts)
-    if (discount.externalId) discountsByKey.set(discount.externalId, discount);
-  const groupsByKey = new Map<string, ProductGroupEntity>();
-  for (const group of creemCatalog.productGroups)
-    if (group.externalId) groupsByKey.set(group.externalId, group);
+  const productsByKey = byKey<ProductEntity>(creemCatalog.products);
+  const discountsByKey = byKey<DiscountEntity>(creemCatalog.discounts);
+  const groupsByKey = byKey<ProductGroupEntity>(creemCatalog.productGroups);
 
   const uploadRequests: MigrationRequest[] = [];
   const productRequests: MigrationRequest[] = [];
@@ -601,39 +590,30 @@ export function fromLemonSqueezy(
 
   for (const spec of specs) {
     const { item, create } = spec;
-    const found = match(
+    const found = adoption.resolve(
       "product",
       spec.key,
       productsByKey,
       creemCatalog.products,
-      creemCatalog.products.filter((p) => sameName(p.name, create.name)).sort(rankProducts(create)),
+      productLookalikes(creemCatalog.products, create),
       (p) => productDifferences(p, create),
       item,
     );
-    if (found.rejected) {
-      item.action = "skip";
-      item.reason = found.rejected;
+    if (!found) {
+      const waits = item.reason?.code === "adoption_unconfirmed";
       for (const f of spec.files)
-        fileItems.find((i) => i.key === f.key)!.reason = issue(
-          "adoption_answer_invalid",
-          `Its product ${spec.key} has an adoption answer that can't be applied.`,
-        );
+        fileItems.find((i) => i.key === f.key)!.reason = waits
+          ? issue(
+              "adoption_unconfirmed",
+              `Its product ${spec.key} waits for the answer to its adoption proposal.`,
+            )
+          : issue(
+              "adoption_answer_invalid",
+              `Its product ${spec.key} has an adoption answer that can't be applied.`,
+            );
       continue;
     }
-    if (found.pending) {
-      item.action = "skip";
-      item.creem_id = found.pending.length === 1 ? found.pending[0].id : null;
-      item.reason = unconfirmed("product", spec.key, found.pending);
-      for (const f of spec.files) {
-        const fileItem = fileItems.find((i) => i.key === f.key)!;
-        fileItem.reason = issue(
-          "adoption_unconfirmed",
-          `Its product ${spec.key} waits for the answer to its adoption proposal.`,
-        );
-      }
-      continue;
-    }
-    const existing = found.existing;
+    const { existing } = found;
     const stored = existing?.features ?? [];
     const { owned: storedOwned, other: otherMeta } = ownedMetadata(existing?.metadata);
     const ownedMeta: Record<string, string | number> = { ...spec.ownedMetadata };
@@ -794,10 +774,7 @@ export function fromLemonSqueezy(
       set("trialPeriodDays", create.trialPeriodDays ?? null, "trial_period_days");
     if (existing.taxCategory !== create.taxCategory)
       item.warnings.push(
-        issue(
-          "tax_category_not_updatable",
-          `The tax category is ${existing.taxCategory} in Creem and ${create.taxCategory} from Lemon Squeezy; the API cannot change it, so change it in the dashboard.`,
-        ),
+        taxCategoryWarning("Lemon Squeezy", existing.taxCategory, create.taxCategory),
       );
     if (existing.status === "archived")
       item.warnings.push(
@@ -893,44 +870,11 @@ export function fromLemonSqueezy(
           ),
         );
     if (features.length) update.features = features;
-    if (item.adopted_from) {
-      // Adopting gives the product its key and makes the changes in one PATCH by id:
-      // a keyed upsert after it would be checked as a create, because the
-      // adoption's own dry run is rolled back.
-      item.changes.push(...changes);
-      item.action = "update";
-      item.status = "pending";
-      productRequests.push({
-        type: "adopt_product",
-        key: spec.key,
-        request: {
-          id: existing.id,
-          updateProductRequestEntity: { externalId: spec.key, ...update },
-        },
-      });
-    } else if (changes.length) {
-      item.changes.push(...changes);
-      item.action = "update";
-      item.status = "pending";
-      productRequests.push(
-        clearsField(update)
-          ? {
-              type: "update_product",
-              key: spec.key,
-              request: { id: existing.id, updateProductRequestEntity: update },
-            }
-          : {
-              type: "upsert_product",
-              key: spec.key,
-              request: {
-                createProductRequestEntity: {
-                  ...(update as UpsertProductBody),
-                  externalId: spec.key,
-                },
-              },
-            },
-      );
-    } else item.action = "unchanged";
+    // Adopting gives the product its key and makes the changes in one PATCH by
+    // id: a keyed upsert after it would be checked as a create, because the
+    // adoption's own dry run is rolled back.
+    const write = changedWrite(productWrite, spec.key, existing.id, update, changes, item);
+    if (write) productRequests.push(write);
   }
 
   // ---- orphans: keyed Creem products this run doesn't migrate still sell
@@ -963,17 +907,11 @@ export function fromLemonSqueezy(
     );
   }
 
-  // A Creem product's key after this run: its own, or the one its adoption gives it.
-  const keyOfProductId = new Map(
-    creemCatalog.products.filter((p) => p.externalId).map((p) => [p.id, p.externalId as string]),
+  const keyOfProductId = productKeys(creemCatalog.products, productItems);
+  /** The Creem product each adoption gives a key, by that key. */
+  const adoptedIdOfKey = new Map(
+    productItems.flatMap((i) => (i.adopted_from ? [[i.key, i.adopted_from] as const] : [])),
   );
-  // The Creem product each adoption gives a key, by that key.
-  const adoptedIdOfKey = new Map<string, string>();
-  for (const item of productItems)
-    if (item.adopted_from) {
-      keyOfProductId.set(item.adopted_from, item.key);
-      adoptedIdOfKey.set(item.key, item.adopted_from);
-    }
 
   // ---- product groups: two or more migrated recurring variants of one LS product
   const plannedKeys = new Set(productItems.filter((i) => i.action !== "skip").map((i) => i.key));
@@ -1085,7 +1023,7 @@ export function fromLemonSqueezy(
   /** A repeating discount waits for those of its products: its count would no longer fit them. */
   const waitFor = (keys: string[]) => {
     const on = [...new Set(keys)].filter((k) => unsettledKeys.has(k));
-    return on.length ? { dependsOn: on } : {};
+    return on.length ? on : undefined;
   };
   /** Removal-only updates, sent before any product write. */
   const removals: MigrationRequest[] = [];
@@ -1126,49 +1064,26 @@ export function fromLemonSqueezy(
     }
     const { body: planned } = mapped;
     let { narrowed, repeating } = mapped;
-    const found = match(
+    const found = adoption.resolve(
       "discount",
       item.key,
       discountsByKey,
       creemCatalog.discounts,
-      creemCatalog.discounts.filter(
-        (d) => d.code.toUpperCase() === discount.attributes.code.toUpperCase(),
-      ),
+      discountsWithCode(creemCatalog.discounts, discount.attributes.code),
       (d) => discountDifferences(d, planned),
       item,
     );
-    if (found.rejected) {
-      item.reason = found.rejected;
-      continue;
-    }
-    if (found.pending) {
-      item.creem_id = found.pending.length === 1 ? found.pending[0].id : null;
-      item.reason = unconfirmed("discount", item.key, found.pending);
-      continue;
-    }
-    const existing = found.existing;
+    if (!found) continue;
+    const { existing } = found;
     if (!existing) {
-      const codeTaken = creemCatalog.discounts.find(
-        (d) =>
-          d.code.toUpperCase() === discount.attributes.code.toUpperCase() &&
-          d.externalId !== item.key,
+      const create = discountCreate(
+        item.key,
+        planned,
+        creemCatalog.discounts,
+        item,
+        repeating ? waitFor(planned.appliesToProductExternalIds ?? []) : undefined,
       );
-      if (codeTaken) {
-        item.creem_id = codeTaken.id;
-        item.reason = issue(
-          "code_taken",
-          `Creem discount ${codeTaken.id} already uses the code ${discount.attributes.code}.`,
-        );
-        continue;
-      }
-      item.action = "create";
-      item.status = "pending";
-      discountRequests.push({
-        type: "upsert_discount",
-        key: item.key,
-        request: { createDiscountRequestEntity: planned },
-        ...(repeating ? waitFor(planned.appliesToProductExternalIds ?? []) : {}),
-      });
+      if (create) discountRequests.push(create);
       continue;
     }
     item.creem_id = existing.id;
@@ -1288,13 +1203,8 @@ export function fromLemonSqueezy(
     const unlisted = [...storedKeys].filter((k) => !wanted.includes(k));
     const detached = storedIds.filter((id) => !kept.includes(id));
     // Not before an update Creem refuses: the variants would leave for nothing.
-    if (detached.length && kept.length && !frozen().length)
-      removals.push({
-        type: "detach_discount_products",
-        key: item.key,
-        request: { id: existing.id, updateDiscountRequestEntity: { appliesToProducts: kept } },
-        removed: detached.map((id) => keyOfProductId.get(id) ?? id),
-      });
+    const detach = !frozen().length && detachRequest(item.key, existing, kept, keyOfProductId);
+    if (detach) removals.push(detach);
     // Products whose period changes leave every stored repeating discount first
     // (`guardPeriodChanges`, below); naming the set puts back the ones the count fits.
     const periodChanged =
@@ -1314,46 +1224,18 @@ export function fromLemonSqueezy(
       );
     const dependsOn = repeating
       ? waitFor([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing])
-      : {};
-    if (item.adopted_from) {
-      // One PATCH by id gives the key and makes the changes (see the products).
-      item.changes.push(...changes);
-      item.action = "update";
-      item.status = "pending";
-      discountRequests.push({
-        type: "adopt_discount",
-        key: item.key,
-        request: {
-          id: existing.id,
-          updateDiscountRequestEntity: { externalId: item.key, ...update },
-        },
-        ...dependsOn,
-      });
-    } else if (changes.length) {
-      item.changes.push(...changes);
-      item.action = "update";
-      item.status = "pending";
-      discountRequests.push(
-        clearsField(update)
-          ? {
-              type: "update_discount",
-              key: item.key,
-              request: { id: existing.id, updateDiscountRequestEntity: update },
-              ...dependsOn,
-            }
-          : {
-              type: "upsert_discount",
-              key: item.key,
-              request: {
-                createDiscountRequestEntity: {
-                  ...(update as UpsertDiscountBody),
-                  externalId: item.key,
-                },
-              },
-              ...dependsOn,
-            },
-      );
-    } else item.action = "unchanged";
+      : undefined;
+    // One PATCH by id gives the key and makes the changes (see the products).
+    const write = changedWrite(
+      discountWrite,
+      item.key,
+      existing.id,
+      update,
+      changes,
+      item,
+      dependsOn,
+    );
+    if (write) discountRequests.push(write);
   }
 
   // Keyed Creem discounts whose LS discount is gone. Not with
@@ -1378,53 +1260,31 @@ export function fromLemonSqueezy(
     }
   }
 
-  adoption.finish();
-
-  const items = [...productItems, ...groupItems, ...fileItems, ...discountItems];
-  const notMigrated = ["customers", "subscriptions", "orders", "license_keys"].map(
-    (kind, index) => ({ kind, reason: NOT_MIGRATED[index] }),
-  );
+  const notMigrated = outOfScope(NOT_MIGRATED);
   if (objects.discountsExcluded)
     notMigrated.push({
       kind: "discounts",
       reason: issue("excluded", "Discounts were excluded with --exclude-discounts."),
     });
-  const report: MigrationReport = {
-    schema: MIGRATION_REPORT_SCHEMA,
-    version: MIGRATION_REPORT_VERSION,
+  // A variant whose billing period changes leaves every stored repeating discount first.
+  return finishPlan(creemCatalog, {
     source: {
       provider: "lemon_squeezy",
       store_id: objects.store.id,
       store_name: objects.store.attributes.name,
       currency,
     },
-    mode: "plan",
-    summary: summarize(items),
-    items,
-    proposals,
-    not_migrated: notMigrated,
-    fetch_failures: [],
-  };
-  // A variant whose billing period changes leaves every stored repeating discount first.
-  return guardPeriodChanges(
-    {
-      requests: [
-        ...removals,
-        ...uploadRequests,
-        ...productRequests,
-        ...groupRequests,
-        ...discountRequests,
-      ],
-      report,
-      answerErrors,
-      productGroupOf: Object.fromEntries(
-        creemCatalog.productGroups.flatMap((g) =>
-          g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
-        ),
-      ),
-    },
-    creemCatalog,
-  );
+    items: [...productItems, ...groupItems, ...fileItems, ...discountItems],
+    notMigrated,
+    requests: [
+      ...removals,
+      ...uploadRequests,
+      ...productRequests,
+      ...groupRequests,
+      ...discountRequests,
+    ],
+    matchers: [adoption],
+  });
 }
 
 /**

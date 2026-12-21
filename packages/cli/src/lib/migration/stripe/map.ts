@@ -10,23 +10,25 @@ import type {
   CreateDiscountRequest,
   CreateProductGroupRequest,
   CreateProductRequest,
-  UpdateDiscountRequest,
   UpdateMeterRequest,
 } from "creem/models/operations";
 import { billing, FULL_DISCOUNT_CYCLES, trialDays } from "../billing";
 import type { CreemCatalog } from "../catalog";
-import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
-import { adoptionMatcher, clearsField, issue, sameName, type MigrationPlan } from "../plan";
+import { adoptionMatcher, issue, sameName, type MigrationPlan } from "../plan";
 import type { MigrationRequest } from "../plan";
 import {
-  MIGRATION_REPORT_SCHEMA,
-  MIGRATION_REPORT_VERSION,
-  newItem,
-  summarize,
-  type MigrationIssue,
-  type MigrationItem,
-  type MigrationReport,
-} from "../report";
+  byKey,
+  detachRequest,
+  discountChanges,
+  discountsWithCode,
+  discountWrite,
+  finishPlan,
+  keepStored,
+  plannedProductWrite,
+  productKeys,
+  productLookalikes,
+} from "../planner";
+import { newItem, type MigrationIssue, type MigrationItem, type MigrationReport } from "../report";
 import type { StripeObjects } from "./source";
 
 type ProductBody = CreateProductRequest["createProductRequestEntity"];
@@ -36,7 +38,6 @@ type DiscountBody = CreateDiscountRequest["createDiscountRequestEntity"] &
   Required<
     Pick<CreateDiscountRequest["createDiscountRequestEntity"], "name" | "type" | "duration">
   >;
-type DiscountUpdate = UpdateDiscountRequest["updateDiscountRequestEntity"];
 
 export interface FromStripeOptions {
   /** Answers to adoption proposals by id (`adopt:<key>`): a Creem id, or `new`. */
@@ -637,8 +638,6 @@ export function fromStripe(
   creemCatalog: CreemCatalog,
   options: FromStripeOptions = {},
 ): MigrationPlan {
-  const byKey = <T extends { externalId: string | null }>(list: T[]) =>
-    new Map(list.filter((o) => o.externalId).map((o) => [o.externalId as string, o]));
   const creemMeters = creemCatalog.meters ?? [];
   const metersByKey = byKey<MeterApiResponseDto>(creemMeters);
   const productsByKey = byKey<ProductEntity>(creemCatalog.products);
@@ -705,7 +704,7 @@ export function fromStripe(
       continue;
     }
     const { body } = mapped;
-    const found = adoption.match(
+    const found = adoption.resolve(
       "meter",
       meter.id,
       metersByKey,
@@ -714,13 +713,9 @@ export function fromStripe(
       (m) => meterDifferences(m, body),
       item,
     );
-    if (found.rejected || found.pending) {
-      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? adoption.unconfirmed("meter", meter.id, found.pending!);
-      continue;
-    }
+    if (!found) continue;
     item.status = "pending";
-    const existing = found.existing;
+    const { existing } = found;
     item.action = existing ? "update" : "create";
     item.creem_id = existing?.id ?? null;
     if (item.adopted_from) {
@@ -808,7 +803,7 @@ export function fromStripe(
     // The moved product is offered as if it had no key; its PATCH gives it the new one.
     const movable = moved && [{ ...moved, externalId: null }];
     const found = movable
-      ? keyMoves.match(
+      ? keyMoves.resolve(
           "product",
           key,
           new Map(),
@@ -816,37 +811,22 @@ export function fromStripe(
           movable,
           (p) => [`key ${moved.externalId}${stripe(key)}`, ...productDifferences(p, body)],
           item,
+          issue(
+            "adoption_unconfirmed",
+            `Creem product ${moved.id} was migrated from this price with the key ${moved.externalId}; the price's key is now ${key}. Answer the proposal: move the key to it (in a terminal, or with --adopt ${key}=${moved.id}) or create a new product (--adopt ${key}=new).`,
+          ),
         )
-      : adoption.match(
+      : adoption.resolve(
           "product",
           key,
           productsByKey,
           creemCatalog.products,
-          creemCatalog.products
-            .filter((p) => sameName(p.name, name))
-            .sort(
-              (a, b) =>
-                Number(a.billingType !== body.billingType) -
-                  Number(b.billingType !== body.billingType) ||
-                Number(a.status === "archived") - Number(b.status === "archived") ||
-                Math.abs(a.price - body.price!) - Math.abs(b.price - body.price!),
-            ),
+          productLookalikes(creemCatalog.products, body),
           (p) => productDifferences(p, body),
           item,
         );
-    if (found.rejected || found.pending) {
-      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-      item.reason =
-        found.rejected ??
-        (moved
-          ? issue(
-              "adoption_unconfirmed",
-              `Creem product ${moved.id} was migrated from this price with the key ${moved.externalId}; the price's key is now ${key}. Answer the proposal: move the key to it (in a terminal, or with --adopt ${key}=${moved.id}) or create a new product (--adopt ${key}=new).`,
-            )
-          : adoption.unconfirmed("product", key, found.pending!));
-      return;
-    }
-    const existing = found.existing;
+    if (!found) return;
+    const { existing } = found;
     // A sent `metadata` replaces the stored one: the stored keys are sent back,
     // without a lookup key that no longer applies.
     const { stripe_lookup_key: _replaced, ...stored } = existing?.metadata ?? {};
@@ -867,48 +847,10 @@ export function fromStripe(
           `Stripe's lookup key "${price.lookup_key}" isn't a valid Creem key (letters, digits, _ - . : and at most 255 characters), so the key is the price id ${price.id}; the lookup key is kept in metadata.stripe_lookup_key.`,
         ),
       );
-    if (existing?.payWhatYouWant && !body.payWhatYouWant && body.billingType === "onetime")
-      body.payWhatYouWant = false;
-    if (existing?.status === "archived" && body.status !== "archived")
-      item.warnings.push(
-        issue("creem_product_archived", "The Creem product is archived; it stays archived."),
-      );
-    item.status = "pending";
+    keepStored("Stripe", body, existing, item, metersByKey);
     planned.set(key, body);
-    if (!existing) {
-      item.action = "create";
-      productRequests.push({
-        type: "upsert_product",
-        key,
-        request: { createProductRequestEntity: body },
-      });
-      return;
-    }
-    if (billingPeriodKey(existing) !== billingPeriodKey(body)) periodChanges.add(key);
-    item.creem_id = existing.id;
-    item.action = "update";
-    const { externalId: _key, ...update } = body;
-    // Only a PATCH by id can adopt, or clear a trial (the upsert takes no `null`).
-    const clearsTrial = Boolean(existing.trialPeriodDays) && !body.trialPeriodDays;
-    if (item.adopted_from || clearsTrial)
-      (item.adopted_from ? adoptions : productRequests).push({
-        type: item.adopted_from ? "adopt_product" : "update_product",
-        key,
-        request: {
-          id: existing.id,
-          updateProductRequestEntity: {
-            ...(item.adopted_from ? { externalId: key } : {}),
-            ...update,
-            ...(clearsTrial ? { trialPeriodDays: null } : {}),
-          },
-        },
-      });
-    else
-      productRequests.push({
-        type: "upsert_product",
-        key,
-        request: { createProductRequestEntity: body },
-      });
+    const write = plannedProductWrite(key, body, existing, item, periodChanges);
+    (write.type === "adopt_product" ? adoptions : productRequests).push(write);
   };
 
   for (const product of objects.products) {
@@ -989,7 +931,7 @@ export function fromStripe(
       );
       continue;
     }
-    const found = adoption.match(
+    const found = adoption.resolve(
       "product_group",
       key,
       groupsByKey,
@@ -1003,12 +945,8 @@ export function fromStripe(
       ],
       item,
     );
-    if (found.rejected || found.pending) {
-      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? adoption.unconfirmed("product_group", key, found.pending!);
-      continue;
-    }
-    const existing = found.existing;
+    if (!found) continue;
+    const { existing } = found;
     item.status = "pending";
     item.action = existing ? "update" : "create";
     item.creem_id = existing?.id ?? null;
@@ -1096,15 +1034,7 @@ export function fromStripe(
 
   // ---- discounts: one per promotion code, or one per coupon without any
   const discountsByKey = byKey<DiscountEntity>(creemCatalog.discounts);
-  /** The key of each stored product: its own, or the one an adoption in this run gives it. */
-  const keyOfProductId = new Map([
-    ...creemCatalog.products
-      .filter((p) => p.externalId)
-      .map((p) => [p.id, p.externalId as string] as const),
-    ...productItems
-      .filter((i) => i.adopted_from && i.action !== "skip")
-      .map((i) => [i.adopted_from as string, i.key] as const),
-  ]);
+  const keyOfProductId = productKeys(creemCatalog.products, productItems);
   /**
    * The key of a stored product the migrator wrote: one carrying the `stripe_price_id` it
    * writes into metadata, or one this run adopts. A product with any other key is the merchant's.
@@ -1203,14 +1133,12 @@ export function fromStripe(
       const { body, otherCurrency } = mapped;
       let { repeating } = mapped;
       sharing.push([item, body.maxRedemptions ?? Infinity]);
-      const found = adoption.match(
+      const found = adoption.resolve(
         "discount",
         key,
         discountsByKey,
         creemCatalog.discounts,
-        code
-          ? creemCatalog.discounts.filter((d) => d.code.toUpperCase() === code.code.toUpperCase())
-          : [],
+        discountsWithCode(creemCatalog.discounts, code?.code),
         (d) =>
           [
             d.name !== body.name ? `name "${d.name}"${stripe(`"${body.name}"`)}` : "",
@@ -1219,12 +1147,8 @@ export function fromStripe(
           ].filter(Boolean),
         item,
       );
-      if (found.rejected || found.pending) {
-        item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-        item.reason = found.rejected ?? adoption.unconfirmed("discount", key, found.pending!);
-        continue;
-      }
-      const existing = found.existing;
+      if (!found) continue;
+      const { existing } = found;
       item.status = "pending";
       // A code another key holds is sent as it is: Creem's check answers `discount_code_taken`.
       if (!existing) {
@@ -1301,8 +1225,14 @@ export function fromStripe(
         });
         item.warnings = [...item.warnings.filter((w) => w.code !== warning.code), warning];
       }
+      const { update, missing } = discountChanges(
+        body,
+        existing,
+        kept,
+        keyOfProductId,
+        periodChanges,
+      );
       const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
-      const missing = wanted.filter((k) => !storedKeys.has(k));
       const unlisted = [...storedKeys].filter(
         (k): k is string => k !== undefined && !wanted.includes(k),
       );
@@ -1327,8 +1257,6 @@ export function fromStripe(
           : "",
       ].filter(Boolean);
       if (keptWhy.length) item.warnings.push(issue("discount_product_kept", keptWhy.join(" ")));
-      const { externalId: _key, appliesToProductExternalIds: _keys, ...fields } = body;
-      const update: DiscountUpdate = { ...fields };
       // Creem refuses a limit below its own redemptions (`max_redemptions_below_redeemed`).
       const redeemed = existing.redeemCount ?? 0;
       if (body.maxRedemptions !== undefined && redeemed > body.maxRedemptions) {
@@ -1342,56 +1270,19 @@ export function fromStripe(
       }
       // The products the count leaves out leave first, in a request of their own.
       // Products whose period changes leave every stored repeating discount
-      // first too (`guardPeriodChanges`, below); naming the set here puts back
-      // the ones the new count fits.
-      const detached = storedIds.filter((id) => !kept.includes(id));
-      // Not before an update Creem refuses: the products would leave for nothing.
-      if (detached.length && kept.length && !(termsFixed && changesTerms(existing, body)))
-        removals.push({
-          type: "detach_discount_products",
-          key,
-          request: { id: existing.id, updateDiscountRequestEntity: { appliesToProducts: kept } },
-          removed: detached.map((id) => keyOfProductId.get(id) ?? id),
-        });
-      const periodChanged =
-        existing.duration === "repeating" &&
-        storedIds.some((id) => periodChanges.has(keyOfProductId.get(id) ?? ""));
-      if (missing.length || kept.length < storedIds.length || periodChanged) {
-        update.appliesToProducts = kept;
-        if (missing.length) update.appliesToProductExternalIds = missing;
-      }
+      // first too (`guardPeriodChanges`, in `finishPlan`); naming the set here
+      // puts back the ones the new count fits. Not before an update Creem
+      // refuses: the products would leave for nothing.
+      const detach =
+        !(termsFixed && changesTerms(existing, body)) &&
+        detachRequest(key, existing, kept, keyOfProductId);
+      if (detach) removals.push(detach);
       const dependsOn =
         repeating &&
         unsettled([
           ...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing]),
         ]);
-      // Clearing a limit or an expiry takes `null`, which only a PATCH by id sends.
-      if (existing.maxRedemptions != null && body.maxRedemptions === undefined)
-        update.maxRedemptions = null;
-      if (existing.expiryDate && !body.expiryDate) update.expiryDate = null;
-      discountRequests.push(
-        item.adopted_from || clearsField(update)
-          ? {
-              type: item.adopted_from ? "adopt_discount" : "update_discount",
-              key,
-              request: {
-                id: existing.id,
-                updateDiscountRequestEntity: {
-                  ...(item.adopted_from ? { externalId: key } : {}),
-                  ...update,
-                },
-              },
-              ...(dependsOn ? { dependsOn } : {}),
-            }
-          : {
-              type: "upsert_discount",
-              key,
-              request: {
-                createDiscountRequestEntity: { ...(update as DiscountBody), externalId: key },
-              },
-              ...(dependsOn ? { dependsOn } : {}),
-            },
-      );
+      discountRequests.push(discountWrite(key, existing.id, update, item, dependsOn || undefined));
     }
     // Creem can't share a limit: each code gets its own, and together they may exceed it.
     const couponLeft =
@@ -1456,9 +1347,6 @@ export function fromStripe(
     if (item.creem_id) discountItems.push(item);
   }
 
-  adoption.finish();
-  keyMoves.finish();
-  const items = [...meterItems, ...productItems, ...groupItems, ...discountItems];
   const notMigrated: MigrationReport["not_migrated"] = NOT_MIGRATED.map(
     ([kind, code, message]) => ({ kind, reason: issue(code, message) }),
   );
@@ -1478,9 +1366,7 @@ export function fromStripe(
       `${counted} not migrated: they are not catalog data. Add your endpoint in Creem and handle Creem's events.`,
     ),
   });
-  const report: MigrationReport = {
-    schema: MIGRATION_REPORT_SCHEMA,
-    version: MIGRATION_REPORT_VERSION,
+  return finishPlan(creemCatalog, {
     source: {
       provider: "stripe",
       store_id: objects.account.id,
@@ -1488,32 +1374,16 @@ export function fromStripe(
       // Unknown when the key may not read the account.
       currency: objects.account.currency || null,
     },
-    mode: "plan",
-    summary: summarize(items),
-    items,
-    proposals: [...adoption.proposals, ...keyMoves.proposals],
-    not_migrated: notMigrated,
-    fetch_failures: [],
-  };
-  // A product whose billing period changes leaves every stored repeating discount first.
-  return guardPeriodChanges(
-    {
-      requests: [
-        ...removals,
-        ...adoptions,
-        ...meterRequests,
-        ...productRequests,
-        ...groupRequests,
-        ...discountRequests,
-      ],
-      report,
-      answerErrors: [...adoption.answerErrors, ...keyMoves.answerErrors],
-      productGroupOf: Object.fromEntries(
-        creemCatalog.productGroups.flatMap((g) =>
-          g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
-        ),
-      ),
-    },
-    creemCatalog,
-  );
+    items: [...meterItems, ...productItems, ...groupItems, ...discountItems],
+    notMigrated,
+    requests: [
+      ...removals,
+      ...adoptions,
+      ...meterRequests,
+      ...productRequests,
+      ...groupRequests,
+      ...discountRequests,
+    ],
+    matchers: [adoption, keyMoves],
+  });
 }
