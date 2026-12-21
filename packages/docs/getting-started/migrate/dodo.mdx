@@ -1,0 +1,74 @@
+---
+title: "Migrate from Dodo Payments"
+sidebarTitle: "Dodo Payments"
+description: "Copy your Dodo Payments products, meters, usage prices, license keys, files and discount codes into CREEM with one CLI command, checked by CREEM before anything is written."
+keywords: "dodo payments migration, migrate from dodo payments, switch from dodo payments, dodo payments to creem"
+icon: "arrow-right-arrow-left"
+---
+
+The [CREEM CLI](/code/cli) copies a Dodo Payments business's catalog into your CREEM store: meters, products with their usage prices, license-key and file entitlements, product collections and discount codes. It reads Dodo Payments with your API key, using read requests only, has CREEM check the whole plan with a dry run, prints what it creates, updates and skips, and writes only after you confirm. Your Dodo Payments API key stays on your machine: it is sent only to the Dodo Payments API and never to CREEM, and it never appears in the plan, the report or an error.
+
+## Before you start
+
+1. **Your prices can be in USD or EUR.** A product priced in another currency is skipped. The CLI converts no currency.
+2. **Usage-based prices need postpaid usage billing.** The CLI writes Dodo Payments' metered prices as postpaid usage prices, which CREEM bills at each renewal. Postpaid usage billing is off by default. Without it, CREEM refuses those products and the CLI writes nothing of them, so ask CREEM support to enable it first.
+3. **Create a Dodo Payments API key.** In the Dodo Payments dashboard, switch to test mode, open **Developer → API Keys** and create a key. Test-mode and live-mode keys are separate: switch the dashboard to live mode and create another key there when you're ready to migrate your live catalog. The CLI only reads, so the key needs no write permission. Put the key in `DODO_PAYMENTS_API_KEY` or pass it with `--dodo-api-key`.
+4. **Start with test mode on both sides.** Run the migration with a Dodo Payments test-mode key (`--dodo-mode test`) into a CREEM test store first, read the plan, and only then migrate live mode into your live store. The CLI warns when the Dodo Payments mode differs from your CREEM key's, and refuses a key whose mode doesn't match `--dodo-mode`.
+
+## Run the migration
+
+```bash
+brew tap armitage-labs/creem
+brew install creem
+creem login --api-key creem_test_YOUR_KEY
+export DODO_PAYMENTS_API_KEY=YOUR_TEST_MODE_KEY
+creem migrate dodo --dodo-mode test --dry-run
+creem migrate dodo --dodo-mode test
+```
+
+| Option                 | What it does                                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--dodo-api-key <key>` | Your Dodo Payments API key, instead of `DODO_PAYMENTS_API_KEY`                                                         |
+| `--dodo-mode <mode>`   | `live` (the default) reads `live.dodopayments.com`, `test` reads `test.dodopayments.com`                               |
+| `--include-archived`   | Also reads archived Dodo Payments products and writes them as archived CREEM products                                  |
+| `--dry-run`            | Has CREEM check the plan with a dry run, prints it and writes nothing                                                  |
+| `--yes`                | Writes without asking. Required when no terminal is attached                                                           |
+| `--adopt [answers]`    | Answers adoption proposals, as for [Lemon Squeezy](/getting-started/migrate/lemon-squeezy#creem-checks-the-plan-first) |
+| `--force`              | Writes even when CREEM's check refuses items, and leaves those items out                                               |
+| `--json`               | Prints the plan as a JSON report. With `--yes`, runs it and prints the result                                          |
+
+### What the CLI reads
+
+Only `GET` requests: your business (`/me`), the product list and then each product in full (the list doesn't carry entitlements, license-key settings, add-ons, the collection or the full price), the meters your usage-based prices name, the discount list and the product collections. With `--include-archived` it also reads the archived product list. Each attached file is downloaded once from the short-lived link Dodo Payments returns with the product; the link is never stored or printed. Customers, subscriptions, payments, license keys and webhooks are never read.
+
+### Running it again
+
+Every object the CLI writes carries its Dodo Payments id as the key in `external_id`: `pdt_…` for a product, `dsc_…` for a discount, `mtr_…` for a meter, `pdc_…` for a product group, the entitlement id for a feature and the file id for a file. Each one is written with CREEM's keyed upsert, which creates the object when its key is new and otherwise changes only what differs, so a run that stopped halfway or a second run never creates an object twice. When nothing changed in Dodo Payments, CREEM's dry run answers every item unchanged and nothing is written.
+
+### CREEM checks the plan first
+
+CREEM checks the plan the same way as for [Polar](/getting-started/migrate/polar#creem-checks-the-plan-first): meters and products together in one validation, then each product group and discount with a dry run. When CREEM refuses an item, nothing is written and the command exits with `8`; fix what the error says and run it again, or pass `--force` to write everything else. A CREEM product without a key that has the same name, or a discount with the same code, is proposed for adoption and never picked for you.
+
+## What the CLI copies
+
+- **One-time products** at their price, including free ones. A pay-what-you-want price becomes CREEM pay what you want with the price as the minimum and the suggested price.
+- **Subscriptions.** The billing frequency becomes CREEM's billing period: monthly, every three or six months, yearly, and other counts of days, weeks or months as a custom period. A period CREEM can't express (for example every four years) is skipped. A free trial becomes a trial in days. A paid trial becomes a trial price when it's at least 1.00 and below the price; otherwise the product gets no trial and the plan warns, so no buyer gets a free trial Dodo Payments doesn't give. A fixed subscription length shorter than Dodo Payments' default of 20 years has no CREEM equivalent and is listed as a warning: CREEM subscriptions renew until they're canceled.
+- **Usage-based prices** become a subscription at the fixed price with a postpaid usage price per meter: the price per unit and the free threshold as the free allowance. A usage-based price without a fixed price is skipped (CREEM refuses a subscription at price 0), as is one paid from credits or priced on a meter that can't be migrated.
+- **Meters** with their event name, `count`, `sum` or `max` aggregation and its property, and flat filter clauses joined with `and` (`greater_than` as `gt`, `does_not_contain` as `not_contains` and so on). The unit label is the meter's measurement unit. Meters that take the last value, or have nested or `or` filters, are skipped. A meter's event name and unit label can't change in CREEM once it exists, and the plan says so when Dodo Payments' differ.
+- **License keys** become license-key features with the activation limit and expiry. The CLI reads them from the product's `license_key` entitlements; for a product without one it reads the older `license_key_enabled` settings on the product. A duration in weeks becomes days. The activation message and manual fulfillment have no CREEM equivalent and are listed as warnings.
+- **Digital files** become file features: one per `digital_files` entitlement, and one for the product's own delivery files that no entitlement already holds. Each file is uploaded during the run, before the products, and a re-run finds an uploaded file by its name and SHA-256 and uploads nothing. An external URL or delivery instructions aren't copied and are listed as warnings.
+- **Product collections** with two or more migrated subscriptions become a CREEM product group keyed by the collection, shortest billing period first, so customers can switch between them.
+- **Tax category.** `saas` becomes SaaS, `digital_products` digital goods or service, and `e_book` ebooks (digital goods or service on a subscription, as ebooks is one-time only in CREEM). CREEM has no education category, so `edtech` and `live_tutoring` become digital goods or service, with a warning. A price marked tax inclusive or exclusive keeps that tax mode.
+- **Discount codes.** A percentage discount keeps its exact percentage (Dodo Payments' basis points, so 1250 is 12.5%). A flat discount takes the amount of its default currency off, or else its USD or else its EUR amount, with a warning about the others. `subscription_cycles` carries over as the same number of billing cycles (1 as once), and no cycles means forever. What's left of the usage limit and the end date carry over. A code limited to some products applies to those that are migrated; a code for every product applies to every migrated product, with a warning, because CREEM doesn't add products you create later. A 100% discount forever becomes repeating for 1,200 billing cycles, CREEM's longest.
+
+It skips, with the reason in the plan: products in currencies other than USD or EUR, products without a price, free subscriptions, archived products (unless `--include-archived`), discounts that start later, have ended or are used up, discounts for specific customers only, discounts whose products are all skipped, and codes longer than 14 characters. Each product's price-level discount, purchasing power parity, localized prices, add-ons, credit entitlements, image, receipt note and its Discord, GitHub, Telegram and other entitlements aren't copied, and the plan warns about each. For discounts, first-time or existing customer eligibility, the per-customer limit, a minimum order total, a cap and keeping the discount on plan changes aren't copied either, and the plan warns: in CREEM every buyer can redeem the code.
+
+The CLI removes almost nothing from CREEM: a stored product keeps the features and usage prices you added to it, a discount keeps the products you added to it, and a product group keeps its other members. With `--json`, the report lists every meter, product, product group, file and discount with its action, its CREEM ID, and the reason or error. The exit codes are the same as for [Polar](/getting-started/migrate/polar#what-the-cli-copies): `0` when every item went through, `2` for invalid options, a missing key or a key of the other mode, `3` when Dodo Payments or CREEM refused the key, `4` when part of the Dodo Payments catalog couldn't be read, `6` when the run finished with failed items, `7` when an adoption proposal is unanswered and `8` when CREEM's check refused an item.
+
+## What doesn't move
+
+Customers, subscriptions, payments and refunds, license keys already issued, checkout sessions and payment links, webhooks and meter usage history aren't migrated. Your subscribers keep paying through Dodo Payments until you move them. Create your checkouts and add your webhook endpoint in CREEM.
+
+## Need help?
+
+Email support@creem.io. Tell us how many products and subscribers you have, and whether you sell usage-based prices.
