@@ -201,6 +201,28 @@ it("subscriptions upgrade takes productExternalId through --data", async () => {
     expect.objectContaining({ retries: { strategy: "none" } }),
   );
 });
+it("subscriptions upgrade takes the product's key through --product-external-id", async () => {
+  const h = harness();
+  const spy = vi
+    .spyOn(h.client.subscriptions, "upgrade")
+    .mockRejectedValue(new Error("SDK_SENTINEL"));
+  const result = await h.run([
+    "subscriptions",
+    "upgrade",
+    "sub_1",
+    "--product-external-id",
+    "pro",
+    "--yes",
+    "--json",
+  ]);
+  expect(spy, result.stderr).toHaveBeenCalledExactlyOnceWith(
+    {
+      id: "sub_1",
+      upgradeSubscriptionRequestEntity: expect.objectContaining({ productExternalId: "pro" }),
+    },
+    expect.objectContaining({ retries: { strategy: "none" } }),
+  );
+});
 it("subscriptions upgrade needs a product", async () => {
   const h = harness();
   const spy = vi.spyOn(h.client.subscriptions, "upgrade");

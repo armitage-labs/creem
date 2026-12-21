@@ -1,0 +1,92 @@
+---
+title: "Sell by product key"
+description: "Give a product your own key, then create checkouts and change subscriptions by that key, with the same code in test and live."
+---
+
+A product has a different id in test and in live. If your code sells by `product_id`, you keep a list of ids for each environment. Give the product a key of your own, its `external_id`, and sell by that key: `product_external_id` takes the place of `product_id`, and the same request works in both environments.
+
+## 1. Give the product a key
+
+Set `external_id` when you create the product in test mode, or add it to a product you already have. The key is yours: a SKU or your internal plan name. It is unique per store and case-sensitive, 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`.
+
+<CodeGroup>
+
+```sh CLI
+creem products update prod_YOUR_TEST_PRODUCT_ID --external-id pro-monthly
+```
+
+```bash REST API
+curl -X PATCH https://test-api.creem.io/v1/products/prod_YOUR_TEST_PRODUCT_ID \
+  -H "x-api-key: YOUR_TEST_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "external_id": "pro-monthly" }'
+```
+
+</CodeGroup>
+
+## 2. Promote the product to live
+
+Promote copies the test product into live and gives the live product the same key. Preview it first.
+
+```sh
+creem catalog promote --dry-run --select products=prod_YOUR_TEST_PRODUCT_ID
+creem catalog promote --select products=prod_YOUR_TEST_PRODUCT_ID
+```
+
+See [Promote test to live](/code/cli-promote) for the API keys promote needs and for what each result means. If the product already exists in both environments, `creem catalog link` gives the two the same key without changing anything else.
+
+## 3. Sell by the key
+
+Send `product_external_id` where you sent `product_id`. Only the API key and the host differ between test and live.
+
+<CodeGroup>
+
+```ts SDK
+import { Creem } from "creem";
+
+const creem = new Creem({
+  apiKey: process.env.CREEM_API_KEY!,
+  // server: "test", // with a test API key
+});
+
+const checkout = await creem.checkouts.create({
+  productExternalId: "pro-monthly",
+  successUrl: "https://yourapp.com/success",
+});
+```
+
+```sh CLI
+creem checkouts create --product-external-id pro-monthly --success-url https://yourapp.com/success --json
+```
+
+```bash REST API
+# Test: https://test-api.creem.io with a test key. Live: https://api.creem.io with a live key.
+curl -X POST https://api.creem.io/v1/checkouts \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "product_external_id": "pro-monthly",
+    "success_url": "https://yourapp.com/success"
+  }'
+```
+
+</CodeGroup>
+
+The response is the same as with `product_id`, and it carries the product's id of that environment.
+
+## Where the key is accepted
+
+| Call                                                                                         | SDK                       | CLI                                                                      |
+| -------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------ |
+| [Create a checkout](/api-reference/endpoint/create-checkout)                                 | `checkouts.create()`      | `creem checkouts create --product-external-id <key>`                     |
+| [Upgrade a subscription](/api-reference/endpoint/upgrade-subscription)                       | `subscriptions.upgrade()` | `creem subscriptions upgrade <id> --product-external-id <key>`           |
+| [Update a subscription](/api-reference/endpoint/update-subscription), on each of its `items` | `subscriptions.update()`  | `creem subscriptions update <id> --item '{"productExternalId":"<key>"}'` |
+
+The SDK has the field from `creem` 2.4.0. The CLI has the `--product-external-id` flag from `@creem_io/cli` 0.16.0; 0.15 takes `productExternalId` in `--data`.
+
+## Rules
+
+- **Exactly one.** A checkout or an upgrade takes `product_id` or `product_external_id`, not both and not neither. A subscription item may carry one of the two, not both.
+- **Your store only.** The key is looked up among the products of the store the API key belongs to, archived products included. The call then runs as it does with that product's id.
+- **Unknown key.** A key no product of the store has answers `400` with the code `reference_not_found`. `details.field` names the field (`product_external_id`, or `items[<index>].product_external_id` for a subscription item) and `details.key` repeats the key you sent. In live, this usually means the product was not promoted yet.
+- **Requests by `product_id` are unchanged.**
