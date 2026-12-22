@@ -774,6 +774,16 @@
         "schema": {
           "type": "number"
         }
+      },
+      {
+        "name": "email",
+        "sdkName": "email",
+        "in": "query",
+        "cliFlagOrArgument": "--email",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
       }
     ],
     "pagination": "page",
