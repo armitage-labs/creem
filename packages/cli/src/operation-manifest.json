@@ -1442,6 +1442,11 @@
             "minimum": 1,
             "maximum": 400
           },
+          "threeDs": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["requested", "required"]
+          },
           "discountCode": {
             "type": "string"
           },

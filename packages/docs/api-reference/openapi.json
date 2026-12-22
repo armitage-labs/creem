@@ -514,7 +514,7 @@
         },
         "x-mcp-name": "search_customers",
         "x-mcp-title": "Search customers",
-        "x-mcp-description": "List the customers of the store this API key belongs to, newest first, one page at a time (page_number from 1; page_size 1 to 100, default 50): each customer's id, and how many there are. Use it to find a customer id, then get_customer. Does not search by email or name. Read-only; never creates or changes a customer.",
+        "x-mcp-description": "List the customers of the store this API key belongs to, newest first, one page at a time (page_number from 1; page_size 1 to 100, default 50): each customer's id, email, name, country, external id and creation date, and how many there are. Use it to find a customer id, then get_customer. With email, returns the one customer matching that exact email (case-insensitive), or an empty list. Does not match partial emails or names. Read-only; never creates or changes a customer.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -523,7 +523,7 @@
         },
         "x-speakeasy-name-override": "list",
         "summary": "List all customers",
-        "description": "Retrieve a paginated list of all customers. Filter and search through your customer base.",
+        "description": "List customers, optionally filtered by exact email (case-insensitive).",
         "parameters": [
           {
             "name": "page_number",
@@ -545,6 +545,15 @@
               "default": 50,
               "example": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "description": "Exact customer email address (case-insensitive).",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1305,6 +1314,15 @@
       "post": {
         "operationId": "updateSubscription",
         "x-speakeasy-name-override": "update",
+        "x-mcp-name": "update_subscription",
+        "x-mcp-title": "Update subscription",
+        "x-mcp-description": "Update existing subscription items without confirmation. A prorated charge may be taken immediately. Supply 1–20 existing items when changing items. Defaults to proration-charge.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "summary": "Update a subscription.",
         "description": "Modify subscription details like units, seats, or add-ons. Support proration and immediate billing options.",
         "parameters": [
@@ -1365,6 +1383,15 @@
       "post": {
         "operationId": "upgradeSubscription",
         "x-speakeasy-name-override": "upgrade",
+        "x-mcp-name": "upgrade_subscription",
+        "x-mcp-title": "Upgrade subscription",
+        "x-mcp-description": "Upgrade a subscription without confirmation. A prorated charge may be taken immediately. Supply exactly one of product_id and product_external_id. Defaults to proration-charge-immediately.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "summary": "Upgrade a subscription to a different product",
         "description": "Upgrade a subscription to a different product or plan. Handle proration and plan changes seamlessly.",
         "parameters": [
@@ -1425,6 +1452,15 @@
       "post": {
         "operationId": "endSubscriptionTrial",
         "x-speakeasy-name-override": "endTrial",
+        "x-mcp-name": "end_subscription_trial",
+        "x-mcp-title": "End a subscription trial",
+        "x-mcp-description": "Ends a trial early and immediately charges the full first billing period on the saved payment method. A paid trial fee is not credited. Payment can remain pending.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "summary": "End a trial now",
         "description": "End the trial of a trialing subscription now and charge the full price of the first period on the saved payment method. On success the subscription is active, its first paid period starts now, and the next renewal is one billing period from now; `subscription.active` and `subscription.paid` are sent as for a trial that ends on its date. A paid trial fee is not credited. If the payment is declined or needs the customer to authenticate, nothing changes and the trial ends on its date as before. Only Yuno subscriptions can end a trial early, not within the last hour of the trial.",
         "parameters": [
@@ -1504,6 +1540,15 @@
       "post": {
         "operationId": "pauseSubscription",
         "x-speakeasy-name-override": "pause",
+        "x-mcp-name": "pause_subscription",
+        "x-mcp-title": "Pause subscription",
+        "x-mcp-description": "Pause subscription billing without confirmation.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "summary": "Pause a subscription.",
         "description": "Temporarily pause a subscription. Stop billing while retaining the subscription for later resumption.",
         "parameters": [
@@ -1550,6 +1595,15 @@
       "post": {
         "operationId": "resumeSubscription",
         "x-speakeasy-name-override": "resume",
+        "x-mcp-name": "resume_subscription",
+        "x-mcp-title": "Resume subscription",
+        "x-mcp-description": "Resume a subscription without confirmation. This may charge the customer now.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "summary": "Resume a subscription.",
         "description": "Resume a subscription. Subscription must be in paused or scheduled_cancel status.",
         "parameters": [
@@ -1597,7 +1651,7 @@
         "operationId": "retrieveCheckout",
         "x-mcp-name": "get_checkout",
         "x-mcp-title": "Get checkout",
-        "x-mcp-description": "Get one checkout session of the store this API key belongs to, by checkout id: its status (pending, processing, completed or expired), mode and units, and the ids of the license keys issued for its order. Use it to check whether a checkout link was paid. Read-only; never creates, changes or expires a checkout. A checkout id from another store is not found.",
+        "x-mcp-description": "Get one checkout session of the store this API key belongs to, by checkout id: its status (pending, processing, completed or expired), mode, units, URLs, metadata, related records and issued license keys, including their values. More than 100 keys fails the whole read. Use it to check whether a checkout link was paid. Read-only; never creates, changes or expires a checkout. A checkout id from another store is not found.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -1705,6 +1759,15 @@
     "/v1/licenses/activate": {
       "post": {
         "operationId": "activateLicense",
+        "x-mcp-name": "activate_license",
+        "x-mcp-title": "Activate a license key",
+        "x-mcp-description": "Activate a license key on a device. This uses an activation slot.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "activate",
         "summary": "Activates a license key.",
         "description": "Activate a license key for a specific device or instance. Register new activations and track usage limits.",
@@ -1752,6 +1815,15 @@
     "/v1/licenses/deactivate": {
       "post": {
         "operationId": "deactivateLicense",
+        "x-mcp-name": "deactivate_license",
+        "x-mcp-title": "Deactivate a license instance",
+        "x-mcp-description": "Deactivate a license instance. This frees a slot and stops the key working on that device.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "deactivate",
         "summary": "Deactivate a license key instance.",
         "description": "Remove a device activation from a license key. Free up activation slots for new devices.",
@@ -2317,6 +2389,15 @@
       },
       "post": {
         "operationId": "createDiscount",
+        "x-mcp-name": "create_discount",
+        "x-mcp-title": "Create discount",
+        "x-mcp-description": "Create an active percentage or fixed-amount discount without confirmation for 1–100 distinct products in this store. Use minor units and currency for fixed amounts. Repeating discounts require duration_in_months. Omit code to generate one. An existing external_id is refused, never updated. Stripe stores also create a coupon and promotion code only when every selected product has a Stripe copy. Set dry_run to true to preview without saving.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "x-speakeasy-name-override": "create",
         "summary": "Creates a discount, or updates the one with the same external_id.",
         "description": "Create promotional discount codes for products. Set percentage or fixed amount discounts with expiration dates. With an `external_id` the call is an upsert: it creates the discount when the key is new and updates the discount that holds the key otherwise. It matches by `external_id` only, never by `code`. Only the fields you send change, each with the meaning `PATCH /v1/discounts/{id}` gives it; the code cannot change, and a different code is ignored with a `field_not_writable` warning (a difference only in case is no change). A request that changes nothing answers `unchanged` and writes nothing, so retrying after a timeout is safe. The discount comes back with `write_result`. Send `If-None-Match: *` to create only.",
@@ -2657,6 +2738,15 @@
             "nextCursor": "$.data[-1].id",
             "results": "$.data"
           }
+        },
+        "x-mcp-name": "list_product_groups",
+        "x-mcp-title": "List product groups",
+        "x-mcp-description": "Lists product groups for the connected store.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
         },
         "x-speakeasy-name-override": "list",
         "summary": "List product groups",
@@ -3075,6 +3165,15 @@
     "/v1/transactions": {
       "get": {
         "operationId": "getTransactionById",
+        "x-mcp-name": "get_transaction",
+        "x-mcp-title": "Get transaction",
+        "x-mcp-description": "Returns a transaction by ID.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "getById",
         "summary": "Get a transaction by ID",
         "description": "Retrieve a single transaction by ID. View payment details, status, and associated order information.",
@@ -3551,7 +3650,7 @@
         "x-speakeasy-group": "customerCredits",
         "x-mcp-name": "list_customer_credit_accounts",
         "x-mcp-title": "List customer credit accounts",
-        "x-mcp-description": "List the store's customer credit accounts as a cursor page (limit 1 to 100, default 10; starting_after or ending_before an account id; customer_id narrows to one customer): each account's id, customer id, status and when it was created and last updated, never its name or unit label, and whether there are more. Read-only; never creates, freezes or closes an account. Only the store's own accounts are listed.",
+        "x-mcp-description": "List the store's customer credit accounts as a cursor page (limit 1 to 100, default 10; starting_after or ending_before an account id; customer_id narrows to one customer): each account's id, customer id, store id, name, unit label, status and when it was created and last updated, and whether there are more. Read-only; never creates, freezes or closes an account. Only the store's own accounts are listed.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -3638,7 +3737,7 @@
         "x-speakeasy-group": "customerCredits",
         "x-mcp-name": "get_customer_credit_account",
         "x-mcp-title": "Get customer credit account",
-        "x-mcp-description": "Get one customer credit account of the store, by account id: its customer id, status and when it was created and last updated, never its name or unit label. Find the id first with list_customer_credit_accounts. Read-only; never changes the account. An account id from another store is not found.",
+        "x-mcp-description": "Get one customer credit account of the store, by account id: its customer id, store id, name, unit label, status and when it was created and last updated. Find the id first with list_customer_credit_accounts. Read-only; never changes the account. An account id from another store is not found.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -4303,7 +4402,7 @@
         "x-speakeasy-group": "customerCredits",
         "x-mcp-name": "list_customer_credit_transactions",
         "x-mcp-title": "List customer credit transactions",
-        "x-mcp-description": "List the customer credit transactions of the store that carry one reference (the reference the store posted them with), all at once, at most 100: each transaction's id, the transaction it reverses, if any, and its creation time, never its reference or idempotency key, and whether there are more. Read-only; never posts or reverses a transaction. Only the store's own transactions are listed.",
+        "x-mcp-description": "List the customer credit transactions of the store that carry one reference (the reference the store posted them with), including store id, reference, reversal and moderation ids if present, creation time and visible entries. More than 100 transactions or 100 entries per transaction fails the call. No idempotency key. Read-only; never posts or reverses a transaction. Only the store's own transactions are listed.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -4360,7 +4459,7 @@
         "x-speakeasy-group": "customerCredits",
         "x-mcp-name": "get_customer_credit_transaction",
         "x-mcp-title": "Get customer credit transaction",
-        "x-mcp-description": "Get one customer credit transaction of the store, by transaction id: the transaction it reverses, if any, its creation time and each entry's id, account id, side (credit or debit) and amount as a decimal string, never its reference or idempotency key. Read-only; never posts or reverses a transaction. A transaction id from another store is not found.",
+        "x-mcp-description": "Get one customer credit transaction of the store, by transaction id: its reference, store id, reversal and moderation ids if present, creation time and up to 100 visible entries with decimal string amounts. More entries fail the call. No idempotency key. Read-only; never posts or reverses a transaction. A transaction id from another store is not found.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -4658,7 +4757,7 @@
         "x-speakeasy-group": "meters",
         "x-mcp-name": "list_meters",
         "x-mcp-title": "List usage meters",
-        "x-mcp-description": "List the store's usage meters, newest first, as a cursor page (limit 1 to 100; starting_after or ending_before a meter id; archived meters only with include_archived; external_id narrows to one meter): each meter's id, the usage event name it counts (a technical key such as api_calls), aggregation, status, whether it is locked, and when it was created and last updated, never its display name, unit label or filter, and whether there are more. Read-only; never creates, changes or archives a meter. Only the store's own meters are listed.",
+        "x-mcp-description": "List the store's usage meters, newest first, as a cursor page (limit 1 to 100; starting_after or ending_before a meter id; archived meters only with include_archived; external_id narrows to one meter): each meter's id, the usage event name it counts (a technical key such as api_calls), aggregation, status, whether it is locked, and when it was created and last updated, including its display name, unit label and filter (only tokens, tier and is_test clauses are supported), and whether there are more. Read-only; never creates, changes or archives a meter. Only the store's own meters are listed.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -4823,7 +4922,7 @@
         "x-speakeasy-group": "meters",
         "x-mcp-name": "get_meter",
         "x-mcp-title": "Get usage meter",
-        "x-mcp-description": "Get one usage meter of the store, by meter id, archived ones included: the usage event name it counts (a technical key such as api_calls), its aggregation, status, whether it is locked, and when it was created and last updated, never its display name, unit label or filter. Find the id first with list_meters. Read-only; never changes the meter. A meter id from another store is not found.",
+        "x-mcp-description": "Get one usage meter of the store, by meter id, archived ones included: the usage event name it counts (a technical key such as api_calls), its aggregation, status, whether it is locked, and when it was created and last updated, including its display name, unit label and filter (only tokens, tier and is_test clauses are supported). Find the id first with list_meters. Read-only; never changes the meter. A meter id from another store is not found.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -5460,7 +5559,7 @@
         "x-speakeasy-group": "events",
         "x-mcp-name": "list_usage_events",
         "x-mcp-title": "List usage events",
-        "x-mcp-description": "List the usage events the store has ingested, oldest first, as a forward cursor page (limit 1 to 100; starting_after an event id), optionally narrowed by meter id, customer id or reference: each event's id, customer id, timestamp and ingestion time, never its event name, event_id key, properties or matched meters, and whether there are more. Read-only; never ingests or changes an event. Only the store's own events are listed; a meter id from another store is not found.",
+        "x-mcp-description": "List the usage events the store has ingested, oldest first, as a forward cursor page (limit 1 to 100; starting_after an event id), optionally narrowed by meter id, customer id or reference: each event's id, customer id, timestamp and ingestion time, its event name, event_id, properties (only tokens, tier and is_test are supported) and matched meters, and whether there are more. Read-only; never ingests or changes an event. Only the store's own events are listed; a meter id from another store is not found.",
         "x-mcp-annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -6253,6 +6352,15 @@
       },
       "post": {
         "operationId": "createWebhook",
+        "x-mcp-name": "create_webhook",
+        "x-mcp-title": "Create webhook endpoint",
+        "x-mcp-description": "Register a webhook. Provide url for HTTP delivery (default); cli queues events instead. Empty or omitted events selects every event. Find the signing secret in the Creem dashboard under Settings → Webhooks → the endpoint. The returned url is only the HTTPS origin, or null for HTTP or CLI.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "x-speakeasy-name-override": "create",
         "summary": "Create a webhook endpoint",
         "description": "Register a URL to receive event deliveries. The response includes the signing secret; store it, it is the only time the create call returns it.",
@@ -6353,6 +6461,15 @@
       },
       "patch": {
         "operationId": "updateWebhook",
+        "x-mcp-name": "update_webhook",
+        "x-mcp-title": "Update webhook endpoint",
+        "x-mcp-description": "Change the supplied fields of webhook_id. Empty events selects every event. CLI endpoints queue deliveries instead of sending HTTP. Find the signing secret in the Creem dashboard under Settings → Webhooks → the endpoint. The returned url is only the HTTPS origin, or null for HTTP or CLI.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "x-speakeasy-name-override": "update",
         "summary": "Update a webhook endpoint",
         "description": "Update the URL, name, status or event filter of a webhook endpoint. Only supplied fields change.",
@@ -6408,6 +6525,15 @@
       },
       "delete": {
         "operationId": "deleteWebhook",
+        "x-mcp-name": "delete_webhook",
+        "x-mcp-title": "Delete webhook endpoint",
+        "x-mcp-description": "Permanently remove webhook_id and its delivery history. This cannot be undone. The returned url is only the HTTPS origin, or null for HTTP or CLI.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "x-speakeasy-name-override": "delete",
         "summary": "Delete a webhook endpoint",
         "description": "Permanently delete a webhook endpoint and its delivery history. To pause deliveries without losing the configuration, update the status to disabled instead.",
@@ -6728,6 +6854,15 @@
     "/v1/catalog/revision": {
       "get": {
         "operationId": "getCatalogRevision",
+        "x-mcp-name": "get_catalog_revision",
+        "x-mcp-title": "Get catalog revision",
+        "x-mcp-description": "Returns the connected store’s current catalog revision.",
+        "x-mcp-annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "x-speakeasy-name-override": "getRevision",
         "summary": "Get the revision of the store's catalog",
         "description": "An opaque value that changes after any create, update or delete of a product (its price versions, usage prices and features included), a meter, a discount or a product group of the store, and stays the same while none happens, also after a write that answers `unchanged`. Compare it with the value you read last to know whether to read the catalog again.",
@@ -10168,6 +10303,13 @@
             "example": 92,
             "minimum": 1,
             "maximum": 400
+          },
+          "three_ds": {
+            "type": "string",
+            "description": "Ask for 3D Secure on this checkout's card payment. `requested`: run 3DS. `required`: the payment must pass 3DS. Omit or null for the store's default.",
+            "nullable": true,
+            "enum": ["requested", "required"],
+            "example": "requested"
           },
           "discount_code": {
             "type": "string",
