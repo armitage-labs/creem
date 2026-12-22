@@ -5,6 +5,8 @@ import { getCustomersTuiDescriptor } from "../src/tui/customers";
 import { getSubscriptionsTuiDescriptor } from "../src/tui/subscriptions";
 import { getTransactionsTuiDescriptor } from "../src/tui/transactions";
 import { launchInteractiveMode } from "../src/tui/engine";
+import { render, wrapDetailLines } from "../src/tui/renderer";
+import { createInitialState, type TuiModuleDescriptor, type TuiState } from "../src/tui/types";
 it("all existing TUI lists use typed SDK pages, including authoritative subscription search", async () => {
   const h = harness();
   const result = {
@@ -145,4 +147,94 @@ it.each([
 
   const lines = renderDetail!(subscription);
   expect(lines.join("\n")).toMatch(new RegExp(`Billing Period +${label}$`, "m"));
+});
+
+it("truncates and pads TUI bottom bar by terminal display width in command, search, and confirm modes", () => {
+  const savedCols = Object.getOwnPropertyDescriptor(process.stdout, "columns");
+  const savedRows = Object.getOwnPropertyDescriptor(process.stdout, "rows");
+  Object.defineProperty(process.stdout, "columns", { value: 12, configurable: true });
+  Object.defineProperty(process.stdout, "rows", { value: 6, configurable: true });
+  let output = "";
+  vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+    output = String(chunk);
+    return true;
+  });
+
+  const descriptor: TuiModuleDescriptor<{ id: string }> = {
+    name: "Products",
+    columns: [{ header: "ID", width: "auto", value: (item) => item.id }],
+    fetchPage: async () => ({ items: [], hasMore: false }),
+    getId: (item) => item.id,
+    renderDetail: () => [],
+    commands: [],
+  };
+
+  const baseState: TuiState<{ id: string }> = {
+    ...createInitialState<{ id: string }>(),
+    currentPage: 1,
+    hasMorePages: false,
+    totalItems: 0,
+  };
+
+  // eslint-disable-next-line no-control-regex
+  const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
+  const getBottomBar = (overrides: Partial<TuiState<{ id: string }>>) => {
+    output = "";
+    render(descriptor, { ...baseState, ...overrides });
+    return stripAnsi(output.split("\n").at(-1) ?? "");
+  };
+
+  try {
+    // Wide CJK chars (2 cells each): " /日本" = 6 cells -> 6 spaces to reach 12
+    expect(getBottomBar({ mode: "search", searchQuery: "日本" })).toBe(" /日本      ");
+
+    // BMP emoji (2 cells, 1 UTF-16 unit): " :⚡" = 4 cells -> 8 spaces to reach 12
+    expect(getBottomBar({ mode: "command", commandInput: "⚡" })).toBe(" :⚡        ");
+
+    // Narrow BMP dingbat (1 cell): " :✓" = 3 cells -> 9 spaces to reach 12
+    expect(getBottomBar({ mode: "command", commandInput: "✓" })).toBe(" :✓         ");
+
+    // Overflow in command mode is truncated to cols (12)
+    const longCmd = getBottomBar({ mode: "command", commandInput: "abcdefghijklmnop" });
+    expect(longCmd).toBe(" :abcdefghi\u2026");
+
+    // Astral emoji at truncation boundary is not split into a lone surrogate
+    const emojiTrunc = getBottomBar({ mode: "search", searchQuery: "abcdefgh🚀x" });
+    expect(emojiTrunc).toBe(" /abcdefgh\u2026 ");
+    expect(/[\uD800-\uDFFF]/.test(emojiTrunc)).toBe(false);
+
+    // Overflow in confirm mode is truncated to cols (12)
+    const confirmBar = getBottomBar({
+      mode: "confirm",
+      pendingCommand: {
+        name: "delete-everything",
+        description: "Delete",
+        requiresSelection: false,
+        execute: async () => ({ success: true, message: "" }),
+      },
+    });
+    expect(confirmBar.length).toBe(12);
+    expect(confirmBar.endsWith("\u2026")).toBe(true);
+  } finally {
+    if (savedCols) Object.defineProperty(process.stdout, "columns", savedCols);
+    else delete (process.stdout as { columns?: number }).columns;
+    if (savedRows) Object.defineProperty(process.stdout, "rows", savedRows);
+    else delete (process.stdout as { rows?: number }).rows;
+    vi.restoreAllMocks();
+  }
+});
+
+it("wraps CJK detail lines by display width without dropping trailing characters", () => {
+  // eslint-disable-next-line no-control-regex
+  const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
+
+  const plainWrapped = wrapDetailLines(["日本語の商品説明テスト終"], 20).map(stripAnsi);
+  expect(plainWrapped).toEqual(["日本語の商品説明テ\u2026", "スト終"]);
+
+  const kvWrapped = wrapDetailLines(["Name      日本語の商品終"], 20).map(stripAnsi);
+  expect(kvWrapped).toEqual(["Name      日本語の\u2026", "        商品終"]);
+
+  // NFD combining mark right at the wrap boundary must stay with its base char, not duplicate onto the next line
+  const nfdWrapped = wrapDetailLines([`${"a".repeat(18)}e\u0301zz`], 20).map(stripAnsi);
+  expect(nfdWrapped).toEqual([`${"a".repeat(18)}e\u0301\u2026`, "zz"]);
 });
