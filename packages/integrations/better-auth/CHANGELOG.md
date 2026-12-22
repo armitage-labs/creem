@@ -1,5 +1,11 @@
 # [1.1.0](https://github.com/armitage-labs/creem-betterauth/compare/v1.0.2...v1.1.0) (2026-03-10)
 
+## 3.0.3
+
+### Patch Changes
+
+- 5f70256: Bump creem SDK dependency to 2.6.0
+
 ## 3.0.2
 
 ### Patch Changes
