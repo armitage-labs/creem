@@ -29,6 +29,7 @@ afterEach(() => {
 
 const P = {
   templates: "pdt_0NYonetimeTemplates",
+  euro: "pdt_0NYeuroPack",
   pwyw: "pdt_0NYpwywZine",
   guide: "pdt_0NYebookGuide",
   desktop: "pdt_0NYlegacyLicense",
@@ -39,6 +40,7 @@ const P = {
   fourYears: "pdt_0NYeveryFourYears",
   paidTrial: "pdt_0NYpaidTrial",
   cheapTrial: "pdt_0NYcheapTrial",
+  fixedTerm: "pdt_0NYfixedTerm",
   usage: "pdt_0NYapiUsage",
   usageOnly: "pdt_0NYusageOnly",
   rupee: "pdt_0NYrupeeCourse",
@@ -124,9 +126,9 @@ describe("Dodo Payments source", () => {
     const { objects, failures, dodo } = await dodoObjects();
     expect(failures).toEqual([]);
     expect(objects.business.business_id).toBe(DODO_BUSINESS_ID);
-    expect(objects.products).toHaveLength(15);
+    expect(objects.products).toHaveLength(17);
     expect(objects.meters.map((m) => m.id)).toEqual(["mtr_0NYapiRequests"]);
-    expect(objects.discounts).toHaveLength(8);
+    expect(objects.discounts).toHaveLength(9);
     expect(objects.collections.map((c) => c.id)).toEqual(["pdc_0NYplans"]);
     for (const r of dodo.requests) {
       expect(r.method).toBe("GET");
@@ -154,13 +156,13 @@ describe("Dodo Payments source", () => {
 
   it("reads every page of a list, from page 0 until an empty page", async () => {
     const { objects, dodo } = await dodoObjects(dodoDocs(), { pageSize: 4 });
-    expect(objects.products).toHaveLength(15);
-    expect(new Set(objects.products.map((p) => p.product_id)).size).toBe(15);
+    expect(objects.products).toHaveLength(17);
+    expect(new Set(objects.products.map((p) => p.product_id)).size).toBe(17);
     const pages = dodo.requests
       .filter((r) => new URL(r.url).pathname === "/products")
       .map((r) => new URL(r.url).searchParams.get("page_number"));
-    expect(pages).toEqual(["0", "1", "2", "3", "4"]);
-    expect(objects.discounts).toHaveLength(8);
+    expect(pages).toEqual(["0", "1", "2", "3", "4", "5"]);
+    expect(objects.discounts).toHaveLength(9);
   });
 
   it("downloads each file once from its presigned URL and keeps no URL", async () => {
@@ -255,16 +257,48 @@ describe("fromDodo against an empty CREEM store", () => {
       taxMode: "exclusive",
     });
     expect(productBody(p, P.quarterly)).toMatchObject({ billingPeriod: "every-three-months" });
+    // 12.5% off 19000 at checkout in Dodo Payments: CREEM gets the discounted price.
     expect(productBody(p, P.yearly)).toMatchObject({
+      price: 16625,
       billingPeriod: "every-year",
       taxMode: "inclusive",
     });
-    expect(codes(p, P.yearly)).toContain("price_discount_not_migrated");
+    expect(codes(p, P.yearly)).toContain("price_discount_applied");
     expect(productBody(p, P.weekly)).toMatchObject({
       billingPeriod: "custom",
       recurringInterval: "week",
       recurringIntervalCount: 1,
     });
+  });
+
+  it("rounds a discounted price to the cent and skips one that falls below the minimum", async () => {
+    const docs = docsWith((d) => {
+      d.products.find((x) => x.product_id === P.templates).price.discount_bps = 333;
+      d.products.find((x) => x.product_id === P.weekly).price.discount_bps = 8500;
+    });
+    const p = await plan(emptyCatalog, { docs });
+    // 2900 × 96.67% = 2803.43
+    expect(productBody(p, P.templates)?.price).toBe(2803);
+    // 500 × 15% = 75, below CREEM's minimum of 100
+    expect(item(p, P.weekly).reason?.code).toBe("price_below_minimum");
+  });
+
+  it("skips a subscription that ends before 20 years, counting months for months and years", async () => {
+    const p = await plan();
+    expect(item(p, P.fixedTerm)).toMatchObject({
+      action: "skip",
+      reason: { code: "subscription_length_unsupported" },
+    });
+    // "240 Month" is the open-ended default, though 30-day months make it under 20 × 365 days.
+    expect(item(p, P.cheapTrial).action).toBe("create");
+    const docs = docsWith((d) => {
+      const price = d.products.find((x) => x.product_id === P.monthly).price;
+      price.subscription_period_count = 239;
+      price.subscription_period_interval = "Month";
+    });
+    expect(item(await plan(emptyCatalog, { docs }), P.monthly).reason?.code).toBe(
+      "subscription_length_unsupported",
+    );
   });
 
   it("skips a billing period CREEM can't express", async () => {
@@ -281,9 +315,7 @@ describe("fromDodo against an empty CREEM store", () => {
     const cheap = productBody(p, P.cheapTrial)!;
     expect(cheap.trialPeriodDays).toBeUndefined();
     expect(cheap.trialPrice).toBeUndefined();
-    expect(codes(p, P.cheapTrial)).toEqual(
-      expect.arrayContaining(["paid_trial_unsupported", "subscription_length_not_migrated"]),
-    );
+    expect(codes(p, P.cheapTrial)).toContain("paid_trial_unsupported");
   });
 
   it("maps a usage-based price to a postpaid usage price on the migrated meter", async () => {
@@ -320,6 +352,17 @@ describe("fromDodo against an empty CREEM store", () => {
       ],
     });
     expect(item(p, P.usageOnly).reason?.code).toBe("usage_price_without_base_price");
+  });
+
+  it("maps a filter joined with `or`", async () => {
+    const docs = docsWith((d) => {
+      d.meters[0].filter.conjunction = "or";
+    });
+    const p = await plan(emptyCatalog, { docs });
+    expect(request(p, "mtr_0NYapiRequests", "upsert_meter")).toMatchObject({
+      request: { createMeterApiRequestDto: { filter: { conjunction: "or" } } },
+    });
+    expect(item(p, P.usage).action).toBe("create");
   });
 
   it("skips a usage-based product whose meter isn't migrated", async () => {
@@ -411,8 +454,9 @@ describe("fromDodo against an empty CREEM store", () => {
     expect(codes(p, "dsc_0NYlaunch")).toContain("applies_to_migrated_products");
   });
 
-  it("maps a flat discount to its default currency's deduction on the migrated products", async () => {
+  it("keeps a flat discount on the migrated products in the currency of its deduction", async () => {
     const p = await plan();
+    // USD and EUR cover one product each: the default row, USD, wins; the EUR product is left out.
     expect(discountBody(p, "dsc_0NYflatFive")).toMatchObject({
       type: "fixed",
       amount: 500,
@@ -422,10 +466,37 @@ describe("fromDodo against an empty CREEM store", () => {
     });
     expect(codes(p, "dsc_0NYflatFive")).toEqual(
       expect.arrayContaining([
-        "currency_options_not_migrated",
+        "discount_currency_mismatch",
         "discount_addons_not_migrated",
         "discount_products_partially_migrated",
       ]),
+    );
+    expect(
+      item(p, "dsc_0NYflatFive").warnings.find((w) => w.code === "discount_currency_mismatch")
+        ?.message,
+    ).toContain(P.euro);
+  });
+
+  it("picks the flat discount's row that covers the most products, and skips one that covers none", async () => {
+    const onlyEuro = docsWith((d) => {
+      d.discounts[1].restricted_to = [P.euro];
+    });
+    // The default row is USD, but the code's only product is in EUR.
+    expect(
+      discountBody(await plan(emptyCatalog, { docs: onlyEuro }), "dsc_0NYflatFive"),
+    ).toMatchObject({
+      amount: 450,
+      currency: "EUR",
+      appliesToProductExternalIds: [P.euro],
+    });
+    const usdOnly = docsWith((d) => {
+      d.discounts[1].restricted_to = [P.euro];
+      d.discounts[1].currency_options = [
+        { currency: "USD", is_default: true, minimum_subtotal: 0, max_amount_possible: 500 },
+      ];
+    });
+    expect(item(await plan(emptyCatalog, { docs: usdOnly }), "dsc_0NYflatFive").reason?.code).toBe(
+      "discount_currency_mismatch",
     );
   });
 
@@ -435,17 +506,52 @@ describe("fromDodo against an empty CREEM store", () => {
     expect(item(p, "dsc_0NYsummer").reason?.code).toBe("start_date_unsupported");
     expect(item(p, "dsc_0NYvip").reason?.code).toBe("eligibility_unsupported");
     expect(item(p, "dsc_0NYlongCode").reason?.code).toBe("discount_code_too_long");
+    expect(item(p, "dsc_0NYnewcomers").reason?.code).toBe("restrictions_unsupported");
   });
 
-  it("warns about eligibility, per-customer limits and plan changes, and maps one cycle to once", async () => {
+  it.each([
+    [
+      "existing customers",
+      (d: DodoDocs["discounts"][number]) => (d.customer_eligibility = "existing"),
+    ],
+    [
+      "a minimum order total",
+      (d: DodoDocs["discounts"][number]) =>
+        (d.currency_options = [
+          { currency: "USD", is_default: true, minimum_subtotal: 2000, max_amount_possible: null },
+        ]),
+    ],
+    [
+      "a cap on a percentage",
+      (d: DodoDocs["discounts"][number]) =>
+        (d.currency_options = [
+          { currency: "USD", is_default: true, minimum_subtotal: 0, max_amount_possible: 1000 },
+        ]),
+    ],
+  ])("skips a code limited to %s instead of migrating it looser", async (_, change) => {
+    const docs = docsWith((d) => {
+      change(d.discounts[0]);
+    });
+    const p = await plan(emptyCatalog, { docs });
+    expect(item(p, "dsc_0NYlaunch")).toMatchObject({
+      action: "skip",
+      reason: { code: "restrictions_unsupported" },
+    });
+  });
+
+  it("skips a percentage below 1%", async () => {
+    const docs = docsWith((d) => {
+      d.discounts[0].amount = 50;
+    });
+    const p = await plan(emptyCatalog, { docs });
+    expect(item(p, "dsc_0NYlaunch").reason?.code).toBe("discount_amount_unsupported");
+  });
+
+  it("warns about per-customer limits and plan changes, and maps one cycle to once", async () => {
     const p = await plan();
     expect(discountBody(p, "dsc_0NYwelcome")).toMatchObject({ duration: "once", percentage: 15 });
     expect(codes(p, "dsc_0NYwelcome")).toEqual(
-      expect.arrayContaining([
-        "eligibility_not_migrated",
-        "per_customer_limit_not_migrated",
-        "plan_change_not_migrated",
-      ]),
+      expect.arrayContaining(["per_customer_limit_not_migrated", "plan_change_not_migrated"]),
     );
     expect(discountBody(p, "dsc_0NYfriends")).toMatchObject({
       duration: "repeating",

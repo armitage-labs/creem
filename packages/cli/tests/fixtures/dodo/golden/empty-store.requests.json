@@ -83,6 +83,21 @@
   },
   {
     "type": "upsert_product",
+    "key": "pdt_0NYeuroPack",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "pdt_0NYeuroPack",
+        "name": "Euro Icon Pack",
+        "description": "Euro Icon Pack from the Example Studio catalog.",
+        "price": 2500,
+        "currency": "EUR",
+        "billingType": "onetime",
+        "taxCategory": "digital-goods-service"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
     "key": "pdt_0NYpwywZine",
     "request": {
       "createProductRequestEntity": {
@@ -210,7 +225,7 @@
         "externalId": "pdt_0NYproYearly",
         "name": "Pro Yearly",
         "description": "Pro Yearly from the Example Studio catalog.",
-        "price": 19000,
+        "price": 16625,
         "currency": "USD",
         "billingType": "recurring",
         "billingPeriod": "every-year",
@@ -347,6 +362,7 @@
         "expiryDate": "2027-06-30T23:59:59.000Z",
         "appliesToProductExternalIds": [
           "pdt_0NYonetimeTemplates",
+          "pdt_0NYeuroPack",
           "pdt_0NYpwywZine",
           "pdt_0NYebookGuide",
           "pdt_0NYlegacyLicense",
@@ -393,6 +409,7 @@
         "percentage": 15,
         "appliesToProductExternalIds": [
           "pdt_0NYonetimeTemplates",
+          "pdt_0NYeuroPack",
           "pdt_0NYpwywZine",
           "pdt_0NYebookGuide",
           "pdt_0NYlegacyLicense",
@@ -422,6 +439,7 @@
         "durationInMonths": 1200,
         "appliesToProductExternalIds": [
           "pdt_0NYonetimeTemplates",
+          "pdt_0NYeuroPack",
           "pdt_0NYpwywZine",
           "pdt_0NYebookGuide",
           "pdt_0NYlegacyLicense",

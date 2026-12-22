@@ -148,8 +148,6 @@ function mapMeter(
   const unknown = flat.find((c) => !OPERATORS[c.operator]);
   if (unknown)
     return unsupported(`The filter operator "${unknown.operator}" has no CREEM equivalent.`);
-  if (meter.filter?.conjunction === "or" && flat.length > 1)
-    return unsupported("The filter joins its clauses with `or`.");
   // CREEM ignores a changed event name: usage would go on counting the stored one.
   if (existing && existing.eventName !== meter.event_name)
     return {
@@ -200,8 +198,21 @@ function mapMeter(
 }
 
 const INTERVAL_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
-/** Dodo Payments' default subscription length, "20 Year", and anything longer. */
+/** Dodo Payments' default and longest subscription length, "20 Year", in months. */
+const OPEN_ENDED_MONTHS = 20 * 12;
+/** The same 20 years for a length in days or weeks. */
 const OPEN_ENDED_DAYS = 20 * 365;
+
+/**
+ * Whether a Dodo Payments subscription length is its open-ended default: 20
+ * years or more, counted in months for months and years so "240 Month" is.
+ */
+function openEnded(count: number, interval: string): boolean {
+  const unit = interval.toLowerCase();
+  if (unit === "year") return count * 12 >= OPEN_ENDED_MONTHS;
+  if (unit === "month") return count >= OPEN_ENDED_MONTHS;
+  return (INTERVAL_DAYS[unit] ?? 0) * count >= OPEN_ENDED_DAYS;
+}
 
 const TAX: Record<string, { category: ProductBody["taxCategory"]; approximate?: boolean }> = {
   saas: { category: "saas" },
@@ -227,7 +238,17 @@ function mapPrice(
       `The price is in ${currency}; CREEM prices are in USD or EUR, and the migrator converts no currency.`,
     );
   const recurring = price.type !== "one_time_price";
-  const amount = price.type === "usage_based_price" ? price.fixed_price : price.price;
+  const listed = price.type === "usage_based_price" ? price.fixed_price : price.price;
+  // Dodo Payments takes the price-level discount off at checkout: CREEM gets the discounted price.
+  const bps = bpsOf(price);
+  const amount = bps > 0 ? Math.round((listed * (10_000 - bps)) / 10_000) : listed;
+  if (bps > 0)
+    warnings.push(
+      issue(
+        "price_discount_applied",
+        `Dodo Payments takes ${bps / 100}% off this price at checkout, so the CREEM price is the discounted ${amount} instead of ${listed}${price.type === "usage_based_price" ? " (the fixed price; the usage prices are not discounted)" : ""}.`,
+      ),
+    );
   const body: Omit<ProductBody, "externalId" | "name" | "description"> = {
     price: amount,
     currency,
@@ -265,15 +286,10 @@ function mapPrice(
     );
     if ("skip" in period) return period;
     Object.assign(body, period);
-    const length =
-      (INTERVAL_DAYS[price.subscription_period_interval.toLowerCase()] ?? 0) *
-      price.subscription_period_count;
-    if (length < OPEN_ENDED_DAYS)
-      warnings.push(
-        issue(
-          "subscription_length_not_migrated",
-          `Dodo Payments ends the subscription after ${price.subscription_period_count} ${price.subscription_period_interval.toLowerCase()}(s); CREEM subscriptions renew until they are canceled.`,
-        ),
+    if (!openEnded(price.subscription_period_count, price.subscription_period_interval))
+      return skip(
+        "subscription_length_unsupported",
+        `Dodo Payments ends the subscription after ${price.subscription_period_count} ${price.subscription_period_interval.toLowerCase()}(s); a CREEM subscription renews until it is canceled, so buyers would go on paying. Set the product up in CREEM.`,
       );
   }
   if (amount !== 0 && amount < 100)
@@ -304,14 +320,6 @@ function mapPrice(
         ),
       );
   }
-  const bps = bpsOf(price);
-  if (bps > 0)
-    warnings.push(
-      issue(
-        "price_discount_not_migrated",
-        `Dodo Payments takes ${bps / 100}% off this price at checkout; CREEM charges the full price, ${amount}. Lower the price or add a CREEM discount.`,
-      ),
-    );
   if (price.purchasing_power_parity)
     warnings.push(
       issue(
@@ -386,13 +394,15 @@ const DISCOUNT_NAME_MAX = 40;
 /**
  * The CREEM discount for a Dodo Payments discount, or `undefined` with the
  * skip reason on the item. Both count `subscription_cycles` in billing
- * cycles, so the count carries over as it is.
+ * cycles, so the count carries over as it is. A code CREEM would honour for
+ * more buyers, or for more money, than Dodo Payments does is skipped.
  */
 function planDiscount(
   d: DodoDiscount,
   key: string,
   now: Date,
   keysOf: Map<string, string>,
+  currencyOf: Map<string, string>,
   item: MigrationItem,
 ): (DiscountBody & { code: string }) | undefined {
   const skip = (code: string, message: string) => {
@@ -415,6 +425,28 @@ function planDiscount(
     return skip(
       "eligibility_unsupported",
       "Only specific customers may redeem the discount in Dodo Payments; a CREEM code works for every buyer. Create it in CREEM if that's intended.",
+    );
+  const options = d.currency_options ?? [];
+  const money = (rows: typeof options, amount: (o: (typeof options)[number]) => number) =>
+    rows.map((o) => `${amount(o)} ${o.currency.toUpperCase()}`).join(", ");
+  const minimum = options.filter((o) => o.minimum_subtotal > 0);
+  const capped =
+    d.type === "percentage" ? options.filter((o) => o.max_amount_possible != null) : [];
+  const restrictions = [
+    d.customer_eligibility === "first_time" ? "first-time customers" : "",
+    d.customer_eligibility === "existing" ? "existing customers" : "",
+    minimum.length ? `orders of at least ${money(minimum, (o) => o.minimum_subtotal)}` : "",
+    capped.length ? `at most ${money(capped, (o) => o.max_amount_possible!)} off` : "",
+  ].filter(Boolean);
+  if (restrictions.length)
+    return skip(
+      "restrictions_unsupported",
+      `Dodo Payments limits the code to ${restrictions.join(" and ")}; CREEM discounts have no such limit, so it isn't migrated rather than migrated looser. Create it in CREEM if that's intended.`,
+    );
+  if (d.type === "percentage" && !(d.amount >= 100 && d.amount <= 10_000))
+    return skip(
+      "discount_amount_unsupported",
+      `CREEM percentage discounts are 1 to 100%; this one is ${d.amount / 100}%.`,
     );
   // The limit is for the code's lifetime and CREEM counts from zero: only what's left carries over.
   const remaining = d.usage_limit == null ? undefined : d.usage_limit - d.times_used;
@@ -440,13 +472,7 @@ function planDiscount(
           `The discount applies only to the migrated products; not migrated: ${missing.join(", ")}.`,
         ),
       );
-  } else if (applies.length)
-    item.warnings.push(
-      issue(
-        "applies_to_migrated_products",
-        `Dodo Payments applies the discount to every product, also to later ones; in CREEM it applies to the ${applies.length} migrated products. Add new products to it in CREEM.`,
-      ),
-    );
+  }
   if (!applies.length)
     return skip("discount_products_not_migrated", "None of the discount's products is migrated.");
   const body: DiscountBody & { code: string } = {
@@ -463,25 +489,26 @@ function planDiscount(
         `CREEM discount names have at most ${DISCOUNT_NAME_MAX} characters; the name becomes "${body.name}".`,
       ),
     );
-  const options = d.currency_options ?? [];
-  if (d.type === "percentage") {
-    body.percentage = d.amount / 100;
-    const capped = options.filter((o) => o.max_amount_possible != null);
-    if (capped.length)
-      item.warnings.push(
-        issue(
-          "discount_cap_not_migrated",
-          `Dodo Payments caps the discount at ${capped.map((o) => `${o.max_amount_possible} ${o.currency.toUpperCase()}`).join(", ")}; CREEM percentage discounts have no cap.`,
-        ),
-      );
-  } else {
-    // The deduction is per currency: the default row if CREEM takes its currency, else USD, else EUR.
-    const supported = (o: (typeof options)[number]) =>
-      ["USD", "EUR"].includes(o.currency.toUpperCase()) && (o.max_amount_possible ?? 0) > 0;
-    const row =
-      options.find((o) => o.is_default && supported(o)) ??
-      options.find((o) => o.currency.toUpperCase() === "USD" && supported(o)) ??
-      options.find((o) => o.currency.toUpperCase() === "EUR" && supported(o));
+  if (d.type === "percentage") body.percentage = d.amount / 100;
+  else {
+    // Dodo Payments deducts the row of the currency the buyer pays in, and
+    // CREEM converts no amount: the code keeps the products in its currency.
+    // The row is the USD or EUR one that covers the most of them, the default
+    // row first, then USD.
+    const supported = options.filter(
+      (o) => ["USD", "EUR"].includes(o.currency.toUpperCase()) && (o.max_amount_possible ?? 0) > 0,
+    );
+    const covered = (o: (typeof options)[number]) =>
+      applies.filter((k) => currencyOf.get(k) === o.currency.toUpperCase()).length;
+    const row = supported
+      .map((o) => ({ o, n: covered(o) }))
+      .sort(
+        (a, b) =>
+          b.n - a.n ||
+          Number(b.o.is_default) - Number(a.o.is_default) ||
+          Number(b.o.currency.toUpperCase() === "USD") -
+            Number(a.o.currency.toUpperCase() === "USD"),
+      )[0]?.o;
     if (!row)
       return skip(
         "currency_unsupported",
@@ -491,21 +518,17 @@ function planDiscount(
       );
     body.amount = row.max_amount_possible!;
     body.currency = row.currency.toUpperCase() as DiscountBody["currency"];
-    const others = options.filter((o) => o !== row);
-    if (others.length)
-      item.warnings.push(
-        issue(
-          "currency_options_not_migrated",
-          `CREEM's fixed discount takes ${body.amount} ${body.currency} off; the ${others.map((o) => o.currency.toUpperCase()).join(", ")} amounts are not migrated.`,
-        ),
-      );
+    const other = applies.filter((k) => currencyOf.get(k) !== body.currency);
+    applies = applies.filter((k) => currencyOf.get(k) === body.currency);
+    const message = `CREEM's fixed discount takes ${body.amount} ${body.currency} off and converts no currency, so it doesn't apply to the products in another currency: ${other.join(", ")}.`;
+    if (!applies.length) return skip("discount_currency_mismatch", message);
+    if (other.length) item.warnings.push(issue("discount_currency_mismatch", message));
   }
-  const minimum = options.filter((o) => o.minimum_subtotal > 0);
-  if (minimum.length)
+  if (!restricted.length)
     item.warnings.push(
       issue(
-        "minimum_subtotal_not_migrated",
-        "Dodo Payments requires a minimum order total for the code; CREEM has no minimum.",
+        "applies_to_migrated_products",
+        `Dodo Payments applies the discount to every product, also to later ones; in CREEM it applies to the ${applies.length} migrated products. Add new products to it in CREEM.`,
       ),
     );
   const cycles = d.subscription_cycles;
@@ -526,13 +549,6 @@ function planDiscount(
   }
   if (remaining !== undefined) body.maxRedemptions = remaining;
   if (d.expires_at) body.expiryDate = new Date(d.expires_at);
-  if (d.customer_eligibility === "first_time" || d.customer_eligibility === "existing")
-    item.warnings.push(
-      issue(
-        "eligibility_not_migrated",
-        `Only ${d.customer_eligibility === "first_time" ? "first-time" : "existing"} customers may redeem the code in Dodo Payments; CREEM has no such rule, so every buyer can.`,
-      ),
-    );
   if (d.per_customer_usage_limit)
     item.warnings.push(
       issue(
@@ -1153,6 +1169,12 @@ export function fromDodo(
   ]);
   const productById = new Map(creemCatalog.products.map((p) => [p.id, p] as const));
   const plannedKeys = new Set(keysOf.values());
+  /** The price currency of each Dodo Payments product, by CREEM key. */
+  const currencyOf = new Map(
+    objects.products.map(
+      (p) => [dodoKey(p.product_id), String(p.price?.currency ?? "").toUpperCase()] as const,
+    ),
+  );
   for (const discount of objects.discounts) {
     const key = dodoKey(discount.discount_id);
     const item = newItem({
@@ -1164,7 +1186,7 @@ export function fromDodo(
     });
     discountItems.push(item);
     item.creem_id = discountsByKey.get(key)?.id ?? null;
-    const body = planDiscount(discount, key, now, keysOf, item);
+    const body = planDiscount(discount, key, now, keysOf, currencyOf, item);
     if (!body) continue;
     const found = adoption.match(
       "discount",
