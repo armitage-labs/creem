@@ -1,5 +1,16 @@
 # @creem_io/cli
 
+## 0.17.0
+
+### Minor Changes
+
+- 3a90e15: `creem customers list` takes `--email <email>`: it lists the customers with exactly that email address (case-insensitive).
+
+### Patch Changes
+
+- Updated dependencies [3a90e15]
+  - creem@2.6.0
+
 ## 0.16.0
 
 ### Minor Changes
