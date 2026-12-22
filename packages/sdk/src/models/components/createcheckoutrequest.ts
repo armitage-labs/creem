@@ -5,6 +5,7 @@
 import * as z from "zod/v3";
 import { remap as remap$ } from "../../lib/primitives.js";
 import { safeParse } from "../../lib/schemas.js";
+import { ClosedEnum } from "../../types/enums.js";
 import { Result as SafeParseResult } from "../../types/fp.js";
 import { SDKValidationError } from "../errors/sdkvalidationerror.js";
 import {
@@ -19,6 +20,18 @@ import {
   CustomFieldRequestEntity$Outbound,
   CustomFieldRequestEntity$outboundSchema,
 } from "./customfieldrequestentity.js";
+
+/**
+ * Ask for 3D Secure on this checkout's card payment. `requested`: run 3DS. `required`: the payment must pass 3DS. Omit or null for the store's default.
+ */
+export const ThreeDs = {
+  Requested: "requested",
+  Required: "required",
+} as const;
+/**
+ * Ask for 3D Secure on this checkout's card payment. `requested`: run 3DS. `required`: the payment must pass 3DS. Omit or null for the store's default.
+ */
+export type ThreeDs = ClosedEnum<typeof ThreeDs>;
 
 export type CreateCheckoutRequest = {
   /**
@@ -45,6 +58,10 @@ export type CreateCheckoutRequest = {
    * Override the product's free trial for this checkout session, in days (1 to 400). Applies even when the product has no trial: the customer saves their card with a $0 verification and the first charge happens when the trial ends. Only supported for subscription products without a paid trial.
    */
   trialPeriodDays?: number | undefined;
+  /**
+   * Ask for 3D Secure on this checkout's card payment. `requested`: run 3DS. `required`: the payment must pass 3DS. Omit or null for the store's default.
+   */
+  threeDs?: ThreeDs | null | undefined;
   /**
    * Prefill the checkout session with a discount code.
    */
@@ -78,6 +95,13 @@ export type CreateCheckoutRequest = {
 };
 
 /** @internal */
+export const ThreeDs$inboundSchema: z.ZodNativeEnum<typeof ThreeDs> = z
+  .nativeEnum(ThreeDs);
+/** @internal */
+export const ThreeDs$outboundSchema: z.ZodNativeEnum<typeof ThreeDs> =
+  ThreeDs$inboundSchema;
+
+/** @internal */
 export const CreateCheckoutRequest$inboundSchema: z.ZodType<
   CreateCheckoutRequest,
   z.ZodTypeDef,
@@ -89,6 +113,7 @@ export const CreateCheckoutRequest$inboundSchema: z.ZodType<
   units: z.number().optional(),
   custom_price: z.number().int().optional(),
   trial_period_days: z.number().int().optional(),
+  three_ds: z.nullable(ThreeDs$inboundSchema).optional(),
   discount_code: z.string().optional(),
   affiliate_code: z.string().optional(),
   customer: CustomerRequestEntity$inboundSchema.optional(),
@@ -103,6 +128,7 @@ export const CreateCheckoutRequest$inboundSchema: z.ZodType<
     "product_external_id": "productExternalId",
     "custom_price": "customPrice",
     "trial_period_days": "trialPeriodDays",
+    "three_ds": "threeDs",
     "discount_code": "discountCode",
     "affiliate_code": "affiliateCode",
     "custom_fields": "customFields",
@@ -118,6 +144,7 @@ export type CreateCheckoutRequest$Outbound = {
   units?: number | undefined;
   custom_price?: number | undefined;
   trial_period_days?: number | undefined;
+  three_ds?: string | null | undefined;
   discount_code?: string | undefined;
   affiliate_code?: string | undefined;
   customer?: CustomerRequestEntity$Outbound | undefined;
@@ -139,6 +166,7 @@ export const CreateCheckoutRequest$outboundSchema: z.ZodType<
   units: z.number().optional(),
   customPrice: z.number().int().optional(),
   trialPeriodDays: z.number().int().optional(),
+  threeDs: z.nullable(ThreeDs$outboundSchema).optional(),
   discountCode: z.string().optional(),
   affiliateCode: z.string().optional(),
   customer: CustomerRequestEntity$outboundSchema.optional(),
@@ -153,6 +181,7 @@ export const CreateCheckoutRequest$outboundSchema: z.ZodType<
     productExternalId: "product_external_id",
     customPrice: "custom_price",
     trialPeriodDays: "trial_period_days",
+    threeDs: "three_ds",
     discountCode: "discount_code",
     affiliateCode: "affiliate_code",
     customFields: "custom_fields",
