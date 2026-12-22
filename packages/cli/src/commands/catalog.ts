@@ -1,3 +1,5 @@
+import { existsSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Command, Option } from "commander";
 import chalk from "chalk";
 import type { Creem } from "creem";
@@ -42,6 +44,13 @@ import {
   type LinkReport,
   type PairKind,
 } from "../lib/catalog/pairing";
+import {
+  CATALOG_FILE_NAME,
+  catalogFileFrom,
+  serializeCatalogFile,
+  type CatalogNote,
+} from "../lib/catalog/file";
+import { readCreemCatalog } from "../lib/migration/catalog";
 import { addGlobalOptions, outputFormat } from "./resource";
 import { writeResult } from "../utils/results";
 
@@ -885,9 +894,63 @@ async function unlinkCommand(command: Command, context: CliContext): Promise<voi
 }
 
 /**
+ * ENG-4529: `creem catalog init` writes the store's keyed catalog to a file
+ * (ADR catalog-as-code § 2.11). It reads with GETs only and writes nothing to
+ * Creem. An item without a key is listed, never given one.
+ */
+async function initCommand(command: Command, context: CliContext): Promise<void> {
+  const opts = command.optsWithGlobals();
+  const machine = outputFormat(command) !== "table";
+  const path = resolve(opts.file ?? CATALOG_FILE_NAME);
+  if (existsSync(path) && !opts.force)
+    throw new CliError(
+      `${path} already exists.`,
+      2,
+      "Pass --force to overwrite it, or --file <path> to write another file.",
+    );
+  const client = context.client({ environment: opts.environment, timeout: opts.timeout });
+  const catalog = await readCreemCatalog(client, { meters: true });
+  const { file, notes } = catalogFileFrom(catalog);
+  writeFileSync(path, serializeCatalogFile(file));
+  const written = {
+    meters: file.meters.length,
+    products: file.products.length,
+    product_groups: file.product_groups.length,
+    discounts: file.discounts.length,
+  };
+  if (machine) {
+    writeResult(
+      context,
+      { file: path, environment: context.environment(), written, notes },
+      "json",
+    );
+    return;
+  }
+  const total = Object.values(written).reduce((sum, n) => sum + n, 0);
+  context.stdout(
+    `Wrote ${path} from the ${context.environment()} store: ${plural(written.meters, "meter")}, ${plural(written.products, "product")}, ${plural(written.product_groups, "product group")}, ${plural(written.discounts, "discount")}.\n`,
+  );
+  const leftOut = notes.filter((note) =>
+    ["no_key", "archived_meter", "not_expressible"].includes(note.code),
+  );
+  const rest = notes.filter((note) => !leftOut.includes(note));
+  const line = (note: CatalogNote) =>
+    `  ${note.kind.replace("_", " ")} ${note.key ?? note.id} "${note.name}": ${note.message}\n`;
+  if (leftOut.length) {
+    context.stdout(`\nNot in the file (${leftOut.length}):\n`);
+    for (const note of leftOut) context.stdout(line(note));
+  }
+  if (rest.length) {
+    context.stdout(`\nTo know about the entries (${rest.length}):\n`);
+    for (const note of rest) context.stdout(line(note));
+  }
+  if (!total && !notes.length) context.stdout("The store has no catalog yet.\n");
+}
+
+/**
  * Gives `creem catalog` its promote flow (the manifest's `promote` command,
  * whose generic action would send one page) and the `link` and `unlink`
- * commands.
+ * commands, and `init` for the catalog file.
  */
 export function extendCatalogCommand(root: Command, context: CliContext): void {
   const promote = root.commands.find((c) => c.name() === "promote");
@@ -916,6 +979,15 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       force.description =
         "Real run: write the other items even when the check before the first write refuses one";
   }
+  root.addCommand(
+    addGlobalOptions(new Command("init"))
+      .description(
+        "Write the store's catalog to a file: one upsert body per item that has a key (external_id). Reads only",
+      )
+      .option("--file <path>", `Where to write it (default: ${CATALOG_FILE_NAME})`)
+      .option("--force", "Overwrite the file when it exists")
+      .action(async (...args: unknown[]) => initCommand(args.at(-1) as Command, context)),
+  );
   root.addCommand(
     addGlobalOptions(new Command("link"))
       .description(

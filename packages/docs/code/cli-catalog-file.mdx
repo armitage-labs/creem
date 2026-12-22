@@ -1,0 +1,76 @@
+---
+title: Catalog file
+description: Write your store's catalog (meters, products, product groups and discounts) to a file with the CREEM CLI, so it can live in your repository.
+---
+
+`creem catalog init` writes your store's catalog to `creem.catalog.json`. The file holds one entry per item that has a key (`external_id`), and each entry is the request body that creates or updates that item through the API. Keep the file in your repository to review catalog changes like code.
+
+<Note>
+  `init` only reads your store. Commands that check a file against the store and apply it are coming
+  next.
+</Note>
+
+## Write the file
+
+```bash
+creem catalog init
+creem catalog init --file billing/creem.catalog.json
+creem catalog init --environment test --json
+```
+
+The command uses the API key you are signed in with, so the file describes that environment. It refuses to overwrite an existing file unless you pass `--force`.
+
+## What is in the file
+
+```json
+{
+  "version": 1,
+  "meters": [
+    {
+      "external_id": "api-calls",
+      "name": "API calls",
+      "event_name": "api.call",
+      "aggregation": "count",
+      "unit_label": "calls"
+    }
+  ],
+  "products": [
+    {
+      "external_id": "pro-monthly",
+      "name": "Pro",
+      "price": 2900,
+      "currency": "USD",
+      "billing_type": "recurring",
+      "billing_period": "every-month",
+      "usage_prices": [
+        { "meter_external_id": "api-calls", "unit_price": 0.002, "settlement_mode": "postpaid" }
+      ]
+    }
+  ],
+  "product_groups": [
+    { "external_id": "plans", "name": "Plans", "products": [{ "external_id": "pro-monthly" }] }
+  ],
+  "discounts": [
+    {
+      "external_id": "launch",
+      "code": "LAUNCH20",
+      "name": "Launch",
+      "type": "percentage",
+      "percentage": 20,
+      "applies_to_product_external_ids": ["pro-monthly"]
+    }
+  ]
+}
+```
+
+- **Entries are API request bodies.** The fields are the ones [create product](/api-reference/endpoint/create-product) and the other create calls document. The file has no ids of its own items and no timestamps.
+- **References use keys.** A usage price names its meter with `meter_external_id`, a product group lists `{ "external_id": … }`, and a discount uses `applies_to_product_external_ids`. Because keys are the same in test and live, the same file describes both.
+
+## What is left out
+
+`init` reports everything it did not write, in the terminal or under `notes` with `--json`:
+
+- **Items without a key.** The CLI never invents a key. Give the item one, then run `init` again: `creem products update <id> --external-id pro-monthly`. See [Promote test to live](/code/cli-promote) for pairing test and live items by key.
+- **Archived meters.** A meter entry cannot say that a meter is archived.
+- **File and GitHub repository features.** They stay on the product; the entry lists the product's other features.
+- **A reference to an item without a key** is written by id and reported, because an id only exists in one environment.
