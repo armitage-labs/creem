@@ -1,6 +1,6 @@
 {
   "name": "@creem_io/better-auth",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Creem official Better-Auth plugin",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -103,7 +103,7 @@
   },
   "dependencies": {
     "@creem_io/webhook-types": "workspace:^",
-    "creem": "workspace:^2.4.0"
+    "creem": "workspace:^2.5.0"
   },
   "peerDependencies": {
     "better-auth": "^1.5.6",
