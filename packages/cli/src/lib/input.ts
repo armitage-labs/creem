@@ -169,7 +169,7 @@ export function validateOperation(
     Boolean(b.productId) === Boolean(b.productExternalId)
   )
     throw new CliError(
-      "Supply one product: --product, or productId or productExternalId in --data.",
+      "Supply one product: --product or --product-external-id, or productId or productExternalId in --data.",
     );
   if (row.cliPath.startsWith("products ") && row.body) {
     if (b.price !== undefined && b.price !== 0) parseInteger("price", b.price, { min: 100 });
