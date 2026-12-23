@@ -1,13 +1,12 @@
 ---
 title: Catalog file
-description: Write your store's catalog (meters, products, product groups and discounts) to a file with the CREEM CLI, so it can live in your repository.
+description: Keep your store's catalog (meters, products, product groups and discounts) in a file with the CREEM CLI, and check the file against a store before anything changes.
 ---
 
 `creem catalog init` writes your store's catalog to `creem.catalog.json`. The file holds one entry per item that has a key (`external_id`), and each entry is the request body that creates or updates that item through the API. Keep the file in your repository to review catalog changes like code.
 
 <Note>
-  `init` only reads your store. Commands that check a file against the store and apply it are coming
-  next.
+  `init` and `validate` never write to your store. The command that applies a file is coming next.
 </Note>
 
 ## Write the file
@@ -74,3 +73,57 @@ The command uses the API key you are signed in with, so the file describes that 
 - **Archived meters.** A meter entry cannot say that a meter is archived.
 - **File and GitHub repository features.** They stay on the product; the entry lists the product's other features.
 - **A reference to an item without a key** is written by id and reported, because an id only exists in one environment.
+
+## Check the file against a store
+
+```bash
+creem catalog validate
+creem catalog validate --file billing/creem.catalog.json --environment live
+creem catalog validate --json
+```
+
+`validate` reads the file, asks CREEM what writing each entry would do, and writes nothing. Each entry is reported as one of:
+
+- **`create`**: no item in the store has this key.
+- **`update`**, with the fields that would change.
+- **`unchanged`**: the store already matches the entry.
+
+```text
+creem.catalog.json against the test store
+Create 1 · Update 1 · Unchanged 1
+
+Products
+  ~  pro-monthly  Pro (price)
+  +  team-monthly  Team
+  =  starter  Starter
+
+Nothing was written.
+```
+
+What the file means:
+
+- **A field you leave out stays as it is in the store.** An entry changes only the fields it names.
+- **An item the file does not name is left alone.** `validate` lists the store's items that are not in the file, for each kind the file has, so you can see them. Nothing is archived or deleted.
+- **A section you leave out is not checked.** A file with only `products` says nothing about your discounts.
+
+### When the check fails
+
+| Exit code | Meaning                                                                                                                                               |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`       | Every entry can be written.                                                                                                                           |
+| `2`       | The file is not a valid catalog file: bad JSON, an entry without `external_id`, a key used twice, or a field the API does not have. Nothing was sent. |
+| `8`       | CREEM refused at least one entry. The entry carries the error.                                                                                        |
+
+A misspelt field is an error, not a field that is silently ignored:
+
+```text
+creem.catalog.json is not a valid catalog file. Nothing was sent.
+  products[0].pirce: Not a field of a product request.
+```
+
+With `--json` the report has `summary`, `items` (each with `action`, `changes`, `warnings` and `error`) and `not_in_file`, so a pull request check can post it.
+
+<Note>
+  `creem catalog validate --data` still checks a raw batch of writes through [validate
+  catalog](/api-reference/endpoint/validate-catalog) without a file.
+</Note>

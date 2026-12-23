@@ -51,7 +51,9 @@ import {
   type CatalogNote,
 } from "../lib/catalog/file";
 import { readCreemCatalog } from "../lib/migration/catalog";
-import { addGlobalOptions, outputFormat } from "./resource";
+import { validateCommand } from "./catalog-file";
+import { operationManifest } from "../operation-manifest";
+import { addGlobalOptions, executeOperation, outputFormat } from "./resource";
 import { writeResult } from "../utils/results";
 
 /**
@@ -950,7 +952,7 @@ async function initCommand(command: Command, context: CliContext): Promise<void>
 /**
  * Gives `creem catalog` its promote flow (the manifest's `promote` command,
  * whose generic action would send one page) and the `link` and `unlink`
- * commands, and `init` for the catalog file.
+ * commands, and `init` and `validate` for the catalog file.
  */
 export function extendCatalogCommand(root: Command, context: CliContext): void {
   const promote = root.commands.find((c) => c.name() === "promote");
@@ -988,6 +990,23 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       .option("--force", "Overwrite the file when it exists")
       .action(async (...args: unknown[]) => initCommand(args.at(-1) as Command, context)),
   );
+  // `validate` is the generated command of `POST /v1/catalog/validate`, which
+  // takes a raw batch with --data. Without --data it checks the catalog file.
+  const validate = root.commands.find((c) => c.name() === "validate");
+  const validateRow = operationManifest.find((row) => row.cliPath === "catalog validate");
+  if (validate && validateRow)
+    validate
+      .description(
+        "Check a catalog file against the store and show what an apply would change (with --data: check a raw batch of writes). Writes nothing",
+      )
+      .option("--file <path>", `The catalog file (default: ${CATALOG_FILE_NAME})`)
+      .action(async (...args: unknown[]) => {
+        const command = args.at(-1) as Command;
+        const opts = command.optsWithGlobals();
+        if (opts.data === undefined) return validateCommand(command, context);
+        if (opts.file !== undefined) throw new CliError("--file cannot be combined with --data.");
+        return executeOperation(validateRow, command, context);
+      });
   root.addCommand(
     addGlobalOptions(new Command("link"))
       .description(
