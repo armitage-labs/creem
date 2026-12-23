@@ -122,7 +122,8 @@ packages/
 │   ├── convex/
 │   ├── nextjs/
 │   ├── strapi/
-│   └── framer/                # Framer plugin
+│   ├── framer/                # Framer plugin
+│   └── hermes/                # Hermes Agent plugin (configuration only)
 ├── ui/
 │   ├── embed/
 │   ├── react/
@@ -145,6 +146,7 @@ destinations:
 | `packages/integrations/{better-auth,convex,nextjs,strapi}` | Public npm packages |
 | `packages/ui/*` | Public npm packages |
 | `packages/integrations/framer` | Framer Marketplace plugin |
+| `packages/integrations/hermes` | Hermes Agent plugin, installed from this repository |
 | `packages/docs` | `docs.creem.io`, deployed through the Mintlify GitHub App |
 | `packages/examples/*` | Standalone examples deployed by their users, where applicable |
 | `packages/templates/*` | Future cloneable source templates; no release target yet |

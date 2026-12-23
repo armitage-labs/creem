@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "creem",
+  "version": "1.0.0",
+  "description": "Manage your Creem store from Hermes: products, checkout links, discounts, customers, subscriptions, transactions and refunds, through Creem's hosted MCP server.",
+  "author": {
+    "name": "Creem",
+    "email": "support@creem.io",
+    "url": "https://creem.io"
+  },
+  "homepage": "https://docs.creem.io/ai/for-agents/hosted-mcp",
+  "repository": "https://github.com/armitage-labs/creem",
+  "license": "MIT",
+  "keywords": [
+    "creem",
+    "payments",
+    "merchant-of-record",
+    "subscriptions",
+    "checkout",
+    "billing",
+    "mcp"
+  ],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "creem": {
+          "trust": "untrusted"
+        }
+      }
+    }
+  }
+}
