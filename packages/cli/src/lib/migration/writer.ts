@@ -917,7 +917,12 @@ export async function executeMigration(
     productGroupOf: plan.productGroupOf,
   });
   const uploaded = new Map<string, string>();
-  const failedKeys = new Set<string>(refused.map((i) => i.key));
+  // By kind: a key is unique within its kind only, so a failed product must not
+  // block a product priced on a meter that happens to share its key.
+  const failedKeys = new Set<string>(refused.map((i) => `${i.kind}:${i.key}`));
+  const failed = (kind: MigrationItem["kind"], key: string) => failedKeys.has(`${kind}:${key}`);
+  const failedProducts = () =>
+    new Set([...failedKeys].flatMap((k) => (k.startsWith("product:") ? [k.slice(8)] : [])));
   // Products that exist in Creem with their key after the run: stored ones, and
   // those written now. A refused update leaves the stored product as it is, so
   // it stays in its group and discounts. An adopted product is the migrated one
@@ -938,7 +943,7 @@ export async function executeMigration(
   const fail = (item: MigrationItem, error: MigrationError) => {
     item.status = "failed";
     item.error = error;
-    failedKeys.add(item.key);
+    failedKeys.add(`${item.kind}:${item.key}`);
   };
   /** Items whose write went through, for the report of a run that stops. */
   const written = new Set<MigrationItem>();
@@ -1084,7 +1089,7 @@ export async function executeMigration(
       }
       if (isDiscountWrite(request)) {
         // A discount computed from its products waits until every one of them is written.
-        const failedDependencies = dependenciesIn(request, failedKeys);
+        const failedDependencies = dependenciesIn(request, failedProducts());
         if (failedDependencies.length) {
           fail(item, blockedBy(failedDependencies));
           continue;
@@ -1109,7 +1114,7 @@ export async function executeMigration(
           // A usage price on a meter this run failed to write would change what
           // buyers pay, so none of the product is written.
           const meters = (body.usagePrices ?? []).flatMap((u) =>
-            u.meterExternalId && failedKeys.has(u.meterExternalId) ? [u.meterExternalId] : [],
+            u.meterExternalId && failed("meter", u.meterExternalId) ? [u.meterExternalId] : [],
           );
           if (meters.length) {
             fail(item, {
@@ -1281,7 +1286,7 @@ export async function executeMigration(
         throw error;
       }
       // A refused removal of a discount the check already refused keeps the check's error.
-      if (removal && item.status === "failed") failedKeys.add(item.key);
+      if (removal && item.status === "failed") failedKeys.add(`${item.kind}:${item.key}`);
       else fail(item, migrationError(error, secrets, about(item)));
       if (
         request.type === "adopt_product" ||
@@ -1297,7 +1302,7 @@ export async function executeMigration(
   // delivered to buyers; it is reported so the duplicate is known.
   const fileItems = new Map(report.items.filter((i) => i.kind === "file").map((i) => [i.key, i]));
   for (const [productKey, fileKeys] of uploadsOf) {
-    if (!failedKeys.has(productKey)) continue;
+    if (!failed("product", productKey)) continue;
     for (const key of fileKeys) {
       const fileItem = fileItems.get(key);
       if (!fileItem) continue;

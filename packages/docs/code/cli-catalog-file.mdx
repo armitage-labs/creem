@@ -1,12 +1,13 @@
 ---
 title: Catalog file
-description: Keep your store's catalog (meters, products, product groups and discounts) in a file with the CREEM CLI, and check the file against a store before anything changes.
+description: Keep your store's catalog (meters, products, product groups and discounts) in a file with the CREEM CLI, check the file against a store, and apply it.
 ---
 
 `creem catalog init` writes your store's catalog to `creem.catalog.json`. The file holds one entry per item that has a key (`external_id`), and each entry is the request body that creates or updates that item through the API. Keep the file in your repository to review catalog changes like code.
 
 <Note>
-  `init` and `validate` never write to your store. The command that applies a file is coming next.
+  `init` and `validate` never write to your store. `apply` writes only the entries that are new or
+  changed, and never archives or deletes anything.
 </Note>
 
 ## Write the file
@@ -126,4 +127,46 @@ With `--json` the report has `summary`, `items` (each with `action`, `changes`, 
 <Note>
   `creem catalog validate --data` still checks a raw batch of writes through [validate
   catalog](/api-reference/endpoint/validate-catalog) without a file.
+</Note>
+
+## Apply the file
+
+```bash
+creem catalog apply
+creem catalog apply --environment live --yes
+creem catalog apply --dry-run
+```
+
+`apply` runs the same check as `validate`, then writes the entries that are new or changed, in order: meters, products, product groups, discounts. An entry the store already matches is not sent.
+
+- **It asks first.** In a terminal it shows what will change and asks once. In a script, or with `--json`, it needs `--yes`.
+- **It writes nothing when the check fails.** If CREEM refuses one entry, no entry is written.
+- **It writes nothing when the catalog changed under it.** If someone changes the store's catalog between the check and the first write, `apply` stops and asks you to run it again.
+- **It never archives or deletes.** Removing an entry from the file leaves the item in the store.
+- **`--dry-run`** is the same as `validate`.
+
+Run it against test first, then against live with the same file:
+
+```bash
+creem catalog apply --environment test
+creem catalog apply --environment live
+```
+
+### When a write fails
+
+Each entry is written on its own, so a run is not all-or-nothing. If a write fails midway, the entries already written stay written, the report says which entries failed, and the next run finishes the rest: entries that were written answer `unchanged`.
+
+A product group or discount that names a product which failed to write is written without that product, with a `product_not_written` warning. The next run adds it.
+
+| Exit code | Meaning                                                                                 |
+| --------- | --------------------------------------------------------------------------------------- |
+| `0`       | Every changed entry was written, or the store already matched the file.                 |
+| `1`       | The catalog changed since the check, or the run stopped early. Run it again.            |
+| `2`       | The file is not valid, or `--yes` is missing where it is required. Nothing was written. |
+| `6`       | At least one entry failed during the run. The others were written.                      |
+| `8`       | CREEM refused at least one entry in the check. Nothing was written.                     |
+
+<Note>
+  A change made in the dashboard to an item the file names shows up as a change in the next
+  `validate`, and `apply` overwrites it with the file's values.
 </Note>

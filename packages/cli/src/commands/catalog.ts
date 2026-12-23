@@ -51,7 +51,7 @@ import {
   type CatalogNote,
 } from "../lib/catalog/file";
 import { readCreemCatalog } from "../lib/migration/catalog";
-import { validateCommand } from "./catalog-file";
+import { applyCommand, validateCommand } from "./catalog-file";
 import { operationManifest } from "../operation-manifest";
 import { addGlobalOptions, executeOperation, outputFormat } from "./resource";
 import { writeResult } from "../utils/results";
@@ -952,7 +952,7 @@ async function initCommand(command: Command, context: CliContext): Promise<void>
 /**
  * Gives `creem catalog` its promote flow (the manifest's `promote` command,
  * whose generic action would send one page) and the `link` and `unlink`
- * commands, and `init` and `validate` for the catalog file.
+ * commands, and `init`, `validate` and `apply` for the catalog file.
  */
 export function extendCatalogCommand(root: Command, context: CliContext): void {
   const promote = root.commands.find((c) => c.name() === "promote");
@@ -1007,6 +1007,19 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
         if (opts.file !== undefined) throw new CliError("--file cannot be combined with --data.");
         return executeOperation(validateRow, command, context);
       });
+  root.addCommand(
+    addGlobalOptions(new Command("apply"))
+      .description(
+        "Write a catalog file to the store: the entries that are new or changed, after the same check as validate. Archives and deletes nothing",
+      )
+      .option("--file <path>", `The catalog file (default: ${CATALOG_FILE_NAME})`)
+      .option("--dry-run", "Only check, as validate does: write nothing")
+      .addHelpText(
+        "after",
+        "\nWrites nothing when the check refuses an entry (exit 8), or when the catalog changed between the check and the first write (run it again).\nIn a terminal it asks once before writing; elsewhere, and with --json, it requires --yes. Exit 6 when an entry fails in the run: the entries written stay written, and the next run finishes the rest.",
+      )
+      .action(async (...args: unknown[]) => applyCommand(args.at(-1) as Command, context)),
+  );
   root.addCommand(
     addGlobalOptions(new Command("link"))
       .description(

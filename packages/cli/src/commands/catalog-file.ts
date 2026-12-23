@@ -16,11 +16,17 @@ import {
 } from "../lib/catalog/file-plan";
 import { readCreemCatalog } from "../lib/migration/catalog";
 import type { MigrationPlan } from "../lib/migration/plan";
-import { describeFailed, MIGRATION_EXIT_CODES } from "../lib/migration/report";
+import {
+  describeFailed,
+  MIGRATION_EXIT_CODES,
+  type MigrationItem,
+  type MigrationReport,
+} from "../lib/migration/report";
 import {
   checkMigration,
   CreemCheckError,
   DryRunIgnoredError,
+  executeMigration,
   RateLimitWaitError,
 } from "../lib/migration/writer";
 import { outputFormat } from "./resource";
@@ -30,6 +36,9 @@ import { writeResult } from "../utils/results";
  * ENG-4650: `creem catalog validate` checks a catalog file against the store
  * and shows what an apply would change (ADR catalog-as-code § 2.11). It sends
  * `POST /v1/catalog/validate` and dry runs only.
+ *
+ * ENG-4651: `creem catalog apply` runs the same check, then writes the entries
+ * that change, each as its kind's keyed upsert. It archives and deletes nothing.
  */
 
 const KIND_TITLES = {
@@ -47,15 +56,20 @@ export interface CheckedCatalogFile {
   /** The plan after Creem's check: each item says `create`, `update` or `unchanged`, or is `failed`. */
   plan: MigrationPlan;
   notInFile: CatalogItemNotInFile[];
+  /** The catalog's revision, read before the store (`revision: true`); else `null`. */
+  revision: string | null;
 }
 
 /**
  * Reads the file (exit 2 when it isn't a valid catalog file, before any
  * request), reads the store's catalog, and checks every entry with Creem.
+ * With `revision`, it reads `GET /v1/catalog/revision` first, so a caller that
+ * writes can tell whether the catalog changed after what the check saw.
  */
 export async function checkCatalogFile(
   command: Command,
   context: CliContext,
+  options: { revision?: boolean } = {},
 ): Promise<CheckedCatalogFile> {
   const opts = command.optsWithGlobals();
   const path = resolve(opts.file ?? CATALOG_FILE_NAME);
@@ -79,6 +93,7 @@ export async function checkCatalogFile(
     );
   }
   const client = context.client({ environment: opts.environment, timeout: opts.timeout });
+  const revision = options.revision ? (await client.catalog.getRevision()).revision : null;
   // A kind the file leaves out is not the file's business: meters are read only for a file that has them.
   const catalog = await readCreemCatalog(client, { meters: file.meters !== undefined });
   const planned = planCatalogFile(file, catalog);
@@ -113,7 +128,7 @@ export async function checkCatalogFile(
     }
   }
   refuseMissingReferences(plan);
-  return { client, path, plan, notInFile: planned.notInFile };
+  return { client, path, plan, notInFile: planned.notInFile, revision };
 }
 
 /**
@@ -194,25 +209,141 @@ export function catalogReportLines(report: CatalogFileReport): string[] {
   return lines;
 }
 
-export async function validateCommand(command: Command, context: CliContext): Promise<void> {
-  const machine = outputFormat(command) !== "table";
-  const { path, plan, notInFile } = await checkCatalogFile(command, context);
-  const report = catalogFileReport(plan.report, {
-    file: path,
+/** Prints a checked file as `validate` does: what an apply would change, and that nothing was written. */
+function printCheck(context: CliContext, machine: boolean, checked: CheckedCatalogFile): void {
+  const report = catalogFileReport(checked.plan.report, {
+    file: checked.path,
     environment: context.environment(),
     mode: "validate",
-    not_in_file: notInFile,
+    not_in_file: checked.notInFile,
   });
   if (machine) writeResult(context, report, "json");
   else {
     for (const line of catalogReportLines(report)) context.stdout(`${line}\n`);
     context.stdout(`\n${chalk.dim("Nothing was written.")}\n`);
   }
+}
+
+/** The error (exit 8) of a file whose entries the check refused; `consequence` says what that meant. */
+function refusedError(refused: MigrationItem[], consequence: string): CliError {
+  return new CliError(
+    `${describeFailed(refused).replace("the plan can't write", "the file can't write")}; ${consequence}.`,
+    MIGRATION_EXIT_CODES.validationFailed,
+    "Correct what each failed entry's error says, then run the command again.",
+  );
+}
+
+export async function validateCommand(command: Command, context: CliContext): Promise<void> {
+  const machine = outputFormat(command) !== "table";
+  const checked = await checkCatalogFile(command, context);
+  printCheck(context, machine, checked);
+  const refused = checked.plan.report.items.filter((item) => item.status === "failed");
+  if (refused.length) throw refusedError(refused, "an apply would write nothing");
+}
+
+/** The writer's messages are worded for a migration; an apply reads them for a catalog file. */
+const applyWording = (message: string) =>
+  message
+    .replace("The migration stopped", "The apply stopped")
+    .replace("the migrator waits", "the CLI waits");
+
+/**
+ * ENG-4651: `creem catalog apply` (ADR catalog-as-code § 2.11). It writes
+ * nothing when the check refuses an entry, and nothing when the catalog's
+ * revision changed between the check and the first write: the check would no
+ * longer describe what the writes do.
+ */
+export async function applyCommand(command: Command, context: CliContext): Promise<void> {
+  const opts = command.optsWithGlobals();
+  // A dry run of an apply is validate: the same check, report and exit codes.
+  if (opts.dryRun === true) return validateCommand(command, context);
+  const machine = outputFormat(command) !== "table";
+  const checked = await checkCatalogFile(command, context, { revision: true });
+  const { client, path, plan } = checked;
+  const environment = context.environment();
+  const applied = (report: MigrationReport) =>
+    catalogFileReport(report, {
+      file: path,
+      environment,
+      mode: "apply",
+      not_in_file: checked.notInFile,
+    });
+  const print = (report: MigrationReport) => {
+    if (machine) writeResult(context, applied(report), "json");
+    else for (const line of catalogReportLines(applied(report))) context.stdout(`${line}\n`);
+  };
+
   const refused = plan.report.items.filter((item) => item.status === "failed");
-  if (refused.length)
+  if (refused.length) {
+    printCheck(context, machine, checked);
+    throw refusedError(refused, "nothing was written");
+  }
+  // The check leaves `pending` only what a write would change.
+  const pending = plan.report.items.filter((item) => item.status === "pending");
+  if (!pending.length) {
+    if (machine) print(plan.report);
+    else context.stdout(`The ${environment} store already matches ${path}: nothing to write.\n`);
+    return;
+  }
+
+  if (!opts.yes) {
+    if (!context.isTTY || machine) {
+      printCheck(context, machine, checked);
+      throw new CliError(
+        "catalog apply writes to the store and requires --yes in non-interactive or machine-output mode.",
+        MIGRATION_EXIT_CODES.usage,
+        "Run it in a terminal to confirm, or add --yes. --dry-run only checks.",
+      );
+    }
+    // What the question asks about, as validate shows it.
+    const preview = catalogFileReport(plan.report, {
+      file: path,
+      environment,
+      mode: "validate",
+      not_in_file: checked.notInFile,
+    });
+    for (const line of catalogReportLines(preview)) context.stdout(`${line}\n`);
+    const creates = pending.filter((item) => item.action === "create").length;
+    const question = `Apply ${path} to the ${environment.toUpperCase()} store: create ${creates}, update ${pending.length - creates}?`;
+    if (!(await context.confirm(question))) throw new CliError("Operation canceled.");
+  }
+
+  if ((await client.catalog.getRevision()).revision !== checked.revision)
     throw new CliError(
-      `${describeFailed(refused).replace("the plan can't write", "the file can't write")}; an apply would write nothing.`,
-      MIGRATION_EXIT_CODES.validationFailed,
-      "Correct what each failed entry's error says, then run the command again.",
+      "The store's catalog changed since the check, so nothing was written.",
+      MIGRATION_EXIT_CODES.unexpected,
+      "Run the command again: it checks the file against the catalog as it is now.",
+    );
+
+  if (!machine)
+    context.stdout(chalk.dim(`Writing ${pending.length}… (each write runs as a dry run first)\n`));
+  let report: MigrationReport;
+  try {
+    report = await executeMigration(client, plan, {
+      files: {},
+      delayMs: 100,
+      secrets: [...context.secrets],
+    });
+  } catch (error) {
+    if (error instanceof DryRunIgnoredError || error instanceof RateLimitWaitError) {
+      // What the run wrote before it stopped.
+      if (error.report) print(error.report);
+      throw new CliError(
+        applyWording(error.message),
+        MIGRATION_EXIT_CODES.unexpected,
+        error instanceof RateLimitWaitError
+          ? `Run it again in ${Math.ceil(error.waitMs / 1000)} s: entries already written answer unchanged.`
+          : "Check the Creem environment and API version, then run it again: entries already written answer unchanged.",
+      );
+    }
+    throw error;
+  }
+  print(report);
+  const failed = report.items.filter((item) => item.status === "failed");
+  if (failed.length)
+    throw new CliError(
+      `${failed.length} of the file's entries failed (${failed.map((item) => item.key).join(", ")}). The entries written stay written; the next run finishes the rest.`,
+      MIGRATION_EXIT_CODES.itemsFailed,
+      "Correct what each failed entry's error says, then run the command again: entries already written answer unchanged.",
     );
 }
