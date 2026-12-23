@@ -6,6 +6,14 @@ description: "Run your own affiliate program inside CREEM. Invite partners or op
 
 The CREEM affiliate program lets merchants reward partners for the sales they bring in. You configure the program once in your dashboard; CREEM tracks clicks and checkouts, calculates commissions on every attributed payment, verifies affiliates and pays them out. Affiliates manage everything from a dedicated portal.
 
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/hub-overview.png"
+    alt="Affiliate Hub overview with public invite link, revenue, leads, clicks, checkouts, conversions and affiliates cards"
+  />
+</Frame>
+
 ## Key Features
 
 <CardGroup cols={2}>
@@ -78,9 +86,14 @@ Open **Growth** → **Affiliate Hub** in your dashboard sidebar. The first visit
 
   </Step>
   <Step title="Create the program">
+    <Frame>
+      <img style={{ borderRadius: '0.5rem' }} src="/images/affiliate/hub-create-program.png" alt="Program creation form with program details, default commission and a summary rail" />
+    </Frame>
+
     Click **Create program**. New programs are invite-only with a 180-day attribution window.
     Everything else, including product exceptions, public joining, approval and two-tier
     commissions, is configured afterwards in the **Program** tab.
+
   </Step>
 </Steps>
 
@@ -94,12 +107,28 @@ Open **Growth** → **Affiliate Hub** in your dashboard sidebar. The first visit
 
 The **Program** tab in the Affiliate Hub holds everything you can change after creation.
 
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/hub-program-commission.png"
+    alt="Program tab showing default commission, Tier 2 commission, lifetime toggle, product exceptions and cookie duration"
+  />
+</Frame>
+
 | Section                | Settings                                                                                                                                                                                  |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Program details**    | Name, slug, target URL, description. Changing the slug replaces your public join link; existing affiliates, invites and referral links are not affected                                   |
 | **Default commission** | Commission value and type, lifetime or limited duration, **Tier 2 commission**, and the **Product exceptions** list                                                                       |
 | **Attribution**        | **Cookie duration** in days (default 180, minimum 1)                                                                                                                                      |
 | **Access**             | **Allow affiliate invite links** opens the public join page at `affiliates.creem.io/join/your-slug`. When on, **Require approval to join** (default on) puts applicants in a review queue |
+
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/hub-program-access.png"
+    alt="Access section with Allow affiliate invite links, the public invite link, Require approval to join and the example referral link"
+  />
+</Frame>
 
 <Warning>
   Commission changes apply to future payments only, including renewals of subscriptions that are
@@ -109,6 +138,14 @@ The **Program** tab in the Affiliate Hub holds everything you can change after c
 #### Product exceptions
 
 Under **Product exceptions**, add a product and choose what affiliates earn on it: **a different rate** (percentage or fixed, independent of the program's type) or **nothing**, which excludes the product from the program entirely. Exclusions are absolute: no commission is paid on that product for any affiliate, including those with a custom rate.
+
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/hub-product-exception-dialog.png"
+    alt="Add a product exception dialog with product picker, a different rate or nothing, unit and rate"
+  />
+</Frame>
 
 #### Two-tier commissions
 
@@ -122,9 +159,25 @@ Each product form has a toggle, **Automatically invite customers who buy this pr
 
 ### Inviting Affiliates
 
-Click **Invite affiliate** in the Affiliate Hub and enter the partner's **email**, **name** and the **invite language** (13 languages, defaults to your dashboard language). The affiliate receives an email with an **Accept Invite** link and becomes an active partner as soon as they join; invited affiliates never need approval.
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/hub-invite-dialog.png"
+    alt="Invite affiliate dialog with email, name and invite language"
+  />
+</Frame>
+
+Click **Invite partner** in the Affiliate Hub and enter the partner's **email**, **name** and the **invite language** (13 languages, defaults to your dashboard language). The affiliate receives an email with an **Accept Invite** link and becomes an active partner as soon as they join; invited affiliates never need approval.
 
 Invitations are listed in the **Invites** tab with their status (Pending or Rejected) and a **Cancel invite** action. A pending invitation expires 30 days after it was sent. While it is still pending, inviting the same email again is refused as a duplicate; once it has expired or been canceled, inviting the same email again re-sends it.
+
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/hub-invites-tab.png"
+    alt="Invites tab listing a pending invitation with a Cancel invite button"
+  />
+</Frame>
 
 <Note>
   A store can have at most **100 pending invitations** at a time. Store owners and admins cannot be
@@ -139,9 +192,25 @@ With **Allow affiliate invite links** on, anyone can open `affiliates.creem.io/j
 - With **Require approval to join** on, they fill in a short application (where they will promote, why they want to join, optionally a website and audience size). Every store owner is emailed, and the application waits in the **Applications** tab with **Approve** and **Reject** actions. Approved affiliates are emailed and become active; rejected applicants receive a generic email and cannot reapply through the link. You can still invite a rejected applicant by email.
 - With approval off, they become active immediately.
 
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/hub-application-details.png"
+    alt="Application details sheet showing the applicant's answers with Reject and Approve buttons"
+  />
+</Frame>
+
 ### Managing Partners
 
 The **Partners** tab lists every affiliate with their assigned discount **Code**, **Status**, **Clicks**, **Code uses**, **Conversions**, **Conv. rate** (conversions divided by clicks plus code uses), **Commission** and **Earnings**. Click a partner to open their details and actions:
+
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/hub-partner-details.png"
+    alt="Partner details sheet with earnings, performance, commission, referral link and the Remove partner, Set custom rate and Assign code actions"
+  />
+</Frame>
 
 | Action                             | What it does                                                                                                                                                                                                                                               |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -170,6 +239,14 @@ The **Overview** tab shows all-time figures for your program:
 
 Below the cards, the **Performance** chart and **Top partners** cover the last 30 days.
 
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/hub-partners-tab.png"
+    alt="Partners tab with code, status, clicks, code uses, conversions, conversion rate, commission and earnings columns"
+  />
+</Frame>
+
 <Info>
   Revenue and the chart count link-attributed sales. Sales attributed through a discount code or an
   `affiliate_code` on the API still pay commission and appear in each partner's conversions and
@@ -192,9 +269,16 @@ CREEM charges a **2% affiliate fee** on the payment amount (tax included, buyer 
     invitation, sign in with the address the invitation was sent to.
   </Step>
   <Step title="Join">
+    <Frame>
+      <img style={{ borderRadius: '0.5rem' }} src="/images/affiliate/portal-invite-join.png" alt="Invitation page in the affiliate portal with the program description and a Join Program button" />
+    </Frame>
 
     - **Invited**: open the **Accept Invite** link from the email and click **Join Program**. You are active immediately. Invitation links expire after 30 days; ask the merchant to re-send if needed.
     - **Public join page**: open the merchant's `affiliates.creem.io/join/their-slug` link, review the commission terms and click **Join Program**, or **Submit Application** if the program requires approval. While your application is under review, your dashboard shows a pending banner and no referral link. You are notified by email when the merchant decides.
+
+    <Frame>
+      <img style={{ borderRadius: '0.5rem' }} src="/images/affiliate/portal-public-application.png" alt="Public join page showing commission terms and the application form" />
+    </Frame>
 
   </Step>
   <Step title="Complete your profile">
@@ -212,6 +296,14 @@ CREEM charges a **2% affiliate fee** on the payment amount (tax included, buyer 
 ### Your Affiliate Dashboard
 
 Your dashboard shows, for the selected program:
+
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/portal-dashboard.png"
+    alt="Affiliate portal dashboard with referral link, recruiting link, commission terms, stats and commission chart"
+  />
+</Frame>
 
 - **Share your link**: your referral link, `https://creem.io/affiliate?code=AFF...`, with a copy button. If the merchant assigned you a **discount code**, it appears here too. If the program pays a Tier 2 commission and is public, you also get a **recruiting link** to bring in other affiliates.
 - **Your commission terms**: rate, one-time or recurring, duration, per-product rates and any Tier 2 share, plus a **Leave program** action.
@@ -231,6 +323,14 @@ Commissions follow the program's terms. Recurring programs pay on every renewal 
 The **Balance** page shows one card per currency with your **Available Balance**, **On Hold** amount and **Pending Payouts**. Commissions are on hold for the same period as the merchant's sale, 7 days by default, before they can be paid out.
 
 ### Requesting Payouts
+
+<Frame>
+  <img
+    style={{ borderRadius: "0.5rem" }}
+    src="/images/affiliate/portal-payouts.png"
+    alt="Payouts page showing program verification status with Identity needed and Payout needed badges"
+  />
+</Frame>
 
 Open the **Payouts** page. Each program shows its verification status. Before your first payout you must complete, for each program:
 
