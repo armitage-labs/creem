@@ -30,7 +30,7 @@ curl -X POST https://api.creem.io/v1/affiliates/invites \
 
 The invitee receives the same invitation email as a dashboard-created invite, and appears in your Affiliate Hub's **Invites** tab immediately. Once they accept, an affiliate account is provisioned and they become an active partner.
 
-`program_id` is optional — when omitted, the invitation is created for your store's affiliate program. Pass it explicitly if your store runs more than one program.
+`program_id` is optional. Each store has one affiliate program, so when omitted the invitation is created for it; pass it only if you want the request to fail when the id does not match.
 
 A few behaviors to design around:
 
@@ -48,18 +48,20 @@ A few behaviors to design around:
   store — no code changes needed.
 </Warning>
 
-Track the lifecycle of your invitations with [List affiliate invites](/api-reference/endpoint/list-affiliate-invites) — each invitation carries a `status` of `pending`, `accepted`, `canceled`, or `rejected`.
+Track the lifecycle of your invitations with [List affiliate invites](/api-reference/endpoint/list-affiliate-invites). Each invitation carries a `status` of `pending`, `accepted`, `canceled`, or `rejected`. Pending invitations expire 30 days after they were sent; inviting the same email again re-sends them. Canceling an invitation is done from the Affiliate Hub.
 
 ## 2. How sales get attributed
 
-A sale is credited to an affiliate through one of three paths. Each checkout gets **exactly one** attribution — they never stack, and an explicit `affiliate_code` on the API request takes precedence.
+A sale is credited to an affiliate through one of three paths. Each checkout gets **exactly one** attribution: they never stack. An explicit `affiliate_code` on the API request takes precedence, then a referral-link click, then an affiliate discount code.
 
 <CardGroup cols={1}>
   <Card title="Referral link (cookie-based)" icon="link">
     The default path. Each affiliate gets a unique referral link (`creem.io/affiliate?code=...`). A
-    click records attribution and redirects the visitor to your site; any extra query parameters on
-    the link (UTMs, deep-link params) are forwarded to your destination URL, so affiliates can
-    target specific landing pages and you can see their campaigns in your own analytics.
+    click sets an attribution cookie (180 days by default, configurable per program) and redirects
+    the visitor to your site; any extra query parameters on the link (UTMs, deep-link params) are
+    forwarded to your destination URL, so affiliates can target specific landing pages and you can
+    see their campaigns in your own analytics. Attribution is first click per store: a later click
+    on another affiliate's link does not replace it.
   </Card>
   <Card title="Affiliate code on the Checkout API" icon="code">
     For server-driven and headless checkouts where cookies never enter the picture. If you already
@@ -68,7 +70,8 @@ A sale is credited to an affiliate through one of three paths. Each checkout get
   </Card>
   <Card title="Affiliate-linked discount code" icon="tag">
     If an affiliate has a discount code assigned in the Affiliate Hub, any checkout using that code
-    credits them — including codes prefilled via the API.
+    credits them, including codes prefilled via the API, unless the checkout already carries a click
+    or an `affiliate_code` attribution.
   </Card>
 </CardGroup>
 
@@ -80,29 +83,35 @@ curl -X POST https://api.creem.io/v1/checkouts \
   -H "Content-Type: application/json" \
   -d '{
     "product_id": "prod_...",
-    "affiliate_code": "AFFXXXXXXXX"
+    "affiliate_code": "AFF80NI3XK0L"
   }'
 ```
 
-The `affiliate_code` value is the affiliate's referral-link code — the same code you see in [List affiliates](/api-reference/endpoint/list-affiliates) responses and the affiliate sees in their portal. An invalid, inactive, or foreign-store code is rejected with `400 Bad Request` before the checkout is created, so a typo can never silently drop attribution.
+The `affiliate_code` value is the affiliate's referral-link code (`AFF` followed by 10 characters), returned as `referral_code` by [List affiliates](/api-reference/endpoint/list-affiliates) and shown to the affiliate in their portal. An invalid, inactive, or foreign-store code is rejected with `400 Bad Request` before the checkout is created, so a typo can never silently drop attribution.
 
 ## 3. Commissions
 
-Commission math follows the program's configuration — you do not compute anything yourself:
+Commission math follows the program's configuration; you do not compute anything yourself:
 
 - **Type and value**: percentage of the sale or a fixed amount per sale.
 - **Recurrence**: `recurring` pays on every subscription payment; `one_time` pays only on the first payment of a subscription (the CPA model).
 - **Duration**: recurring commissions can be capped to a number of months.
 - **Per-product rates**: individual products can override the program rate, including a `0` rate to exclude a product entirely.
+- **Per-partner rates**: a custom rate set on a partner overrides the program and product rates (product exclusions still apply).
+- **Tier 2**: when enabled, the affiliate who recruited the seller earns a second commission on the same sale. Commissions carry a `tier` of `1` or `2`.
+- **Self-referrals**: a purchase made with the affiliate's own email earns nothing.
 
-Read results back with [List affiliate commissions](/api-reference/endpoint/list-affiliate-commissions), or aggregate views per partner via [List affiliates](/api-reference/endpoint/list-affiliates) (clicks, conversions, earnings per affiliate).
+Read results back with [List affiliate commissions](/api-reference/endpoint/list-affiliate-commissions), or aggregate views per partner via [List affiliates](/api-reference/endpoint/list-affiliates) (clicks, conversions, earnings per affiliate; `earnings` is reported in the partner's highest-earning currency).
+
+CREEM charges a 2% platform fee on the net amount of each payment that earns a commission; see the [feature guide](/features/affiliate-program#platform-fee).
 
 Payouts to affiliates are handled by CREEM through the affiliate portal, including identity verification — nothing to build on your side. See [the feature guide](/features/affiliate-program) for the payout flow.
 
 ## Current limitations
 
-- **No affiliate webhooks yet.** Invitation acceptance and new conversions are not pushed as webhook events — poll [List affiliate invites](/api-reference/endpoint/list-affiliate-invites) and [List affiliate commissions](/api-reference/endpoint/list-affiliate-commissions) where you need to react to changes.
-- **Program management stays in the dashboard.** Creating programs and editing commission terms is done in the Affiliate Hub, not the public API.
+- **No affiliate webhooks yet.** Invitation acceptance and new conversions are not pushed as webhook events; poll [List affiliate invites](/api-reference/endpoint/list-affiliate-invites) and [List affiliate commissions](/api-reference/endpoint/list-affiliate-commissions) where you need to react to changes.
+- **Program management stays in the dashboard.** Creating the program, editing commission terms, product and partner rates, canceling invitations and approving public applications are done in the Affiliate Hub, not the public API.
+- **Refunds do not reverse commissions.** A refunded or charged-back sale keeps its commission.
 
 ## Endpoint reference
 
