@@ -48,7 +48,7 @@ A few behaviors to design around:
   store — no code changes needed.
 </Warning>
 
-Track the lifecycle of your invitations with [List affiliate invites](/api-reference/endpoint/list-affiliate-invites). Each invitation carries a `status` of `pending`, `accepted`, `canceled`, or `rejected`. Pending invitations expire 30 days after they were sent; inviting the same email again re-sends them. Canceling an invitation is done from the Affiliate Hub.
+Track the lifecycle of your invitations with [List affiliate invites](/api-reference/endpoint/list-affiliate-invites). Each invitation carries a `status` of `pending`, `accepted`, `canceled`, or `rejected`. Pending invitations expire 30 days after they were sent. While one is still pending, inviting the same email again is rejected with `409 Conflict`; once it has expired or been canceled, inviting the same email again re-sends it. Canceling an invitation is done from the Affiliate Hub.
 
 ## 2. How sales get attributed
 
@@ -87,7 +87,7 @@ curl -X POST https://api.creem.io/v1/checkouts \
   }'
 ```
 
-The `affiliate_code` value is the affiliate's referral-link code (`AFF` followed by 10 characters), returned as `referral_code` by [List affiliates](/api-reference/endpoint/list-affiliates) and shown to the affiliate in their portal. An invalid, inactive, or foreign-store code is rejected with `400 Bad Request` before the checkout is created, so a typo can never silently drop attribution.
+The `affiliate_code` value is the affiliate's referral-link code (`AFF` followed by 9 characters), returned as `referral_code` by [List affiliates](/api-reference/endpoint/list-affiliates) and shown to the affiliate in their portal. An invalid, inactive, or foreign-store code is rejected with `400 Bad Request` before the checkout is created, so a typo can never silently drop attribution.
 
 ## 3. Commissions
 
@@ -103,7 +103,7 @@ Commission math follows the program's configuration; you do not compute anything
 
 Read results back with [List affiliate commissions](/api-reference/endpoint/list-affiliate-commissions), or aggregate views per partner via [List affiliates](/api-reference/endpoint/list-affiliates) (clicks, conversions, earnings per affiliate; `earnings` is reported in the partner's highest-earning currency).
 
-CREEM charges a 2% platform fee on the net amount of each payment that earns a commission; see the [feature guide](/features/affiliate-program#platform-fee).
+CREEM charges a 2% platform fee on the payment amount (tax included, buyer FX fee excluded) of each payment that earns a commission; see the [feature guide](/features/affiliate-program#platform-fee).
 
 Payouts to affiliates are handled by CREEM through the affiliate portal, including identity verification — nothing to build on your side. See [the feature guide](/features/affiliate-program) for the payout flow.
 
