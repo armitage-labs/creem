@@ -828,6 +828,53 @@ describe("the plan", () => {
   });
 });
 
+describe("a source's own words", () => {
+  it("names Creem in a meter's failure, and words the kept unit label itself", () => {
+    const named = planRun("Shop", { creem: "CREEM" });
+    const body = {
+      externalId: "m",
+      name: "Calls",
+      eventName: "api_call",
+      aggregation: "count" as const,
+      filter: { conjunction: "and" as const, clauses: [] },
+      unitLabel: "calls",
+    };
+    const renamed = meterWrite(named, body, meter({ id: "cm", eventName: "old_event" }), []);
+    expect(renamed).toMatchObject({
+      fail: {
+        message:
+          'The Shop meter counts the event "api_call"; the CREEM meter counts "old_event", and a meter\'s event name can\'t change. Neither the meter nor the products priced on it are written.',
+        hint: 'Send the events to CREEM as "old_event", or create a CREEM meter for "api_call" and move the usage prices to it by hand.',
+      },
+    });
+
+    const warnings: ReturnType<typeof issue>[] = [];
+    meterWrite(named, body, meter({ id: "cm", unitLabel: "requests" }), warnings, {
+      unitLabelKept: (planned, stored) => `Unit ${planned}, kept ${stored}.`,
+    });
+    expect(warnings).toEqual([issue("unit_label_not_writable", "Unit calls, kept requests.")]);
+  });
+
+  it("sends back an unkeyed stored feature without a warning with `reportKept` off", () => {
+    const stored = product({
+      id: "p1",
+      features: [{ id: "f1", type: "custom", description: "Mine", privateNote: "n" }],
+    } as Partial<ProductEntity> & { id: string });
+    const body: { features?: Feature[] } = {};
+    const kept = item("k");
+    setFeatures(
+      run(),
+      body,
+      [{ type: "custom", externalId: "b1", description: "New", privateNote: "x" }],
+      stored,
+      kept,
+      { reportKept: false },
+    );
+    expect(body.features?.map((f) => f.description)).toEqual(["New", "Mine"]);
+    expect(kept.warnings).toEqual([]);
+  });
+});
+
 describe("the run", () => {
   it("spells the source and Creem in messages as its migrator names them", () => {
     const named = planRun("Shop", { creem: "CREEM" });

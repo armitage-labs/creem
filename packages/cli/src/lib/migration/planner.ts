@@ -355,8 +355,9 @@ export function keepFeature(feature: FeatureEntity): Feature | undefined {
 /**
  * Puts the migrated features on a planned body. `features` replaces the stored
  * features of each type it names, so the merchant's other features of those
- * types are sent back as they are; an unkeyed one is reported (`feature_kept`).
- * Only a stored feature with a migrated feature's key is replaced.
+ * types are sent back as they are; an unkeyed one is reported (`feature_kept`)
+ * unless `reportKept` is off. Only a stored feature with a migrated feature's
+ * key is replaced.
  */
 export function setFeatures(
   run: PlanRun,
@@ -364,6 +365,7 @@ export function setFeatures(
   features: Feature[],
   existing: ProductEntity | undefined,
   item: MigrationItem,
+  { reportKept = true } = {},
 ): void {
   if (!features.length) return;
   const types = new Set(features.map((f) => f.type));
@@ -374,7 +376,7 @@ export function setFeatures(
     const kept = keepFeature(stored);
     if (!kept) continue;
     features.push(kept);
-    if (!stored.externalId)
+    if (reportKept && !stored.externalId)
       item.warnings.push(
         issue(
           "feature_kept",
@@ -563,8 +565,8 @@ export type MeterBody = CreateMeterApiRequestDto & {
  * A mapped meter against the stored one with its key. Creem ignores a changed
  * event name, so usage would go on counting the stored one: the meter fails,
  * with the products priced on it. A stored meter keeps its unit label, which
- * also names its credit bucket (`unit_label_not_writable`), so the body sends
- * none; it gets the filter even when empty, since a sent filter replaces the
+ * also names its credit bucket (`unit_label_not_writable`, in the words of
+ * `unitLabelKept` when the source has its own), so the body sends none; it gets the filter even when empty, since a sent filter replaces the
  * stored one. `unitLabel` is the label the meter has after the run.
  */
 export function meterWrite(
@@ -572,24 +574,23 @@ export function meterWrite(
   body: MeterBody,
   existing: MeterApiResponseDto | undefined,
   warnings: MigrationIssue[],
+  {
+    unitLabelKept = (planned: string, stored: string) =>
+      `The ${run.source} unit label is "${planned}"; the ${run.creem} meter keeps "${stored}", which can't change and names the credit bucket of its credit features.`,
+  } = {},
 ): { body: CreateMeterApiRequestDto; unitLabel: string } | { fail: MigrationError } {
   if (existing && existing.eventName !== body.eventName)
     return {
       fail: {
         code: "meter_event_name_changed",
-        message: `The ${run.source} meter counts the event "${body.eventName}"; the Creem meter counts "${existing.eventName}", and a meter's event name can't change. Neither the meter nor the products priced on it are written.`,
+        message: `The ${run.source} meter counts the event "${body.eventName}"; the ${run.creem} meter counts "${existing.eventName}", and a meter's event name can't change. Neither the meter nor the products priced on it are written.`,
         status: null,
-        hint: `Send the events to Creem as "${existing.eventName}", or create a Creem meter for "${body.eventName}" and move the usage prices to it by hand.`,
+        hint: `Send the events to ${run.creem} as "${existing.eventName}", or create a ${run.creem} meter for "${body.eventName}" and move the usage prices to it by hand.`,
       },
     };
   const { unitLabel } = body;
   if (existing && existing.unitLabel !== unitLabel)
-    warnings.push(
-      issue(
-        "unit_label_not_writable",
-        `The ${run.source} unit label is "${unitLabel}"; the Creem meter keeps "${existing.unitLabel}", which can't change and names the credit bucket of its credit features.`,
-      ),
-    );
+    warnings.push(issue("unit_label_not_writable", unitLabelKept(unitLabel, existing.unitLabel)));
   const write: CreateMeterApiRequestDto = { ...body };
   if (!body.filter.clauses.length && !existing) delete write.filter;
   if (existing) delete write.unitLabel;
