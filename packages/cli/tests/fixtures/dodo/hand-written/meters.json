@@ -1,0 +1,31 @@
+[
+  {
+    "id": "mtr_0NYapiRequests",
+    "business_id": "bus_0NYexampleStudio01",
+    "created_at": "2026-10-01T09:00:00Z",
+    "updated_at": "2026-10-01T09:00:00Z",
+    "name": "API requests",
+    "event_name": "api.request",
+    "measurement_unit": "requests",
+    "description": null,
+    "aggregation": {
+      "type": "sum",
+      "key": "count"
+    },
+    "filter": {
+      "conjunction": "and",
+      "clauses": [
+        {
+          "key": "region",
+          "operator": "equals",
+          "value": "eu"
+        },
+        {
+          "key": "status",
+          "operator": "less_than",
+          "value": 500
+        }
+      ]
+    }
+  }
+]
