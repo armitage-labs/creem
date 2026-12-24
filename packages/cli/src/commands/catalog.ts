@@ -50,6 +50,7 @@ import {
   serializeCatalogFile,
   type CatalogNote,
 } from "../lib/catalog/file";
+import { isCatalogModule } from "../lib/catalog/load";
 import { readCreemCatalog } from "../lib/migration/catalog";
 import { applyCommand, validateCommand } from "./catalog-file";
 import { operationManifest } from "../operation-manifest";
@@ -904,6 +905,12 @@ async function initCommand(command: Command, context: CliContext): Promise<void>
   const opts = command.optsWithGlobals();
   const machine = outputFormat(command) !== "table";
   const path = resolve(opts.file ?? CATALOG_FILE_NAME);
+  if (isCatalogModule(path))
+    throw new CliError(
+      `init writes JSON only, not ${path}.`,
+      2,
+      `Write ${CATALOG_FILE_NAME}, then move its entries into your TypeScript file.`,
+    );
   if (existsSync(path) && !opts.force)
     throw new CliError(
       `${path} already exists.`,
@@ -999,7 +1006,10 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       .description(
         "Check a catalog file against the store and show what an apply would change (with --data: check a raw batch of writes). Writes nothing",
       )
-      .option("--file <path>", `The catalog file (default: ${CATALOG_FILE_NAME})`)
+      .option(
+        "--file <path>",
+        `The catalog file: JSON, or a TypeScript or JavaScript module that exports it (default: ${CATALOG_FILE_NAME} or creem.catalog.ts)`,
+      )
       .action(async (...args: unknown[]) => {
         const command = args.at(-1) as Command;
         const opts = command.optsWithGlobals();
@@ -1012,7 +1022,10 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       .description(
         "Write a catalog file to the store: the entries that are new or changed, after the same check as validate. Archives and deletes nothing",
       )
-      .option("--file <path>", `The catalog file (default: ${CATALOG_FILE_NAME})`)
+      .option(
+        "--file <path>",
+        `The catalog file: JSON, or a TypeScript or JavaScript module that exports it (default: ${CATALOG_FILE_NAME} or creem.catalog.ts)`,
+      )
       .option("--dry-run", "Only check, as validate does: write nothing")
       .addHelpText(
         "after",

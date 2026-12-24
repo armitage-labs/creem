@@ -75,6 +75,43 @@ The command uses the API key you are signed in with, so the file describes that 
 - **File and GitHub repository features.** They stay on the product; the entry lists the product's other features.
 - **A reference to an item without a key** is written by id and reported, because an id only exists in one environment.
 
+## Write the catalog in TypeScript
+
+`validate` and `apply` also read a TypeScript or JavaScript file whose default export is the catalog. Use it when plans share values, or when you want your editor to complete field names and mark a field the API does not have.
+
+```bash
+npm install --save-dev @creem_io/cli
+```
+
+```ts creem.catalog.ts
+import { defineCatalog, type CatalogProduct } from "@creem_io/cli/catalog";
+
+const plan = (key: string, name: string, price: number): CatalogProduct => ({
+  external_id: key,
+  name,
+  price,
+  currency: "USD",
+  billing_type: "recurring",
+  billing_period: "every-month",
+});
+
+export default defineCatalog({
+  version: 1,
+  products: [plan("starter-monthly", "Starter", 900), plan("pro-monthly", "Pro", 2900)],
+});
+```
+
+```bash
+creem catalog validate
+creem catalog apply --file billing/creem.catalog.ts
+```
+
+- The object has the same shape as `creem.catalog.json`, in the same field names, and goes through the same checks.
+- Without `--file`, the commands look for `creem.catalog.json`, then `creem.catalog.ts`, `.mts`, `.js` and `.mjs`. If the directory has more than one, they stop and ask you to pass `--file`.
+- The CLI runs your file to read the catalog, so it can read environment variables or other modules. A file that throws is reported with its error, and nothing is sent.
+- A `.ts` file needs Node.js 22.18 or later, and only syntax Node.js can run without a build step: types are removed, but `enum` and `namespace` are not supported.
+- `creem catalog init` writes JSON only. To start a TypeScript file from an existing store, run `init` and move the entries over.
+
 ## Check the file against a store
 
 ```bash

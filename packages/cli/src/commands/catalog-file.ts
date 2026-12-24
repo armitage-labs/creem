@@ -1,11 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import type { Command } from "commander";
 import chalk from "chalk";
 import type { Creem } from "creem";
 import type { CliContext } from "../lib/context";
 import { CliError } from "../lib/errors";
-import { CATALOG_FILE_NAME } from "../lib/catalog/file";
+import { readCatalogText, resolveCatalogPath } from "../lib/catalog/load";
 import {
   CatalogFileError,
   catalogFileReport,
@@ -72,16 +70,11 @@ export async function checkCatalogFile(
   options: { revision?: boolean } = {},
 ): Promise<CheckedCatalogFile> {
   const opts = command.optsWithGlobals();
-  const path = resolve(opts.file ?? CATALOG_FILE_NAME);
-  if (!existsSync(path))
-    throw new CliError(
-      `${path} does not exist.`,
-      MIGRATION_EXIT_CODES.usage,
-      "Run `creem catalog init` to write it from the store, or pass --file <path>.",
-    );
+  const path = resolveCatalogPath(opts.file);
+  const text = await readCatalogText(path);
   let file;
   try {
-    file = parseCatalogFile(readFileSync(path, "utf8"));
+    file = parseCatalogFile(text);
   } catch (error) {
     if (!(error instanceof CatalogFileError)) throw error;
     throw new CliError(
