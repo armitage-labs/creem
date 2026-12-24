@@ -71,6 +71,7 @@ jobs:
           pnpm --filter @creem_io/cli build
           pnpm --filter @creem_io/cli parity:check --strict
           node packages/cli/scripts/sync-reference.mjs --check
+          pnpm --filter @creem_io/cli catalog-schema:check
           pnpm --filter @creem_io/cli test
 
       - name: Create Release Pull Request or Publish
