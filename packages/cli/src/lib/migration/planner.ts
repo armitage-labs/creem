@@ -280,8 +280,7 @@ export function discountCreate(
  * discount lacks (`missing`) are added by key. The set is sent whenever it
  * changes, or when a stored product's period changes in this run on a
  * repeating discount, which puts back the products the period guard took off
- * and the count fits; with `periods` off, only when it changes. A limit or an
- * end date the body drops is cleared.
+ * and the count fits. A limit or an end date the body drops is cleared.
  */
 export function discountChanges(
   run: PlanRun,
@@ -289,13 +288,11 @@ export function discountChanges(
   existing: DiscountEntity,
   kept: string[],
   keyOfProductId: Map<string, string>,
-  { periods = true } = {},
 ): { update: DiscountUpdate; missing: string[] } {
   const stored = existing.appliesToProducts ?? [];
   const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
   const missing = (body.appliesToProductExternalIds ?? []).filter((k) => !storedKeys.has(k));
   const periodChanged =
-    periods &&
     existing.duration === "repeating" &&
     stored.some((id) => run.periodChanges.has(keyOfProductId.get(id) ?? ""));
   const { externalId: _key, appliesToProductExternalIds: _keys, ...fields } = body;

@@ -1092,14 +1092,12 @@ export function fromGumroad(
       continue;
     }
     // The stored products stay; the migrated ones it lacks are added by key.
-    // The set is sent only when it grows, whatever period changes.
     const { update } = discountChanges(
       run,
       body,
       existing,
       existing.appliesToProducts ?? [],
       keyOfProductId,
-      { periods: false },
     );
     item.creem_id = existing.id;
     item.action = "update";
