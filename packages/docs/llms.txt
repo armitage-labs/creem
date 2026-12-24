@@ -37,8 +37,8 @@ Append `.md` to any documentation URL to fetch it as raw markdown.
 ## AI and agents
 
 - [Start without an account](https://docs.creem.io/ai/for-agents/sandbox.md): an agent creates its own test store and API key with one call (no signup, no API key), builds and tests the integration, and its human claims the store at creem.io/claim
-- [Use CREEM in Claude and ChatGPT](https://docs.creem.io/ai/for-humans/ai-assistants.md): connect the Claude or ChatGPT app to a CREEM store by signing in, no code or API key; what you can ask, test and live mode, permissions, confirmations, disconnecting
-- [Hosted MCP](https://docs.creem.io/ai/for-agents/hosted-mcp.md): connect Claude, Claude Code, ChatGPT, Codex, Cursor or any remote MCP client to https://mcp.creem.io/mcp and sign in with a CREEM account (OAuth, no API key); test and live mode, tools, confirmations
+- [Use CREEM in Your AI Assistant](https://docs.creem.io/ai/for-humans/ai-assistants.md): connect Claude, ChatGPT, Claude Code, Codex or Cursor to a CREEM store by signing in, no API key; what you can ask, creating a store in the chat, test and live mode, permissions, staying in control, disconnecting
+- [Hosted MCP](https://docs.creem.io/ai/for-agents/hosted-mcp.md): connect Claude, Claude Code, ChatGPT, Codex, Cursor or any remote MCP client to https://mcp.creem.io/mcp and sign in with a CREEM account (OAuth, no API key); start without a store, what an agent can do by area, permissions, test and live mode, read-only connections, limits
 - [Skill files](https://docs.creem.io/ai/for-agents/skill-files.md): reference material an agent reads to integrate CREEM
 
 ## API Reference
