@@ -112,7 +112,29 @@ export async function checkCatalogFile(
       throw error;
     }
   }
+  refuseMissingReferences(plan);
   return { client, path, plan, notInFile: planned.notInFile };
+}
+
+/**
+ * A reference the store does not have (a meter key, a product key) is only a
+ * warning in Creem's dry run, and a 400 on the real write. For a catalog file
+ * it is a refusal: an apply must not write the rest and then fail on this entry.
+ */
+function refuseMissingReferences(plan: MigrationPlan): void {
+  for (const item of plan.report.items) {
+    if (item.status === "failed") continue;
+    const missing = item.warnings.filter((warning) => warning.code === "reference_not_found");
+    if (!missing.length) continue;
+    const named = missing.flatMap((warning) => /\((.+)\)\.$/.exec(warning.message)?.[1] ?? []);
+    item.status = "failed";
+    item.error = {
+      code: "reference_not_found",
+      message: `It names something that neither the file nor the store has${named.length ? `: ${named.join("; ")}` : ""}.`,
+      status: null,
+      hint: "Add it to the file or correct the key, then run the command again.",
+    };
+  }
 }
 
 /** The report as lines for a terminal. */

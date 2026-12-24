@@ -309,6 +309,34 @@ describe("creem catalog validate", () => {
     expectNothingWritten();
   });
 
+  it("refuses an entry whose reference Creem's dry run only warns about", async () => {
+    // A real write of this entry answers 400, so an apply must not start.
+    const { run, write, expectNothingWritten } = cli({
+      pro: {
+        result: "created",
+        warnings: [
+          { code: "reference_not_found", path: "usage_prices[0].meter_external_id", key: "gone" },
+        ],
+      },
+    });
+    const result = await run([
+      "catalog",
+      "validate",
+      "--file",
+      write({ products: [pro] }),
+      "--json",
+    ]);
+    expect(result.code).toBe(8);
+    expect(JSON.parse(result.stdout).items[0]).toMatchObject({
+      status: "failed",
+      error: {
+        code: "reference_not_found",
+        message: expect.stringContaining("usage_prices[0].meter_external_id gone"),
+      },
+    });
+    expectNothingWritten();
+  });
+
   it("refuses a file that isn't valid before any request, with exit 2", async () => {
     const { run, write, validate, client } = cli();
     const path = write({ products: [{ ...pro, pirce: 5 }, { name: "No key" }] });
