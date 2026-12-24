@@ -15,7 +15,7 @@
 
 ## list
 
-Retrieve a paginated list of all customers. Filter and search through your customer base.
+List customers, optionally filtered by exact email (case-insensitive).
 
 ### Example Usage
 

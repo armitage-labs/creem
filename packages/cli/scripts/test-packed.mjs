@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -52,6 +52,11 @@ try {
     const version = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version;
     assert.equal(command(bin, ["--version"], staging).stdout.trim(), version);
     command(bin, ["--help"], staging);
+    // Editors fetch the catalog file's schema from the published package.
+    assert.ok(
+      existsSync(join(staging, "node_modules/@creem_io/cli/schemas/creem.catalog.schema.json")),
+      "The package does not carry schemas/creem.catalog.schema.json",
+    );
     for (const resource of new Set(manifest.map((r) => r.cliPath.split(" ")[0])))
       command(bin, [resource, "--help"], staging);
     for (const row of manifest) command(bin, [...row.cliPath.split(" "), "--help"], staging);

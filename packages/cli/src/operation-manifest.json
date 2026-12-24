@@ -774,6 +774,16 @@
         "schema": {
           "type": "number"
         }
+      },
+      {
+        "name": "email",
+        "sdkName": "email",
+        "in": "query",
+        "cliFlagOrArgument": "--email",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
       }
     ],
     "pagination": "page",
@@ -1441,6 +1451,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 400
+          },
+          "threeDs": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["requested", "required"]
           },
           "discountCode": {
             "type": "string"
