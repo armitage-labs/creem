@@ -134,9 +134,12 @@ Products
 
 ## Check each pull request
 
-This workflow runs `validate` on every pull request that changes the file, and posts the result as a comment. Add your test API key to the repository as the secret `CREEM_TEST_API_KEY`.
+The `armitage-labs/creem/actions/catalog` action runs `validate` on a pull request and posts the result as a comment. A later push updates the same comment.
 
-````yaml .github/workflows/catalog-check.yml
+1. Add your test API key to the repository as the secret `CREEM_TEST_API_KEY`.
+2. Add this workflow:
+
+```yaml .github/workflows/catalog-check.yml
 name: Catalog check
 on:
   pull_request:
@@ -151,53 +154,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: armitage-labs/creem/actions/catalog@catalog-action-v1
         with:
-          node-version: 22
-      - name: Check the file against the test store
-        env:
-          CREEM_API_KEY: ${{ secrets.CREEM_TEST_API_KEY }}
-        run: npx --yes @creem_io/cli@0.18.0 catalog validate --json > report.json 2> error.txt
-      - name: Post the result
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ -s report.json ]; then
-            jq -r '
-              "### Catalog check against the \(.environment) store",
-              "",
-              "Create \(.summary.create) · Update \(.summary.update) · Unchanged \(.summary.unchanged) · Refused \(.summary.failed)",
-              "",
-              "| Item | Key | Result |",
-              "| --- | --- | --- |",
-              (.items[]
-                | select(.action != "unchanged" or .error != null)
-                | "| \(.kind) | `\(.key)` | \(if .error then "refused: \(.error.message)" elif .action == "update" then "update (\(.changes | join(", ")))" else .action end) |")
-            ' report.json > comment.md
-          else
-            { echo "### Catalog check failed"; echo; echo '```'; cat error.txt; echo '```'; } > comment.md
-          fi
-          gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md
-````
+          api-key: ${{ secrets.CREEM_TEST_API_KEY }}
+```
 
-For the change above, the workflow posts this comment:
+For the change above, the action posts this comment:
 
 ```markdown
-### Catalog check against the test store
+### CREEM catalog: checked against the test store
 
-Create 1 · Update 1 · Unchanged 1 · Refused 0
+Create 1 · Update 1 · Unchanged 1 · Failed 0
 
 | Item    | Key            | Result         |
 | ------- | -------------- | -------------- |
 | product | `pro-monthly`  | update (price) |
 | product | `team-monthly` | create         |
+
+Nothing was written.
 ```
 
-The check fails, and the pull request shows a red mark, in two cases:
+The job fails in two cases, and the comment says which:
 
-- **The file is not valid.** `validate` exits with `2` and sends nothing. The comment carries the error, for example `products[0].pirce: Not a field of a product request.`
-- **CREEM refuses an entry.** `validate` exits with `8`. The comment names the entry and the reason, for example `refused: price must not be less than 100`.
+- **The file is not valid.** The CLI exits with `2` and sends nothing. The comment carries the error, for example `products[0].pirce: Not a field of a product request.`
+- **CREEM refuses an entry.** The CLI exits with `8`. The comment names the entry and the reason, for example `refused: price must not be less than 100`.
 
 <Warning>
   GitHub does not pass secrets to a pull request from a fork, so the check fails there. Do not
@@ -207,7 +187,7 @@ The check fails, and the pull request shows a red mark, in two cases:
 
 ## Apply the file on merge
 
-This workflow applies the file when a change to it reaches `main`. It writes to the test store first, and to the live store only if that run succeeds. Add your live API key as the secret `CREEM_LIVE_API_KEY`.
+This workflow applies the file when a change to it reaches `main`. It writes to the test store first, and to the live store only if that step succeeds. Add your live API key as the secret `CREEM_LIVE_API_KEY`.
 
 ```yaml .github/workflows/catalog-apply.yml
 name: Catalog apply
@@ -226,23 +206,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Apply to the test store
-        env:
-          CREEM_API_KEY: ${{ secrets.CREEM_TEST_API_KEY }}
-        run: npx --yes @creem_io/cli@0.18.0 catalog apply --yes
+        uses: armitage-labs/creem/actions/catalog@catalog-action-v1
+        with:
+          api-key: ${{ secrets.CREEM_TEST_API_KEY }}
+          mode: apply
       - name: Apply to the live store
-        env:
-          CREEM_API_KEY: ${{ secrets.CREEM_LIVE_API_KEY }}
-        run: npx --yes @creem_io/cli@0.18.0 catalog apply --yes
+        uses: armitage-labs/creem/actions/catalog@catalog-action-v1
+        with:
+          api-key: ${{ secrets.CREEM_LIVE_API_KEY }}
+          mode: apply
 ```
 
 - **The API key picks the store.** A test key writes to the test store, and a live key writes to the live store.
 - **The first live run creates your live catalog.** An item whose key the live store does not have is created there. To pair live items that already exist, give each one the same key as its test item first.
 - **A failed run is safe to run again.** Entries that were written answer `unchanged`, and the run writes the others.
+- **The result is in the job summary.** The action writes the same table there that `validate` posts as a comment.
 - **To require an approval before the live step,** move it to a second job that uses a [GitHub environment](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment) with required reviewers.
+
+### Action inputs and outputs
+
+| Input               | Default         | What it does                                                                                       |
+| ------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| `api-key`           | none, required  | The CREEM API key                                                                                  |
+| `mode`              | `validate`      | `validate` checks the file and writes nothing. `apply` writes the new and changed entries          |
+| `file`              | none            | The path of the catalog file. Without it, the CLI finds `creem.catalog.*` in the working directory |
+| `working-directory` | `.`             | The directory to run in                                                                            |
+| `comment`           | `true`          | Posts the result of `validate` on the pull request                                                 |
+| `cli-version`       | `latest`        | The version of `@creem_io/cli` to run                                                              |
+| `github-token`      | the job's token | The token that posts the comment. It needs `pull-requests: write`                                  |
+
+The outputs are `exit-code`, `create`, `update`, `unchanged` and `failed`.
 
 ## What the file does not do
 

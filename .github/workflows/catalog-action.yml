@@ -1,0 +1,66 @@
+name: Catalog action
+
+# Runs the action in actions/catalog with the CLI built from this branch,
+# against the test store. Only on a pull request that changes the action, so
+# its comment does not appear on other pull requests.
+on:
+  pull_request:
+    paths:
+      - "actions/catalog/**"
+      - ".github/workflows/catalog-action.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  self-test:
+    runs-on: ubuntu-latest
+    # A pull request from a fork has no API key.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo build --filter=@creem_io/cli
+
+      - name: Validate posts a comment
+        id: validate
+        uses: ./actions/catalog
+        with:
+          api-key: ${{ secrets.TEST_API_KEY }}
+          file: actions/catalog/test/creem.catalog.json
+          command: node ${{ github.workspace }}/packages/cli/dist/index.js
+
+      - name: Apply of an empty file writes nothing
+        id: apply
+        uses: ./actions/catalog
+        with:
+          api-key: ${{ secrets.TEST_API_KEY }}
+          mode: apply
+          file: actions/catalog/test/empty.catalog.json
+          command: node ${{ github.workspace }}/packages/cli/dist/index.js
+
+      - name: An invalid file fails with exit code 2
+        id: invalid
+        continue-on-error: true
+        uses: ./actions/catalog
+        with:
+          api-key: ${{ secrets.TEST_API_KEY }}
+          file: actions/catalog/test/invalid.catalog.json
+          comment: "false"
+          command: node ${{ github.workspace }}/packages/cli/dist/index.js
+
+      - name: Check the outputs
+        env:
+          VALIDATE: ${{ steps.validate.outputs.exit-code }} ${{ steps.validate.outputs.failed }}
+          APPLY: ${{ steps.apply.outputs.exit-code }} ${{ steps.apply.outputs.create }} ${{ steps.apply.outputs.update }}
+          INVALID: ${{ steps.invalid.outputs.exit-code }}
+        run: |
+          test "$VALIDATE" = "0 0" || { echo "validate: $VALIDATE"; exit 1; }
+          test "$APPLY" = "0 0 0" || { echo "apply: $APPLY"; exit 1; }
+          test "$INVALID" = "2" || { echo "invalid: $INVALID"; exit 1; }
