@@ -25,17 +25,19 @@ import {
   discountCreate,
   discountsWithCode,
   discountWrite,
+  type Feature,
   filePlanner,
   finishPlan,
   keepStored,
   meterWrite,
   outOfScope,
-  plannedProductWrite,
   planMeters,
+  plannedProductWrite,
+  planRun,
+  type PlanRun,
   productKeys,
   productLookalikes,
   setFeatures,
-  type Feature,
 } from "../planner";
 import { newItem, type MigrationError, type MigrationIssue, type MigrationItem } from "../report";
 import type {
@@ -86,6 +88,7 @@ const OPERATORS: Record<string, Operator> = {
  * use, or why it is skipped, or why a stored meter can't take it (`fail`).
  */
 function mapMeter(
+  run: PlanRun,
   meter: PolarMeter,
   existing: MeterApiResponseDto | undefined,
   warnings: MigrationIssue[],
@@ -125,7 +128,7 @@ function mapMeter(
     );
   const { aggregation } = meter;
   return meterWrite(
-    "Polar",
+    run,
     {
       externalId: meter.id,
       name: meter.name,
@@ -484,6 +487,7 @@ export function fromPolar(
   creemCatalog: CreemCatalog,
   options: FromPolarOptions = {},
 ): MigrationPlan {
+  const run = planRun("Polar");
   const adoption = adoptionMatcher(options.adoption ?? {});
   const metersByKey = byKey<MeterApiResponseDto>(creemCatalog.meters ?? []);
   const productsByKey = byKey<ProductEntity>(creemCatalog.products);
@@ -494,7 +498,7 @@ export function fromPolar(
   const groupItems: MigrationItem[] = [];
   const discountItems: MigrationItem[] = [];
   const filesById = new Map(objects.files.map((f) => [f.id, f]));
-  const files = filePlanner(creemCatalog.products);
+  const files = filePlanner(run, creemCatalog.products);
   /**
    * The file feature of a downloadables benefit, keyed by the benefit id, from
    * the local copies of its Polar files.
@@ -554,7 +558,7 @@ export function fromPolar(
     (meter, existing, warnings) =>
       meter.archived_at
         ? { skip: issue("archived", "The meter is archived in Polar.") }
-        : mapMeter(meter, existing, warnings),
+        : mapMeter(run, meter, existing, warnings),
   );
   /** The unit label of each migrated meter, by Polar id. */
   const meterLabels = meters.unitLabels;
@@ -686,7 +690,6 @@ export function fromPolar(
   /** The planned body of each migrated offer, for the product groups. */
   const planned = new Map<string, ProductBody>();
   /** Stored products whose billing period this run changes. */
-  const periodChanges = new Set<string>();
   for (const { offer, item } of offers) {
     const { product } = offer;
     item.name = offer.name;
@@ -788,10 +791,10 @@ export function fromPolar(
         benefit.type === "downloadables" && fileFeature(benefit, product, existing, item.warnings);
       if (feature) features.push(feature);
     }
-    setFeatures(body, features, existing, item);
-    keepStored("Polar", body, existing, item, metersByKey);
+    setFeatures(run, body, features, existing, item);
+    keepStored(run, body, existing, item, metersByKey);
     planned.set(offer.key, body);
-    requests.push(plannedProductWrite(offer.key, body, existing, item, periodChanges));
+    requests.push(plannedProductWrite(run, offer.key, body, existing, item));
   }
 
   // ---- product groups: the migrated recurring prices of a legacy product
@@ -865,7 +868,7 @@ export function fromPolar(
   const created = new Set(productItems.filter((i) => i.action === "create").map((i) => i.key));
   // A new one-time product never sets the count: without it the discount fits the rest.
   const unsettled = (keys: string[]) =>
-    keys.filter((k) => (created.has(k) && periodOf(k) !== 0) || periodChanges.has(k));
+    keys.filter((k) => (created.has(k) && periodOf(k) !== 0) || run.periodChanges.has(k));
   /** Removal-only updates, sent before any product write. */
   const removals: MigrationRequest[] = [];
   const keyOfProductId = productKeys(creemCatalog.products, productItems);
@@ -903,6 +906,7 @@ export function fromPolar(
     const { existing } = found;
     if (!existing) {
       const create = discountCreate(
+        run,
         discount.id,
         body,
         body.code,
@@ -958,13 +962,7 @@ export function fromPolar(
       },
       item.warnings,
     );
-    const { update, missing } = discountChanges(
-      body,
-      existing,
-      kept,
-      keyOfProductId,
-      periodChanges,
-    );
+    const { update, missing } = discountChanges(run, body, existing, kept, keyOfProductId);
     const dependsOn = repeating
       ? unsettled([...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing])])
       : undefined;

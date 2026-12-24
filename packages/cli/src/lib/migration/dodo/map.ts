@@ -15,16 +15,17 @@ import {
   discountCreate,
   discountsWithCode,
   discountWrite,
+  type Feature,
   filePlanner,
   finishPlan,
   keepStored,
   outOfScope,
-  plannedProductWrite,
   planMeters,
+  plannedProductWrite,
+  planRun,
   productKeys,
   productLookalikes,
   setFeatures,
-  type Feature,
 } from "../planner";
 import { storedProductsKept } from "../repeating";
 import { newItem, type MigrationError, type MigrationIssue, type MigrationItem } from "../report";
@@ -599,6 +600,7 @@ export function fromDodo(
   creemCatalog: CreemCatalog,
   options: FromDodoOptions = {},
 ): MigrationPlan {
+  const run = planRun("Dodo Payments", { creem: "CREEM" });
   const now = options.now ?? new Date();
   const adoption = adoptionMatcher(options.adoption ?? {});
   const metersByKey = byKey<MeterApiResponseDto>(creemCatalog.meters ?? []);
@@ -609,7 +611,7 @@ export function fromDodo(
   const groupItems: MigrationItem[] = [];
   const discountItems: MigrationItem[] = [];
   const archived = new Set(objects.archived);
-  const files = filePlanner(creemCatalog.products, "CREEM");
+  const files = filePlanner(run, creemCatalog.products);
 
   /**
    * The file feature of a digital-files payload, from the downloads of its
@@ -670,7 +672,6 @@ export function fromDodo(
   // ---- products: one per Dodo Payments product
   const planned = new Map<string, ProductBody>();
   const productOf = new Map<string, DodoProduct>();
-  const periodChanges = new Set<string>();
   const collectionIds = new Set(objects.collections.map((c) => c.id));
   for (const product of objects.products) {
     const key = dodoKey(product.product_id);
@@ -923,14 +924,14 @@ export function fromDodo(
         if (feature) features.push(feature);
       }
     }
-    setFeatures(body, features, existing, item, "CREEM");
-    keepStored("Dodo Payments", body, existing, item, metersByKey, "CREEM");
+    setFeatures(run, body, features, existing, item);
+    keepStored(run, body, existing, item, metersByKey);
     // A free trial takes 0, the upsert's way to clear a stored trial price.
     if (existing?.trialPrice && !body.trialPrice && body.billingType === "recurring")
       body.trialPrice = 0;
     planned.set(key, body);
     productOf.set(key, product);
-    requests.push(plannedProductWrite(key, body, existing, item, periodChanges));
+    requests.push(plannedProductWrite(run, key, body, existing, item));
   }
 
   // ---- product groups: a collection's migrated recurring products
@@ -1027,15 +1028,7 @@ export function fromDodo(
     if (!found) continue;
     const { existing } = found;
     if (!existing) {
-      const create = discountCreate(
-        key,
-        body,
-        body.code,
-        creemCatalog.discounts,
-        item,
-        undefined,
-        "CREEM",
-      );
+      const create = discountCreate(run, key, body, body.code, creemCatalog.discounts, item);
       if (create) requests.push(create);
       continue;
     }
@@ -1061,7 +1054,7 @@ export function fromDodo(
       },
       item.warnings,
     );
-    const { update } = discountChanges(body, existing, kept, keyOfProductId, periodChanges);
+    const { update } = discountChanges(run, body, existing, kept, keyOfProductId);
     item.creem_id = existing.id;
     item.action = "update";
     item.status = "pending";

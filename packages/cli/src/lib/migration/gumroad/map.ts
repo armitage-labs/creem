@@ -17,14 +17,15 @@ import {
   discountCreate,
   discountsWithCode,
   discountWrite,
+  type Feature,
   finishPlan,
   keepFeature,
   keepStored,
   outOfScope,
   plannedProductWrite,
+  planRun,
   productKeys,
   productLookalikes,
-  type Feature,
 } from "../planner";
 import { newItem, type MigrationIssue, type MigrationItem } from "../report";
 import type {
@@ -745,7 +746,7 @@ export function fromGumroad(
   /** The migrated Creem products, by Gumroad product id. */
   const migrated = new Map<string, MigratedProduct[]>();
   /** The stored products whose billing period this run changes, by key; no write reads it. */
-  const periodChanges = new Set<string>();
+  const run = planRun("Gumroad");
 
   /**
    * The ids of the files Gumroad gives the buyers of a Creem product made from
@@ -978,15 +979,13 @@ export function fromGumroad(
         body.features = features;
         item.features = features.flatMap((f) => (f.externalId ? [f.externalId] : []));
       }
-      keepStored("Gumroad", body, existing, item, new Map());
+      keepStored(run, body, existing, item);
       migrated.set(product.id, [
         ...(migrated.get(product.id) ?? []),
         { key, currency: product.currency.toUpperCase(), body },
       ]);
       // Gumroad's trials aren't mapped, so a trial the merchant set in Creem stays.
-      requests.push(
-        plannedProductWrite(key, body, existing, item, periodChanges, { keepTrial: true }),
-      );
+      requests.push(plannedProductWrite(run, key, body, existing, item, { keepTrial: true }));
     }
   }
 
@@ -1097,18 +1096,19 @@ export function fromGumroad(
     if (!found) continue;
     const { existing } = found;
     if (!existing) {
-      const create = discountCreate(key, body, body.code, creemCatalog.discounts, item);
+      const create = discountCreate(run, key, body, body.code, creemCatalog.discounts, item);
       if (create) requests.push(create);
       continue;
     }
     // The stored products stay; the migrated ones it lacks are added by key.
     // The set is sent only when it grows, whatever period changes.
     const { update } = discountChanges(
+      run,
       body,
       existing,
       existing.appliesToProducts ?? [],
       keyOfProductId,
-      new Set(),
+      { periods: false },
     );
     item.creem_id = existing.id;
     item.action = "update";
