@@ -779,6 +779,32 @@ describe("fromGumroad against a Creem store", () => {
   );
 });
 
+describe("fromGumroad when a stored product's billing period changes", () => {
+  it("puts the product back on a stored repeating discount in the same run", async () => {
+    const creem = fakeCreem();
+    await migrate(creem, { includeMembershipCodes: true });
+    // In Creem, the merchant made the code repeating and the membership yearly.
+    const stored = creem.state.discounts.find((d) => d.external_id === offerKey(ID.codePercent))!;
+    const membership = creem.state.products.find(
+      (p) => p.external_id === productKey(ID.membership),
+    )!;
+    Object.assign(stored, { duration: "repeating", duration_in_months: 3 });
+    membership.billing_period = "every-year";
+    const listed = [...stored.applies_to_products];
+    expect(listed).toContain(membership.id);
+
+    const second = await migrate(creem, { includeMembershipCodes: true });
+    expect(second.report.summary.failed).toBe(0);
+    expect(membership.billing_period).toBe("every-month");
+    expect(stored.duration).toBe("forever");
+    expect([...stored.applies_to_products].sort()).toEqual(listed.sort());
+
+    const third = await migrate(creem, { includeMembershipCodes: true });
+    const planned = third.checked.report.items.filter((i) => i.action !== "skip");
+    expect(planned.filter((i) => i.action !== "unchanged")).toEqual([]);
+  });
+});
+
 describe("fromGumroad adoption", () => {
   it("proposes adopting an unkeyed Creem product with the same name, and PATCHes its key when accepted", async () => {
     const creem = fakeCreem({
