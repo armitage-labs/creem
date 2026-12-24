@@ -136,6 +136,7 @@
               {
                 "group": "Migrate to CREEM",
                 "pages": [
+                  "getting-started/migrate/overview",
                   "getting-started/migrate/lemon-squeezy",
                   "getting-started/migrate/lemon-squeezy/technical-guide",
                   "getting-started/migrate/dodo",

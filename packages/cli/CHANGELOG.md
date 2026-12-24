@@ -1,5 +1,25 @@
 # @creem_io/cli
 
+## 0.18.0
+
+### Minor Changes
+
+- 620432c: Add `creem catalog apply`, which writes a catalog file (`creem.catalog.json`) to your store. It runs the same check as `creem catalog validate`, then writes only the entries that are new or changed, in dependency order (meters, products, product groups, discounts). It asks before writing in a terminal and needs `--yes` elsewhere, writes nothing when the check refuses an entry or when the catalog changed since the check, and never archives or deletes. `--dry-run` only checks. Also fixes a write being blocked when a failed item of another kind had the same key.
+- 620432c: Add `creem catalog init`, which writes your store's catalog to `creem.catalog.json`: one API request body per meter, product, product group and discount that has a key (`external_id`), with references by key. The command only reads the store. It never gives an item a key, and it lists every item and feature it left out with the reason.
+- 620432c: Add a JSON Schema for `creem.catalog.json`, so your editor completes field names and marks fields the API does not have. `creem catalog init` now writes a `$schema` line at the top of the file that points to it. In a file you already have, add `"$schema": "https://unpkg.com/@creem_io/cli/schemas/creem.catalog.schema.json"` as the first key. `creem catalog validate` and `creem catalog apply` accept the line and ignore it.
+- 620432c: `creem catalog validate` and `creem catalog apply` now also read a TypeScript or JavaScript catalog file (`creem.catalog.ts`, `.mts`, `.js`, `.mjs`) whose default export is the catalog. The new `@creem_io/cli/catalog` entry exports `defineCatalog` and the entry types, so your editor completes field names and marks a field the API does not have. The exported object goes through the same checks as `creem.catalog.json`. When a directory has more than one catalog file, the commands ask for `--file`. `creem catalog init` still writes JSON.
+- 620432c: `creem catalog validate` now checks a catalog file (`creem.catalog.json`) against your store and shows what applying it would change: each entry is reported as `create`, `update` (with the changed fields) or `unchanged`, and nothing is written. A file with a misspelt field, a missing `external_id` or a key used twice is refused before any request (exit 2); an entry CREEM refuses exits 8. `--json` prints the report. `creem catalog validate --data` still checks a raw batch of writes.
+- 620432c: The catalog file can be YAML. `creem catalog init --file creem.catalog.yaml` writes it, and `creem catalog validate` and `creem catalog apply` read `creem.catalog.yaml` or `.yml` with the same checks as the JSON file. The file `init` writes names the JSON Schema in its first line, so editors with YAML support complete field names. A YAML syntax error or a key written twice in one entry is refused with its line before any request.
+- 4cb4e25: Add `creem migrate dodo`, which copies a Dodo Payments catalog into CREEM: meters, products with their usage prices, license-key and file entitlements, product collections as product groups, and discount codes. It reads Dodo Payments with `GET` requests only, using `--dodo-api-key` or `DODO_PAYMENTS_API_KEY` and `--dodo-mode test|live` (default `live`), and plans, checks and writes like the other migrators. `--include-archived` also writes archived products, archived.
+- b7c5e24: Add `creem migrate gumroad`. It copies a Gumroad catalog into CREEM: one-time products and memberships, one product per option of a product with one variant category, one subscription per tier and billing interval of a tiered membership (in one product group), pay-what-you-want prices, the uploaded files each option's buyers get, and offer codes (on memberships only with `--include-membership-codes`, since Gumroad's API doesn't return a code's duration). It reads Gumroad with GET requests only, including the Variants API for the variant IDs. Products with two or more variant categories, options that can't be matched to their variant IDs, bundles and physical products are skipped, each with a reason in the plan. The access token (`--gumroad-token` or `GUMROAD_ACCESS_TOKEN`) is sent only to Gumroad.
+
+### Patch Changes
+
+- e568a91: `creem migrate gumroad`: a run that changes a product's billing period no longer leaves the product off a repeating Creem discount. The period change takes the product off the discount first; the discount's update in the same run now puts it back, as the other migrators do. Before, it took a second run.
+- 1f576ba: Show the API's message when a meter is refused. The meter endpoints nest their error (`{ "error": { "message": … } }`), and the CLI read only the top level, so `creem migrate` and other commands printed `validation_failed` with no reason.
+- Updated dependencies [09bd459]
+  - creem@2.7.0
+
 ## 0.17.0
 
 ### Minor Changes
