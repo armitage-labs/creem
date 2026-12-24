@@ -101,6 +101,7 @@ async function run() {
     units: 1,
     customPrice: 1500,
     trialPeriodDays: 92,
+    threeDs: "requested",
     discountCode: "SUMMER2024",
     affiliateCode: "aff_abc123",
     customer: {
@@ -156,6 +157,7 @@ async function run() {
     units: 1,
     customPrice: 1500,
     trialPeriodDays: 92,
+    threeDs: "requested",
     discountCode: "SUMMER2024",
     affiliateCode: "aff_abc123",
     customer: {

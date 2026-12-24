@@ -247,6 +247,15 @@ let value: DisputeEntity = {
       "plan": "pro",
     },
     recovered: false,
+    nextCharge: {
+      amount: 2420,
+      subtotal: 2500,
+      discountAmount: 500,
+      taxAmount: 420,
+      taxRate: 0.21,
+      currency: "EUR",
+      date: new Date("2027-01-15T10:00:00.000Z"),
+    },
   },
   customer: {
     id: "<id>",
