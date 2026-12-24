@@ -1054,8 +1054,8 @@ export async function executeMigration(
     options.onProgress?.(item, request);
     try {
       if (request.type === "upload_file") {
-        const local = options.files[request.lsFileId];
-        if (!local) throw new Error(`No local copy of file ${request.lsFileId}`);
+        const local = options.files[request.sourceFileId];
+        if (!local) throw new Error(`No local copy of file ${request.sourceFileId}`);
         const slot = await client.files.createUpload(request.request);
         const form = new FormData();
         for (const [name, value] of Object.entries(slot.uploadFields)) form.append(name, value);

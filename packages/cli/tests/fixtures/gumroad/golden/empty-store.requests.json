@@ -2,7 +2,7 @@
   {
     "type": "upload_file",
     "key": "gumroad_file_Fl-zip.2B1.3D.3D",
-    "lsFileId": "Fl-zip+1==",
+    "sourceFileId": "Fl-zip+1==",
     "request": {
       "purpose": "product_file",
       "filename": "icons.zip",
@@ -14,7 +14,7 @@
   {
     "type": "upload_file",
     "key": "gumroad_file_Fl-guide.3D.3D",
-    "lsFileId": "Fl-guide==",
+    "sourceFileId": "Fl-guide==",
     "request": {
       "purpose": "product_file",
       "filename": "guide.pdf",

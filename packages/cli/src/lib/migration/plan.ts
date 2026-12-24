@@ -53,7 +53,8 @@ export type MigrationRequest =
   | {
       type: "upload_file";
       key: string;
-      lsFileId: string;
+      /** The file's id in the source, which names its local copy. */
+      sourceFileId: string;
       request: CreateFileUploadRequestEntity;
     }
   | {

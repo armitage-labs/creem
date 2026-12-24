@@ -522,7 +522,7 @@ export function filePlanner(run: PlanRun, products: ProductEntity[]) {
       uploads.push({
         type: "upload_file",
         key: file.key,
-        lsFileId: file.id,
+        sourceFileId: file.id,
         request: {
           purpose: "product_file",
           filename: file.name,
