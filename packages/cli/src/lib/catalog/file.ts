@@ -1,4 +1,5 @@
 import * as components from "creem/models/components";
+import { stringify } from "yaml";
 import type { CreemCatalog } from "../migration/catalog";
 
 /**
@@ -370,4 +371,14 @@ export function catalogFileFrom(catalog: CreemCatalog): CatalogFileResult {
 /** The file's text: stable key order as built, two-space indent, a final newline. */
 export function serializeCatalogFile(file: CatalogFile): string {
   return `${JSON.stringify(file, null, 2)}\n`;
+}
+
+/**
+ * The same file in YAML. The schema is named in the comment YAML editors read,
+ * not in a `$schema` key. Long text is not folded, so a diff shows the line
+ * that changed.
+ */
+export function serializeCatalogYaml(file: CatalogFile): string {
+  const { $schema, ...catalog } = file;
+  return `# yaml-language-server: $schema=${$schema}\n${stringify(catalog, { lineWidth: 0 })}`;
 }

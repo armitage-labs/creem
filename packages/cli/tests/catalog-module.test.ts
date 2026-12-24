@@ -176,11 +176,11 @@ describe("a catalog module", () => {
       expect(creem.calls).toEqual([]);
     });
 
-    it("init writes JSON only", async () => {
+    it("init does not write a module", async () => {
       const { creem, run } = await cli();
       const result = await run(["catalog", "init", "--file", join(dir, "creem.catalog.ts")]);
       expect(result.code).toBe(2);
-      expect(result.stderr).toContain("init writes JSON only");
+      expect(result.stderr).toContain("init writes JSON or YAML");
       expect(creem.calls).toEqual([]);
     });
   });

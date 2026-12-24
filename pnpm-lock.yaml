@@ -71,6 +71,9 @@ importers:
       stripe:
         specifier: ^23.1.0
         version: 23.1.0(@types/node@22.20.1)
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.0
     devDependencies:
       '@eslint/js':
         specifier: ^9.26.0
@@ -17199,7 +17202,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       jsonpointer: 5.0.1
       leven: 4.1.0
-      yaml: 2.8.3
+      yaml: 2.9.0
 
   '@mintlify/prebuild@1.0.1173(@radix-ui/react-popover@1.1.23(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@18.3.1(react@19.2.3))(react@19.2.3))(@types/react@19.2.17)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@19.2.3))(react@19.2.3)(supports-color@10.2.2)(typescript@5.8.3)':
     dependencies:
@@ -31497,7 +31500,7 @@ snapshots:
       markdown-it: 14.2.0
       minimatch: 10.2.5
       typescript: 5.3.3
-      yaml: 2.8.3
+      yaml: 2.9.0
 
   typedoc@0.28.19(typescript@5.4.5):
     dependencies:
@@ -31506,7 +31509,7 @@ snapshots:
       markdown-it: 14.2.0
       minimatch: 10.2.5
       typescript: 5.4.5
-      yaml: 2.8.3
+      yaml: 2.9.0
 
   typescript-eslint@8.56.1(eslint@9.39.4(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.8.3):
     dependencies:

@@ -91,6 +91,33 @@ The CLI ignores the line. `creem catalog validate` remains the check that counts
 - **File and GitHub repository features.** They stay on the product; the entry lists the product's other features.
 - **A reference to an item without a key** is written by id and reported, because an id only exists in one environment.
 
+## Write the catalog in YAML
+
+The catalog file can be YAML. It holds the same object as `creem.catalog.json`, so every field and every check is the same. Use it when you want comments next to prices.
+
+```bash
+creem catalog init --file creem.catalog.yaml
+creem catalog validate
+creem catalog apply
+```
+
+```yaml creem.catalog.yaml
+# yaml-language-server: $schema=https://unpkg.com/@creem_io/cli/schemas/creem.catalog.schema.json
+version: 1
+products:
+  - external_id: pro-monthly
+    name: Pro
+    price: 2900 # in cents
+    currency: USD
+    billing_type: recurring
+    billing_period: every-month
+```
+
+- `init` writes YAML when the path ends in `.yaml` or `.yml`. The first line names the schema, so an editor with YAML support completes field names.
+- Without `--file`, `validate` and `apply` find `creem.catalog.yaml` and `creem.catalog.yml` as they find the JSON file. If the directory has more than one catalog file, they stop and ask you to pass `--file`.
+- A value is read as JSON would hold it: `2026-01-01` stays text, and an anchor is copied where it is used. A syntax error or a key written twice in one entry is refused with its line, and nothing is sent.
+- `init --force` writes the file again from the store, so comments you added are lost. Keep comments in a file you edit by hand.
+
 ## Write the catalog in TypeScript
 
 `validate` and `apply` also read a TypeScript or JavaScript file whose default export is the catalog. Use it when plans share values, or when you want your editor to complete field names and mark a field the API does not have.
@@ -123,11 +150,11 @@ creem catalog apply --file billing/creem.catalog.ts
 ```
 
 - The object has the same shape as `creem.catalog.json`, in the same field names, and goes through the same checks.
-- Without `--file`, the commands look for `creem.catalog.json`, then `creem.catalog.ts`, `.mts`, `.js` and `.mjs`. If the directory has more than one, they stop and ask you to pass `--file`.
+- Without `--file`, the commands look for `creem.catalog.json`, then `creem.catalog.yaml` and `.yml`, then `creem.catalog.ts`, `.mts`, `.js` and `.mjs`. If the directory has more than one, they stop and ask you to pass `--file`.
 - The CLI runs your file to read the catalog, so it can read environment variables or other modules. A file that throws is reported with its error, and nothing is sent.
 - Because the CLI runs the file, it runs with your permissions and your environment, including an API key set there. Run `validate` and `apply` only on a file you trust: in CI, do not run them on a pull request from someone you do not trust.
 - A `.ts` file needs Node.js 22.18 or later, and only syntax Node.js can run without a build step: types are removed, but `enum` and `namespace` are not supported.
-- `creem catalog init` writes JSON only. To start a TypeScript file from an existing store, run `init` and move the entries over.
+- `creem catalog init` writes JSON or YAML, not TypeScript. To start a TypeScript file from an existing store, run `init` and move the entries over.
 
 ## Check the file against a store
 

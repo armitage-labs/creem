@@ -74,7 +74,8 @@
     "commander": "^12.1.0",
     "creem": "workspace:*",
     "ora": "^5.4.1",
-    "stripe": "^23.1.0"
+    "stripe": "^23.1.0",
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.26.0",

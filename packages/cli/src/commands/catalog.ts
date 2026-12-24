@@ -48,9 +48,10 @@ import {
   CATALOG_FILE_NAME,
   catalogFileFrom,
   serializeCatalogFile,
+  serializeCatalogYaml,
   type CatalogNote,
 } from "../lib/catalog/file";
-import { isCatalogModule } from "../lib/catalog/load";
+import { isCatalogModule, isCatalogYaml } from "../lib/catalog/load";
 import { readCreemCatalog } from "../lib/migration/catalog";
 import { applyCommand, validateCommand } from "./catalog-file";
 import { operationManifest } from "../operation-manifest";
@@ -907,7 +908,7 @@ async function initCommand(command: Command, context: CliContext): Promise<void>
   const path = resolve(opts.file ?? CATALOG_FILE_NAME);
   if (isCatalogModule(path))
     throw new CliError(
-      `init writes JSON only, not ${path}.`,
+      `init writes JSON or YAML, not ${path}.`,
       2,
       `Write ${CATALOG_FILE_NAME}, then move its entries into your TypeScript file.`,
     );
@@ -920,7 +921,10 @@ async function initCommand(command: Command, context: CliContext): Promise<void>
   const client = context.client({ environment: opts.environment, timeout: opts.timeout });
   const catalog = await readCreemCatalog(client, { meters: true });
   const { file, notes } = catalogFileFrom(catalog);
-  writeFileSync(path, serializeCatalogFile(file));
+  writeFileSync(
+    path,
+    isCatalogYaml(path) ? serializeCatalogYaml(file) : serializeCatalogFile(file),
+  );
   const written = {
     meters: file.meters.length,
     products: file.products.length,
@@ -993,7 +997,10 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       .description(
         "Write the store's catalog to a file: one upsert body per item that has a key (external_id). Reads only",
       )
-      .option("--file <path>", `Where to write it (default: ${CATALOG_FILE_NAME})`)
+      .option(
+        "--file <path>",
+        `Where to write it; a .yaml or .yml path writes YAML (default: ${CATALOG_FILE_NAME})`,
+      )
       .option("--force", "Overwrite the file when it exists")
       .action(async (...args: unknown[]) => initCommand(args.at(-1) as Command, context)),
   );
@@ -1008,7 +1015,7 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       )
       .option(
         "--file <path>",
-        `The catalog file: JSON, or a TypeScript or JavaScript module that exports it (default: ${CATALOG_FILE_NAME} or creem.catalog.ts)`,
+        `The catalog file: JSON, YAML, or a TypeScript or JavaScript module that exports it (default: ${CATALOG_FILE_NAME}, creem.catalog.yaml or creem.catalog.ts)`,
       )
       .action(async (...args: unknown[]) => {
         const command = args.at(-1) as Command;
@@ -1024,7 +1031,7 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       )
       .option(
         "--file <path>",
-        `The catalog file: JSON, or a TypeScript or JavaScript module that exports it (default: ${CATALOG_FILE_NAME} or creem.catalog.ts)`,
+        `The catalog file: JSON, YAML, or a TypeScript or JavaScript module that exports it (default: ${CATALOG_FILE_NAME}, creem.catalog.yaml or creem.catalog.ts)`,
       )
       .option("--dry-run", "Only check, as validate does: write nothing")
       .addHelpText(

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseDocument } from "yaml";
 import { CliError } from "../errors";
 import { CATALOG_FILE_NAME } from "./file";
 
@@ -12,13 +13,40 @@ import { CATALOG_FILE_NAME } from "./file";
  */
 
 const MODULE_EXTENSIONS = [".ts", ".mts", ".js", ".mjs"];
+const YAML_EXTENSIONS = [".yaml", ".yml"];
 /** The names looked for without --file, JSON first. */
 export const CATALOG_FILE_NAMES = [
   CATALOG_FILE_NAME,
-  ...MODULE_EXTENSIONS.map((extension) => CATALOG_FILE_NAME.replace(/\.json$/, extension)),
+  ...[...YAML_EXTENSIONS, ...MODULE_EXTENSIONS].map((extension) =>
+    CATALOG_FILE_NAME.replace(/\.json$/, extension),
+  ),
 ];
 
 export const isCatalogModule = (path: string): boolean => MODULE_EXTENSIONS.includes(extname(path));
+export const isCatalogYaml = (path: string): boolean => YAML_EXTENSIONS.includes(extname(path));
+
+/**
+ * YAML as the JSON text of the same object. The core schema reads only what
+ * JSON has, so a date stays the string it was written as; a key used twice
+ * and a syntax error are refused with their line.
+ */
+function yamlToJson(path: string): string {
+  const document = parseDocument(readFileSync(path, "utf8"), { schema: "core", merge: false });
+  const refuse = (problems: string[]): never => {
+    throw new CliError(
+      `${path} is not valid YAML. Nothing was sent.\n${problems.map((p) => `  ${p}`).join("\n")}`,
+      2,
+      "Correct the file and run the command again.",
+    );
+  };
+  if (document.errors.length) refuse(document.errors.map((error) => error.message));
+  try {
+    return JSON.stringify(document.toJS() ?? null);
+  } catch (error) {
+    // An alias that contains itself has no JSON form.
+    return refuse([error instanceof Error ? error.message : String(error)]);
+  }
+}
 
 /**
  * The file a command reads: `--file`, or the one catalog file of the working
@@ -64,6 +92,7 @@ const codeOf = (error: unknown): string | undefined =>
  * dropped as `JSON.stringify` drops it, and the checks see what would be sent.
  */
 export async function readCatalogText(path: string): Promise<string> {
+  if (isCatalogYaml(path)) return yamlToJson(path);
   if (!isCatalogModule(path)) return readFileSync(path, "utf8");
   let loaded: unknown;
   try {
