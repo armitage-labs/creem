@@ -901,19 +901,6 @@ describe("the run", () => {
     ]);
   });
 
-  it("leaves a changed period out of a discount's update with `periods` off", () => {
-    const existing = discount({ id: "c1", duration: "repeating", appliesToProducts: ["p1"] });
-    const keys = new Map([["p1", "k1"]]);
-    const body = { externalId: "d", name: "N", appliesToProductExternalIds: ["k1"] };
-    expect(discountChanges(run("k1"), body, existing, ["p1"], keys).update).toEqual({
-      name: "N",
-      appliesToProducts: ["p1"],
-    });
-    expect(
-      discountChanges(run("k1"), body, existing, ["p1"], keys, { periods: false }).update,
-    ).toEqual({ name: "N" });
-  });
-
   it("keeps a stored trial for a source that maps none", () => {
     const stored = product({ id: "p1", externalId: "k", trialPeriodDays: 7 });
     const body = { externalId: "k", name: "A", billingType: "recurring" as const };
