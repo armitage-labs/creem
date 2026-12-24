@@ -76,10 +76,10 @@
 
   const detailedSelectorClass = [
     "flex w-full justify-center md:w-auto",
-    "[&_[data-part=root]]:relative [&_[data-part=root]]:inline-flex [&_[data-part=root]]:items-stretch [&_[data-part=root]]:gap-1 [&_[data-part=root]]:rounded-lg [&_[data-part=root]]:border [&_[data-part=root]]:border-border-subtle [&_[data-part=root]]:bg-surface-subtle [&_[data-part=root]]:p-1",
-    "[&_[data-part=indicator]]:absolute [&_[data-part=indicator]]:left-[var(--left)] [&_[data-part=indicator]]:top-[var(--top)] [&_[data-part=indicator]]:z-0 [&_[data-part=indicator]]:h-[var(--height)] [&_[data-part=indicator]]:w-[var(--width)] [&_[data-part=indicator]]:rounded-md [&_[data-part=indicator]]:bg-surface-base [&_[data-part=indicator]]:shadow-sm [&_[data-part=indicator]]:transition-[left,top,width,height] [&_[data-part=indicator]]:duration-150",
-    "[&_[data-part=item]]:relative [&_[data-part=item]]:z-10 [&_[data-part=item]]:inline-flex [&_[data-part=item]]:min-h-8 [&_[data-part=item]]:cursor-pointer [&_[data-part=item]]:select-none [&_[data-part=item]]:items-center [&_[data-part=item]]:justify-center [&_[data-part=item]]:rounded-md [&_[data-part=item]]:px-3 [&_[data-part=item]]:py-1.5 [&_[data-part=item]]:text-sm [&_[data-part=item]]:font-medium [&_[data-part=item]]:text-foreground-muted [&_[data-part=item]]:outline-none",
-    "[&_[data-part=item]:hover]:text-foreground-default [&_[data-part=item][data-state=checked]]:text-foreground-default [&_[data-part=item][data-focus-visible]]:ring-2 [&_[data-part=item][data-focus-visible]]:ring-primary-border-default [&_[data-part=item][data-disabled]]:cursor-not-allowed [&_[data-part=item][data-disabled]]:opacity-50",
+    "[&_[data-part=root]]:relative [&_[data-part=root]]:inline-flex [&_[data-part=root]]:items-stretch [&_[data-part=root]]:gap-1 [&_[data-part=root]]:rounded-lg [&_[data-part=root]]:border [&_[data-part=root]]:creem-border-border-subtle [&_[data-part=root]]:creem-bg-surface-subtle [&_[data-part=root]]:p-1",
+    "[&_[data-part=indicator]]:absolute [&_[data-part=indicator]]:left-[var(--left)] [&_[data-part=indicator]]:top-[var(--top)] [&_[data-part=indicator]]:z-0 [&_[data-part=indicator]]:h-[var(--height)] [&_[data-part=indicator]]:w-[var(--width)] [&_[data-part=indicator]]:rounded-md [&_[data-part=indicator]]:creem-bg-surface-base [&_[data-part=indicator]]:shadow-sm [&_[data-part=indicator]]:transition-[left,top,width,height] [&_[data-part=indicator]]:duration-150",
+    "[&_[data-part=item]]:relative [&_[data-part=item]]:z-10 [&_[data-part=item]]:inline-flex [&_[data-part=item]]:min-h-8 [&_[data-part=item]]:cursor-pointer [&_[data-part=item]]:select-none [&_[data-part=item]]:items-center [&_[data-part=item]]:justify-center [&_[data-part=item]]:rounded-md [&_[data-part=item]]:px-3 [&_[data-part=item]]:py-1.5 [&_[data-part=item]]:text-sm [&_[data-part=item]]:font-medium [&_[data-part=item]]:creem-text-foreground-muted [&_[data-part=item]]:outline-none",
+    "[&_[data-part=item]:hover]:creem-text-foreground-default [&_[data-part=item][data-state=checked]]:creem-text-foreground-default [&_[data-part=item][data-focus-visible]]:ring-2 [&_[data-part=item][data-focus-visible]]:ring-primary-border-default [&_[data-part=item][data-disabled]]:cursor-not-allowed [&_[data-part=item][data-disabled]]:opacity-50",
     "[&_[data-part=item-text]]:relative [&_[data-part=item-text]]:z-10",
     "[&_[data-part=item-control]]:absolute [&_[data-part=item-control]]:inset-0 [&_[data-part=item-control]]:opacity-0",
   ].join(" ");
@@ -227,17 +227,17 @@
 {#snippet tocGroups()}
   {#each TOC as group (group.title)}
     <div class="space-y-4">
-      <p class="label-m text-foreground-placeholder {TOC_TITLE}">
+      <p class="creem-label-m creem-text-foreground-placeholder {TOC_TITLE}">
         {group.title}
       </p>
       <div class="space-y-1">
         {#each group.items as item (item.href)}
           <div class="flex items-center gap-3">
             <span
-              class="label-m text-foreground-placeholder inline-block w-6 shrink-0"
+              class="creem-label-m creem-text-foreground-placeholder inline-block w-6 shrink-0"
               >{item.n}</span
             >
-            <a href={item.href} class="link-inline whitespace-nowrap"
+            <a href={item.href} class="creem-link-inline whitespace-nowrap"
               >{item.label}</a
             >
           </div>
@@ -249,20 +249,20 @@
 
 <CreemConvexProvider api={connectedApi} catalog={billingCatalog}>
   <main class="w-full py-8 lg:pt-12">
-    <header class="border-b border-border-subtle pb-12 lg:pb-20">
+    <header class="border-b creem-border-border-subtle pb-12 lg:pb-20">
       <div
         class="mx-auto w-full max-w-7xl px-6 lg:px-16 grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-2"
       >
         <div class="lg:col-span-7 space-y-6">
-          <h1 class="display-m max-w-180 text-foreground-default">
+          <h1 class="creem-display-m max-w-180 creem-text-foreground-default">
             Drop-in Billing for Convex Apps
           </h1>
-          <p class="subtitle-m max-w-180 text-foreground-default">
+          <p class="creem-subtitle-m max-w-180 creem-text-foreground-default">
             Subscriptions, one-time purchases, unit-based pricing, and a
             customer portal — all powered by Creem and wired to your Convex
             backend. Available for React and Svelte.
           </p>
-          <div class="pt-8 text-foreground-placeholder">
+          <div class="pt-8 creem-text-foreground-placeholder">
             <div class="flex items-center gap-4">
               <span
                 class="inline-flex h-8 items-center justify-center opacity-70"
@@ -283,7 +283,7 @@
             href="https://github.com/armitage-labs/creem/tree/main/packages/integrations/convex"
             target="_blank"
             rel="noopener noreferrer"
-            class="button-outline inline-flex items-center justify-center gap-2"
+            class="creem-button-outline inline-flex items-center justify-center gap-2"
           >
             <GithubIcon class="size-4" />
             <span>Github</span>
@@ -294,7 +294,7 @@
 
     <nav
       aria-label="Examples"
-      class="group fixed right-2 top-1/2 z-40 hidden w-12 max-h-[80vh] -translate-y-1/2 space-y-8 overflow-x-hidden overflow-y-auto radius-m border border-border-subtle bg-surface-elevated p-3 shadow-md hover:w-auto focus-within:w-auto xl:block [@media(min-width:1820px)]:right-4 [@media(min-width:1820px)]:w-auto [@media(min-width:1820px)]:p-4"
+      class="group fixed right-2 top-1/2 z-40 hidden w-12 max-h-[80vh] -translate-y-1/2 space-y-8 overflow-x-hidden overflow-y-auto creem-radius-m border creem-border-border-subtle creem-bg-surface-elevated p-3 shadow-md hover:w-auto focus-within:w-auto xl:block [@media(min-width:1820px)]:right-4 [@media(min-width:1820px)]:w-auto [@media(min-width:1820px)]:p-4"
     >
       {@render tocGroups()}
     </nav>
@@ -305,10 +305,10 @@
       />
 
       <!-- Test card info -->
-      <div class="radius-m border border-border-subtle bg-surface-subtle p-5">
+      <div class="creem-radius-m border creem-border-border-subtle creem-bg-surface-subtle p-5">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <p class="label-m text-foreground-default">Test cards</p>
-          <p class="body-s text-foreground-placeholder">
+          <p class="creem-label-m creem-text-foreground-default">Test cards</p>
+          <p class="creem-body-s creem-text-foreground-placeholder">
             Any future expiry, any CVC, any cardholder name.
           </p>
         </div>
@@ -319,14 +319,14 @@
               type="button"
               title={`Copy ${card.number}`}
               onclick={() => copyTestCard(card.number)}
-              class="group flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-surface-base px-3 py-2.5 text-left transition-colors hover:border-primary-border-default"
+              class="group flex items-center justify-between gap-4 rounded-lg border creem-border-border-subtle creem-bg-surface-base px-3 py-2.5 text-left transition-colors hover:creem-border-primary-border-default"
             >
               <span class="min-w-0">
                 <span
-                  class="block font-mono text-sm text-foreground-default tabular-nums"
+                  class="block font-mono text-sm creem-text-foreground-default tabular-nums"
                   >{card.number}</span
                 >
-                <span class="block body-s text-foreground-placeholder"
+                <span class="block creem-body-s creem-text-foreground-placeholder"
                   >{card.behavior}</span
                 >
               </span>
@@ -334,7 +334,7 @@
                 <CheckIcon class="size-4 shrink-0 text-emerald-600" />
               {:else}
                 <CopyIcon
-                  class="size-4 shrink-0 text-foreground-placeholder opacity-0 transition-opacity group-hover:opacity-100"
+                  class="size-4 shrink-0 creem-text-foreground-placeholder opacity-0 transition-opacity group-hover:opacity-100"
                 />
               {/if}
             </button>
@@ -347,19 +347,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-one-plan"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">01 — Subscription</span
+              <span class="creem-text-foreground-placeholder">01 — Subscription</span
               ><br />
               Minimal One Plan
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               The smallest catalog-driven subscription widget: one root, one
               plan slug, default UI. Product IDs stay in the catalog so this
@@ -378,19 +378,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-two-plans"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">02 — Subscription</span
+              <span class="creem-text-foreground-placeholder">02 — Subscription</span
               ><br />
               Minimal Two Plans
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               A compact default pricing section with two paid plan slugs from
               the catalog. This is the common upgrade-choice case without groups
@@ -411,19 +411,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-app-trial"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">03 — Subscription</span
+              <span class="creem-text-foreground-placeholder">03 — Subscription</span
               ><br />
               App Trial + Free + Paid
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               A no-card trial is an app-owned plan. The widget activates it via
               your Convex mutation, records once-per-entity history in the
@@ -444,19 +444,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-multi-cycle"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">04 — Subscription</span
+              <span class="creem-text-foreground-placeholder">04 — Subscription</span
               ><br />
               Creem Trial + Multi-Cycle
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               These Creem products carry a trial, so checkout starts one. Creem
               has no product API for trial length, so the card reads it from
@@ -485,7 +485,7 @@
           </div>
 
           <div class="flex justify-center pt-16">
-            <BillingPortal class="button-faded" />
+            <BillingPortal class="creem-button-faded" />
           </div>
         </div>
       </section>
@@ -495,19 +495,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-catalog-driven"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">05 — Subscription</span
+              <span class="creem-text-foreground-placeholder">05 — Subscription</span
               ><br />
               Catalog-Driven with Groups
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               Plans defined in a catalog. Group selector segments plans by
               audience (Individual vs Teams). Team plans use unit-based pricing
@@ -540,7 +540,7 @@
           </div>
 
           <div class="flex justify-center pt-16">
-            <BillingPortal class="button-faded" />
+            <BillingPortal class="creem-button-faded" />
           </div>
         </div>
       </section>
@@ -550,19 +550,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-unit-auto"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">06 — Subscription</span
+              <span class="creem-text-foreground-placeholder">06 — Subscription</span
               ><br />
               Unit-Based (Auto-Derived)
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               Unit-based pricing with a fixed quantity derived from your app
               data. No picker shown — the unit count is set programmatically.
@@ -586,19 +586,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-grouped-cycles"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">07 — Subscription</span
+              <span class="creem-text-foreground-placeholder">07 — Subscription</span
               ><br />
               Grouped Multi-Cycle
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               Group selection and interval selection compose inside the billing
               widget. The active group controls which plans are visible and
@@ -637,19 +637,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-consent-gates"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">08 — Subscription</span
+              <span class="creem-text-foreground-placeholder">08 — Subscription</span
               ><br />
               Consent Gates
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               Demonstrates <code>onBeforeCheckout</code>,
               <code>onBeforePlanChange</code>, and
@@ -660,7 +660,7 @@
           </div>
 
           <div class="mt-12 flex flex-col items-center gap-2">
-            <label class="body-m flex items-center gap-3 text-foreground-default">
+            <label class="creem-body-m flex items-center gap-3 creem-text-foreground-default">
               <input
                 type="checkbox"
                 class="h-4 w-4"
@@ -672,7 +672,7 @@
               <span>I accept the billing policy for this demo.</span>
             </label>
             {#if consentError}
-              <p class="body-s text-red-500">{consentError}</p>
+              <p class="creem-body-s text-red-500">{consentError}</p>
             {/if}
           </div>
 
@@ -692,19 +692,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-custom-composition"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">09 — Subscription</span
+              <span class="creem-text-foreground-placeholder">09 — Subscription</span
               ><br />
               Custom Composition
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               The app controls layout, labels, and feature copy while the widget
               still owns Creem prices, active-plan state, checkout, plan
@@ -750,7 +750,7 @@
                 >
                   <Subscription.Item
                     planId="basic-individual-cycle"
-                    class="relative flex min-h-[320px] flex-col justify-between rounded-lg border border-border-subtle bg-surface-base p-6"
+                    class="relative flex min-h-[320px] flex-col justify-between rounded-lg border creem-border-border-subtle creem-bg-surface-base p-6"
                   >
                     <div class="space-y-5">
                       <Subscription.ItemBadge
@@ -759,32 +759,32 @@
                       />
                       <div class="space-y-2">
                         <Subscription.ItemTitle
-                          class="heading-s text-foreground-default"
+                          class="creem-heading-s creem-text-foreground-default"
                         />
                         <Subscription.ItemDescription
-                          class="body-m text-foreground-muted"
+                          class="creem-body-m creem-text-foreground-muted"
                         />
                       </div>
                       <Subscription.ItemPrice
-                        class="display-s text-foreground-default"
+                        class="creem-display-s creem-text-foreground-default"
                       />
-                      <ul class="body-m space-y-2 text-foreground-default">
+                      <ul class="creem-body-m space-y-2 creem-text-foreground-default">
                         <li>Personal workspace</li>
                         <li>Basic automations</li>
                         <li>Community support</li>
                       </ul>
                     </div>
                     <Subscription.ItemCTA
-                      class="button-filled mt-8 w-full disabled:cursor-not-allowed disabled:opacity-60"
+                      class="creem-button-filled mt-8 w-full disabled:cursor-not-allowed disabled:opacity-60"
                       checkoutLabel="Start individual"
                       switchLabel="Switch to individual"
                     />
-                    <Subscription.ItemCancel class="button-outline mt-2 w-full" />
+                    <Subscription.ItemCancel class="creem-button-outline mt-2 w-full" />
                   </Subscription.Item>
 
                   <Subscription.Item
                     planId="premium-individual-cycle"
-                    class="relative flex min-h-[320px] flex-col justify-between rounded-lg border-2 border-primary-border-default bg-surface-base p-6"
+                    class="relative flex min-h-[320px] flex-col justify-between rounded-lg border-2 creem-border-primary-border-default creem-bg-surface-base p-6"
                   >
                     <div class="space-y-5">
                       <Subscription.ItemBadge
@@ -793,27 +793,27 @@
                       />
                       <div class="space-y-2">
                         <Subscription.ItemTitle
-                          class="heading-s text-foreground-default"
+                          class="creem-heading-s creem-text-foreground-default"
                         />
                         <Subscription.ItemDescription
-                          class="body-m text-foreground-muted"
+                          class="creem-body-m creem-text-foreground-muted"
                         />
                       </div>
                       <Subscription.ItemPrice
-                        class="display-s text-foreground-default"
+                        class="creem-display-s creem-text-foreground-default"
                       />
-                      <ul class="body-m space-y-2 text-foreground-default">
+                      <ul class="creem-body-m space-y-2 creem-text-foreground-default">
                         <li>Unlimited personal projects</li>
                         <li>Priority support</li>
                         <li>Advanced usage limits</li>
                       </ul>
                     </div>
                     <Subscription.ItemCTA
-                      class="button-filled mt-8 w-full disabled:cursor-not-allowed disabled:opacity-60"
+                      class="creem-button-filled mt-8 w-full disabled:cursor-not-allowed disabled:opacity-60"
                       checkoutLabel="Go premium"
                       switchLabel="Switch to premium"
                     />
-                    <Subscription.ItemCancel class="button-outline mt-2 w-full" />
+                    <Subscription.ItemCancel class="creem-button-outline mt-2 w-full" />
                   </Subscription.Item>
                 </Subscription.Grid>
               </Subscription.Group>
@@ -824,7 +824,7 @@
                 >
                   <Subscription.Item
                     planId="basic-team-cycle"
-                    class="relative flex min-h-[320px] flex-col justify-between rounded-lg border border-border-subtle bg-surface-base p-6"
+                    class="relative flex min-h-[320px] flex-col justify-between rounded-lg border creem-border-border-subtle creem-bg-surface-base p-6"
                   >
                     <div class="space-y-5">
                       <Subscription.ItemBadge
@@ -833,44 +833,44 @@
                       />
                       <div class="space-y-2">
                         <Subscription.ItemTitle
-                          class="heading-s text-foreground-default"
+                          class="creem-heading-s creem-text-foreground-default"
                         />
                         <Subscription.ItemDescription
-                          class="body-m text-foreground-muted"
+                          class="creem-body-m creem-text-foreground-muted"
                         />
                       </div>
                       <Subscription.ItemPrice
-                        class="display-s text-foreground-default"
+                        class="creem-display-s creem-text-foreground-default"
                       />
                       <Subscription.ItemPriceCaption
-                        class="body-m text-foreground-muted"
+                        class="creem-body-m creem-text-foreground-muted"
                       />
                       <Subscription.ItemUnitPicker
                         detailed
                         class="flex w-full flex-col gap-2"
-                        rowClass="flex w-full items-center justify-between rounded-xl bg-surface-subtle py-2 pl-4 pr-2"
-                        labelClass="label-m text-foreground-default"
+                        rowClass="flex w-full items-center justify-between rounded-xl creem-bg-surface-subtle py-2 pl-4 pr-2"
+                        labelClass="creem-label-m creem-text-foreground-default"
                         actionsClass="flex w-full items-center gap-2"
-                        secondaryClass="button-faded h-8 w-full"
-                        primaryClass="button-filled h-8 w-full disabled:cursor-not-allowed disabled:opacity-50"
+                        secondaryClass="creem-button-faded h-8 w-full"
+                        primaryClass="creem-button-filled h-8 w-full disabled:cursor-not-allowed disabled:opacity-50"
                       />
-                      <ul class="body-m space-y-2 text-foreground-default">
+                      <ul class="creem-body-m space-y-2 creem-text-foreground-default">
                         <li>Shared billing for every unit</li>
                         <li>Team workspace</li>
                         <li>Role-based access</li>
                       </ul>
                     </div>
                     <Subscription.ItemCTA
-                      class="button-filled mt-8 w-full disabled:cursor-not-allowed disabled:opacity-60"
+                      class="creem-button-filled mt-8 w-full disabled:cursor-not-allowed disabled:opacity-60"
                       checkoutLabel="Start team plan"
                       switchLabel="Switch team plan"
                     />
-                    <Subscription.ItemCancel class="button-outline mt-2 w-full" />
+                    <Subscription.ItemCancel class="creem-button-outline mt-2 w-full" />
                   </Subscription.Item>
 
                   <Subscription.Item
                     planId="premium-team-cycle"
-                    class="relative flex min-h-[320px] flex-col justify-between rounded-lg border-2 border-primary-border-default bg-surface-base p-6"
+                    class="relative flex min-h-[320px] flex-col justify-between rounded-lg border-2 creem-border-primary-border-default creem-bg-surface-base p-6"
                   >
                     <div class="space-y-5">
                       <Subscription.ItemBadge
@@ -879,39 +879,39 @@
                       />
                       <div class="space-y-2">
                         <Subscription.ItemTitle
-                          class="heading-s text-foreground-default"
+                          class="creem-heading-s creem-text-foreground-default"
                         />
                         <Subscription.ItemDescription
-                          class="body-m text-foreground-muted"
+                          class="creem-body-m creem-text-foreground-muted"
                         />
                       </div>
                       <Subscription.ItemPrice
-                        class="display-s text-foreground-default"
+                        class="creem-display-s creem-text-foreground-default"
                       />
                       <Subscription.ItemPriceCaption
-                        class="body-m text-foreground-muted"
+                        class="creem-body-m creem-text-foreground-muted"
                       />
                       <Subscription.ItemUnitPicker
                         detailed
                         class="flex w-full flex-col gap-2"
-                        rowClass="flex w-full items-center justify-between rounded-xl bg-surface-subtle py-2 pl-4 pr-2"
-                        labelClass="label-m text-foreground-default"
+                        rowClass="flex w-full items-center justify-between rounded-xl creem-bg-surface-subtle py-2 pl-4 pr-2"
+                        labelClass="creem-label-m creem-text-foreground-default"
                         actionsClass="flex w-full items-center gap-2"
-                        secondaryClass="button-faded h-8 w-full"
-                        primaryClass="button-filled h-8 w-full disabled:cursor-not-allowed disabled:opacity-50"
+                        secondaryClass="creem-button-faded h-8 w-full"
+                        primaryClass="creem-button-filled h-8 w-full disabled:cursor-not-allowed disabled:opacity-50"
                       />
-                      <ul class="body-m space-y-2 text-foreground-default">
+                      <ul class="creem-body-m space-y-2 creem-text-foreground-default">
                         <li>Advanced team controls</li>
                         <li>Higher usage limits</li>
                         <li>Priority team support</li>
                       </ul>
                     </div>
                     <Subscription.ItemCTA
-                      class="button-filled mt-8 w-full disabled:cursor-not-allowed disabled:opacity-60"
+                      class="creem-button-filled mt-8 w-full disabled:cursor-not-allowed disabled:opacity-60"
                       checkoutLabel="Upgrade team"
                       switchLabel="Switch team plan"
                     />
-                    <Subscription.ItemCancel class="button-outline mt-2 w-full" />
+                    <Subscription.ItemCancel class="creem-button-outline mt-2 w-full" />
                   </Subscription.Item>
                 </Subscription.Grid>
               </Subscription.Group>
@@ -925,19 +925,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-typed-binding"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">10 — Subscription</span
+              <span class="creem-text-foreground-placeholder">10 — Subscription</span
               ><br />
               Typed Binding API
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               Uses <code>createCreemSvelte</code> to bind catalog + API refs
               into a single typed object. The typed binding feeds
@@ -956,7 +956,7 @@
             </div>
 
             <div class="flex justify-center pt-16">
-              <BillingPortal class="button-faded" />
+              <BillingPortal class="creem-button-faded" />
             </div>
           </CreemConvexProvider>
         </div>
@@ -967,19 +967,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="sub-period-end"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">11 — Subscription</span
+              <span class="creem-text-foreground-placeholder">11 — Subscription</span
               ><br />
               Period-End Plan Change
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               Uses dedicated products and an <code>updateBehavior</code> resolver.
               Paid downgrades stay active until period end, app-plan switches
@@ -1010,7 +1010,7 @@
           </div>
 
           <div class="flex justify-center pt-16">
-            <BillingPortal class="button-faded" />
+            <BillingPortal class="creem-button-faded" />
           </div>
         </div>
       </section>
@@ -1020,20 +1020,20 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="onetime-single"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder"
+              <span class="creem-text-foreground-placeholder"
                 >12 — One Time Purchase</span
               ><br />
               Single Product
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               A single product purchased once. After purchase, the card shows an
               "Owned" badge.
@@ -1051,7 +1051,7 @@
               </Product.Root>
             </div>
           {:else}
-            <p class="mt-12 text-center text-foreground-muted">
+            <p class="mt-12 text-center creem-text-foreground-muted">
               Set <code>VITE_CREEM_ONETIME_SINGLE</code> to enable this demo.
             </p>
           {/if}
@@ -1063,20 +1063,20 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="onetime-group"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder"
+              <span class="creem-text-foreground-placeholder"
                 >13 — One Time Purchase</span
               ><br />
               Product Group + Upgrade
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               Mutually exclusive products with an upgrade transition graph.
               Upgrading from Basic to Premium uses a dedicated delta product.
@@ -1104,7 +1104,7 @@
               </Product.Root>
             </div>
           {:else}
-            <p class="mt-12 text-center text-foreground-muted">
+            <p class="mt-12 text-center creem-text-foreground-muted">
               Set <code>VITE_CREEM_ONETIME_BASIC</code> and
               <code>VITE_CREEM_ONETIME_PREMIUM</code> to enable this demo.
             </p>
@@ -1117,20 +1117,20 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="onetime-repeat"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder"
+              <span class="creem-text-foreground-placeholder"
                 >14 — One Time Purchase</span
               ><br />
               Consumable (Repeating)
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               A consumable product purchasable repeatedly (credits, tokens). The
               buy button stays active after every purchase — no "Owned" badge.
@@ -1164,20 +1164,20 @@
                   <Credits.Error />
 
                   {#if demoImageMessage}
-                    <div class="label-s text-success-foreground-default">
+                    <div class="creem-label-s creem-text-success-foreground-default">
                       {demoImageMessage}
                     </div>
                   {/if}
                   {#if demoImageError}
                     <div
-                      class="body-m radius-m border border-error-border-subtle bg-error-surface-subtle px-3 py-2 text-error-foreground-default"
+                      class="creem-body-m creem-radius-m border creem-border-error-border-subtle creem-bg-error-surface-subtle px-3 py-2 creem-text-error-foreground-default"
                     >
                       {demoImageError}
                     </div>
                   {/if}
 
                   <button
-                    class="button-filled h-10 w-full disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
+                    class="creem-button-filled h-10 w-full disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
                     onclick={() => generateDemoImage(credits.refresh)}
                     disabled={demoImageLoading}
                   >
@@ -1189,7 +1189,7 @@
               </Credits.Root>
             </div>
           {:else}
-            <p class="mt-12 text-center text-foreground-muted">
+            <p class="mt-12 text-center creem-text-foreground-muted">
               Set <code>VITE_CREEM_ONETIME_CREDITS</code> to enable this demo.
             </p>
           {/if}
@@ -1201,19 +1201,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="payment-recovery"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">15 — Account</span><br
+              <span class="creem-text-foreground-placeholder">15 — Account</span><br
               />
               Payment Recovery
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               <code>PaymentRecoveryBanner</code> auto-detects payment issues
               from subscription state.
@@ -1240,19 +1240,19 @@
        ═══════════════════════════════════════════════════════════════════════════ -->
       <section
         id="billing-history"
-        class="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+        class="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
       >
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">16 — Account</span><br
+              <span class="creem-text-foreground-placeholder">16 — Account</span><br
               />
               Billing History
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               Paginated transaction history sourced from Creem. Invoice and
               receipt documents are not included in this transaction view. The
@@ -1270,14 +1270,14 @@
 
             <!-- Composed layout: same state, your markup -->
             <BillingEmail.Root
-              class="radius-xl border border-border-subtle bg-surface-base p-6"
+              class="creem-radius-xl border creem-border-border-subtle creem-bg-surface-base p-6"
             >
               <BillingEmail.Label />
               <div class="flex gap-2">
                 <BillingEmail.Input class="flex-1" />
                 <BillingEmail.Save>Update</BillingEmail.Save>
               </div>
-              <BillingEmail.Description class="body-s" />
+              <BillingEmail.Description class="creem-body-s" />
               <BillingEmail.Status />
               <BillingEmail.Error />
               <BillingEmail.Retry />
@@ -1296,14 +1296,14 @@
         <div class="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
           <div class="mx-auto grid grid-cols-12">
             <h2
-              class="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6"
+              class="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6"
             >
-              <span class="text-foreground-placeholder">17 — Account</span><br
+              <span class="creem-text-foreground-placeholder">17 — Account</span><br
               />
               Feature / Usage Gate
             </h2>
             <p
-              class="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6"
+              class="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6"
             >
               App-owned usage counters are evaluated against catalog limits.
               Billing state gates feature access, while the app stays
@@ -1313,13 +1313,13 @@
 
           <div class="mx-auto mt-12 grid max-w-3xl gap-4 md:grid-cols-2">
             <div
-              class="rounded-lg border border-border-subtle bg-surface-base p-5"
+              class="rounded-lg border creem-border-border-subtle creem-bg-surface-base p-5"
             >
-              <p class="label-m text-foreground-placeholder">Current usage</p>
+              <p class="creem-label-m creem-text-foreground-placeholder">Current usage</p>
               <div class="mt-4 space-y-3">
                 <div>
                   <div
-                    class="flex items-center justify-between body-m text-foreground-default"
+                    class="flex items-center justify-between creem-body-m creem-text-foreground-default"
                   >
                     <span>AI messages</span>
                     <span
@@ -1328,17 +1328,17 @@
                     >
                   </div>
                   <div
-                    class="mt-2 h-2 overflow-hidden rounded-full bg-surface-subtle"
+                    class="mt-2 h-2 overflow-hidden rounded-full creem-bg-surface-subtle"
                   >
                     <div
-                      class={`h-full rounded-full ${usageLimits.aiMessages.exceeded ? "bg-red-500" : "bg-primary-border-default"}`}
+                      class={`h-full rounded-full ${usageLimits.aiMessages.exceeded ? "bg-red-500" : "creem-bg-primary-border-default"}`}
                       style={`width: ${Math.min(100, (usageLimits.aiMessages.used / usageLimits.aiMessages.limit) * 100)}%`}
                     ></div>
                   </div>
                 </div>
                 <div>
                   <div
-                    class="flex items-center justify-between body-m text-foreground-default"
+                    class="flex items-center justify-between creem-body-m creem-text-foreground-default"
                   >
                     <span>Projects</span>
                     <span
@@ -1347,10 +1347,10 @@
                     >
                   </div>
                   <div
-                    class="mt-2 h-2 overflow-hidden rounded-full bg-surface-subtle"
+                    class="mt-2 h-2 overflow-hidden rounded-full creem-bg-surface-subtle"
                   >
                     <div
-                      class={`h-full rounded-full ${usageLimits.projects.exceeded ? "bg-red-500" : "bg-primary-border-default"}`}
+                      class={`h-full rounded-full ${usageLimits.projects.exceeded ? "bg-red-500" : "creem-bg-primary-border-default"}`}
                       style={`width: ${Math.min(100, (usageLimits.projects.used / usageLimits.projects.limit) * 100)}%`}
                     ></div>
                   </div>
@@ -1359,22 +1359,22 @@
             </div>
 
             <div
-              class="rounded-lg border border-border-subtle bg-surface-base p-5"
+              class="rounded-lg border creem-border-border-subtle creem-bg-surface-base p-5"
             >
-              <p class="label-m text-foreground-placeholder">Feature gate</p>
+              <p class="creem-label-m creem-text-foreground-placeholder">Feature gate</p>
               <div class="mt-4">
                 <BillingGate
                   snapshot={snapshot}
                   requiredActions="portal"
                 >
                   <div
-                    class="rounded-lg bg-emerald-50 p-4 body-m text-emerald-900"
+                    class="rounded-lg bg-emerald-50 p-4 creem-body-m text-emerald-900"
                   >
                     Billing management is available for this account.
                   </div>
                   {#snippet fallback()}
                     <div
-                      class="rounded-lg bg-surface-subtle p-4 body-m text-foreground-muted"
+                      class="rounded-lg creem-bg-surface-subtle p-4 creem-body-m creem-text-foreground-muted"
                     >
                       Billing management is hidden until this account has portal
                       access.

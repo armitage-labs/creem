@@ -35,9 +35,9 @@ describe("Credits.svelte styling", () => {
     expect(creditsCombinedSource).not.toContain("creem-credits");
     expect(creditsCombinedSource).not.toContain("consumeAmount");
 
-    expect(creditsCombinedSource).toContain("icon-button-ghost-sm");
-    expect(creditsCombinedSource).toContain("border-border-subtle");
-    expect(creditsCombinedSource).toContain("text-foreground-default");
+    expect(creditsCombinedSource).toContain("creem-icon-button-ghost-sm");
+    expect(creditsCombinedSource).toContain("creem-border-border-subtle");
+    expect(creditsCombinedSource).toContain("creem-text-foreground-default");
   });
 });
 

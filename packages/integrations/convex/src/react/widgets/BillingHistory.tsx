@@ -44,7 +44,7 @@ const getAmount = (transaction: ConnectedTransaction) =>
   transaction.amountPaid ?? transaction.amount;
 
 const paginationItemClassName = (isCurrentPage: boolean) =>
-  `${isCurrentPage ? "button-filled" : "button-faded"} h-8 min-w-8 px-2`;
+  `${isCurrentPage ? "creem-button-filled" : "creem-button-faded"} h-8 min-w-8 px-2`;
 
 /**
  * Paginated transaction history backed by Creem's transaction search endpoint.
@@ -157,11 +157,11 @@ const BillingHistoryContent = ({
   return (
     <section className={`space-y-3 ${resolvedClassName}`}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="title-m text-foreground-default">
+        <h2 className="creem-title-m creem-text-foreground-default">
           {i18n.labels.billingHistory.title}
         </h2>
         {isLoading && (
-          <span className="body-s text-foreground-placeholder">
+          <span className="creem-body-s creem-text-foreground-placeholder">
             {i18n.labels.billingHistory.loading}
           </span>
         )}
@@ -173,11 +173,11 @@ const BillingHistoryContent = ({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border-subtle">
+      <div className="overflow-hidden rounded-xl border creem-border-border-subtle">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse text-left">
-            <thead className="bg-surface-subtle">
-              <tr className="label-s text-foreground-muted">
+            <thead className="creem-bg-surface-subtle">
+              <tr className="creem-label-s creem-text-foreground-muted">
                 <th className="px-4 py-3 font-medium">
                   {i18n.labels.billingHistory.columns.date}
                 </th>
@@ -195,12 +195,12 @@ const BillingHistoryContent = ({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border-subtle bg-surface-base">
+            <tbody className="divide-y divide-border-subtle creem-bg-surface-base">
               {transactions.length > 0 ? (
                 transactions.map((transaction) => (
                   <tr
                     key={transaction.id}
-                    className="body-s text-foreground-default"
+                    className="creem-body-s creem-text-foreground-default"
                   >
                     <td className="px-4 py-3">
                       {formatTransactionDate(transaction.createdAt, i18n)}
@@ -227,7 +227,7 @@ const BillingHistoryContent = ({
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-4 py-8 text-center body-s text-foreground-muted"
+                    className="px-4 py-8 text-center creem-body-s creem-text-foreground-muted"
                   >
                     {isLoading
                       ? i18n.labels.billingHistory.loadingHistory
@@ -252,7 +252,7 @@ const BillingHistoryContent = ({
           className={`flex items-center justify-end gap-2 ${isLoading ? "pointer-events-none opacity-60" : ""}`}
         >
           <Pagination.PrevTrigger
-            className="icon-button-ghost-sm"
+            className="creem-icon-button-ghost-sm"
             aria-label={i18n.labels.accessibility.previousPage}
           >
             <ChevronLeft aria-hidden="true" className="size-4" />
@@ -276,7 +276,7 @@ const BillingHistoryContent = ({
                     <Pagination.Ellipsis
                       key={`ellipsis-${index}`}
                       index={index}
-                      className="body-s px-1 text-foreground-muted"
+                      className="creem-body-s px-1 creem-text-foreground-muted"
                     >
                       ...
                     </Pagination.Ellipsis>
@@ -285,7 +285,7 @@ const BillingHistoryContent = ({
             }
           </Pagination.Context>
           <Pagination.NextTrigger
-            className="icon-button-ghost-sm"
+            className="creem-icon-button-ghost-sm"
             aria-label={i18n.labels.accessibility.nextPage}
           >
             <ChevronRight aria-hidden="true" className="size-4" />

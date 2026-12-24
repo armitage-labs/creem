@@ -37,7 +37,7 @@ export const CustomerPortalButton = ({
     return (
       <button
         type="button"
-        className={`${className || "button-outline"} disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer`}
+        className={`${className || "creem-button-outline"} disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer`}
         disabled={disabled}
         onClick={handleClick}
       >
@@ -52,7 +52,7 @@ export const CustomerPortalButton = ({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={className || "button-outline"}
+      className={className || "creem-button-outline"}
     >
       {children ?? labels.portal.manageBilling}
     </a>

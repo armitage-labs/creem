@@ -197,819 +197,819 @@
   }
 }
 
-@utility bg-surface-base {
+@utility creem-bg-surface-base {
   background-color: var(--et-color-surface-base);
   @variant dark {
     background-color: var(--et-color-surface-base-dark);
   }
 }
 
-@utility text-surface-base {
+@utility creem-text-surface-base {
   color: var(--et-color-surface-base);
   @variant dark {
     color: var(--et-color-surface-base-dark);
   }
 }
 
-@utility border-surface-base {
+@utility creem-border-surface-base {
   border-color: var(--et-color-surface-base);
   @variant dark {
     border-color: var(--et-color-surface-base-dark);
   }
 }
 
-@utility surface-base {
+@utility creem-surface-base {
   background-color: var(--et-color-surface-base);
   @variant dark {
     background-color: var(--et-color-surface-base-dark);
   }
 }
 
-@utility bg-surface-subtle {
+@utility creem-bg-surface-subtle {
   background-color: var(--et-color-surface-subtle);
   @variant dark {
     background-color: var(--et-color-surface-subtle-dark);
   }
 }
 
-@utility text-surface-subtle {
+@utility creem-text-surface-subtle {
   color: var(--et-color-surface-subtle);
   @variant dark {
     color: var(--et-color-surface-subtle-dark);
   }
 }
 
-@utility border-surface-subtle {
+@utility creem-border-surface-subtle {
   border-color: var(--et-color-surface-subtle);
   @variant dark {
     border-color: var(--et-color-surface-subtle-dark);
   }
 }
 
-@utility surface-subtle {
+@utility creem-surface-subtle {
   background-color: var(--et-color-surface-subtle);
   @variant dark {
     background-color: var(--et-color-surface-subtle-dark);
   }
 }
 
-@utility bg-surface-elevated {
+@utility creem-bg-surface-elevated {
   background-color: var(--et-color-surface-elevated);
   @variant dark {
     background-color: var(--et-color-surface-elevated-dark);
   }
 }
 
-@utility text-surface-elevated {
+@utility creem-text-surface-elevated {
   color: var(--et-color-surface-elevated);
   @variant dark {
     color: var(--et-color-surface-elevated-dark);
   }
 }
 
-@utility border-surface-elevated {
+@utility creem-border-surface-elevated {
   border-color: var(--et-color-surface-elevated);
   @variant dark {
     border-color: var(--et-color-surface-elevated-dark);
   }
 }
 
-@utility surface-elevated {
+@utility creem-surface-elevated {
   background-color: var(--et-color-surface-elevated);
   @variant dark {
     background-color: var(--et-color-surface-elevated-dark);
   }
 }
 
-@utility bg-surface-tonal {
+@utility creem-bg-surface-tonal {
   background-color: var(--et-color-surface-tonal);
   @variant dark {
     background-color: var(--et-color-surface-tonal-dark);
   }
 }
 
-@utility text-surface-tonal {
+@utility creem-text-surface-tonal {
   color: var(--et-color-surface-tonal);
   @variant dark {
     color: var(--et-color-surface-tonal-dark);
   }
 }
 
-@utility border-surface-tonal {
+@utility creem-border-surface-tonal {
   border-color: var(--et-color-surface-tonal);
   @variant dark {
     border-color: var(--et-color-surface-tonal-dark);
   }
 }
 
-@utility surface-tonal {
+@utility creem-surface-tonal {
   background-color: var(--et-color-surface-tonal);
   @variant dark {
     background-color: var(--et-color-surface-tonal-dark);
   }
 }
 
-@utility bg-surface-filled {
+@utility creem-bg-surface-filled {
   background-color: var(--et-color-surface-filled);
   @variant dark {
     background-color: var(--et-color-surface-filled-dark);
   }
 }
 
-@utility text-surface-filled {
+@utility creem-text-surface-filled {
   color: var(--et-color-surface-filled);
   @variant dark {
     color: var(--et-color-surface-filled-dark);
   }
 }
 
-@utility border-surface-filled {
+@utility creem-border-surface-filled {
   border-color: var(--et-color-surface-filled);
   @variant dark {
     border-color: var(--et-color-surface-filled-dark);
   }
 }
 
-@utility surface-filled {
+@utility creem-surface-filled {
   background-color: var(--et-color-surface-filled);
   @variant dark {
     background-color: var(--et-color-surface-filled-dark);
   }
 }
 
-@utility bg-surface-backdrop {
+@utility creem-bg-surface-backdrop {
   background-color: var(--et-color-surface-backdrop);
   @variant dark {
     background-color: var(--et-color-surface-backdrop-dark);
   }
 }
 
-@utility text-surface-backdrop {
+@utility creem-text-surface-backdrop {
   color: var(--et-color-surface-backdrop);
   @variant dark {
     color: var(--et-color-surface-backdrop-dark);
   }
 }
 
-@utility border-surface-backdrop {
+@utility creem-border-surface-backdrop {
   border-color: var(--et-color-surface-backdrop);
   @variant dark {
     border-color: var(--et-color-surface-backdrop-dark);
   }
 }
 
-@utility surface-backdrop {
+@utility creem-surface-backdrop {
   background-color: var(--et-color-surface-backdrop);
   @variant dark {
     background-color: var(--et-color-surface-backdrop-dark);
   }
 }
 
-@utility bg-border-subtle {
+@utility creem-bg-border-subtle {
   background-color: var(--et-color-border-subtle);
   @variant dark {
     background-color: var(--et-color-border-subtle-dark);
   }
 }
 
-@utility text-border-subtle {
+@utility creem-text-border-subtle {
   color: var(--et-color-border-subtle);
   @variant dark {
     color: var(--et-color-border-subtle-dark);
   }
 }
 
-@utility border-border-subtle {
+@utility creem-border-border-subtle {
   border-color: var(--et-color-border-subtle);
   @variant dark {
     border-color: var(--et-color-border-subtle-dark);
   }
 }
 
-@utility border-subtle {
+@utility creem-border-subtle {
   border-color: var(--et-color-border-subtle);
   @variant dark {
     border-color: var(--et-color-border-subtle-dark);
   }
 }
 
-@utility bg-border-default {
+@utility creem-bg-border-default {
   background-color: var(--et-color-border-default);
   @variant dark {
     background-color: var(--et-color-border-default-dark);
   }
 }
 
-@utility text-border-default {
+@utility creem-text-border-default {
   color: var(--et-color-border-default);
   @variant dark {
     color: var(--et-color-border-default-dark);
   }
 }
 
-@utility border-border-default {
+@utility creem-border-border-default {
   border-color: var(--et-color-border-default);
   @variant dark {
     border-color: var(--et-color-border-default-dark);
   }
 }
 
-@utility border-default {
+@utility creem-border-default {
   border-color: var(--et-color-border-default);
   @variant dark {
     border-color: var(--et-color-border-default-dark);
   }
 }
 
-@utility bg-foreground-default {
+@utility creem-bg-foreground-default {
   background-color: var(--et-color-foreground-default);
   @variant dark {
     background-color: var(--et-color-foreground-default-dark);
   }
 }
 
-@utility text-foreground-default {
+@utility creem-text-foreground-default {
   color: var(--et-color-foreground-default);
   @variant dark {
     color: var(--et-color-foreground-default-dark);
   }
 }
 
-@utility border-foreground-default {
+@utility creem-border-foreground-default {
   border-color: var(--et-color-foreground-default);
   @variant dark {
     border-color: var(--et-color-foreground-default-dark);
   }
 }
 
-@utility foreground-default {
+@utility creem-foreground-default {
   color: var(--et-color-foreground-default);
   @variant dark {
     color: var(--et-color-foreground-default-dark);
   }
 }
 
-@utility bg-foreground-muted {
+@utility creem-bg-foreground-muted {
   background-color: var(--et-color-foreground-muted);
   @variant dark {
     background-color: var(--et-color-foreground-muted-dark);
   }
 }
 
-@utility text-foreground-muted {
+@utility creem-text-foreground-muted {
   color: var(--et-color-foreground-muted);
   @variant dark {
     color: var(--et-color-foreground-muted-dark);
   }
 }
 
-@utility border-foreground-muted {
+@utility creem-border-foreground-muted {
   border-color: var(--et-color-foreground-muted);
   @variant dark {
     border-color: var(--et-color-foreground-muted-dark);
   }
 }
 
-@utility foreground-muted {
+@utility creem-foreground-muted {
   color: var(--et-color-foreground-muted);
   @variant dark {
     color: var(--et-color-foreground-muted-dark);
   }
 }
 
-@utility bg-foreground-placeholder {
+@utility creem-bg-foreground-placeholder {
   background-color: var(--et-color-foreground-placeholder);
   @variant dark {
     background-color: var(--et-color-foreground-placeholder-dark);
   }
 }
 
-@utility text-foreground-placeholder {
+@utility creem-text-foreground-placeholder {
   color: var(--et-color-foreground-placeholder);
   @variant dark {
     color: var(--et-color-foreground-placeholder-dark);
   }
 }
 
-@utility border-foreground-placeholder {
+@utility creem-border-foreground-placeholder {
   border-color: var(--et-color-foreground-placeholder);
   @variant dark {
     border-color: var(--et-color-foreground-placeholder-dark);
   }
 }
 
-@utility foreground-placeholder {
+@utility creem-foreground-placeholder {
   color: var(--et-color-foreground-placeholder);
   @variant dark {
     color: var(--et-color-foreground-placeholder-dark);
   }
 }
 
-@utility bg-foreground-on-filled {
+@utility creem-bg-foreground-on-filled {
   background-color: var(--et-color-foreground-on-filled);
   @variant dark {
     background-color: var(--et-color-foreground-on-filled-dark);
   }
 }
 
-@utility text-foreground-on-filled {
+@utility creem-text-foreground-on-filled {
   color: var(--et-color-foreground-on-filled);
   @variant dark {
     color: var(--et-color-foreground-on-filled-dark);
   }
 }
 
-@utility border-foreground-on-filled {
+@utility creem-border-foreground-on-filled {
   border-color: var(--et-color-foreground-on-filled);
   @variant dark {
     border-color: var(--et-color-foreground-on-filled-dark);
   }
 }
 
-@utility foreground-on-filled {
+@utility creem-foreground-on-filled {
   color: var(--et-color-foreground-on-filled);
   @variant dark {
     color: var(--et-color-foreground-on-filled-dark);
   }
 }
 
-@utility bg-foreground-on-tonal {
+@utility creem-bg-foreground-on-tonal {
   background-color: var(--et-color-foreground-on-tonal);
   @variant dark {
     background-color: var(--et-color-foreground-on-tonal-dark);
   }
 }
 
-@utility text-foreground-on-tonal {
+@utility creem-text-foreground-on-tonal {
   color: var(--et-color-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-foreground-on-tonal-dark);
   }
 }
 
-@utility border-foreground-on-tonal {
+@utility creem-border-foreground-on-tonal {
   border-color: var(--et-color-foreground-on-tonal);
   @variant dark {
     border-color: var(--et-color-foreground-on-tonal-dark);
   }
 }
 
-@utility foreground-on-tonal {
+@utility creem-foreground-on-tonal {
   color: var(--et-color-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-foreground-on-tonal-dark);
   }
 }
 
-@utility bg-surface-inverse {
+@utility creem-bg-surface-inverse {
   background-color: var(--et-color-surface-inverse);
   @variant dark {
     background-color: var(--et-color-surface-inverse-dark);
   }
 }
 
-@utility text-surface-inverse {
+@utility creem-text-surface-inverse {
   color: var(--et-color-surface-inverse);
   @variant dark {
     color: var(--et-color-surface-inverse-dark);
   }
 }
 
-@utility border-surface-inverse {
+@utility creem-border-surface-inverse {
   border-color: var(--et-color-surface-inverse);
   @variant dark {
     border-color: var(--et-color-surface-inverse-dark);
   }
 }
 
-@utility surface-inverse {
+@utility creem-surface-inverse {
   background-color: var(--et-color-surface-inverse);
   @variant dark {
     background-color: var(--et-color-surface-inverse-dark);
   }
 }
 
-@utility bg-foreground-on-inverse-primary {
+@utility creem-bg-foreground-on-inverse-primary {
   background-color: var(--et-color-foreground-on-inverse-primary);
   @variant dark {
     background-color: var(--et-color-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility text-foreground-on-inverse-primary {
+@utility creem-text-foreground-on-inverse-primary {
   color: var(--et-color-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility border-foreground-on-inverse-primary {
+@utility creem-border-foreground-on-inverse-primary {
   border-color: var(--et-color-foreground-on-inverse-primary);
   @variant dark {
     border-color: var(--et-color-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility foreground-on-inverse-primary {
+@utility creem-foreground-on-inverse-primary {
   color: var(--et-color-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility bg-foreground-on-inverse-secondary {
+@utility creem-bg-foreground-on-inverse-secondary {
   background-color: var(--et-color-foreground-on-inverse-secondary);
   @variant dark {
     background-color: var(--et-color-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility text-foreground-on-inverse-secondary {
+@utility creem-text-foreground-on-inverse-secondary {
   color: var(--et-color-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility border-foreground-on-inverse-secondary {
+@utility creem-border-foreground-on-inverse-secondary {
   border-color: var(--et-color-foreground-on-inverse-secondary);
   @variant dark {
     border-color: var(--et-color-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility foreground-on-inverse-secondary {
+@utility creem-foreground-on-inverse-secondary {
   color: var(--et-color-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility bg-primary-surface-base {
+@utility creem-bg-primary-surface-base {
   background-color: var(--et-color-primary-surface-base);
   @variant dark {
     background-color: var(--et-color-primary-surface-base-dark);
   }
 }
 
-@utility text-primary-surface-base {
+@utility creem-text-primary-surface-base {
   color: var(--et-color-primary-surface-base);
   @variant dark {
     color: var(--et-color-primary-surface-base-dark);
   }
 }
 
-@utility border-primary-surface-base {
+@utility creem-border-primary-surface-base {
   border-color: var(--et-color-primary-surface-base);
   @variant dark {
     border-color: var(--et-color-primary-surface-base-dark);
   }
 }
 
-@utility primary-surface-base {
+@utility creem-primary-surface-base {
   background-color: var(--et-color-primary-surface-base);
   @variant dark {
     background-color: var(--et-color-primary-surface-base-dark);
   }
 }
 
-@utility bg-primary-surface-subtle {
+@utility creem-bg-primary-surface-subtle {
   background-color: var(--et-color-primary-surface-subtle);
   @variant dark {
     background-color: var(--et-color-primary-surface-subtle-dark);
   }
 }
 
-@utility text-primary-surface-subtle {
+@utility creem-text-primary-surface-subtle {
   color: var(--et-color-primary-surface-subtle);
   @variant dark {
     color: var(--et-color-primary-surface-subtle-dark);
   }
 }
 
-@utility border-primary-surface-subtle {
+@utility creem-border-primary-surface-subtle {
   border-color: var(--et-color-primary-surface-subtle);
   @variant dark {
     border-color: var(--et-color-primary-surface-subtle-dark);
   }
 }
 
-@utility primary-surface-subtle {
+@utility creem-primary-surface-subtle {
   background-color: var(--et-color-primary-surface-subtle);
   @variant dark {
     background-color: var(--et-color-primary-surface-subtle-dark);
   }
 }
 
-@utility bg-primary-surface-elevated {
+@utility creem-bg-primary-surface-elevated {
   background-color: var(--et-color-primary-surface-elevated);
   @variant dark {
     background-color: var(--et-color-primary-surface-elevated-dark);
   }
 }
 
-@utility text-primary-surface-elevated {
+@utility creem-text-primary-surface-elevated {
   color: var(--et-color-primary-surface-elevated);
   @variant dark {
     color: var(--et-color-primary-surface-elevated-dark);
   }
 }
 
-@utility border-primary-surface-elevated {
+@utility creem-border-primary-surface-elevated {
   border-color: var(--et-color-primary-surface-elevated);
   @variant dark {
     border-color: var(--et-color-primary-surface-elevated-dark);
   }
 }
 
-@utility primary-surface-elevated {
+@utility creem-primary-surface-elevated {
   background-color: var(--et-color-primary-surface-elevated);
   @variant dark {
     background-color: var(--et-color-primary-surface-elevated-dark);
   }
 }
 
-@utility bg-primary-surface-tonal {
+@utility creem-bg-primary-surface-tonal {
   background-color: var(--et-color-primary-surface-tonal);
   @variant dark {
     background-color: var(--et-color-primary-surface-tonal-dark);
   }
 }
 
-@utility text-primary-surface-tonal {
+@utility creem-text-primary-surface-tonal {
   color: var(--et-color-primary-surface-tonal);
   @variant dark {
     color: var(--et-color-primary-surface-tonal-dark);
   }
 }
 
-@utility border-primary-surface-tonal {
+@utility creem-border-primary-surface-tonal {
   border-color: var(--et-color-primary-surface-tonal);
   @variant dark {
     border-color: var(--et-color-primary-surface-tonal-dark);
   }
 }
 
-@utility primary-surface-tonal {
+@utility creem-primary-surface-tonal {
   background-color: var(--et-color-primary-surface-tonal);
   @variant dark {
     background-color: var(--et-color-primary-surface-tonal-dark);
   }
 }
 
-@utility bg-primary-surface-filled {
+@utility creem-bg-primary-surface-filled {
   background-color: var(--et-color-primary-surface-filled);
   @variant dark {
     background-color: var(--et-color-primary-surface-filled-dark);
   }
 }
 
-@utility text-primary-surface-filled {
+@utility creem-text-primary-surface-filled {
   color: var(--et-color-primary-surface-filled);
   @variant dark {
     color: var(--et-color-primary-surface-filled-dark);
   }
 }
 
-@utility border-primary-surface-filled {
+@utility creem-border-primary-surface-filled {
   border-color: var(--et-color-primary-surface-filled);
   @variant dark {
     border-color: var(--et-color-primary-surface-filled-dark);
   }
 }
 
-@utility primary-surface-filled {
+@utility creem-primary-surface-filled {
   background-color: var(--et-color-primary-surface-filled);
   @variant dark {
     background-color: var(--et-color-primary-surface-filled-dark);
   }
 }
 
-@utility bg-primary-border-subtle {
+@utility creem-bg-primary-border-subtle {
   background-color: var(--et-color-primary-border-subtle);
   @variant dark {
     background-color: var(--et-color-primary-border-subtle-dark);
   }
 }
 
-@utility text-primary-border-subtle {
+@utility creem-text-primary-border-subtle {
   color: var(--et-color-primary-border-subtle);
   @variant dark {
     color: var(--et-color-primary-border-subtle-dark);
   }
 }
 
-@utility border-primary-border-subtle {
+@utility creem-border-primary-border-subtle {
   border-color: var(--et-color-primary-border-subtle);
   @variant dark {
     border-color: var(--et-color-primary-border-subtle-dark);
   }
 }
 
-@utility primary-border-subtle {
+@utility creem-primary-border-subtle {
   border-color: var(--et-color-primary-border-subtle);
   @variant dark {
     border-color: var(--et-color-primary-border-subtle-dark);
   }
 }
 
-@utility bg-primary-border-default {
+@utility creem-bg-primary-border-default {
   background-color: var(--et-color-primary-border-default);
   @variant dark {
     background-color: var(--et-color-primary-border-default-dark);
   }
 }
 
-@utility text-primary-border-default {
+@utility creem-text-primary-border-default {
   color: var(--et-color-primary-border-default);
   @variant dark {
     color: var(--et-color-primary-border-default-dark);
   }
 }
 
-@utility border-primary-border-default {
+@utility creem-border-primary-border-default {
   border-color: var(--et-color-primary-border-default);
   @variant dark {
     border-color: var(--et-color-primary-border-default-dark);
   }
 }
 
-@utility primary-border-default {
+@utility creem-primary-border-default {
   border-color: var(--et-color-primary-border-default);
   @variant dark {
     border-color: var(--et-color-primary-border-default-dark);
   }
 }
 
-@utility bg-primary-foreground-default {
+@utility creem-bg-primary-foreground-default {
   background-color: var(--et-color-primary-foreground-default);
   @variant dark {
     background-color: var(--et-color-primary-foreground-default-dark);
   }
 }
 
-@utility text-primary-foreground-default {
+@utility creem-text-primary-foreground-default {
   color: var(--et-color-primary-foreground-default);
   @variant dark {
     color: var(--et-color-primary-foreground-default-dark);
   }
 }
 
-@utility border-primary-foreground-default {
+@utility creem-border-primary-foreground-default {
   border-color: var(--et-color-primary-foreground-default);
   @variant dark {
     border-color: var(--et-color-primary-foreground-default-dark);
   }
 }
 
-@utility primary-foreground-default {
+@utility creem-primary-foreground-default {
   color: var(--et-color-primary-foreground-default);
   @variant dark {
     color: var(--et-color-primary-foreground-default-dark);
   }
 }
 
-@utility bg-primary-foreground-muted {
+@utility creem-bg-primary-foreground-muted {
   background-color: var(--et-color-primary-foreground-muted);
   @variant dark {
     background-color: var(--et-color-primary-foreground-muted-dark);
   }
 }
 
-@utility text-primary-foreground-muted {
+@utility creem-text-primary-foreground-muted {
   color: var(--et-color-primary-foreground-muted);
   @variant dark {
     color: var(--et-color-primary-foreground-muted-dark);
   }
 }
 
-@utility border-primary-foreground-muted {
+@utility creem-border-primary-foreground-muted {
   border-color: var(--et-color-primary-foreground-muted);
   @variant dark {
     border-color: var(--et-color-primary-foreground-muted-dark);
   }
 }
 
-@utility primary-foreground-muted {
+@utility creem-primary-foreground-muted {
   color: var(--et-color-primary-foreground-muted);
   @variant dark {
     color: var(--et-color-primary-foreground-muted-dark);
   }
 }
 
-@utility bg-primary-foreground-placeholder {
+@utility creem-bg-primary-foreground-placeholder {
   background-color: var(--et-color-primary-foreground-placeholder);
   @variant dark {
     background-color: var(--et-color-primary-foreground-placeholder-dark);
   }
 }
 
-@utility text-primary-foreground-placeholder {
+@utility creem-text-primary-foreground-placeholder {
   color: var(--et-color-primary-foreground-placeholder);
   @variant dark {
     color: var(--et-color-primary-foreground-placeholder-dark);
   }
 }
 
-@utility border-primary-foreground-placeholder {
+@utility creem-border-primary-foreground-placeholder {
   border-color: var(--et-color-primary-foreground-placeholder);
   @variant dark {
     border-color: var(--et-color-primary-foreground-placeholder-dark);
   }
 }
 
-@utility primary-foreground-placeholder {
+@utility creem-primary-foreground-placeholder {
   color: var(--et-color-primary-foreground-placeholder);
   @variant dark {
     color: var(--et-color-primary-foreground-placeholder-dark);
   }
 }
 
-@utility bg-primary-foreground-on-filled {
+@utility creem-bg-primary-foreground-on-filled {
   background-color: var(--et-color-primary-foreground-on-filled);
   @variant dark {
     background-color: var(--et-color-primary-foreground-on-filled-dark);
   }
 }
 
-@utility text-primary-foreground-on-filled {
+@utility creem-text-primary-foreground-on-filled {
   color: var(--et-color-primary-foreground-on-filled);
   @variant dark {
     color: var(--et-color-primary-foreground-on-filled-dark);
   }
 }
 
-@utility border-primary-foreground-on-filled {
+@utility creem-border-primary-foreground-on-filled {
   border-color: var(--et-color-primary-foreground-on-filled);
   @variant dark {
     border-color: var(--et-color-primary-foreground-on-filled-dark);
   }
 }
 
-@utility primary-foreground-on-filled {
+@utility creem-primary-foreground-on-filled {
   color: var(--et-color-primary-foreground-on-filled);
   @variant dark {
     color: var(--et-color-primary-foreground-on-filled-dark);
   }
 }
 
-@utility bg-primary-foreground-on-tonal {
+@utility creem-bg-primary-foreground-on-tonal {
   background-color: var(--et-color-primary-foreground-on-tonal);
   @variant dark {
     background-color: var(--et-color-primary-foreground-on-tonal-dark);
   }
 }
 
-@utility text-primary-foreground-on-tonal {
+@utility creem-text-primary-foreground-on-tonal {
   color: var(--et-color-primary-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-primary-foreground-on-tonal-dark);
   }
 }
 
-@utility border-primary-foreground-on-tonal {
+@utility creem-border-primary-foreground-on-tonal {
   border-color: var(--et-color-primary-foreground-on-tonal);
   @variant dark {
     border-color: var(--et-color-primary-foreground-on-tonal-dark);
   }
 }
 
-@utility primary-foreground-on-tonal {
+@utility creem-primary-foreground-on-tonal {
   color: var(--et-color-primary-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-primary-foreground-on-tonal-dark);
   }
 }
 
-@utility bg-primary-surface-inverse {
+@utility creem-bg-primary-surface-inverse {
   background-color: var(--et-color-primary-surface-inverse);
   @variant dark {
     background-color: var(--et-color-primary-surface-inverse-dark);
   }
 }
 
-@utility text-primary-surface-inverse {
+@utility creem-text-primary-surface-inverse {
   color: var(--et-color-primary-surface-inverse);
   @variant dark {
     color: var(--et-color-primary-surface-inverse-dark);
   }
 }
 
-@utility border-primary-surface-inverse {
+@utility creem-border-primary-surface-inverse {
   border-color: var(--et-color-primary-surface-inverse);
   @variant dark {
     border-color: var(--et-color-primary-surface-inverse-dark);
   }
 }
 
-@utility primary-surface-inverse {
+@utility creem-primary-surface-inverse {
   background-color: var(--et-color-primary-surface-inverse);
   @variant dark {
     background-color: var(--et-color-primary-surface-inverse-dark);
   }
 }
 
-@utility bg-primary-foreground-on-inverse-primary {
+@utility creem-bg-primary-foreground-on-inverse-primary {
   background-color: var(--et-color-primary-foreground-on-inverse-primary);
   @variant dark {
     background-color: var(
@@ -1018,28 +1018,28 @@
   }
 }
 
-@utility text-primary-foreground-on-inverse-primary {
+@utility creem-text-primary-foreground-on-inverse-primary {
   color: var(--et-color-primary-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-primary-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility border-primary-foreground-on-inverse-primary {
+@utility creem-border-primary-foreground-on-inverse-primary {
   border-color: var(--et-color-primary-foreground-on-inverse-primary);
   @variant dark {
     border-color: var(--et-color-primary-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility primary-foreground-on-inverse-primary {
+@utility creem-primary-foreground-on-inverse-primary {
   color: var(--et-color-primary-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-primary-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility bg-primary-foreground-on-inverse-secondary {
+@utility creem-bg-primary-foreground-on-inverse-secondary {
   background-color: var(--et-color-primary-foreground-on-inverse-secondary);
   @variant dark {
     background-color: var(
@@ -1048,392 +1048,392 @@
   }
 }
 
-@utility text-primary-foreground-on-inverse-secondary {
+@utility creem-text-primary-foreground-on-inverse-secondary {
   color: var(--et-color-primary-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-primary-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility border-primary-foreground-on-inverse-secondary {
+@utility creem-border-primary-foreground-on-inverse-secondary {
   border-color: var(--et-color-primary-foreground-on-inverse-secondary);
   @variant dark {
     border-color: var(--et-color-primary-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility primary-foreground-on-inverse-secondary {
+@utility creem-primary-foreground-on-inverse-secondary {
   color: var(--et-color-primary-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-primary-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility bg-success-surface-base {
+@utility creem-bg-success-surface-base {
   background-color: var(--et-color-success-surface-base);
   @variant dark {
     background-color: var(--et-color-success-surface-base-dark);
   }
 }
 
-@utility text-success-surface-base {
+@utility creem-text-success-surface-base {
   color: var(--et-color-success-surface-base);
   @variant dark {
     color: var(--et-color-success-surface-base-dark);
   }
 }
 
-@utility border-success-surface-base {
+@utility creem-border-success-surface-base {
   border-color: var(--et-color-success-surface-base);
   @variant dark {
     border-color: var(--et-color-success-surface-base-dark);
   }
 }
 
-@utility success-surface-base {
+@utility creem-success-surface-base {
   background-color: var(--et-color-success-surface-base);
   @variant dark {
     background-color: var(--et-color-success-surface-base-dark);
   }
 }
 
-@utility bg-success-surface-subtle {
+@utility creem-bg-success-surface-subtle {
   background-color: var(--et-color-success-surface-subtle);
   @variant dark {
     background-color: var(--et-color-success-surface-subtle-dark);
   }
 }
 
-@utility text-success-surface-subtle {
+@utility creem-text-success-surface-subtle {
   color: var(--et-color-success-surface-subtle);
   @variant dark {
     color: var(--et-color-success-surface-subtle-dark);
   }
 }
 
-@utility border-success-surface-subtle {
+@utility creem-border-success-surface-subtle {
   border-color: var(--et-color-success-surface-subtle);
   @variant dark {
     border-color: var(--et-color-success-surface-subtle-dark);
   }
 }
 
-@utility success-surface-subtle {
+@utility creem-success-surface-subtle {
   background-color: var(--et-color-success-surface-subtle);
   @variant dark {
     background-color: var(--et-color-success-surface-subtle-dark);
   }
 }
 
-@utility bg-success-surface-elevated {
+@utility creem-bg-success-surface-elevated {
   background-color: var(--et-color-success-surface-elevated);
   @variant dark {
     background-color: var(--et-color-success-surface-elevated-dark);
   }
 }
 
-@utility text-success-surface-elevated {
+@utility creem-text-success-surface-elevated {
   color: var(--et-color-success-surface-elevated);
   @variant dark {
     color: var(--et-color-success-surface-elevated-dark);
   }
 }
 
-@utility border-success-surface-elevated {
+@utility creem-border-success-surface-elevated {
   border-color: var(--et-color-success-surface-elevated);
   @variant dark {
     border-color: var(--et-color-success-surface-elevated-dark);
   }
 }
 
-@utility success-surface-elevated {
+@utility creem-success-surface-elevated {
   background-color: var(--et-color-success-surface-elevated);
   @variant dark {
     background-color: var(--et-color-success-surface-elevated-dark);
   }
 }
 
-@utility bg-success-surface-tonal {
+@utility creem-bg-success-surface-tonal {
   background-color: var(--et-color-success-surface-tonal);
   @variant dark {
     background-color: var(--et-color-success-surface-tonal-dark);
   }
 }
 
-@utility text-success-surface-tonal {
+@utility creem-text-success-surface-tonal {
   color: var(--et-color-success-surface-tonal);
   @variant dark {
     color: var(--et-color-success-surface-tonal-dark);
   }
 }
 
-@utility border-success-surface-tonal {
+@utility creem-border-success-surface-tonal {
   border-color: var(--et-color-success-surface-tonal);
   @variant dark {
     border-color: var(--et-color-success-surface-tonal-dark);
   }
 }
 
-@utility success-surface-tonal {
+@utility creem-success-surface-tonal {
   background-color: var(--et-color-success-surface-tonal);
   @variant dark {
     background-color: var(--et-color-success-surface-tonal-dark);
   }
 }
 
-@utility bg-success-surface-filled {
+@utility creem-bg-success-surface-filled {
   background-color: var(--et-color-success-surface-filled);
   @variant dark {
     background-color: var(--et-color-success-surface-filled-dark);
   }
 }
 
-@utility text-success-surface-filled {
+@utility creem-text-success-surface-filled {
   color: var(--et-color-success-surface-filled);
   @variant dark {
     color: var(--et-color-success-surface-filled-dark);
   }
 }
 
-@utility border-success-surface-filled {
+@utility creem-border-success-surface-filled {
   border-color: var(--et-color-success-surface-filled);
   @variant dark {
     border-color: var(--et-color-success-surface-filled-dark);
   }
 }
 
-@utility success-surface-filled {
+@utility creem-success-surface-filled {
   background-color: var(--et-color-success-surface-filled);
   @variant dark {
     background-color: var(--et-color-success-surface-filled-dark);
   }
 }
 
-@utility bg-success-border-subtle {
+@utility creem-bg-success-border-subtle {
   background-color: var(--et-color-success-border-subtle);
   @variant dark {
     background-color: var(--et-color-success-border-subtle-dark);
   }
 }
 
-@utility text-success-border-subtle {
+@utility creem-text-success-border-subtle {
   color: var(--et-color-success-border-subtle);
   @variant dark {
     color: var(--et-color-success-border-subtle-dark);
   }
 }
 
-@utility border-success-border-subtle {
+@utility creem-border-success-border-subtle {
   border-color: var(--et-color-success-border-subtle);
   @variant dark {
     border-color: var(--et-color-success-border-subtle-dark);
   }
 }
 
-@utility success-border-subtle {
+@utility creem-success-border-subtle {
   border-color: var(--et-color-success-border-subtle);
   @variant dark {
     border-color: var(--et-color-success-border-subtle-dark);
   }
 }
 
-@utility bg-success-border-default {
+@utility creem-bg-success-border-default {
   background-color: var(--et-color-success-border-default);
   @variant dark {
     background-color: var(--et-color-success-border-default-dark);
   }
 }
 
-@utility text-success-border-default {
+@utility creem-text-success-border-default {
   color: var(--et-color-success-border-default);
   @variant dark {
     color: var(--et-color-success-border-default-dark);
   }
 }
 
-@utility border-success-border-default {
+@utility creem-border-success-border-default {
   border-color: var(--et-color-success-border-default);
   @variant dark {
     border-color: var(--et-color-success-border-default-dark);
   }
 }
 
-@utility success-border-default {
+@utility creem-success-border-default {
   border-color: var(--et-color-success-border-default);
   @variant dark {
     border-color: var(--et-color-success-border-default-dark);
   }
 }
 
-@utility bg-success-foreground-default {
+@utility creem-bg-success-foreground-default {
   background-color: var(--et-color-success-foreground-default);
   @variant dark {
     background-color: var(--et-color-success-foreground-default-dark);
   }
 }
 
-@utility text-success-foreground-default {
+@utility creem-text-success-foreground-default {
   color: var(--et-color-success-foreground-default);
   @variant dark {
     color: var(--et-color-success-foreground-default-dark);
   }
 }
 
-@utility border-success-foreground-default {
+@utility creem-border-success-foreground-default {
   border-color: var(--et-color-success-foreground-default);
   @variant dark {
     border-color: var(--et-color-success-foreground-default-dark);
   }
 }
 
-@utility success-foreground-default {
+@utility creem-success-foreground-default {
   color: var(--et-color-success-foreground-default);
   @variant dark {
     color: var(--et-color-success-foreground-default-dark);
   }
 }
 
-@utility bg-success-foreground-muted {
+@utility creem-bg-success-foreground-muted {
   background-color: var(--et-color-success-foreground-muted);
   @variant dark {
     background-color: var(--et-color-success-foreground-muted-dark);
   }
 }
 
-@utility text-success-foreground-muted {
+@utility creem-text-success-foreground-muted {
   color: var(--et-color-success-foreground-muted);
   @variant dark {
     color: var(--et-color-success-foreground-muted-dark);
   }
 }
 
-@utility border-success-foreground-muted {
+@utility creem-border-success-foreground-muted {
   border-color: var(--et-color-success-foreground-muted);
   @variant dark {
     border-color: var(--et-color-success-foreground-muted-dark);
   }
 }
 
-@utility success-foreground-muted {
+@utility creem-success-foreground-muted {
   color: var(--et-color-success-foreground-muted);
   @variant dark {
     color: var(--et-color-success-foreground-muted-dark);
   }
 }
 
-@utility bg-success-foreground-placeholder {
+@utility creem-bg-success-foreground-placeholder {
   background-color: var(--et-color-success-foreground-placeholder);
   @variant dark {
     background-color: var(--et-color-success-foreground-placeholder-dark);
   }
 }
 
-@utility text-success-foreground-placeholder {
+@utility creem-text-success-foreground-placeholder {
   color: var(--et-color-success-foreground-placeholder);
   @variant dark {
     color: var(--et-color-success-foreground-placeholder-dark);
   }
 }
 
-@utility border-success-foreground-placeholder {
+@utility creem-border-success-foreground-placeholder {
   border-color: var(--et-color-success-foreground-placeholder);
   @variant dark {
     border-color: var(--et-color-success-foreground-placeholder-dark);
   }
 }
 
-@utility success-foreground-placeholder {
+@utility creem-success-foreground-placeholder {
   color: var(--et-color-success-foreground-placeholder);
   @variant dark {
     color: var(--et-color-success-foreground-placeholder-dark);
   }
 }
 
-@utility bg-success-foreground-on-filled {
+@utility creem-bg-success-foreground-on-filled {
   background-color: var(--et-color-success-foreground-on-filled);
   @variant dark {
     background-color: var(--et-color-success-foreground-on-filled-dark);
   }
 }
 
-@utility text-success-foreground-on-filled {
+@utility creem-text-success-foreground-on-filled {
   color: var(--et-color-success-foreground-on-filled);
   @variant dark {
     color: var(--et-color-success-foreground-on-filled-dark);
   }
 }
 
-@utility border-success-foreground-on-filled {
+@utility creem-border-success-foreground-on-filled {
   border-color: var(--et-color-success-foreground-on-filled);
   @variant dark {
     border-color: var(--et-color-success-foreground-on-filled-dark);
   }
 }
 
-@utility success-foreground-on-filled {
+@utility creem-success-foreground-on-filled {
   color: var(--et-color-success-foreground-on-filled);
   @variant dark {
     color: var(--et-color-success-foreground-on-filled-dark);
   }
 }
 
-@utility bg-success-foreground-on-tonal {
+@utility creem-bg-success-foreground-on-tonal {
   background-color: var(--et-color-success-foreground-on-tonal);
   @variant dark {
     background-color: var(--et-color-success-foreground-on-tonal-dark);
   }
 }
 
-@utility text-success-foreground-on-tonal {
+@utility creem-text-success-foreground-on-tonal {
   color: var(--et-color-success-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-success-foreground-on-tonal-dark);
   }
 }
 
-@utility border-success-foreground-on-tonal {
+@utility creem-border-success-foreground-on-tonal {
   border-color: var(--et-color-success-foreground-on-tonal);
   @variant dark {
     border-color: var(--et-color-success-foreground-on-tonal-dark);
   }
 }
 
-@utility success-foreground-on-tonal {
+@utility creem-success-foreground-on-tonal {
   color: var(--et-color-success-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-success-foreground-on-tonal-dark);
   }
 }
 
-@utility bg-success-surface-inverse {
+@utility creem-bg-success-surface-inverse {
   background-color: var(--et-color-success-surface-inverse);
   @variant dark {
     background-color: var(--et-color-success-surface-inverse-dark);
   }
 }
 
-@utility text-success-surface-inverse {
+@utility creem-text-success-surface-inverse {
   color: var(--et-color-success-surface-inverse);
   @variant dark {
     color: var(--et-color-success-surface-inverse-dark);
   }
 }
 
-@utility border-success-surface-inverse {
+@utility creem-border-success-surface-inverse {
   border-color: var(--et-color-success-surface-inverse);
   @variant dark {
     border-color: var(--et-color-success-surface-inverse-dark);
   }
 }
 
-@utility success-surface-inverse {
+@utility creem-success-surface-inverse {
   background-color: var(--et-color-success-surface-inverse);
   @variant dark {
     background-color: var(--et-color-success-surface-inverse-dark);
   }
 }
 
-@utility bg-success-foreground-on-inverse-primary {
+@utility creem-bg-success-foreground-on-inverse-primary {
   background-color: var(--et-color-success-foreground-on-inverse-primary);
   @variant dark {
     background-color: var(
@@ -1442,28 +1442,28 @@
   }
 }
 
-@utility text-success-foreground-on-inverse-primary {
+@utility creem-text-success-foreground-on-inverse-primary {
   color: var(--et-color-success-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-success-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility border-success-foreground-on-inverse-primary {
+@utility creem-border-success-foreground-on-inverse-primary {
   border-color: var(--et-color-success-foreground-on-inverse-primary);
   @variant dark {
     border-color: var(--et-color-success-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility success-foreground-on-inverse-primary {
+@utility creem-success-foreground-on-inverse-primary {
   color: var(--et-color-success-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-success-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility bg-success-foreground-on-inverse-secondary {
+@utility creem-bg-success-foreground-on-inverse-secondary {
   background-color: var(--et-color-success-foreground-on-inverse-secondary);
   @variant dark {
     background-color: var(
@@ -1472,392 +1472,392 @@
   }
 }
 
-@utility text-success-foreground-on-inverse-secondary {
+@utility creem-text-success-foreground-on-inverse-secondary {
   color: var(--et-color-success-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-success-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility border-success-foreground-on-inverse-secondary {
+@utility creem-border-success-foreground-on-inverse-secondary {
   border-color: var(--et-color-success-foreground-on-inverse-secondary);
   @variant dark {
     border-color: var(--et-color-success-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility success-foreground-on-inverse-secondary {
+@utility creem-success-foreground-on-inverse-secondary {
   color: var(--et-color-success-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-success-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility bg-warning-surface-base {
+@utility creem-bg-warning-surface-base {
   background-color: var(--et-color-warning-surface-base);
   @variant dark {
     background-color: var(--et-color-warning-surface-base-dark);
   }
 }
 
-@utility text-warning-surface-base {
+@utility creem-text-warning-surface-base {
   color: var(--et-color-warning-surface-base);
   @variant dark {
     color: var(--et-color-warning-surface-base-dark);
   }
 }
 
-@utility border-warning-surface-base {
+@utility creem-border-warning-surface-base {
   border-color: var(--et-color-warning-surface-base);
   @variant dark {
     border-color: var(--et-color-warning-surface-base-dark);
   }
 }
 
-@utility warning-surface-base {
+@utility creem-warning-surface-base {
   background-color: var(--et-color-warning-surface-base);
   @variant dark {
     background-color: var(--et-color-warning-surface-base-dark);
   }
 }
 
-@utility bg-warning-surface-subtle {
+@utility creem-bg-warning-surface-subtle {
   background-color: var(--et-color-warning-surface-subtle);
   @variant dark {
     background-color: var(--et-color-warning-surface-subtle-dark);
   }
 }
 
-@utility text-warning-surface-subtle {
+@utility creem-text-warning-surface-subtle {
   color: var(--et-color-warning-surface-subtle);
   @variant dark {
     color: var(--et-color-warning-surface-subtle-dark);
   }
 }
 
-@utility border-warning-surface-subtle {
+@utility creem-border-warning-surface-subtle {
   border-color: var(--et-color-warning-surface-subtle);
   @variant dark {
     border-color: var(--et-color-warning-surface-subtle-dark);
   }
 }
 
-@utility warning-surface-subtle {
+@utility creem-warning-surface-subtle {
   background-color: var(--et-color-warning-surface-subtle);
   @variant dark {
     background-color: var(--et-color-warning-surface-subtle-dark);
   }
 }
 
-@utility bg-warning-surface-elevated {
+@utility creem-bg-warning-surface-elevated {
   background-color: var(--et-color-warning-surface-elevated);
   @variant dark {
     background-color: var(--et-color-warning-surface-elevated-dark);
   }
 }
 
-@utility text-warning-surface-elevated {
+@utility creem-text-warning-surface-elevated {
   color: var(--et-color-warning-surface-elevated);
   @variant dark {
     color: var(--et-color-warning-surface-elevated-dark);
   }
 }
 
-@utility border-warning-surface-elevated {
+@utility creem-border-warning-surface-elevated {
   border-color: var(--et-color-warning-surface-elevated);
   @variant dark {
     border-color: var(--et-color-warning-surface-elevated-dark);
   }
 }
 
-@utility warning-surface-elevated {
+@utility creem-warning-surface-elevated {
   background-color: var(--et-color-warning-surface-elevated);
   @variant dark {
     background-color: var(--et-color-warning-surface-elevated-dark);
   }
 }
 
-@utility bg-warning-surface-tonal {
+@utility creem-bg-warning-surface-tonal {
   background-color: var(--et-color-warning-surface-tonal);
   @variant dark {
     background-color: var(--et-color-warning-surface-tonal-dark);
   }
 }
 
-@utility text-warning-surface-tonal {
+@utility creem-text-warning-surface-tonal {
   color: var(--et-color-warning-surface-tonal);
   @variant dark {
     color: var(--et-color-warning-surface-tonal-dark);
   }
 }
 
-@utility border-warning-surface-tonal {
+@utility creem-border-warning-surface-tonal {
   border-color: var(--et-color-warning-surface-tonal);
   @variant dark {
     border-color: var(--et-color-warning-surface-tonal-dark);
   }
 }
 
-@utility warning-surface-tonal {
+@utility creem-warning-surface-tonal {
   background-color: var(--et-color-warning-surface-tonal);
   @variant dark {
     background-color: var(--et-color-warning-surface-tonal-dark);
   }
 }
 
-@utility bg-warning-surface-filled {
+@utility creem-bg-warning-surface-filled {
   background-color: var(--et-color-warning-surface-filled);
   @variant dark {
     background-color: var(--et-color-warning-surface-filled-dark);
   }
 }
 
-@utility text-warning-surface-filled {
+@utility creem-text-warning-surface-filled {
   color: var(--et-color-warning-surface-filled);
   @variant dark {
     color: var(--et-color-warning-surface-filled-dark);
   }
 }
 
-@utility border-warning-surface-filled {
+@utility creem-border-warning-surface-filled {
   border-color: var(--et-color-warning-surface-filled);
   @variant dark {
     border-color: var(--et-color-warning-surface-filled-dark);
   }
 }
 
-@utility warning-surface-filled {
+@utility creem-warning-surface-filled {
   background-color: var(--et-color-warning-surface-filled);
   @variant dark {
     background-color: var(--et-color-warning-surface-filled-dark);
   }
 }
 
-@utility bg-warning-border-subtle {
+@utility creem-bg-warning-border-subtle {
   background-color: var(--et-color-warning-border-subtle);
   @variant dark {
     background-color: var(--et-color-warning-border-subtle-dark);
   }
 }
 
-@utility text-warning-border-subtle {
+@utility creem-text-warning-border-subtle {
   color: var(--et-color-warning-border-subtle);
   @variant dark {
     color: var(--et-color-warning-border-subtle-dark);
   }
 }
 
-@utility border-warning-border-subtle {
+@utility creem-border-warning-border-subtle {
   border-color: var(--et-color-warning-border-subtle);
   @variant dark {
     border-color: var(--et-color-warning-border-subtle-dark);
   }
 }
 
-@utility warning-border-subtle {
+@utility creem-warning-border-subtle {
   border-color: var(--et-color-warning-border-subtle);
   @variant dark {
     border-color: var(--et-color-warning-border-subtle-dark);
   }
 }
 
-@utility bg-warning-border-default {
+@utility creem-bg-warning-border-default {
   background-color: var(--et-color-warning-border-default);
   @variant dark {
     background-color: var(--et-color-warning-border-default-dark);
   }
 }
 
-@utility text-warning-border-default {
+@utility creem-text-warning-border-default {
   color: var(--et-color-warning-border-default);
   @variant dark {
     color: var(--et-color-warning-border-default-dark);
   }
 }
 
-@utility border-warning-border-default {
+@utility creem-border-warning-border-default {
   border-color: var(--et-color-warning-border-default);
   @variant dark {
     border-color: var(--et-color-warning-border-default-dark);
   }
 }
 
-@utility warning-border-default {
+@utility creem-warning-border-default {
   border-color: var(--et-color-warning-border-default);
   @variant dark {
     border-color: var(--et-color-warning-border-default-dark);
   }
 }
 
-@utility bg-warning-foreground-default {
+@utility creem-bg-warning-foreground-default {
   background-color: var(--et-color-warning-foreground-default);
   @variant dark {
     background-color: var(--et-color-warning-foreground-default-dark);
   }
 }
 
-@utility text-warning-foreground-default {
+@utility creem-text-warning-foreground-default {
   color: var(--et-color-warning-foreground-default);
   @variant dark {
     color: var(--et-color-warning-foreground-default-dark);
   }
 }
 
-@utility border-warning-foreground-default {
+@utility creem-border-warning-foreground-default {
   border-color: var(--et-color-warning-foreground-default);
   @variant dark {
     border-color: var(--et-color-warning-foreground-default-dark);
   }
 }
 
-@utility warning-foreground-default {
+@utility creem-warning-foreground-default {
   color: var(--et-color-warning-foreground-default);
   @variant dark {
     color: var(--et-color-warning-foreground-default-dark);
   }
 }
 
-@utility bg-warning-foreground-muted {
+@utility creem-bg-warning-foreground-muted {
   background-color: var(--et-color-warning-foreground-muted);
   @variant dark {
     background-color: var(--et-color-warning-foreground-muted-dark);
   }
 }
 
-@utility text-warning-foreground-muted {
+@utility creem-text-warning-foreground-muted {
   color: var(--et-color-warning-foreground-muted);
   @variant dark {
     color: var(--et-color-warning-foreground-muted-dark);
   }
 }
 
-@utility border-warning-foreground-muted {
+@utility creem-border-warning-foreground-muted {
   border-color: var(--et-color-warning-foreground-muted);
   @variant dark {
     border-color: var(--et-color-warning-foreground-muted-dark);
   }
 }
 
-@utility warning-foreground-muted {
+@utility creem-warning-foreground-muted {
   color: var(--et-color-warning-foreground-muted);
   @variant dark {
     color: var(--et-color-warning-foreground-muted-dark);
   }
 }
 
-@utility bg-warning-foreground-placeholder {
+@utility creem-bg-warning-foreground-placeholder {
   background-color: var(--et-color-warning-foreground-placeholder);
   @variant dark {
     background-color: var(--et-color-warning-foreground-placeholder-dark);
   }
 }
 
-@utility text-warning-foreground-placeholder {
+@utility creem-text-warning-foreground-placeholder {
   color: var(--et-color-warning-foreground-placeholder);
   @variant dark {
     color: var(--et-color-warning-foreground-placeholder-dark);
   }
 }
 
-@utility border-warning-foreground-placeholder {
+@utility creem-border-warning-foreground-placeholder {
   border-color: var(--et-color-warning-foreground-placeholder);
   @variant dark {
     border-color: var(--et-color-warning-foreground-placeholder-dark);
   }
 }
 
-@utility warning-foreground-placeholder {
+@utility creem-warning-foreground-placeholder {
   color: var(--et-color-warning-foreground-placeholder);
   @variant dark {
     color: var(--et-color-warning-foreground-placeholder-dark);
   }
 }
 
-@utility bg-warning-foreground-on-filled {
+@utility creem-bg-warning-foreground-on-filled {
   background-color: var(--et-color-warning-foreground-on-filled);
   @variant dark {
     background-color: var(--et-color-warning-foreground-on-filled-dark);
   }
 }
 
-@utility text-warning-foreground-on-filled {
+@utility creem-text-warning-foreground-on-filled {
   color: var(--et-color-warning-foreground-on-filled);
   @variant dark {
     color: var(--et-color-warning-foreground-on-filled-dark);
   }
 }
 
-@utility border-warning-foreground-on-filled {
+@utility creem-border-warning-foreground-on-filled {
   border-color: var(--et-color-warning-foreground-on-filled);
   @variant dark {
     border-color: var(--et-color-warning-foreground-on-filled-dark);
   }
 }
 
-@utility warning-foreground-on-filled {
+@utility creem-warning-foreground-on-filled {
   color: var(--et-color-warning-foreground-on-filled);
   @variant dark {
     color: var(--et-color-warning-foreground-on-filled-dark);
   }
 }
 
-@utility bg-warning-foreground-on-tonal {
+@utility creem-bg-warning-foreground-on-tonal {
   background-color: var(--et-color-warning-foreground-on-tonal);
   @variant dark {
     background-color: var(--et-color-warning-foreground-on-tonal-dark);
   }
 }
 
-@utility text-warning-foreground-on-tonal {
+@utility creem-text-warning-foreground-on-tonal {
   color: var(--et-color-warning-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-warning-foreground-on-tonal-dark);
   }
 }
 
-@utility border-warning-foreground-on-tonal {
+@utility creem-border-warning-foreground-on-tonal {
   border-color: var(--et-color-warning-foreground-on-tonal);
   @variant dark {
     border-color: var(--et-color-warning-foreground-on-tonal-dark);
   }
 }
 
-@utility warning-foreground-on-tonal {
+@utility creem-warning-foreground-on-tonal {
   color: var(--et-color-warning-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-warning-foreground-on-tonal-dark);
   }
 }
 
-@utility bg-warning-surface-inverse {
+@utility creem-bg-warning-surface-inverse {
   background-color: var(--et-color-warning-surface-inverse);
   @variant dark {
     background-color: var(--et-color-warning-surface-inverse-dark);
   }
 }
 
-@utility text-warning-surface-inverse {
+@utility creem-text-warning-surface-inverse {
   color: var(--et-color-warning-surface-inverse);
   @variant dark {
     color: var(--et-color-warning-surface-inverse-dark);
   }
 }
 
-@utility border-warning-surface-inverse {
+@utility creem-border-warning-surface-inverse {
   border-color: var(--et-color-warning-surface-inverse);
   @variant dark {
     border-color: var(--et-color-warning-surface-inverse-dark);
   }
 }
 
-@utility warning-surface-inverse {
+@utility creem-warning-surface-inverse {
   background-color: var(--et-color-warning-surface-inverse);
   @variant dark {
     background-color: var(--et-color-warning-surface-inverse-dark);
   }
 }
 
-@utility bg-warning-foreground-on-inverse-primary {
+@utility creem-bg-warning-foreground-on-inverse-primary {
   background-color: var(--et-color-warning-foreground-on-inverse-primary);
   @variant dark {
     background-color: var(
@@ -1866,28 +1866,28 @@
   }
 }
 
-@utility text-warning-foreground-on-inverse-primary {
+@utility creem-text-warning-foreground-on-inverse-primary {
   color: var(--et-color-warning-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-warning-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility border-warning-foreground-on-inverse-primary {
+@utility creem-border-warning-foreground-on-inverse-primary {
   border-color: var(--et-color-warning-foreground-on-inverse-primary);
   @variant dark {
     border-color: var(--et-color-warning-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility warning-foreground-on-inverse-primary {
+@utility creem-warning-foreground-on-inverse-primary {
   color: var(--et-color-warning-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-warning-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility bg-warning-foreground-on-inverse-secondary {
+@utility creem-bg-warning-foreground-on-inverse-secondary {
   background-color: var(--et-color-warning-foreground-on-inverse-secondary);
   @variant dark {
     background-color: var(
@@ -1896,420 +1896,420 @@
   }
 }
 
-@utility text-warning-foreground-on-inverse-secondary {
+@utility creem-text-warning-foreground-on-inverse-secondary {
   color: var(--et-color-warning-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-warning-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility border-warning-foreground-on-inverse-secondary {
+@utility creem-border-warning-foreground-on-inverse-secondary {
   border-color: var(--et-color-warning-foreground-on-inverse-secondary);
   @variant dark {
     border-color: var(--et-color-warning-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility warning-foreground-on-inverse-secondary {
+@utility creem-warning-foreground-on-inverse-secondary {
   color: var(--et-color-warning-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-warning-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility bg-error-surface-base {
+@utility creem-bg-error-surface-base {
   background-color: var(--et-color-error-surface-base);
   @variant dark {
     background-color: var(--et-color-error-surface-base-dark);
   }
 }
 
-@utility text-error-surface-base {
+@utility creem-text-error-surface-base {
   color: var(--et-color-error-surface-base);
   @variant dark {
     color: var(--et-color-error-surface-base-dark);
   }
 }
 
-@utility border-error-surface-base {
+@utility creem-border-error-surface-base {
   border-color: var(--et-color-error-surface-base);
   @variant dark {
     border-color: var(--et-color-error-surface-base-dark);
   }
 }
 
-@utility error-surface-base {
+@utility creem-error-surface-base {
   background-color: var(--et-color-error-surface-base);
   @variant dark {
     background-color: var(--et-color-error-surface-base-dark);
   }
 }
 
-@utility bg-error-surface-subtle {
+@utility creem-bg-error-surface-subtle {
   background-color: var(--et-color-error-surface-subtle);
   @variant dark {
     background-color: var(--et-color-error-surface-subtle-dark);
   }
 }
 
-@utility text-error-surface-subtle {
+@utility creem-text-error-surface-subtle {
   color: var(--et-color-error-surface-subtle);
   @variant dark {
     color: var(--et-color-error-surface-subtle-dark);
   }
 }
 
-@utility border-error-surface-subtle {
+@utility creem-border-error-surface-subtle {
   border-color: var(--et-color-error-surface-subtle);
   @variant dark {
     border-color: var(--et-color-error-surface-subtle-dark);
   }
 }
 
-@utility error-surface-subtle {
+@utility creem-error-surface-subtle {
   background-color: var(--et-color-error-surface-subtle);
   @variant dark {
     background-color: var(--et-color-error-surface-subtle-dark);
   }
 }
 
-@utility bg-error-surface-elevated {
+@utility creem-bg-error-surface-elevated {
   background-color: var(--et-color-error-surface-elevated);
   @variant dark {
     background-color: var(--et-color-error-surface-elevated-dark);
   }
 }
 
-@utility text-error-surface-elevated {
+@utility creem-text-error-surface-elevated {
   color: var(--et-color-error-surface-elevated);
   @variant dark {
     color: var(--et-color-error-surface-elevated-dark);
   }
 }
 
-@utility border-error-surface-elevated {
+@utility creem-border-error-surface-elevated {
   border-color: var(--et-color-error-surface-elevated);
   @variant dark {
     border-color: var(--et-color-error-surface-elevated-dark);
   }
 }
 
-@utility error-surface-elevated {
+@utility creem-error-surface-elevated {
   background-color: var(--et-color-error-surface-elevated);
   @variant dark {
     background-color: var(--et-color-error-surface-elevated-dark);
   }
 }
 
-@utility bg-error-surface-tonal {
+@utility creem-bg-error-surface-tonal {
   background-color: var(--et-color-error-surface-tonal);
   @variant dark {
     background-color: var(--et-color-error-surface-tonal-dark);
   }
 }
 
-@utility text-error-surface-tonal {
+@utility creem-text-error-surface-tonal {
   color: var(--et-color-error-surface-tonal);
   @variant dark {
     color: var(--et-color-error-surface-tonal-dark);
   }
 }
 
-@utility border-error-surface-tonal {
+@utility creem-border-error-surface-tonal {
   border-color: var(--et-color-error-surface-tonal);
   @variant dark {
     border-color: var(--et-color-error-surface-tonal-dark);
   }
 }
 
-@utility error-surface-tonal {
+@utility creem-error-surface-tonal {
   background-color: var(--et-color-error-surface-tonal);
   @variant dark {
     background-color: var(--et-color-error-surface-tonal-dark);
   }
 }
 
-@utility bg-error-surface-filled {
+@utility creem-bg-error-surface-filled {
   background-color: var(--et-color-error-surface-filled);
   @variant dark {
     background-color: var(--et-color-error-surface-filled-dark);
   }
 }
 
-@utility text-error-surface-filled {
+@utility creem-text-error-surface-filled {
   color: var(--et-color-error-surface-filled);
   @variant dark {
     color: var(--et-color-error-surface-filled-dark);
   }
 }
 
-@utility border-error-surface-filled {
+@utility creem-border-error-surface-filled {
   border-color: var(--et-color-error-surface-filled);
   @variant dark {
     border-color: var(--et-color-error-surface-filled-dark);
   }
 }
 
-@utility error-surface-filled {
+@utility creem-error-surface-filled {
   background-color: var(--et-color-error-surface-filled);
   @variant dark {
     background-color: var(--et-color-error-surface-filled-dark);
   }
 }
 
-@utility bg-error-border-subtle {
+@utility creem-bg-error-border-subtle {
   background-color: var(--et-color-error-border-subtle);
   @variant dark {
     background-color: var(--et-color-error-border-subtle-dark);
   }
 }
 
-@utility text-error-border-subtle {
+@utility creem-text-error-border-subtle {
   color: var(--et-color-error-border-subtle);
   @variant dark {
     color: var(--et-color-error-border-subtle-dark);
   }
 }
 
-@utility border-error-border-subtle {
+@utility creem-border-error-border-subtle {
   border-color: var(--et-color-error-border-subtle);
   @variant dark {
     border-color: var(--et-color-error-border-subtle-dark);
   }
 }
 
-@utility error-border-subtle {
+@utility creem-error-border-subtle {
   border-color: var(--et-color-error-border-subtle);
   @variant dark {
     border-color: var(--et-color-error-border-subtle-dark);
   }
 }
 
-@utility bg-error-border-default {
+@utility creem-bg-error-border-default {
   background-color: var(--et-color-error-border-default);
   @variant dark {
     background-color: var(--et-color-error-border-default-dark);
   }
 }
 
-@utility text-error-border-default {
+@utility creem-text-error-border-default {
   color: var(--et-color-error-border-default);
   @variant dark {
     color: var(--et-color-error-border-default-dark);
   }
 }
 
-@utility border-error-border-default {
+@utility creem-border-error-border-default {
   border-color: var(--et-color-error-border-default);
   @variant dark {
     border-color: var(--et-color-error-border-default-dark);
   }
 }
 
-@utility error-border-default {
+@utility creem-error-border-default {
   border-color: var(--et-color-error-border-default);
   @variant dark {
     border-color: var(--et-color-error-border-default-dark);
   }
 }
 
-@utility bg-error-foreground-default {
+@utility creem-bg-error-foreground-default {
   background-color: var(--et-color-error-foreground-default);
   @variant dark {
     background-color: var(--et-color-error-foreground-default-dark);
   }
 }
 
-@utility text-error-foreground-default {
+@utility creem-text-error-foreground-default {
   color: var(--et-color-error-foreground-default);
   @variant dark {
     color: var(--et-color-error-foreground-default-dark);
   }
 }
 
-@utility border-error-foreground-default {
+@utility creem-border-error-foreground-default {
   border-color: var(--et-color-error-foreground-default);
   @variant dark {
     border-color: var(--et-color-error-foreground-default-dark);
   }
 }
 
-@utility error-foreground-default {
+@utility creem-error-foreground-default {
   color: var(--et-color-error-foreground-default);
   @variant dark {
     color: var(--et-color-error-foreground-default-dark);
   }
 }
 
-@utility bg-error-foreground-muted {
+@utility creem-bg-error-foreground-muted {
   background-color: var(--et-color-error-foreground-muted);
   @variant dark {
     background-color: var(--et-color-error-foreground-muted-dark);
   }
 }
 
-@utility text-error-foreground-muted {
+@utility creem-text-error-foreground-muted {
   color: var(--et-color-error-foreground-muted);
   @variant dark {
     color: var(--et-color-error-foreground-muted-dark);
   }
 }
 
-@utility border-error-foreground-muted {
+@utility creem-border-error-foreground-muted {
   border-color: var(--et-color-error-foreground-muted);
   @variant dark {
     border-color: var(--et-color-error-foreground-muted-dark);
   }
 }
 
-@utility error-foreground-muted {
+@utility creem-error-foreground-muted {
   color: var(--et-color-error-foreground-muted);
   @variant dark {
     color: var(--et-color-error-foreground-muted-dark);
   }
 }
 
-@utility bg-error-foreground-placeholder {
+@utility creem-bg-error-foreground-placeholder {
   background-color: var(--et-color-error-foreground-placeholder);
   @variant dark {
     background-color: var(--et-color-error-foreground-placeholder-dark);
   }
 }
 
-@utility text-error-foreground-placeholder {
+@utility creem-text-error-foreground-placeholder {
   color: var(--et-color-error-foreground-placeholder);
   @variant dark {
     color: var(--et-color-error-foreground-placeholder-dark);
   }
 }
 
-@utility border-error-foreground-placeholder {
+@utility creem-border-error-foreground-placeholder {
   border-color: var(--et-color-error-foreground-placeholder);
   @variant dark {
     border-color: var(--et-color-error-foreground-placeholder-dark);
   }
 }
 
-@utility error-foreground-placeholder {
+@utility creem-error-foreground-placeholder {
   color: var(--et-color-error-foreground-placeholder);
   @variant dark {
     color: var(--et-color-error-foreground-placeholder-dark);
   }
 }
 
-@utility bg-error-foreground-on-filled {
+@utility creem-bg-error-foreground-on-filled {
   background-color: var(--et-color-error-foreground-on-filled);
   @variant dark {
     background-color: var(--et-color-error-foreground-on-filled-dark);
   }
 }
 
-@utility text-error-foreground-on-filled {
+@utility creem-text-error-foreground-on-filled {
   color: var(--et-color-error-foreground-on-filled);
   @variant dark {
     color: var(--et-color-error-foreground-on-filled-dark);
   }
 }
 
-@utility border-error-foreground-on-filled {
+@utility creem-border-error-foreground-on-filled {
   border-color: var(--et-color-error-foreground-on-filled);
   @variant dark {
     border-color: var(--et-color-error-foreground-on-filled-dark);
   }
 }
 
-@utility error-foreground-on-filled {
+@utility creem-error-foreground-on-filled {
   color: var(--et-color-error-foreground-on-filled);
   @variant dark {
     color: var(--et-color-error-foreground-on-filled-dark);
   }
 }
 
-@utility bg-error-foreground-on-tonal {
+@utility creem-bg-error-foreground-on-tonal {
   background-color: var(--et-color-error-foreground-on-tonal);
   @variant dark {
     background-color: var(--et-color-error-foreground-on-tonal-dark);
   }
 }
 
-@utility text-error-foreground-on-tonal {
+@utility creem-text-error-foreground-on-tonal {
   color: var(--et-color-error-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-error-foreground-on-tonal-dark);
   }
 }
 
-@utility border-error-foreground-on-tonal {
+@utility creem-border-error-foreground-on-tonal {
   border-color: var(--et-color-error-foreground-on-tonal);
   @variant dark {
     border-color: var(--et-color-error-foreground-on-tonal-dark);
   }
 }
 
-@utility error-foreground-on-tonal {
+@utility creem-error-foreground-on-tonal {
   color: var(--et-color-error-foreground-on-tonal);
   @variant dark {
     color: var(--et-color-error-foreground-on-tonal-dark);
   }
 }
 
-@utility bg-error-surface-inverse {
+@utility creem-bg-error-surface-inverse {
   background-color: var(--et-color-error-surface-inverse);
   @variant dark {
     background-color: var(--et-color-error-surface-inverse-dark);
   }
 }
 
-@utility text-error-surface-inverse {
+@utility creem-text-error-surface-inverse {
   color: var(--et-color-error-surface-inverse);
   @variant dark {
     color: var(--et-color-error-surface-inverse-dark);
   }
 }
 
-@utility border-error-surface-inverse {
+@utility creem-border-error-surface-inverse {
   border-color: var(--et-color-error-surface-inverse);
   @variant dark {
     border-color: var(--et-color-error-surface-inverse-dark);
   }
 }
 
-@utility error-surface-inverse {
+@utility creem-error-surface-inverse {
   background-color: var(--et-color-error-surface-inverse);
   @variant dark {
     background-color: var(--et-color-error-surface-inverse-dark);
   }
 }
 
-@utility bg-error-foreground-on-inverse-primary {
+@utility creem-bg-error-foreground-on-inverse-primary {
   background-color: var(--et-color-error-foreground-on-inverse-primary);
   @variant dark {
     background-color: var(--et-color-error-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility text-error-foreground-on-inverse-primary {
+@utility creem-text-error-foreground-on-inverse-primary {
   color: var(--et-color-error-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-error-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility border-error-foreground-on-inverse-primary {
+@utility creem-border-error-foreground-on-inverse-primary {
   border-color: var(--et-color-error-foreground-on-inverse-primary);
   @variant dark {
     border-color: var(--et-color-error-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility error-foreground-on-inverse-primary {
+@utility creem-error-foreground-on-inverse-primary {
   color: var(--et-color-error-foreground-on-inverse-primary);
   @variant dark {
     color: var(--et-color-error-foreground-on-inverse-primary-dark);
   }
 }
 
-@utility bg-error-foreground-on-inverse-secondary {
+@utility creem-bg-error-foreground-on-inverse-secondary {
   background-color: var(--et-color-error-foreground-on-inverse-secondary);
   @variant dark {
     background-color: var(
@@ -2318,21 +2318,21 @@
   }
 }
 
-@utility text-error-foreground-on-inverse-secondary {
+@utility creem-text-error-foreground-on-inverse-secondary {
   color: var(--et-color-error-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-error-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility border-error-foreground-on-inverse-secondary {
+@utility creem-border-error-foreground-on-inverse-secondary {
   border-color: var(--et-color-error-foreground-on-inverse-secondary);
   @variant dark {
     border-color: var(--et-color-error-foreground-on-inverse-secondary-dark);
   }
 }
 
-@utility error-foreground-on-inverse-secondary {
+@utility creem-error-foreground-on-inverse-secondary {
   color: var(--et-color-error-foreground-on-inverse-secondary);
   @variant dark {
     color: var(--et-color-error-foreground-on-inverse-secondary-dark);

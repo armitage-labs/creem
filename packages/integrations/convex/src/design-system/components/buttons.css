@@ -1,6 +1,6 @@
 /* Components: Buttons */
 
-@utility button-filled {
+@utility creem-button-filled {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -93,7 +93,7 @@
   }
 }
 
-@utility button-faded {
+@utility creem-button-faded {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -186,7 +186,7 @@
   }
 }
 
-@utility button-outline {
+@utility creem-button-outline {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -282,7 +282,7 @@
   }
 }
 
-@utility button-icon {
+@utility creem-button-icon {
   width: 2rem;
   height: 2rem;
   padding: 0;

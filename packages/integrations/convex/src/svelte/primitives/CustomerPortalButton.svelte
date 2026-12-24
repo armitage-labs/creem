@@ -47,7 +47,7 @@
 {#if onOpenPortal}
   <button
     type="button"
-    class={`${className || "button-outline"} disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer`}
+    class={`${className || "creem-button-outline"} disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer`}
     {disabled}
     onclick={handleClick}
   >
@@ -62,7 +62,7 @@
     href={href}
     target="_blank"
     rel="noopener noreferrer"
-    class={`${className || "button-outline"}`}
+    class={`${className || "creem-button-outline"}`}
   >
     {#if children}
       {@render children()}
