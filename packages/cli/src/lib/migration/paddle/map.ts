@@ -7,23 +7,22 @@ import type {
 } from "creem/models/operations";
 import type { CreemCatalog } from "../catalog";
 import { billing, trialDays } from "../billing";
+import { adoptionMatcher, issue, type MigrationPlan, type MigrationRequest } from "../plan";
 import {
-  adoptionMatcher,
-  clearsField,
-  issue,
-  sameName,
-  type MigrationPlan,
-  type MigrationRequest,
-} from "../plan";
-import {
-  MIGRATION_REPORT_SCHEMA,
-  MIGRATION_REPORT_VERSION,
-  newItem,
-  summarize,
-  type MigrationIssue,
-  type MigrationItem,
-  type MigrationReport,
-} from "../report";
+  byKey,
+  changedWrite,
+  discountCreate,
+  discountsWithCode,
+  discountWrite,
+  finishPlan,
+  outOfScope,
+  planRun,
+  productKeys,
+  productLookalikes,
+  productWrite,
+  taxCategoryWarning,
+} from "../planner";
+import { newItem, type MigrationIssue, type MigrationItem } from "../report";
 import type {
   PaddleDiscount,
   PaddleMoney,
@@ -95,7 +94,9 @@ const overrides = (price: PaddlePrice, only?: (code: string) => boolean) =>
 const priceName = (price: PaddlePrice) => price.name?.trim() || price.description;
 
 /** How long a billing period is, in days, to order a group's members. */
-function periodDays(body: CreateProductBody): number {
+export function periodDays(
+  body: Pick<CreateProductBody, "billingPeriod" | "recurringInterval" | "recurringIntervalCount">,
+): number {
   if (body.billingPeriod === "custom")
     return (UNIT_DAYS[body.recurringInterval ?? ""] ?? 0) * (body.recurringIntervalCount ?? 1);
   return PERIOD_DAYS[body.billingPeriod ?? ""] ?? 0;
@@ -270,10 +271,8 @@ export function fromPaddle(
   creemCatalog: CreemCatalog,
   options: FromPaddleOptions,
 ): MigrationPlan {
+  const run = planRun("Paddle");
   const adoption = adoptionMatcher(options.adoption ?? {});
-  const { match, unconfirmed, proposals, answerErrors } = adoption;
-  const byKey = <T extends { externalId: string | null }>(list: T[]) =>
-    new Map(list.filter((o) => o.externalId).map((o) => [o.externalId as string, o]));
   const productsByKey = byKey<ProductEntity>(creemCatalog.products);
   const groupsByKey = byKey<ProductGroupEntity>(creemCatalog.productGroups);
   const discountsByKey = byKey<DiscountEntity>(creemCatalog.discounts);
@@ -361,30 +360,17 @@ export function fromPaddle(
   }
 
   for (const { key, create, item } of specs) {
-    const found = match(
+    const found = adoption.resolve(
       "product",
       key,
       productsByKey,
       creemCatalog.products,
-      creemCatalog.products
-        .filter((p) => sameName(p.name, create.name))
-        .sort(
-          (a, b) =>
-            Number(a.billingType !== create.billingType) -
-              Number(b.billingType !== create.billingType) ||
-            Number(a.status === "archived") - Number(b.status === "archived") ||
-            Math.abs(a.price - create.price) - Math.abs(b.price - create.price),
-        ),
+      productLookalikes(creemCatalog.products, create),
       (p) => productDifferences(p, create),
       item,
     );
-    if (found.rejected || found.pending) {
-      item.action = "skip";
-      if (found.pending) item.creem_id = found.pending.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? unconfirmed("product", key, found.pending!);
-      continue;
-    }
-    const existing = found.existing;
+    if (!found) continue;
+    const { existing } = found;
     item.status = "pending";
     if (!existing) {
       item.action = "create";
@@ -442,41 +428,9 @@ export function fromPaddle(
         issue("creem_product_archived", "The Creem product is archived; it stays archived."),
       );
     if (existing.taxCategory !== create.taxCategory)
-      item.warnings.push(
-        issue(
-          "tax_category_not_updatable",
-          `The tax category is ${existing.taxCategory} in Creem and ${create.taxCategory} from Paddle; the API cannot change it, so change it in the dashboard.`,
-        ),
-      );
-    item.changes.push(...changes);
-    if (item.adopted_from)
-      // Adopting gives the product its key and makes the changes in one PATCH by id.
-      productRequests.push({
-        type: "adopt_product",
-        key,
-        request: { id: existing.id, updateProductRequestEntity: { externalId: key, ...update } },
-      });
-    else if (!changes.length) {
-      item.action = "unchanged";
-      item.status = null;
-      continue;
-    } else
-      productRequests.push(
-        clearsField(update)
-          ? {
-              type: "update_product",
-              key,
-              request: { id: existing.id, updateProductRequestEntity: update },
-            }
-          : {
-              type: "upsert_product",
-              key,
-              request: {
-                createProductRequestEntity: { ...(update as UpsertProductBody), externalId: key },
-              },
-            },
-      );
-    item.action = "update";
+      item.warnings.push(taxCategoryWarning(run, existing.taxCategory, create.taxCategory));
+    const write = changedWrite(productWrite, key, existing.id, update, changes, item);
+    if (write) productRequests.push(write);
   }
 
   // ---- orphans: keyed Creem products this run doesn't migrate still sell
@@ -510,16 +464,11 @@ export function fromPaddle(
       );
     }
 
-  // A Creem product's key after this run: its own, or the one its adoption gives it.
-  const keyOfProductId = new Map(
-    creemCatalog.products.filter((p) => p.externalId).map((p) => [p.id, p.externalId as string]),
+  const keyOfProductId = productKeys(creemCatalog.products, productItems);
+  /** The Creem product each adoption gives a key, by that key. */
+  const adoptedIdOfKey = new Map(
+    productItems.flatMap((i) => (i.adopted_from ? [[i.key, i.adopted_from] as const] : [])),
   );
-  const adoptedIdOfKey = new Map<string, string>();
-  for (const item of productItems)
-    if (item.adopted_from) {
-      keyOfProductId.set(item.adopted_from, item.key);
-      adoptedIdOfKey.set(item.key, item.adopted_from);
-    }
   const planned = new Map(
     specs.filter((s) => s.item.action !== "skip").map((s) => [s.key, s.create]),
   );
@@ -659,40 +608,27 @@ export function fromPaddle(
       }
       continue;
     }
-    const code = discount.code?.toUpperCase();
-    const sameCode = (d: DiscountEntity) => code !== undefined && d.code.toUpperCase() === code;
-    const found = match(
+    const found = adoption.resolve(
       "discount",
       key,
       discountsByKey,
       creemCatalog.discounts,
-      creemCatalog.discounts.filter(sameCode),
+      discountsWithCode(creemCatalog.discounts, discount.code ?? undefined),
       (d) => discountDifferences(d, body),
       item,
     );
-    if (found.rejected || found.pending) {
-      if (found.pending) item.creem_id = found.pending.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? unconfirmed("discount", key, found.pending!);
-      continue;
-    }
-    const existing = found.existing;
+    if (!found) continue;
+    const { existing } = found;
     if (!existing) {
-      const taken = creemCatalog.discounts.find((d) => sameCode(d) && d.externalId !== key);
-      if (taken) {
-        item.creem_id = taken.id;
-        item.reason = issue(
-          "code_taken",
-          `Creem discount ${taken.id} already uses the code ${discount.code}.`,
-        );
-        continue;
-      }
-      item.action = "create";
-      item.status = "pending";
-      discountRequests.push({
-        type: "upsert_discount",
+      const create = discountCreate(
+        run,
         key,
-        request: { createDiscountRequestEntity: body },
-      });
+        body,
+        discount.code ?? undefined,
+        creemCatalog.discounts,
+        item,
+      );
+      if (create) discountRequests.push(create);
       continue;
     }
     item.creem_id = existing.id;
@@ -763,34 +699,8 @@ export function fromPaddle(
           `Paddle doesn't apply this discount to ${unlisted.join(", ")}. The migrator can't tell whether Paddle dropped them or you added them in Creem, so they stay; remove them in Creem if the discount shouldn't apply.`,
         ),
       );
-    item.changes.push(...changes);
-    if (item.adopted_from)
-      discountRequests.push({
-        type: "adopt_discount",
-        key,
-        request: { id: existing.id, updateDiscountRequestEntity: { externalId: key, ...update } },
-      });
-    else if (!changes.length) {
-      item.action = "unchanged";
-      continue;
-    } else
-      discountRequests.push(
-        clearsField(update)
-          ? {
-              type: "update_discount",
-              key,
-              request: { id: existing.id, updateDiscountRequestEntity: update },
-            }
-          : {
-              type: "upsert_discount",
-              key,
-              request: {
-                createDiscountRequestEntity: { ...(update as UpsertDiscountBody), externalId: key },
-              },
-            },
-      );
-    item.action = "update";
-    item.status = "pending";
+    const write = changedWrite(discountWrite, key, existing.id, update, changes, item);
+    if (write) discountRequests.push(write);
   }
   // Keyed Creem discounts whose Paddle discount is gone still redeem.
   if (!objects.discountsUnread) {
@@ -813,41 +723,25 @@ export function fromPaddle(
     }
   }
 
-  adoption.finish();
-
-  const items = [...productItems, ...groupItems, ...discountItems];
   // The report's one currency: the one most migrated prices are in.
   const counts = { USD: 0, EUR: 0 };
   for (const create of planned.values()) counts[create.currency as "USD" | "EUR"] += 1;
-  const report: MigrationReport = {
-    schema: MIGRATION_REPORT_SCHEMA,
-    version: MIGRATION_REPORT_VERSION,
-    source: {
-      provider: "paddle",
-      store_id: objects.environment,
-      store_name: `Paddle ${objects.environment}`,
-      currency: counts.EUR > counts.USD ? "EUR" : "USD",
+  return finishPlan(
+    creemCatalog,
+    {
+      source: {
+        provider: "paddle",
+        store_id: objects.environment,
+        store_name: `Paddle ${objects.environment}`,
+        currency: counts.EUR > counts.USD ? "EUR" : "USD",
+      },
+      items: [...productItems, ...groupItems, ...discountItems],
+      notMigrated: outOfScope(NOT_MIGRATED),
+      requests: [...productRequests, ...groupRequests, ...discountRequests],
+      matchers: [adoption],
     },
-    mode: "plan",
-    summary: summarize(items),
-    items,
-    proposals,
-    not_migrated: NOT_MIGRATED.map(([kind, message]) => ({
-      kind,
-      reason: issue("out_of_scope", message),
-    })),
-    fetch_failures: [],
-  };
-  return {
-    requests: [...productRequests, ...groupRequests, ...discountRequests],
-    report,
-    answerErrors,
-    productGroupOf: Object.fromEntries(
-      creemCatalog.productGroups.flatMap((g) =>
-        g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
-      ),
-    ),
-  };
+    { guardPeriods: false },
+  );
 }
 
 /** The Creem discount for a Paddle discount, or `undefined` with the skip reason on the item. */

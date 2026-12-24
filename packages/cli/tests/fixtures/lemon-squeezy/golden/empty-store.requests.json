@@ -2,7 +2,7 @@
   {
     "type": "upload_file",
     "key": "ls_file_920001",
-    "lsFileId": "920001",
+    "sourceFileId": "920001",
     "request": {
       "purpose": "product_file",
       "filename": "icons.zip",

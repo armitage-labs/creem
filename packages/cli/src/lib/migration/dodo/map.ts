@@ -5,35 +5,32 @@ import type {
   ProductEntity,
   ProductGroupEntity,
 } from "creem/models/components";
-import type {
-  CreateDiscountRequest,
-  CreateProductRequest,
-  UpdateDiscountRequest,
-} from "creem/models/operations";
+import type { CreateDiscountRequest, CreateProductRequest } from "creem/models/operations";
 import { billing, FULL_DISCOUNT_CYCLES } from "../billing";
 import type { CreemCatalog } from "../catalog";
-import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
+import { adoptionMatcher, issue, type MigrationPlan, type MigrationRequest } from "../plan";
 import {
-  UPLOAD_PREFIX,
-  adoptionMatcher,
-  clearsField,
-  issue,
-  sameName,
-  type MigrationPlan,
-  type MigrationRequest,
-} from "../plan";
-import { keepFeature } from "../polar/map";
+  byKey,
+  discountChanges,
+  discountCreate,
+  discountWrite,
+  discountsWithCode,
+  filePlanner,
+  finishPlan,
+  keepStored,
+  meterWrite,
+  outOfScope,
+  planMeters,
+  planRun,
+  plannedProductWrite,
+  productKeys,
+  productLookalikes,
+  setFeatures,
+  type Feature,
+  type PlanRun,
+} from "../planner";
 import { storedProductsKept } from "../repeating";
-import {
-  MIGRATION_REPORT_SCHEMA,
-  MIGRATION_REPORT_VERSION,
-  newItem,
-  summarize,
-  type MigrationError,
-  type MigrationIssue,
-  type MigrationItem,
-  type MigrationReport,
-} from "../report";
+import { newItem, type MigrationError, type MigrationIssue, type MigrationItem } from "../report";
 import {
   digitalFilesOf,
   type DodoCollection,
@@ -49,7 +46,6 @@ import {
 } from "./source";
 
 type ProductBody = CreateProductRequest["createProductRequestEntity"];
-type Feature = NonNullable<ProductBody["features"]>[number];
 type UsagePrice = NonNullable<ProductBody["usagePrices"]>[number];
 type DiscountBody = CreateDiscountRequest["createDiscountRequestEntity"];
 
@@ -113,6 +109,7 @@ const OPERATORS: Record<string, Operator> = {
  * skipped, or why a stored meter can't take it (`fail`).
  */
 function mapMeter(
+  run: PlanRun,
   meter: DodoMeter,
   key: string,
   existing: MeterApiResponseDto | undefined,
@@ -148,16 +145,6 @@ function mapMeter(
   const unknown = flat.find((c) => !OPERATORS[c.operator]);
   if (unknown)
     return unsupported(`The filter operator "${unknown.operator}" has no CREEM equivalent.`);
-  // CREEM ignores a changed event name: usage would go on counting the stored one.
-  if (existing && existing.eventName !== meter.event_name)
-    return {
-      fail: {
-        code: "meter_event_name_changed",
-        message: `The Dodo Payments meter counts the event "${meter.event_name}"; the CREEM meter counts "${existing.eventName}", and a meter's event name can't change. Neither the meter nor the products priced on it are written.`,
-        status: null,
-        hint: `Send the events to CREEM as "${existing.eventName}", or create a CREEM meter for "${meter.event_name}" and move the usage prices to it by hand.`,
-      },
-    };
   let unitLabel = meter.measurement_unit?.trim();
   if (!unitLabel) {
     unitLabel = meter.name;
@@ -169,32 +156,33 @@ function mapMeter(
         ),
       );
   }
-  if (existing && existing.unitLabel !== unitLabel)
-    warnings.push(
-      issue(
-        "unit_label_not_writable",
-        `The Dodo Payments unit is "${unitLabel}"; the CREEM meter keeps "${existing.unitLabel}", which can't change.`,
-      ),
-    );
-  const body: CreateMeterApiRequestDto = {
-    externalId: key,
-    name: meter.name,
-    eventName: meter.event_name,
-    aggregation: aggregation.type,
-  };
-  if (aggregation.type !== "count" && aggregation.key) body.aggregationProperty = aggregation.key;
-  // A sent filter replaces the stored one, so a stored meter gets it even when empty.
-  if (flat.length || existing)
-    body.filter = {
-      conjunction: meter.filter?.conjunction ?? "and",
-      clauses: flat.map((c) => ({
-        property: c.key,
-        operator: OPERATORS[c.operator],
-        value: c.value,
-      })),
-    };
-  if (!existing) body.unitLabel = unitLabel;
-  return { body, unitLabel: existing?.unitLabel ?? unitLabel };
+  return meterWrite(
+    run,
+    {
+      externalId: key,
+      name: meter.name,
+      eventName: meter.event_name,
+      aggregation: aggregation.type,
+      ...(aggregation.type !== "count" && aggregation.key
+        ? { aggregationProperty: aggregation.key }
+        : {}),
+      filter: {
+        conjunction: meter.filter?.conjunction ?? "and",
+        clauses: flat.map((c) => ({
+          property: c.key,
+          operator: OPERATORS[c.operator],
+          value: c.value,
+        })),
+      },
+      unitLabel,
+    },
+    existing,
+    warnings,
+    {
+      unitLabelKept: (planned, stored) =>
+        `The Dodo Payments unit is "${planned}"; the CREEM meter keeps "${stored}", which can't change.`,
+    },
+  );
 }
 
 const INTERVAL_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
@@ -606,42 +594,28 @@ export function fromDodo(
   creemCatalog: CreemCatalog,
   options: FromDodoOptions = {},
 ): MigrationPlan {
+  const run = planRun("Dodo Payments", { creem: "CREEM" });
   const now = options.now ?? new Date();
   const adoption = adoptionMatcher(options.adoption ?? {});
-  const byKey = <T extends { externalId: string | null }>(list: T[]) =>
-    new Map(list.filter((o) => o.externalId).map((o) => [o.externalId as string, o]));
   const metersByKey = byKey<MeterApiResponseDto>(creemCatalog.meters ?? []);
   const productsByKey = byKey<ProductEntity>(creemCatalog.products);
   const groupsByKey = byKey<ProductGroupEntity>(creemCatalog.productGroups);
   const requests: MigrationRequest[] = [];
-  const meterItems: MigrationItem[] = [];
   const productItems: MigrationItem[] = [];
   const groupItems: MigrationItem[] = [];
   const discountItems: MigrationItem[] = [];
-  const fileItems = new Map<string, MigrationItem>();
-  const uploads: MigrationRequest[] = [];
   const archived = new Set(objects.archived);
+  const files = filePlanner(run, creemCatalog.products);
 
-  /** The CREEM files of the whole store by name and SHA-256, reused instead of uploaded again. */
-  const fileKey = (name: string, sha256: string | null | undefined) =>
-    sha256 ? `${name}\0${sha256}` : undefined;
-  const creemFiles = new Map<string, string>();
-  for (const p of creemCatalog.products)
-    for (const f of p.features ?? [])
-      for (const stored of f.type === "file" ? (f.file?.files ?? []) : []) {
-        const key = fileKey(stored.fileName, stored.sha256);
-        if (key && !creemFiles.has(key)) creemFiles.set(key, stored.id);
-      }
   /**
-   * The file feature of a digital-files payload. A file the stored feature
-   * holds (same name and SHA-256) is kept, one another product holds is
-   * reused; any other is uploaded from its download in the real run, once.
+   * The file feature of a digital-files payload, from the downloads of its
+   * files.
    */
   const fileFeature = (
     externalId: string,
     description: string,
     payload: DodoDigitalFiles,
-    files: DodoDigitalFiles["files"],
+    payloadFiles: DodoDigitalFiles["files"],
     product: DodoProduct,
     existing: ProductEntity | undefined,
     warnings: MigrationIssue[],
@@ -653,120 +627,45 @@ export function fromDodo(
           `The ${[payload.external_url ? "external URL" : "", payload.instructions ? "delivery instructions" : ""].filter(Boolean).join(" and ")} of "${description}" ${payload.external_url && payload.instructions ? "are" : "is"} not migrated: a CREEM file feature delivers files only. Add ${payload.external_url && payload.instructions ? "them" : "it"} to the product description or a custom feature in CREEM.`,
         ),
       );
-    const stored = existing?.features?.find(
-      (f) => f.type === "file" && f.externalId === externalId,
-    );
-    const storedFiles = stored?.file?.files ?? [];
-    const kept = new Set<string>();
-    const ids: { id: string }[] = [];
-    for (const file of files) {
-      const key = dodoKey(file.file_id);
-      const fileItem =
-        fileItems.get(key) ??
-        newItem({
-          kind: "file",
-          key,
-          name: file.filename,
-          source: { type: "file", id: file.file_id, product_id: product.product_id },
-          action: "skip",
-        });
-      fileItems.set(key, fileItem);
-      const digest = objects.fileDigests[file.file_id];
-      const sha256 = digest?.sha256;
-      const same = storedFiles.find((f) => f.fileName === file.filename && f.sha256 === sha256);
-      const reused = same?.id ?? creemFiles.get(fileKey(file.filename, sha256) ?? "");
-      if (reused) {
-        if (same) kept.add(same.id);
-        ids.push({ id: reused });
-        if (fileItem.action === "skip")
-          Object.assign(fileItem, { action: "unchanged", creem_id: reused, reason: null });
-        continue;
-      }
-      if (!digest) {
-        const failure = objects.fileFailures[file.file_id];
-        fileItem.reason = issue(
+    const sources = payloadFiles.map((file) => {
+      const failure = objects.fileFailures[file.file_id];
+      return {
+        key: dodoKey(file.file_id),
+        id: file.file_id,
+        name: file.filename,
+        productId: product.product_id,
+        digest: objects.fileDigests[file.file_id],
+        unavailable: issue(
           "file_not_available",
           failure
             ? `The file couldn't be downloaded from Dodo Payments (${failure}); run the migration again.`
             : "Dodo Payments returned no download for the file.",
-        );
-        continue;
-      }
-      ids.push({ id: `${UPLOAD_PREFIX}${key}` });
-      if (fileItem.status === "pending") continue;
-      Object.assign(fileItem, { action: "create", status: "pending", reason: null });
-      uploads.push({
-        type: "upload_file",
-        key,
-        lsFileId: file.file_id,
-        request: {
-          purpose: "product_file",
-          filename: file.filename,
-          contentType: digest.contentType,
-          size: digest.size,
-          sha256: digest.sha256,
-        },
-      });
-    }
-    // A stored file Dodo Payments no longer lists stays, so past buyers keep their download.
-    for (const f of storedFiles)
-      if (!kept.has(f.id)) {
-        ids.push({ id: f.id });
-        warnings.push(
-          issue(
-            "file_kept",
-            `CREEM file ${f.id} (${f.fileName}) isn't one of the product's Dodo Payments files; it stays in the feature. Remove it in CREEM if buyers shouldn't get it.`,
-          ),
-        );
-      }
-    if (!ids.length) return undefined;
-    return {
-      type: "file",
+        ),
+      };
+    });
+    return files.feature(
       externalId,
-      description: stored?.description ?? description,
-      file: { files: ids },
-    };
+      description,
+      sources,
+      existing,
+      "the product's Dodo Payments",
+      warnings,
+    );
   };
 
   // ---- meters: the ones the usage-based prices name
-  const meterLabels = new Map<string, string>();
-  const failedMeters = new Set<string>();
-  for (const meter of objects.meters) {
-    const key = dodoKey(meter.id);
-    const item = newItem({
-      kind: "meter",
-      key,
-      name: meter.name,
-      source: { type: "meter", id: meter.id },
-      action: "skip",
-    });
-    meterItems.push(item);
-    const existing = metersByKey.get(key);
-    if (existing) item.creem_id = existing.id;
-    const mapped = mapMeter(meter, key, existing, item.warnings);
-    if ("skip" in mapped) {
-      item.reason = mapped.skip;
-      continue;
-    }
-    if ("fail" in mapped) {
-      Object.assign(item, { action: "update", status: "failed", error: mapped.fail });
-      failedMeters.add(meter.id);
-      continue;
-    }
-    meterLabels.set(meter.id, mapped.unitLabel);
-    item.action = existing ? "update" : "create";
-    item.status = "pending";
-    requests.push({
-      type: "upsert_meter",
-      key,
-      request: { createMeterApiRequestDto: mapped.body },
-    });
-  }
+  const meters = planMeters(
+    objects.meters,
+    metersByKey,
+    (meter) => ({ key: dodoKey(meter.id), id: meter.id, name: meter.name }),
+    (meter, existing, warnings) => mapMeter(run, meter, dodoKey(meter.id), existing, warnings),
+  );
+  const meterLabels = meters.unitLabels;
+  const failedMeters = meters.failed;
 
   // ---- products: one per Dodo Payments product
   const planned = new Map<string, ProductBody>();
   const productOf = new Map<string, DodoProduct>();
-  const periodChanges = new Set<string>();
   const collectionIds = new Set(objects.collections.map((c) => c.id));
   for (const product of objects.products) {
     const key = dodoKey(product.product_id);
@@ -931,29 +830,17 @@ export function fromDodo(
         ),
       );
 
-    const found = adoption.match(
+    const found = adoption.resolve(
       "product",
       key,
       productsByKey,
       creemCatalog.products,
-      creemCatalog.products
-        .filter((p) => sameName(p.name, name))
-        .sort(
-          (a, b) =>
-            Number(a.billingType !== body.billingType) -
-              Number(b.billingType !== body.billingType) ||
-            Number(a.status === "archived") - Number(b.status === "archived") ||
-            Math.abs(a.price - body.price!) - Math.abs(b.price - body.price!),
-        ),
+      productLookalikes(creemCatalog.products, body),
       (p) => differences(p, body),
       item,
     );
-    if (found.rejected || found.pending) {
-      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? adoption.unconfirmed("product", key, found.pending!);
-      continue;
-    }
-    const existing = found.existing;
+    if (!found) continue;
+    const { existing } = found;
 
     // Entitlements: license keys and files; the deprecated product fields when no entitlement has them.
     const features: Feature[] = [];
@@ -1031,79 +918,14 @@ export function fromDodo(
         if (feature) features.push(feature);
       }
     }
-    if (features.length) {
-      // `features` replaces the stored features of each type it names: the
-      // merchant's other features of those types are sent back as they are.
-      const types = new Set(features.map((f) => f.type));
-      const keys = new Set(features.map((f) => f.externalId));
-      for (const stored of existing?.features ?? []) {
-        if (!types.has(stored.type as Feature["type"]) || keys.has(stored.externalId ?? undefined))
-          continue;
-        const kept = keepFeature(stored);
-        if (!kept) continue;
-        features.push(kept);
-        if (!stored.externalId)
-          item.warnings.push(
-            issue(
-              "feature_kept",
-              `CREEM feature ${stored.id} (${stored.type}) has no key, so it stays next to the migrated one. Remove it in CREEM if it's the same.`,
-            ),
-          );
-      }
-      body.features = features;
-      item.features = features.flatMap((f) => (f.externalId ? [f.externalId] : []));
-    }
-    if (existing && body.usagePrices) {
-      // `usage_prices` is the complete set: the merchant's own are sent back.
-      const ours = new Set(body.usagePrices.map((u) => metersByKey.get(u.meterExternalId!)?.id));
-      for (const u of existing.usagePrices ?? [])
-        if (!ours.has(u.meterId)) body.usagePrices.push({ ...u, cap: u.cap ?? null });
-    }
-    if (existing?.payWhatYouWant && !body.payWhatYouWant && body.billingType === "onetime")
-      body.payWhatYouWant = false;
+    setFeatures(run, body, features, existing, item);
+    keepStored(run, body, existing, item, metersByKey);
     // A free trial takes 0, the upsert's way to clear a stored trial price.
     if (existing?.trialPrice && !body.trialPrice && body.billingType === "recurring")
       body.trialPrice = 0;
-    if (existing && existing.taxCategory !== body.taxCategory)
-      item.warnings.push(
-        issue(
-          "tax_category_not_updatable",
-          `The tax category is ${existing.taxCategory} in CREEM and ${body.taxCategory} from Dodo Payments; the API cannot change it, so change it in the dashboard.`,
-        ),
-      );
-    if (existing?.status === "archived" && !isArchived)
-      item.warnings.push(
-        issue("creem_product_archived", "The CREEM product is archived; it stays archived."),
-      );
     planned.set(key, body);
     productOf.set(key, product);
-    item.status = "pending";
-    if (!existing) {
-      item.action = "create";
-      requests.push({ type: "upsert_product", key, request: { createProductRequestEntity: body } });
-      continue;
-    }
-    if (billingPeriodKey(existing) !== billingPeriodKey(body)) periodChanges.add(key);
-    item.creem_id = existing.id;
-    item.action = "update";
-    const { externalId: _key, ...update } = body;
-    // Only a PATCH by id can adopt, or clear a trial (the upsert takes no `null`).
-    const clearsTrial = Boolean(existing.trialPeriodDays) && !body.trialPeriodDays;
-    if (item.adopted_from || clearsTrial)
-      requests.push({
-        type: item.adopted_from ? "adopt_product" : "update_product",
-        key,
-        request: {
-          id: existing.id,
-          updateProductRequestEntity: {
-            ...(item.adopted_from ? { externalId: key } : {}),
-            ...update,
-            ...(clearsTrial ? { trialPeriodDays: null } : {}),
-          },
-        },
-      });
-    else
-      requests.push({ type: "upsert_product", key, request: { createProductRequestEntity: body } });
+    requests.push(plannedProductWrite(run, key, body, existing, item));
   }
 
   // ---- product groups: a collection's migrated recurring products
@@ -1159,14 +981,7 @@ export function fromDodo(
   const keysOf = new Map(
     productItems.filter((i) => i.action !== "skip").map((i) => [i.source.id, i.key] as const),
   );
-  const keyOfProductId = new Map([
-    ...creemCatalog.products
-      .filter((p) => p.externalId)
-      .map((p) => [p.id, p.externalId as string] as const),
-    ...productItems
-      .filter((i) => i.adopted_from && i.action !== "skip")
-      .map((i) => [i.adopted_from as string, i.key] as const),
-  ]);
+  const keyOfProductId = productKeys(creemCatalog.products, productItems);
   const productById = new Map(creemCatalog.products.map((p) => [p.id, p] as const));
   const plannedKeys = new Set(keysOf.values());
   /** The price currency of each Dodo Payments product, by CREEM key. */
@@ -1188,12 +1003,12 @@ export function fromDodo(
     item.creem_id = discountsByKey.get(key)?.id ?? null;
     const body = planDiscount(discount, key, now, keysOf, currencyOf, item);
     if (!body) continue;
-    const found = adoption.match(
+    const found = adoption.resolve(
       "discount",
       key,
       discountsByKey,
       creemCatalog.discounts,
-      creemCatalog.discounts.filter((d) => d.code.toUpperCase() === body.code.toUpperCase()),
+      discountsWithCode(creemCatalog.discounts, body.code),
       (d) =>
         [
           d.name !== body.name ? `name "${d.name}" (Dodo Payments: "${body.name}")` : "",
@@ -1204,31 +1019,11 @@ export function fromDodo(
         ].filter(Boolean),
       item,
     );
-    if (found.rejected || found.pending) {
-      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? adoption.unconfirmed("discount", key, found.pending!);
-      continue;
-    }
-    const existing = found.existing;
+    if (!found) continue;
+    const { existing } = found;
     if (!existing) {
-      const taken = creemCatalog.discounts.find(
-        (d) => d.code.toUpperCase() === body.code.toUpperCase(),
-      );
-      if (taken) {
-        item.creem_id = taken.id;
-        item.reason = issue(
-          "code_taken",
-          `CREEM discount ${taken.id} already uses the code ${body.code}.`,
-        );
-        continue;
-      }
-      item.action = "create";
-      item.status = "pending";
-      requests.push({
-        type: "upsert_discount",
-        key,
-        request: { createDiscountRequestEntity: body },
-      });
+      const create = discountCreate(run, key, body, body.code, creemCatalog.discounts, item);
+      if (create) requests.push(create);
       continue;
     }
     // The stored products stay; the migrated ones it lacks are added by key.
@@ -1253,85 +1048,30 @@ export function fromDodo(
       },
       item.warnings,
     );
-    const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
-    const missing = (body.appliesToProductExternalIds ?? []).filter((k) => !storedKeys.has(k));
-    const periodChanged =
-      existing.duration === "repeating" &&
-      stored.some((id) => periodChanges.has(keyOfProductId.get(id) ?? ""));
-    const { externalId: _key, appliesToProductExternalIds: _keys, ...update } = body;
-    const changes: UpdateDiscountRequest["updateDiscountRequestEntity"] = { ...update };
-    if (missing.length || kept.length < stored.length || periodChanged) {
-      changes.appliesToProducts = kept;
-      if (missing.length) changes.appliesToProductExternalIds = missing;
-    }
-    // Clearing a limit or an end date takes `null`, which only a PATCH by id sends.
-    if (existing.maxRedemptions != null && body.maxRedemptions === undefined)
-      changes.maxRedemptions = null;
-    if (existing.expiryDate && !body.expiryDate) changes.expiryDate = null;
+    const { update } = discountChanges(run, body, existing, kept, keyOfProductId);
     item.creem_id = existing.id;
     item.action = "update";
     item.status = "pending";
-    if (item.adopted_from || clearsField(changes))
-      requests.push({
-        type: item.adopted_from ? "adopt_discount" : "update_discount",
-        key,
-        request: {
-          id: existing.id,
-          updateDiscountRequestEntity: {
-            ...(item.adopted_from ? { externalId: key } : {}),
-            ...changes,
-          },
-        },
-      });
-    else
-      requests.push({
-        type: "upsert_discount",
-        key,
-        request: { createDiscountRequestEntity: { ...(changes as DiscountBody), externalId: key } },
-      });
+    requests.push(discountWrite(key, existing.id, update, item));
   }
 
-  adoption.finish();
-  const items = [
-    ...meterItems,
-    ...productItems,
-    ...groupItems,
-    ...fileItems.values(),
-    ...discountItems,
-  ];
   const storeId = objects.business.business_id || objects.products[0]?.business_id || "";
-  const report: MigrationReport = {
-    schema: MIGRATION_REPORT_SCHEMA,
-    version: MIGRATION_REPORT_VERSION,
+  return finishPlan(creemCatalog, {
     source: {
       provider: "dodo",
       store_id: storeId,
       store_name: objects.business.business_name?.trim() || storeId,
       currency: null,
     },
-    mode: "plan",
-    summary: summarize(items),
-    items,
-    proposals: adoption.proposals,
-    not_migrated: NOT_MIGRATED.map(([kind, message]) => ({
-      kind,
-      reason: issue("out_of_scope", message),
-    })),
-    fetch_failures: [],
-  };
-  const meters = requests.filter((r) => r.type === "upsert_meter");
-  // A product whose billing period changes leaves every stored repeating discount first.
-  return guardPeriodChanges(
-    {
-      requests: [...meters, ...uploads, ...requests.filter((r) => r.type !== "upsert_meter")],
-      report,
-      answerErrors: adoption.answerErrors,
-      productGroupOf: Object.fromEntries(
-        creemCatalog.productGroups.flatMap((g) =>
-          g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
-        ),
-      ),
-    },
-    creemCatalog,
-  );
+    items: [
+      ...meters.items,
+      ...productItems,
+      ...groupItems,
+      ...files.items.values(),
+      ...discountItems,
+    ],
+    notMigrated: outOfScope(NOT_MIGRATED),
+    requests: [...meters.requests, ...files.uploads, ...requests],
+    matchers: [adoption],
+  });
 }

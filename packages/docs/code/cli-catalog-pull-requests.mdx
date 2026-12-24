@@ -1,0 +1,245 @@
+---
+title: Review catalog changes in pull requests
+sidebarTitle: Catalog in pull requests
+description: Move a store's catalog into a file in your repository, review each change in a pull request, and apply it to your test and live stores when the pull request merges.
+---
+
+This guide takes a store that you manage in the dashboard and moves its catalog into a file in your repository. After that, a price change is a pull request: `creem catalog validate` shows what the change does, and `creem catalog apply` writes it on merge.
+
+The guide uses a store with two products, Starter and Pro. For every field and option of the three commands, see the [catalog file reference](/code/cli-catalog-file).
+
+## Before you start
+
+- Install the [CREEM CLI](/code/cli), version 0.18.0 or later.
+- Log in with a test API key: `creem login --api-key creem_test_YOUR_KEY`. Do the whole guide in test mode first.
+
+## Move your catalog into a file
+
+<Steps>
+  <Step title="See which items have no key">
+    The file holds only the items that have a key (`external_id`). Run `init` to see the items that have none.
+
+    ```bash
+    creem catalog init
+    ```
+
+    ```text
+    Wrote /your/project/creem.catalog.json from the test store: 0 meters, 0 products, 0 product groups, 0 discounts.
+
+    Not in the file (2):
+      product prod_515ZZcp4ZVbVN62QNHZ4WG "Pro": Left out: it has no key. creem products update prod_515ZZcp4ZVbVN62QNHZ4WG --external-id <key>
+      product prod_40N9jLyGFaHPHtZ3AORiES "Starter": Left out: it has no key. creem products update prod_40N9jLyGFaHPHtZ3AORiES --external-id <key>
+    ```
+
+  </Step>
+  <Step title="Give each item a key">
+    Pick a key that says what the item is. The key is the name of the item in the file, and the same key pairs the test item with the live item. Each command prints the updated product.
+
+    ```bash
+    creem products update prod_40N9jLyGFaHPHtZ3AORiES --external-id starter-monthly --yes
+    creem products update prod_515ZZcp4ZVbVN62QNHZ4WG --external-id pro-monthly --yes
+    ```
+
+  </Step>
+  <Step title="Write the file again">
+    `init` refuses to overwrite a file, so pass `--force`.
+
+    ```bash
+    creem catalog init --force
+    ```
+
+    ```text
+    Wrote /your/project/creem.catalog.json from the test store: 0 meters, 2 products, 0 product groups, 0 discounts.
+    ```
+
+  </Step>
+  <Step title="Check that the file matches the store">
+    ```bash
+    creem catalog validate
+    ```
+
+    ```text
+    /your/project/creem.catalog.json against the test store
+    Create 0 · Update 0 · Unchanged 2
+
+    Products
+      =  pro-monthly  Pro
+      =  starter-monthly  Starter
+
+    Nothing was written.
+    ```
+
+  </Step>
+  <Step title="Commit the file">
+    ```bash
+    git add creem.catalog.json
+    git commit -m "Add the catalog file"
+    ```
+  </Step>
+</Steps>
+
+## Change the catalog
+
+Edit the file to change the catalog. This example raises the price of Pro and adds a Team plan.
+
+1. In the `pro-monthly` entry, change `price` from `2900` to `3900`.
+2. Add this entry to `products`:
+
+   ```json
+   {
+     "external_id": "team-monthly",
+     "name": "Team",
+     "description": "Team plan",
+     "price": 9900,
+     "currency": "USD",
+     "billing_type": "recurring",
+     "billing_period": "every-month"
+   }
+   ```
+
+Run `validate` to see what the file would change. The command writes nothing.
+
+```bash
+creem catalog validate
+```
+
+```text
+/your/project/creem.catalog.json against the test store
+Create 1 · Update 1 · Unchanged 1
+
+Products
+  ~  pro-monthly  Pro (price)
+  =  starter-monthly  Starter
+  +  team-monthly  Team
+
+Nothing was written.
+```
+
+Run `apply` to write the change. In a terminal, the command shows the same plan and asks once.
+
+```bash
+creem catalog apply
+```
+
+```text
+Writing 2… (each write runs as a dry run first)
+Applied /your/project/creem.catalog.json to the test store
+Create 1 · Update 1 · Unchanged 1
+
+Products
+  ~  pro-monthly  Pro (price) ✓
+  =  starter-monthly  Starter
+  +  team-monthly  Team ✓
+```
+
+## Check each pull request
+
+The `armitage-labs/creem/actions/catalog` action runs `validate` on a pull request and posts the result as a comment. A later push updates the same comment.
+
+1. Add your test API key to the repository as the secret `CREEM_TEST_API_KEY`.
+2. Add this workflow:
+
+```yaml .github/workflows/catalog-check.yml
+name: Catalog check
+on:
+  pull_request:
+    paths: ["creem.catalog.json"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: armitage-labs/creem/actions/catalog@catalog-action-v1
+        with:
+          api-key: ${{ secrets.CREEM_TEST_API_KEY }}
+```
+
+For the change above, the action posts this comment:
+
+```markdown
+### CREEM catalog: checked against the test store
+
+Create 1 · Update 1 · Unchanged 1 · Failed 0
+
+| Item    | Key            | Result         |
+| ------- | -------------- | -------------- |
+| product | `pro-monthly`  | update (price) |
+| product | `team-monthly` | create         |
+
+Nothing was written.
+```
+
+The job fails in two cases, and the comment says which:
+
+- **The file is not valid.** The CLI exits with `2` and sends nothing. The comment carries the error, for example `products[0].pirce: Not a field of a product request.`
+- **CREEM refuses an entry.** The CLI exits with `8`. The comment names the entry and the reason, for example `refused: price must not be less than 100`.
+
+<Warning>
+  GitHub does not pass secrets to a pull request from a fork, so the check fails there. Do not
+  switch the workflow to `pull_request_target` to get the secret. With a TypeScript catalog file,
+  the CLI runs the file from the pull request, with your API key in its environment.
+</Warning>
+
+## Apply the file on merge
+
+This workflow applies the file when a change to it reaches `main`. It writes to the test store first, and to the live store only if that step succeeds. Add your live API key as the secret `CREEM_LIVE_API_KEY`.
+
+```yaml .github/workflows/catalog-apply.yml
+name: Catalog apply
+on:
+  push:
+    branches: [main]
+    paths: ["creem.catalog.json"]
+
+permissions:
+  contents: read
+
+concurrency: catalog-apply
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply to the test store
+        uses: armitage-labs/creem/actions/catalog@catalog-action-v1
+        with:
+          api-key: ${{ secrets.CREEM_TEST_API_KEY }}
+          mode: apply
+      - name: Apply to the live store
+        uses: armitage-labs/creem/actions/catalog@catalog-action-v1
+        with:
+          api-key: ${{ secrets.CREEM_LIVE_API_KEY }}
+          mode: apply
+```
+
+- **The API key picks the store.** A test key writes to the test store, and a live key writes to the live store.
+- **The first live run creates your live catalog.** An item whose key the live store does not have is created there. To pair live items that already exist, give each one the same key as its test item first.
+- **A failed run is safe to run again.** Entries that were written answer `unchanged`, and the run writes the others.
+- **The result is in the job summary.** The action writes the same table there that `validate` posts as a comment.
+- **To require an approval before the live step,** move it to a second job that uses a [GitHub environment](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment) with required reviewers.
+
+### Action inputs and outputs
+
+| Input               | Default         | What it does                                                                                       |
+| ------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| `api-key`           | none, required  | The CREEM API key                                                                                  |
+| `mode`              | `validate`      | `validate` checks the file and writes nothing. `apply` writes the new and changed entries          |
+| `file`              | none            | The path of the catalog file. Without it, the CLI finds `creem.catalog.*` in the working directory |
+| `working-directory` | `.`             | The directory to run in                                                                            |
+| `comment`           | `true`          | Posts the result of `validate` on the pull request                                                 |
+| `cli-version`       | `latest`        | The version of `@creem_io/cli` to run                                                              |
+| `github-token`      | the job's token | The token that posts the comment. It needs `pull-requests: write`                                  |
+
+The outputs are `exit-code`, `create`, `update`, `unchanged` and `failed`.
+
+## What the file does not do
+
+- **It never archives or deletes.** When you remove an entry from the file, the item stays in the store. Archive the item in the dashboard.
+- **It overwrites dashboard edits to the fields it names.** If someone changes the price of Pro in the dashboard, the next `validate` shows `price` as a change, and `apply` sets the price in the file. Change the file, not the dashboard, for the items in the file.
+- **It leaves other items alone.** `validate` lists the items that are in the store and not in the file, so you can see them.

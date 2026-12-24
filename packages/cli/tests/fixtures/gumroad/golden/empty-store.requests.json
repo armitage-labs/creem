@@ -1,0 +1,370 @@
+[
+  {
+    "type": "upload_file",
+    "key": "gumroad_file_Fl-zip.2B1.3D.3D",
+    "sourceFileId": "Fl-zip+1==",
+    "request": {
+      "purpose": "product_file",
+      "filename": "icons.zip",
+      "contentType": "application/zip",
+      "size": 35,
+      "sha256": "V9nVzSwg+74215ImXA0VovtrV3JjIo3AKmacaFXoegk="
+    }
+  },
+  {
+    "type": "upload_file",
+    "key": "gumroad_file_Fl-guide.3D.3D",
+    "sourceFileId": "Fl-guide==",
+    "request": {
+      "purpose": "product_file",
+      "filename": "guide.pdf",
+      "contentType": "application/pdf",
+      "size": 35,
+      "sha256": "V9nVzSwg+74215ImXA0VovtrV3JjIo3AKmacaFXoegk="
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_product_A-m3CDDC5dlrSdKZp0RFhA.3D.3D",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_product_A-m3CDDC5dlrSdKZp0RFhA.3D.3D",
+        "name": "Icon pack",
+        "description": "200 icons for your app.",
+        "price": 1500,
+        "currency": "USD",
+        "billingType": "onetime",
+        "features": [
+          {
+            "type": "file",
+            "externalId": "gumroad_file_Fl-zip.2B1.3D.3D",
+            "description": "icons.zip",
+            "file": {
+              "files": [
+                {
+                  "id": "upload:gumroad_file_Fl-zip.2B1.3D.3D"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_variant_Vv-personal.3D.3D",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_variant_Vv-personal.3D.3D",
+        "name": "Font - Personal",
+        "description": "Font",
+        "price": 2000,
+        "currency": "USD",
+        "billingType": "onetime"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_variant_Vv-comm.2Brcl.2F.3D.3D",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_variant_Vv-comm.2Brcl.2F.3D.3D",
+        "name": "Font - Commercial",
+        "description": "Font",
+        "price": 5000,
+        "currency": "USD",
+        "billingType": "onetime"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_product_Mb-monthly.3D.3D",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_product_Mb-monthly.3D.3D",
+        "name": "Design club",
+        "description": "Design club",
+        "price": 900,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-month"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_variant_Tv-basic.3D.3D.monthly",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_variant_Tv-basic.3D.3D.monthly",
+        "name": "Studio membership - Basic - Monthly",
+        "description": "Studio membership",
+        "price": 500,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-month",
+        "features": [
+          {
+            "type": "file",
+            "externalId": "gumroad_file_Fl-guide.3D.3D",
+            "description": "guide.pdf",
+            "file": {
+              "files": [
+                {
+                  "id": "upload:gumroad_file_Fl-guide.3D.3D"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_variant_Tv-basic.3D.3D.yearly",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_variant_Tv-basic.3D.3D.yearly",
+        "name": "Studio membership - Basic - Yearly",
+        "description": "Studio membership",
+        "price": 5000,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-year",
+        "features": [
+          {
+            "type": "file",
+            "externalId": "gumroad_file_Fl-guide.3D.3D",
+            "description": "guide.pdf",
+            "file": {
+              "files": [
+                {
+                  "id": "upload:gumroad_file_Fl-guide.3D.3D"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_variant_Tv-pro.2Fx.3D.3D.monthly",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_variant_Tv-pro.2Fx.3D.3D.monthly",
+        "name": "Studio membership - Pro - Monthly",
+        "description": "Studio membership",
+        "price": 1500,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-month",
+        "features": [
+          {
+            "type": "file",
+            "externalId": "gumroad_file_Fl-guide.3D.3D",
+            "description": "guide.pdf",
+            "file": {
+              "files": [
+                {
+                  "id": "upload:gumroad_file_Fl-guide.3D.3D"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_variant_Tv-pro.2Fx.3D.3D.yearly",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_variant_Tv-pro.2Fx.3D.3D.yearly",
+        "name": "Studio membership - Pro - Yearly",
+        "description": "Studio membership",
+        "price": 15000,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-year",
+        "features": [
+          {
+            "type": "file",
+            "externalId": "gumroad_file_Fl-guide.3D.3D",
+            "description": "guide.pdf",
+            "file": {
+              "files": [
+                {
+                  "id": "upload:gumroad_file_Fl-guide.3D.3D"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_product_Mb-2yrs.3D.3D",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_product_Mb-2yrs.3D.3D",
+        "name": "Archive access",
+        "description": "Archive access",
+        "price": 9900,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "custom",
+        "recurringInterval": "month",
+        "recurringIntervalCount": 24
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_product_Pw-onetime.3D.3D",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_product_Pw-onetime.3D.3D",
+        "name": "Brush set",
+        "description": "Brush set",
+        "price": 500,
+        "currency": "USD",
+        "billingType": "onetime",
+        "payWhatYouWant": true
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_product_Pw-monthly.3D.3D",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_product_Pw-monthly.3D.3D",
+        "name": "Patron",
+        "description": "Patron",
+        "price": 300,
+        "currency": "USD",
+        "billingType": "recurring",
+        "billingPeriod": "every-month"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_product_Fr-ee.3D.3D",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_product_Fr-ee.3D.3D",
+        "name": "Free sampler",
+        "description": "Free sampler",
+        "price": 0,
+        "currency": "USD",
+        "billingType": "onetime"
+      }
+    }
+  },
+  {
+    "type": "upsert_product",
+    "key": "gumroad_product_Eu-wall.3D.3D",
+    "request": {
+      "createProductRequestEntity": {
+        "externalId": "gumroad_product_Eu-wall.3D.3D",
+        "name": "Wallpapers",
+        "description": "Wallpapers",
+        "price": 800,
+        "currency": "EUR",
+        "billingType": "onetime"
+      }
+    }
+  },
+  {
+    "type": "upsert_product_group",
+    "key": "gumroad_product_Mb-tiered.3D.3D",
+    "request": {
+      "createProductGroupRequestEntity": {
+        "externalId": "gumroad_product_Mb-tiered.3D.3D",
+        "name": "Studio membership",
+        "products": [
+          {
+            "externalId": "gumroad_variant_Tv-basic.3D.3D.monthly"
+          },
+          {
+            "externalId": "gumroad_variant_Tv-pro.2Fx.3D.3D.monthly"
+          },
+          {
+            "externalId": "gumroad_variant_Tv-basic.3D.3D.yearly"
+          },
+          {
+            "externalId": "gumroad_variant_Tv-pro.2Fx.3D.3D.yearly"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "gumroad_offer_Oc-pct20.3D.3D",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "gumroad_offer_Oc-pct20.3D.3D",
+        "name": "SAVE20",
+        "code": "SAVE20",
+        "type": "percentage",
+        "duration": "forever",
+        "percentage": 20,
+        "maxRedemptions": 60,
+        "expiryDate": "2027-06-30T23:59:59.000Z",
+        "appliesToProductExternalIds": [
+          "gumroad_product_A-m3CDDC5dlrSdKZp0RFhA.3D.3D"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "gumroad_offer_Oc-fix5.3D.3D",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "gumroad_offer_Oc-fix5.3D.3D",
+        "name": "FIVEOFF",
+        "code": "FIVEOFF",
+        "type": "fixed",
+        "duration": "forever",
+        "amount": 500,
+        "currency": "USD",
+        "appliesToProductExternalIds": [
+          "gumroad_product_A-m3CDDC5dlrSdKZp0RFhA.3D.3D",
+          "gumroad_variant_Vv-personal.3D.3D",
+          "gumroad_variant_Vv-comm.2Brcl.2F.3D.3D",
+          "gumroad_product_Fr-ee.3D.3D"
+        ]
+      }
+    }
+  },
+  {
+    "type": "upsert_discount",
+    "key": "gumroad_offer_Oc-font10.3D.3D",
+    "request": {
+      "createDiscountRequestEntity": {
+        "externalId": "gumroad_offer_Oc-font10.3D.3D",
+        "name": "FONT10",
+        "code": "FONT10",
+        "type": "percentage",
+        "duration": "forever",
+        "percentage": 10,
+        "appliesToProductExternalIds": [
+          "gumroad_variant_Vv-personal.3D.3D",
+          "gumroad_variant_Vv-comm.2Brcl.2F.3D.3D"
+        ]
+      }
+    }
+  }
+]

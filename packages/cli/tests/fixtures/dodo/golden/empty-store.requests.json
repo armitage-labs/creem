@@ -31,7 +31,7 @@
   {
     "type": "upload_file",
     "key": "dgf_0NYguidePdf",
-    "lsFileId": "dgf_0NYguidePdf",
+    "sourceFileId": "dgf_0NYguidePdf",
     "request": {
       "purpose": "product_file",
       "filename": "pricing-guide.pdf",
@@ -43,7 +43,7 @@
   {
     "type": "upload_file",
     "key": "dgf_0NYlegacyZip",
-    "lsFileId": "dgf_0NYlegacyZip",
+    "sourceFileId": "dgf_0NYlegacyZip",
     "request": {
       "purpose": "product_file",
       "filename": "worksheets.zip",
