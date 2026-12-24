@@ -13,7 +13,10 @@ export class CliError extends Error {
 }
 export function redact(text: string, secrets: readonly string[] = []): string {
   for (const secret of secrets) if (secret) text = text.split(secret).join("[REDACTED]");
-  return text.replace(/creem_(?:test_|live_)?[a-zA-Z0-9_-]+/g, "[REDACTED]");
+  // The npm scope `@creem_io/` has the shape of a key and is not one.
+  return text.replace(/(@creem_io\/)|creem_(?:test_|live_)?[a-zA-Z0-9_-]+/g, (match, scope) =>
+    scope ? match : "[REDACTED]",
+  );
 }
 export function describeError(error: unknown, secrets: readonly string[] = []) {
   const e = isRecord(error) ? error : {};
