@@ -46,6 +46,7 @@
   },
   "files": [
     "dist",
+    "schemas",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"
@@ -62,6 +63,8 @@
     "prepublishOnly": "npm run build",
     "lint": "eslint src tests scripts --max-warnings=0",
     "parity:check": "node scripts/check-parity.mjs",
+    "catalog-schema:sync": "node scripts/sync-catalog-schema.mjs",
+    "catalog-schema:check": "node scripts/sync-catalog-schema.mjs --check",
     "test:packed": "node scripts/test-packed.mjs"
   },
   "dependencies": {
@@ -76,6 +79,7 @@
   "devDependencies": {
     "@eslint/js": "^9.26.0",
     "@types/node": "^22.0.0",
+    "ajv": "^8.20.0",
     "eslint": "^9.26.0",
     "globals": "^15.14.0",
     "typescript": "^5.4.5",

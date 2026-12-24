@@ -4,14 +4,20 @@ import type { CreemCatalog } from "../migration/catalog";
 /**
  * ENG-4529: the catalog file (`creem.catalog.json`). One optional array per
  * kind; an entry is the request body of that kind's keyed upsert in the REST
- * field names, with `external_id` required. The entries are checked with the
- * SDK's request schemas, so the file has no schema of its own.
+ * field names, with `external_id` required. The CLI checks the entries with
+ * the SDK's request schemas. The JSON Schema the file names in `$schema` is
+ * generated from the same contract (scripts/sync-catalog-schema.mjs) and is
+ * for editors only.
  */
 export const CATALOG_FILE_NAME = "creem.catalog.json";
 export const CATALOG_FILE_VERSION = 1;
+/** Where editors fetch the schema: the file the published package carries, latest version. */
+export const CATALOG_SCHEMA_URL =
+  "https://unpkg.com/@creem_io/cli/schemas/creem.catalog.schema.json";
 
 export type CatalogEntry = Record<string, unknown> & { external_id: string };
 export interface CatalogFile {
+  $schema: string;
   version: typeof CATALOG_FILE_VERSION;
   meters: CatalogEntry[];
   products: CatalogEntry[];
@@ -150,6 +156,7 @@ function problemOf(error: unknown): string {
 export function catalogFileFrom(catalog: CreemCatalog): CatalogFileResult {
   const notes: CatalogNote[] = [];
   const file: CatalogFile = {
+    $schema: CATALOG_SCHEMA_URL,
     version: CATALOG_FILE_VERSION,
     meters: [],
     products: [],

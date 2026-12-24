@@ -44,9 +44,9 @@ const store = (): CreemCatalog => ({
           free_allowance: 1000,
           cap: null,
           settlement_mode: "postpaid",
-          target_account: "store",
+          target_account: "shared",
           target_account_name: null,
-          trial_usage_mode: "billed",
+          trial_usage_mode: "free",
         },
       ],
       features: [
@@ -76,6 +76,14 @@ const store = (): CreemCatalog => ({
 describe("catalogFileFrom", () => {
   it("writes one upsert body per keyed item, each accepted by the SDK's request schema", () => {
     const { file } = catalogFileFrom(store());
+    expect(Object.keys(file)).toEqual([
+      "$schema",
+      "version",
+      "meters",
+      "products",
+      "product_groups",
+      "discounts",
+    ]);
     expect(file.version).toBe(1);
     expect(file.meters.map((m) => m.external_id)).toEqual(["api-calls"]);
     expect(file.products.map((p) => p.external_id)).toEqual(["pro-monthly"]);

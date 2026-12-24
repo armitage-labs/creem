@@ -134,8 +134,15 @@ export function parseCatalogFile(text: string): ParsedCatalogFile {
       path: "version",
       message: `Must be ${CATALOG_FILE_VERSION}; this CLI reads no other version.`,
     });
+  // `$schema` is for editors: it names the file's JSON Schema, and the CLI doesn't read it.
+  if (raw.$schema !== undefined && typeof raw.$schema !== "string")
+    problems.push({ path: "$schema", message: "Must be a string: the address of the schema." });
   for (const field of Object.keys(raw))
-    if (field !== "version" && !(SECTIONS as readonly string[]).includes(field))
+    if (
+      field !== "version" &&
+      field !== "$schema" &&
+      !(SECTIONS as readonly string[]).includes(field)
+    )
       problems.push({
         path: field,
         message: `Unknown section. The file has ${SECTIONS.join(", ")}.`,

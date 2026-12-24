@@ -24,6 +24,7 @@ The command uses the API key you are signed in with, so the file describes that 
 
 ```json
 {
+  "$schema": "https://unpkg.com/@creem_io/cli/schemas/creem.catalog.schema.json",
   "version": 1,
   "meters": [
     {
@@ -65,6 +66,21 @@ The command uses the API key you are signed in with, so the file describes that 
 
 - **Entries are API request bodies.** The fields are the ones [create product](/api-reference/endpoint/create-product) and the other create calls document. The file has no ids of its own items and no timestamps.
 - **References use keys.** A usage price names its meter with `meter_external_id`, a product group lists `{ "external_id": … }`, and a discount uses `applies_to_product_external_ids`. Because keys are the same in test and live, the same file describes both.
+
+## Autocomplete in your editor
+
+`init` writes a `$schema` line at the top of the file. It names the file's JSON Schema, which is generated from the API contract and published with the CLI. An editor that reads JSON Schema, such as VS Code, then completes field names and values, shows each field's description, and marks a field the API does not have.
+
+To get the same in a file you already have, add the line by hand as the first key:
+
+```json
+{
+  "$schema": "https://unpkg.com/@creem_io/cli/schemas/creem.catalog.schema.json",
+  "version": 1
+}
+```
+
+The CLI ignores the line. `creem catalog validate` remains the check that counts: it also catches what a schema cannot, such as a key used twice, and it asks CREEM what each entry would do.
 
 ## What is left out
 
