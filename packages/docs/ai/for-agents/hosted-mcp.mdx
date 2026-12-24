@@ -139,15 +139,15 @@ When you connect, your browser opens CREEM's sign-in and consent screen. You sig
 
 On a first connect every permission the client asks for is ticked. Untick what the agent doesn't need:
 
-| Permission                                                           | What it allows                                                                                                                                                                                          |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **View your store**                                                  | Read your products, checkouts, discount codes, customers, licenses, transactions, subscriptions, disputes, revenue, usage, customer credits, affiliates, splits, webhook endpoints and business details |
-| **Set up your store: business details, products and checkout links** | Create, edit and archive products, manage product groups, create checkout links, and save and submit your business details                                                                              |
-| **Create, edit and delete discount codes (up to 100% off)**          | Create, edit and delete discount codes                                                                                                                                                                  |
-| **Manage customers and license keys**                                | Create and edit customers, and import, activate and deactivate license keys                                                                                                                             |
-| **Payments: subscriptions and usage billing**                        | Pause, resume, upgrade, change and cancel subscriptions, end trials early, create customer portal links, and manage usage meters and events. Some of these charge the customer                          |
-| **Refunds and customer credits**                                     | Refund payments in full. Customer credits are read-only through the MCP today                                                                                                                           |
-| **Manage webhooks**                                                  | Add, change and delete webhook endpoints                                                                                                                                                                |
+| Permission                                                           | What it allows                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **View your store**                                                  | Read your products, checkouts, discount codes, customers, licenses, transactions, subscriptions, disputes, revenue, usage, customer credits, affiliates, splits, webhook endpoints and business details                                                         |
+| **Set up your store: business details, products and checkout links** | Create, edit and archive products, manage product groups, create checkout links, and save and submit your business details                                                                                                                                      |
+| **Create, edit and delete discount codes (up to 100% off)**          | Create, edit and delete discount codes                                                                                                                                                                                                                          |
+| **Manage customers and license keys**                                | Create and edit customers, and import, activate and deactivate license keys                                                                                                                                                                                     |
+| **Payments: subscriptions and usage billing**                        | Pause, resume, upgrade, change and cancel subscriptions, end trials early, create customer portal links, and manage usage meters and events. Some of these charge the customer                                                                                  |
+| **Refunds and customer credits**                                     | Refund payments in full, and manage customer credits: open, credit, debit, freeze, unfreeze and close credit accounts, and post and reverse credit transactions. A debit or a posted transaction can charge the customer's saved card if automatic refill is on |
+| **Manage webhooks**                                                  | Add, change and delete webhook endpoints                                                                                                                                                                                                                        |
 
 What the agent can do also depends on your own role in the store: it never gets more access than you have.
 
@@ -165,21 +165,21 @@ To change mode later, ask your agent (for example "switch CREEM to live mode") o
 
 ## What your agent can do
 
-Your agent can take about 75 actions in your store. Ask in your own words; it finds the right action itself.
+Your agent can take more than 80 actions in your store. Ask in your own words; it finds the right action itself.
 
-| Area                          | Look up                                                       | Change                                                                                                           |
-| ----------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **Products**                  | Products, prices and product groups                           | Create, edit and archive products. Create, edit and delete product groups, and choose which products are in them |
-| **Checkouts**                 | A checkout and what was bought                                | Create checkout links                                                                                            |
-| **Discounts**                 | Discount codes and how often they were used                   | Create, edit and delete discount codes                                                                           |
-| **Customers**                 | Customers with their orders, subscriptions and licenses       | Create and edit customers, and create a customer portal link                                                     |
-| **Subscriptions**             | Subscriptions and their status                                | Pause, resume, upgrade, change or cancel a subscription, and end a trial early                                   |
-| **Payments**                  | Transactions, disputes and revenue over time                  | Refund a payment in full                                                                                         |
-| **Licenses**                  | The devices a license is active on                            | Activate and deactivate a license. Import existing keys, once CREEM has enabled key import for your store        |
-| **Usage billing and credits** | Usage meters, usage events and customer credit balances       | Create, edit, archive and restore meters, and record usage events                                                |
-| **Webhooks**                  | Webhook endpoints, and events waiting for a CLI listener      | Add, change and delete webhook endpoints                                                                         |
-| **Affiliates and splits**     | Affiliates, their commissions and invites, and revenue splits | Not available: use the dashboard                                                                                 |
-| **Your store**                | What is still missing before you can take live payments       | Create your first store, save and submit your business details, and switch between test and live mode            |
+| Area                          | Look up                                                       | Change                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Products**                  | Products, prices and product groups                           | Create, edit and archive products. Create, edit and delete product groups, and choose which products are in them                                                                      |
+| **Checkouts**                 | A checkout and what was bought                                | Create checkout links                                                                                                                                                                 |
+| **Discounts**                 | Discount codes and how often they were used                   | Create, edit and delete discount codes                                                                                                                                                |
+| **Customers**                 | Customers with their orders, subscriptions and licenses       | Create and edit customers, and create a customer portal link                                                                                                                          |
+| **Subscriptions**             | Subscriptions and their status                                | Pause, resume, upgrade, change or cancel a subscription, and end a trial early                                                                                                        |
+| **Payments**                  | Transactions, disputes and revenue over time                  | Refund a payment in full                                                                                                                                                              |
+| **Licenses**                  | The devices a license is active on                            | Activate and deactivate a license. Import existing keys, once CREEM has enabled key import for your store                                                                             |
+| **Usage billing and credits** | Usage meters, usage events and customer credit balances       | Create, edit, archive and restore meters, and record usage events. Open, credit, debit, freeze, unfreeze and close customer credit accounts, and post and reverse credit transactions |
+| **Webhooks**                  | Webhook endpoints, and events waiting for a CLI listener      | Add, change and delete webhook endpoints                                                                                                                                              |
+| **Affiliates and splits**     | Affiliates, their commissions and invites, and revenue splits | Not available: use the dashboard                                                                                                                                                      |
+| **Your store**                | What is still missing before you can take live payments       | Create your first store, save and submit your business details, and switch between test and live mode                                                                                 |
 
 Your agent can't make payouts, answer disputes or verify your identity. For identity verification it gives you a link, and you finish it yourself.
 
@@ -193,6 +193,8 @@ Business details work in live mode only. While the agent saves them, close the b
   wrote, such as a customer name, where someone could hide instructions.
 </Warning>
 
+Take extra care with customer credits. A debit or a posted transaction can charge the customer's saved card if automatic refill is on, and closing a credit account is permanent: any credits left in it can't be used.
+
 CREEM asks you to confirm two things first: switching a connection to live mode, and submitting your business details for review. Your client may have its own approval prompt for each action as well. Keep it on for live mode.
 
 **Ask before risky actions** on the consent screen and in [Connected apps](#connected-apps) doesn't change this: even with it on, refunds, cancellations and other changes can run without asking.
@@ -201,7 +203,7 @@ What limits a connection instead:
 
 - **Permissions.** An agent can only do what you ticked. One that only reports on your store needs **View your store** and nothing else.
 - **Read-only connections.** Connect with the [read-only address](#read-only-connections) and nothing in your store can be changed.
-- **A cap on high-impact changes.** When an agent makes several changes in one request, CREEM runs at most three high-impact ones, such as refunds, cancellations, deletions and plan upgrades, and refuses the rest. The agent can send another request, so the cap slows a mistake down; it doesn't rule one out.
+- **A cap on high-impact changes.** When an agent makes several changes in one request, CREEM runs at most three high-impact ones, such as refunds, cancellations, deletions, plan upgrades and credit debits, and refuses the rest. The agent can send another request, so the cap slows a mistake down; it doesn't rule one out.
 - **Limits per minute.** See [Limits](#limits).
 - **A record of every change.** CREEM logs each change with the connection that made it. If you see a change you don't recognize, disconnect the agent and contact [support](mailto:support@creem.io).
 
