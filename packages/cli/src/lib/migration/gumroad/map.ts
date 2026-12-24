@@ -15,17 +15,17 @@ import {
   byKey,
   discountChanges,
   discountCreate,
-  discountsWithCode,
   discountWrite,
-  type Feature,
+  discountsWithCode,
   finishPlan,
-  keepFeature,
   keepStored,
   outOfScope,
-  plannedProductWrite,
   planRun,
+  plannedProductWrite,
   productKeys,
   productLookalikes,
+  setFeatures,
+  type Feature,
 } from "../planner";
 import { newItem, type MigrationIssue, type MigrationItem } from "../report";
 import type {
@@ -968,17 +968,8 @@ export function fromGumroad(
         existing,
         item.warnings,
       );
-      if (features.length) {
-        // `features` replaces the stored file features: the merchant's own are sent back.
-        const keys = new Set(features.map((f) => f.externalId));
-        for (const stored of existing?.features ?? []) {
-          if (stored.type !== "file" || keys.has(stored.externalId ?? undefined)) continue;
-          const kept = keepFeature(stored);
-          if (kept) features.push(kept);
-        }
-        body.features = features;
-        item.features = features.flatMap((f) => (f.externalId ? [f.externalId] : []));
-      }
+      // The merchant's own file features are sent back; this migrator doesn't report them.
+      setFeatures(run, body, features, existing, item, { reportKept: false });
       keepStored(run, body, existing, item);
       migrated.set(product.id, [
         ...(migrated.get(product.id) ?? []),

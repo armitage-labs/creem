@@ -13,19 +13,21 @@ import {
   byKey,
   discountChanges,
   discountCreate,
-  discountsWithCode,
   discountWrite,
-  type Feature,
+  discountsWithCode,
   filePlanner,
   finishPlan,
   keepStored,
+  meterWrite,
   outOfScope,
   planMeters,
-  plannedProductWrite,
   planRun,
+  plannedProductWrite,
   productKeys,
   productLookalikes,
   setFeatures,
+  type Feature,
+  type PlanRun,
 } from "../planner";
 import { storedProductsKept } from "../repeating";
 import { newItem, type MigrationError, type MigrationIssue, type MigrationItem } from "../report";
@@ -107,6 +109,7 @@ const OPERATORS: Record<string, Operator> = {
  * skipped, or why a stored meter can't take it (`fail`).
  */
 function mapMeter(
+  run: PlanRun,
   meter: DodoMeter,
   key: string,
   existing: MeterApiResponseDto | undefined,
@@ -142,16 +145,6 @@ function mapMeter(
   const unknown = flat.find((c) => !OPERATORS[c.operator]);
   if (unknown)
     return unsupported(`The filter operator "${unknown.operator}" has no CREEM equivalent.`);
-  // CREEM ignores a changed event name: usage would go on counting the stored one.
-  if (existing && existing.eventName !== meter.event_name)
-    return {
-      fail: {
-        code: "meter_event_name_changed",
-        message: `The Dodo Payments meter counts the event "${meter.event_name}"; the CREEM meter counts "${existing.eventName}", and a meter's event name can't change. Neither the meter nor the products priced on it are written.`,
-        status: null,
-        hint: `Send the events to CREEM as "${existing.eventName}", or create a CREEM meter for "${meter.event_name}" and move the usage prices to it by hand.`,
-      },
-    };
   let unitLabel = meter.measurement_unit?.trim();
   if (!unitLabel) {
     unitLabel = meter.name;
@@ -163,32 +156,33 @@ function mapMeter(
         ),
       );
   }
-  if (existing && existing.unitLabel !== unitLabel)
-    warnings.push(
-      issue(
-        "unit_label_not_writable",
-        `The Dodo Payments unit is "${unitLabel}"; the CREEM meter keeps "${existing.unitLabel}", which can't change.`,
-      ),
-    );
-  const body: CreateMeterApiRequestDto = {
-    externalId: key,
-    name: meter.name,
-    eventName: meter.event_name,
-    aggregation: aggregation.type,
-  };
-  if (aggregation.type !== "count" && aggregation.key) body.aggregationProperty = aggregation.key;
-  // A sent filter replaces the stored one, so a stored meter gets it even when empty.
-  if (flat.length || existing)
-    body.filter = {
-      conjunction: meter.filter?.conjunction ?? "and",
-      clauses: flat.map((c) => ({
-        property: c.key,
-        operator: OPERATORS[c.operator],
-        value: c.value,
-      })),
-    };
-  if (!existing) body.unitLabel = unitLabel;
-  return { body, unitLabel: existing?.unitLabel ?? unitLabel };
+  return meterWrite(
+    run,
+    {
+      externalId: key,
+      name: meter.name,
+      eventName: meter.event_name,
+      aggregation: aggregation.type,
+      ...(aggregation.type !== "count" && aggregation.key
+        ? { aggregationProperty: aggregation.key }
+        : {}),
+      filter: {
+        conjunction: meter.filter?.conjunction ?? "and",
+        clauses: flat.map((c) => ({
+          property: c.key,
+          operator: OPERATORS[c.operator],
+          value: c.value,
+        })),
+      },
+      unitLabel,
+    },
+    existing,
+    warnings,
+    {
+      unitLabelKept: (planned, stored) =>
+        `The Dodo Payments unit is "${planned}"; the CREEM meter keeps "${stored}", which can't change.`,
+    },
+  );
 }
 
 const INTERVAL_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
@@ -664,7 +658,7 @@ export function fromDodo(
     objects.meters,
     metersByKey,
     (meter) => ({ key: dodoKey(meter.id), id: meter.id, name: meter.name }),
-    (meter, existing, warnings) => mapMeter(meter, dodoKey(meter.id), existing, warnings),
+    (meter, existing, warnings) => mapMeter(run, meter, dodoKey(meter.id), existing, warnings),
   );
   const meterLabels = meters.unitLabels;
   const failedMeters = meters.failed;
