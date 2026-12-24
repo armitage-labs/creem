@@ -774,6 +774,16 @@
         "schema": {
           "type": "number"
         }
+      },
+      {
+        "name": "email",
+        "sdkName": "email",
+        "in": "query",
+        "cliFlagOrArgument": "--email",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
       }
     ],
     "pagination": "page",
@@ -1303,6 +1313,7 @@
       },
       "primaryFlags": {
         "productId": "--product",
+        "productExternalId": "--product-external-id",
         "updateBehavior": "--update-behavior"
       }
     },
@@ -1441,6 +1452,11 @@
             "minimum": 1,
             "maximum": 400
           },
+          "threeDs": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["requested", "required"]
+          },
           "discountCode": {
             "type": "string"
           },
@@ -1561,6 +1577,7 @@
       "primaryFlags": {
         "requestId": "--request-id",
         "productId": "--product",
+        "productExternalId": "--product-external-id",
         "units": "--units",
         "customPrice": "--custom-price",
         "discountCode": "--discount",

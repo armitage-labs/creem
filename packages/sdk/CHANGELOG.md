@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.0
+
+### Minor Changes
+
+- 3a90e15: Regenerate the SDK from the live Creem API contract.
+
 ## 2.5.0
 
 ### Minor Changes

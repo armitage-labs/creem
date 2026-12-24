@@ -1,5 +1,22 @@
 # @creem_io/cli
 
+## 0.17.0
+
+### Minor Changes
+
+- 3a90e15: `creem customers list` takes `--email <email>`: it lists the customers with exactly that email address (case-insensitive).
+
+### Patch Changes
+
+- Updated dependencies [3a90e15]
+  - creem@2.6.0
+
+## 0.16.0
+
+### Minor Changes
+
+- 6bb9d4b: Add `--product-external-id <key>` to `creem checkouts create` and `creem subscriptions upgrade`. It names the product by its own key (`external_id`) instead of its id, so the same command works in test and live. Pass it or `--product`, not both. `productExternalId` in `--data` keeps working.
+
 ## 0.15.1
 
 ### Patch Changes

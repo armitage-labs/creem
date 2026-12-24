@@ -9,8 +9,9 @@ At CREEM, AI agents are first-class citizens, together with the CLI. Whether you
   <Card title="Getting Started" icon="play" href="/ai/for-humans/getting-started">
     One prompt to your AI assistant and you're integrated. No docs required.
   </Card>
-  <Card title="Use CREEM in Claude and ChatGPT" icon="comments" href="/ai/for-humans/ai-assistants">
-    Connect your store and manage it by chatting. No code and no API key.
+  <Card title="Use CREEM in Your AI Assistant" icon="comments" href="/ai/for-humans/ai-assistants">
+    Connect Claude, ChatGPT, Claude Code, Codex or Cursor and manage your store by chatting. No API
+    key.
   </Card>
   <Card title="CREEM CLI" icon="terminal" href="/ai/for-humans/cli">
     Browse and manage your store from the terminal with an interactive TUI.
@@ -32,7 +33,7 @@ That's it. The skill file contains everything your AI needs: API endpoints, SDK 
 
 No CREEM account yet? You don't need one to start. Your agent creates its own test store and API key with one call, builds and tests the integration, and you [claim the store](/ai/for-agents/sandbox) when you want to keep it.
 
-To manage your store by chatting, [connect Claude or ChatGPT](/ai/for-humans/ai-assistants) and sign in with your CREEM account. In Claude Code, Codex, Cursor and other MCP clients, add the [hosted MCP](/ai/for-agents/hosted-mcp):
+To manage your store by chatting, [connect your AI assistant](/ai/for-humans/ai-assistants) and sign in with your CREEM account. In Claude Code, Codex, Cursor and other MCP clients, add the [hosted MCP](/ai/for-agents/hosted-mcp):
 
 ```bash
 claude mcp add --transport http creem https://mcp.creem.io/mcp
@@ -53,6 +54,6 @@ Traditional payment integrations require reading docs, understanding patterns, a
 - A single prompt gives your AI complete platform context through [skill files](https://creem.io/SKILL.md)
 - Your agent can [start without an account](/ai/for-agents/sandbox): it creates a test store and key itself, and you sign in once to claim it
 - The CLI lets you browse and manage your store without leaving the terminal
-- The [hosted MCP](/ai/for-agents/hosted-mcp) lets Claude, Claude Code, ChatGPT, Codex, Cursor and other MCP clients work in your store, and by default asks you before cancellations, product changes and other risky actions
+- The [hosted MCP](/ai/for-agents/hosted-mcp) lets Claude, Claude Code, ChatGPT, Codex, Cursor and other MCP clients work in your store, or create your first one with you in the chat
 - Store monitoring lets your AI notify you about sales and issues automatically
 - Skill files work with any AI tool (Claude, Cursor, Windsurf, Copilot)

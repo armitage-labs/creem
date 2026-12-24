@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.2
+
+### Patch Changes
+
+- 5f70256: Bump creem SDK dependency to 2.6.0
+
+## 0.7.1
+
+### Patch Changes
+
+- 9c4e2f0: Bump creem SDK dependency to 2.5.0
+
 ## 0.7.0
 
 ### Minor Changes
