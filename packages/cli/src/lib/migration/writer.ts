@@ -9,7 +9,7 @@ import {
   type CatalogValidationItemResponseDto,
 } from "creem/models/components";
 import * as errors from "creem/models/errors";
-import { describeError } from "../errors";
+import { apiErrorBody, describeError } from "../errors";
 import { isRecord } from "../operation";
 import { FILE_ID_METADATA } from "./lemon-squeezy/map";
 import { UPLOAD_PREFIX, type MigrationPlan, type MigrationRequest } from "./plan";
@@ -212,7 +212,7 @@ function errorOf(
   about: HintContext,
   fallback: string,
 ): MigrationError {
-  const api = isRecord(body) ? body : {};
+  const api = apiErrorBody(body);
   const code =
     typeof api.code === "string" ? api.code : typeof api.error === "string" ? api.error : fallback;
   const message = Array.isArray(api.message)

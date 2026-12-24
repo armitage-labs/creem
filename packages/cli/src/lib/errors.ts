@@ -18,6 +18,15 @@ export function redact(text: string, secrets: readonly string[] = []): string {
     scope ? match : "[REDACTED]",
   );
 }
+/**
+ * The fields of an API error. Most endpoints answer them at the top
+ * (`{ code, message }`); the meter endpoints nest them (`{ error: { code,
+ * message } }`).
+ */
+export function apiErrorBody(body: unknown): Record<string, unknown> {
+  if (!isRecord(body)) return {};
+  return isRecord(body.error) ? body.error : body;
+}
 export function describeError(error: unknown, secrets: readonly string[] = []) {
   const e = isRecord(error) ? error : {};
   const name = error instanceof Error ? error.name : "UnexpectedError";
@@ -29,7 +38,7 @@ export function describeError(error: unknown, secrets: readonly string[] = []) {
       details = e.body;
     }
   }
-  const api = isRecord(details) ? details : {};
+  const api = apiErrorBody(details);
   const status = typeof e.statusCode === "number" ? e.statusCode : null;
   const validation =
     name !== "ResponseValidationError" && /ValidationError|ZodError|InvalidRequestError/.test(name);
