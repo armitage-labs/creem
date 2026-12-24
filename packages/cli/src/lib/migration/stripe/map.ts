@@ -34,6 +34,7 @@ import {
   finishPlan,
   keepStored,
   plannedProductWrite,
+  planRun,
   productKeys,
   productLookalikes,
 } from "../planner";
@@ -631,7 +632,7 @@ export function fromStripe(
   const groupItems: MigrationItem[] = [];
   const discountItems: MigrationItem[] = [];
   /** Keys of stored products whose billing period this run changes. */
-  const periodChanges = new Set<string>();
+  const run = planRun("Stripe");
   /** The body of every product the run writes, by key: what groups and discounts can name. */
   const planned = new Map<string, ProductBody>();
 
@@ -801,9 +802,9 @@ export function fromStripe(
           `Stripe's lookup key "${price.lookup_key}" isn't a valid Creem key (letters, digits, _ - . : and at most 255 characters), so the key is the price id ${price.id}; the lookup key is kept in metadata.stripe_lookup_key.`,
         ),
       );
-    keepStored("Stripe", body, existing, item, metersByKey);
+    keepStored(run, body, existing, item, metersByKey);
     planned.set(key, body);
-    const write = plannedProductWrite(key, body, existing, item, periodChanges);
+    const write = plannedProductWrite(run, key, body, existing, item);
     (write.type === "adopt_product" ? adoptions : productRequests).push(write);
   };
 
@@ -1005,7 +1006,7 @@ export function fromStripe(
   // A new one-time product never sets the count: without it the discount fits the rest.
   const unsettled = (keys: string[]) =>
     keys.filter(
-      (k) => (created.has(k) && periodMonths(planned.get(k)!) !== 0) || periodChanges.has(k),
+      (k) => (created.has(k) && periodMonths(planned.get(k)!) !== 0) || run.periodChanges.has(k),
     );
   /** Removal-only updates, sent before any product write. */
   const removals: MigrationRequest[] = [];
@@ -1179,13 +1180,7 @@ export function fromStripe(
         });
         item.warnings = [...item.warnings.filter((w) => w.code !== warning.code), warning];
       }
-      const { update, missing } = discountChanges(
-        body,
-        existing,
-        kept,
-        keyOfProductId,
-        periodChanges,
-      );
+      const { update, missing } = discountChanges(run, body, existing, kept, keyOfProductId);
       const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
       const unlisted = [...storedKeys].filter(
         (k): k is string => k !== undefined && !wanted.includes(k),

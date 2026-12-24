@@ -15,15 +15,16 @@ import {
   byKey,
   discountChanges,
   discountCreate,
-  discountsWithCode,
   discountWrite,
+  discountsWithCode,
   finishPlan,
-  keepFeature,
   keepStored,
   outOfScope,
+  planRun,
   plannedProductWrite,
   productKeys,
   productLookalikes,
+  setFeatures,
   type Feature,
 } from "../planner";
 import { newItem, type MigrationIssue, type MigrationItem } from "../report";
@@ -745,7 +746,7 @@ export function fromGumroad(
   /** The migrated Creem products, by Gumroad product id. */
   const migrated = new Map<string, MigratedProduct[]>();
   /** The stored products whose billing period this run changes, by key; no write reads it. */
-  const periodChanges = new Set<string>();
+  const run = planRun("Gumroad");
 
   /**
    * The ids of the files Gumroad gives the buyers of a Creem product made from
@@ -967,26 +968,15 @@ export function fromGumroad(
         existing,
         item.warnings,
       );
-      if (features.length) {
-        // `features` replaces the stored file features: the merchant's own are sent back.
-        const keys = new Set(features.map((f) => f.externalId));
-        for (const stored of existing?.features ?? []) {
-          if (stored.type !== "file" || keys.has(stored.externalId ?? undefined)) continue;
-          const kept = keepFeature(stored);
-          if (kept) features.push(kept);
-        }
-        body.features = features;
-        item.features = features.flatMap((f) => (f.externalId ? [f.externalId] : []));
-      }
-      keepStored("Gumroad", body, existing, item, new Map());
+      // The merchant's own file features are sent back; this migrator doesn't report them.
+      setFeatures(run, body, features, existing, item, { reportKept: false });
+      keepStored(run, body, existing, item);
       migrated.set(product.id, [
         ...(migrated.get(product.id) ?? []),
         { key, currency: product.currency.toUpperCase(), body },
       ]);
       // Gumroad's trials aren't mapped, so a trial the merchant set in Creem stays.
-      requests.push(
-        plannedProductWrite(key, body, existing, item, periodChanges, { keepTrial: true }),
-      );
+      requests.push(plannedProductWrite(run, key, body, existing, item, { keepTrial: true }));
     }
   }
 
@@ -1097,18 +1087,19 @@ export function fromGumroad(
     if (!found) continue;
     const { existing } = found;
     if (!existing) {
-      const create = discountCreate(key, body, body.code, creemCatalog.discounts, item);
+      const create = discountCreate(run, key, body, body.code, creemCatalog.discounts, item);
       if (create) requests.push(create);
       continue;
     }
     // The stored products stay; the migrated ones it lacks are added by key.
     // The set is sent only when it grows, whatever period changes.
     const { update } = discountChanges(
+      run,
       body,
       existing,
       existing.appliesToProducts ?? [],
       keyOfProductId,
-      new Set(),
+      { periods: false },
     );
     item.creem_id = existing.id;
     item.action = "update";

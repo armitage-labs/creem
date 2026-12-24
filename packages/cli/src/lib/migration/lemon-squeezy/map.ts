@@ -30,6 +30,7 @@ import {
   discountWrite,
   finishPlan,
   outOfScope,
+  planRun,
   productKeys,
   productLookalikes,
   productWrite,
@@ -433,6 +434,7 @@ export function fromLemonSqueezy(
   creemCatalog: CreemCatalog,
   options: FromLemonSqueezyOptions,
 ): MigrationPlan {
+  const run = planRun("Lemon Squeezy");
   const currency = objects.store.attributes.currency.toUpperCase();
   if (currency !== "USD" && currency !== "EUR")
     throw new Error(`Lemon Squeezy store currency ${currency} is not USD or EUR`);
@@ -773,9 +775,7 @@ export function fromLemonSqueezy(
     if ((existing.trialPeriodDays ?? null) !== (create.trialPeriodDays ?? null))
       set("trialPeriodDays", create.trialPeriodDays ?? null, "trial_period_days");
     if (existing.taxCategory !== create.taxCategory)
-      item.warnings.push(
-        taxCategoryWarning("Lemon Squeezy", existing.taxCategory, create.taxCategory),
-      );
+      item.warnings.push(taxCategoryWarning(run, existing.taxCategory, create.taxCategory));
     if (existing.status === "archived")
       item.warnings.push(
         issue("creem_product_archived", "The Creem product is archived; it stays archived."),
@@ -1077,6 +1077,7 @@ export function fromLemonSqueezy(
     const { existing } = found;
     if (!existing) {
       const create = discountCreate(
+        run,
         item.key,
         planned,
         discount.attributes.code,

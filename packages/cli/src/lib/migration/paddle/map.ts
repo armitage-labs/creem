@@ -16,6 +16,7 @@ import {
   discountWrite,
   finishPlan,
   outOfScope,
+  planRun,
   productKeys,
   productLookalikes,
   productWrite,
@@ -270,6 +271,7 @@ export function fromPaddle(
   creemCatalog: CreemCatalog,
   options: FromPaddleOptions,
 ): MigrationPlan {
+  const run = planRun("Paddle");
   const adoption = adoptionMatcher(options.adoption ?? {});
   const productsByKey = byKey<ProductEntity>(creemCatalog.products);
   const groupsByKey = byKey<ProductGroupEntity>(creemCatalog.productGroups);
@@ -426,7 +428,7 @@ export function fromPaddle(
         issue("creem_product_archived", "The Creem product is archived; it stays archived."),
       );
     if (existing.taxCategory !== create.taxCategory)
-      item.warnings.push(taxCategoryWarning("Paddle", existing.taxCategory, create.taxCategory));
+      item.warnings.push(taxCategoryWarning(run, existing.taxCategory, create.taxCategory));
     const write = changedWrite(productWrite, key, existing.id, update, changes, item);
     if (write) productRequests.push(write);
   }
@@ -619,6 +621,7 @@ export function fromPaddle(
     const { existing } = found;
     if (!existing) {
       const create = discountCreate(
+        run,
         key,
         body,
         discount.code ?? undefined,

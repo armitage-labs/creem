@@ -13,18 +13,21 @@ import {
   byKey,
   discountChanges,
   discountCreate,
-  discountsWithCode,
   discountWrite,
+  discountsWithCode,
   filePlanner,
   finishPlan,
   keepStored,
+  meterWrite,
   outOfScope,
-  plannedProductWrite,
   planMeters,
+  planRun,
+  plannedProductWrite,
   productKeys,
   productLookalikes,
   setFeatures,
   type Feature,
+  type PlanRun,
 } from "../planner";
 import { storedProductsKept } from "../repeating";
 import { newItem, type MigrationError, type MigrationIssue, type MigrationItem } from "../report";
@@ -106,6 +109,7 @@ const OPERATORS: Record<string, Operator> = {
  * skipped, or why a stored meter can't take it (`fail`).
  */
 function mapMeter(
+  run: PlanRun,
   meter: DodoMeter,
   key: string,
   existing: MeterApiResponseDto | undefined,
@@ -141,16 +145,6 @@ function mapMeter(
   const unknown = flat.find((c) => !OPERATORS[c.operator]);
   if (unknown)
     return unsupported(`The filter operator "${unknown.operator}" has no CREEM equivalent.`);
-  // CREEM ignores a changed event name: usage would go on counting the stored one.
-  if (existing && existing.eventName !== meter.event_name)
-    return {
-      fail: {
-        code: "meter_event_name_changed",
-        message: `The Dodo Payments meter counts the event "${meter.event_name}"; the CREEM meter counts "${existing.eventName}", and a meter's event name can't change. Neither the meter nor the products priced on it are written.`,
-        status: null,
-        hint: `Send the events to CREEM as "${existing.eventName}", or create a CREEM meter for "${meter.event_name}" and move the usage prices to it by hand.`,
-      },
-    };
   let unitLabel = meter.measurement_unit?.trim();
   if (!unitLabel) {
     unitLabel = meter.name;
@@ -162,32 +156,33 @@ function mapMeter(
         ),
       );
   }
-  if (existing && existing.unitLabel !== unitLabel)
-    warnings.push(
-      issue(
-        "unit_label_not_writable",
-        `The Dodo Payments unit is "${unitLabel}"; the CREEM meter keeps "${existing.unitLabel}", which can't change.`,
-      ),
-    );
-  const body: CreateMeterApiRequestDto = {
-    externalId: key,
-    name: meter.name,
-    eventName: meter.event_name,
-    aggregation: aggregation.type,
-  };
-  if (aggregation.type !== "count" && aggregation.key) body.aggregationProperty = aggregation.key;
-  // A sent filter replaces the stored one, so a stored meter gets it even when empty.
-  if (flat.length || existing)
-    body.filter = {
-      conjunction: meter.filter?.conjunction ?? "and",
-      clauses: flat.map((c) => ({
-        property: c.key,
-        operator: OPERATORS[c.operator],
-        value: c.value,
-      })),
-    };
-  if (!existing) body.unitLabel = unitLabel;
-  return { body, unitLabel: existing?.unitLabel ?? unitLabel };
+  return meterWrite(
+    run,
+    {
+      externalId: key,
+      name: meter.name,
+      eventName: meter.event_name,
+      aggregation: aggregation.type,
+      ...(aggregation.type !== "count" && aggregation.key
+        ? { aggregationProperty: aggregation.key }
+        : {}),
+      filter: {
+        conjunction: meter.filter?.conjunction ?? "and",
+        clauses: flat.map((c) => ({
+          property: c.key,
+          operator: OPERATORS[c.operator],
+          value: c.value,
+        })),
+      },
+      unitLabel,
+    },
+    existing,
+    warnings,
+    {
+      unitLabelKept: (planned, stored) =>
+        `The Dodo Payments unit is "${planned}"; the CREEM meter keeps "${stored}", which can't change.`,
+    },
+  );
 }
 
 const INTERVAL_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
@@ -599,6 +594,7 @@ export function fromDodo(
   creemCatalog: CreemCatalog,
   options: FromDodoOptions = {},
 ): MigrationPlan {
+  const run = planRun("Dodo Payments", { creem: "CREEM" });
   const now = options.now ?? new Date();
   const adoption = adoptionMatcher(options.adoption ?? {});
   const metersByKey = byKey<MeterApiResponseDto>(creemCatalog.meters ?? []);
@@ -609,7 +605,7 @@ export function fromDodo(
   const groupItems: MigrationItem[] = [];
   const discountItems: MigrationItem[] = [];
   const archived = new Set(objects.archived);
-  const files = filePlanner(creemCatalog.products, "CREEM");
+  const files = filePlanner(run, creemCatalog.products);
 
   /**
    * The file feature of a digital-files payload, from the downloads of its
@@ -662,7 +658,7 @@ export function fromDodo(
     objects.meters,
     metersByKey,
     (meter) => ({ key: dodoKey(meter.id), id: meter.id, name: meter.name }),
-    (meter, existing, warnings) => mapMeter(meter, dodoKey(meter.id), existing, warnings),
+    (meter, existing, warnings) => mapMeter(run, meter, dodoKey(meter.id), existing, warnings),
   );
   const meterLabels = meters.unitLabels;
   const failedMeters = meters.failed;
@@ -670,7 +666,6 @@ export function fromDodo(
   // ---- products: one per Dodo Payments product
   const planned = new Map<string, ProductBody>();
   const productOf = new Map<string, DodoProduct>();
-  const periodChanges = new Set<string>();
   const collectionIds = new Set(objects.collections.map((c) => c.id));
   for (const product of objects.products) {
     const key = dodoKey(product.product_id);
@@ -923,14 +918,14 @@ export function fromDodo(
         if (feature) features.push(feature);
       }
     }
-    setFeatures(body, features, existing, item, "CREEM");
-    keepStored("Dodo Payments", body, existing, item, metersByKey, "CREEM");
+    setFeatures(run, body, features, existing, item);
+    keepStored(run, body, existing, item, metersByKey);
     // A free trial takes 0, the upsert's way to clear a stored trial price.
     if (existing?.trialPrice && !body.trialPrice && body.billingType === "recurring")
       body.trialPrice = 0;
     planned.set(key, body);
     productOf.set(key, product);
-    requests.push(plannedProductWrite(key, body, existing, item, periodChanges));
+    requests.push(plannedProductWrite(run, key, body, existing, item));
   }
 
   // ---- product groups: a collection's migrated recurring products
@@ -1027,15 +1022,7 @@ export function fromDodo(
     if (!found) continue;
     const { existing } = found;
     if (!existing) {
-      const create = discountCreate(
-        key,
-        body,
-        body.code,
-        creemCatalog.discounts,
-        item,
-        undefined,
-        "CREEM",
-      );
+      const create = discountCreate(run, key, body, body.code, creemCatalog.discounts, item);
       if (create) requests.push(create);
       continue;
     }
@@ -1061,7 +1048,7 @@ export function fromDodo(
       },
       item.warnings,
     );
-    const { update } = discountChanges(body, existing, kept, keyOfProductId, periodChanges);
+    const { update } = discountChanges(run, body, existing, kept, keyOfProductId);
     item.creem_id = existing.id;
     item.action = "update";
     item.status = "pending";
