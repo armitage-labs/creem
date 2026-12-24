@@ -47,6 +47,24 @@ type DiscountBody = CreateDiscountRequest["createDiscountRequestEntity"];
 type DiscountUpdate = UpdateDiscountRequest["updateDiscountRequestEntity"];
 export type Feature = NonNullable<ProductBody["features"]>[number];
 
+/**
+ * What a run's planning steps share, made once by its migrator: the source's
+ * name and Creem's, as its messages spell them, and the keys of the stored
+ * products whose billing period this run changes.
+ */
+export interface PlanRun {
+  readonly source: string;
+  readonly creem: string;
+  /** Filled by `plannedProductWrite`, read by `discountChanges`. */
+  readonly periodChanges: Set<string>;
+}
+
+export const planRun = (source: string, { creem = "Creem" } = {}): PlanRun => ({
+  source,
+  creem,
+  periodChanges: new Set(),
+});
+
 /** Creem objects by their key; unkeyed ones are left out. */
 export const byKey = <T extends { externalId: string | null }>(list: T[]) =>
   new Map(list.filter((o) => o.externalId).map((o) => [o.externalId as string, o]));
@@ -191,15 +209,15 @@ export function changedWrite<U>(
  * or, stored, sent whole again (the upsert changes only what differs). Clearing
  * a stored trial takes `null`, so a PATCH by id. Sets the item's action, status
  * and Creem id, and records a stored product whose billing period changes in
- * `periodChanges`. With `keepTrial`, for a source that maps no trials, a stored
+ * the run. With `keepTrial`, for a source that maps no trials, a stored
  * trial stays.
  */
 export function plannedProductWrite(
+  run: PlanRun,
   key: string,
   body: ProductBody,
   existing: ProductEntity | undefined,
   item: MigrationItem,
-  periodChanges: Set<string>,
   { keepTrial = false } = {},
 ): MigrationRequest {
   item.status = "pending";
@@ -207,7 +225,7 @@ export function plannedProductWrite(
     item.action = "create";
     return { type: "upsert_product", key, request: { createProductRequestEntity: body } };
   }
-  if (billingPeriodKey(existing) !== billingPeriodKey(body)) periodChanges.add(key);
+  if (billingPeriodKey(existing) !== billingPeriodKey(body)) run.periodChanges.add(key);
   item.creem_id = existing.id;
   item.action = "update";
   const clearsTrial = !keepTrial && Boolean(existing.trialPeriodDays) && !body.trialPeriodDays;
@@ -229,20 +247,20 @@ export function plannedProductWrite(
  * Creem should generate, and an empty one still collides with an empty one.
  */
 export function discountCreate(
+  run: PlanRun,
   key: string,
   body: DiscountBody,
   code: string | undefined,
   discounts: DiscountEntity[],
   item: MigrationItem,
   dependsOn?: string[],
-  creem = "Creem",
 ): MigrationRequest | undefined {
   const [taken] = discountsWithCode(discounts, code);
   if (taken) {
     item.creem_id = taken.id;
     item.reason = issue(
       "code_taken",
-      `${creem} discount ${taken.id} already uses the code ${code}.`,
+      `${run.creem} discount ${taken.id} already uses the code ${code}.`,
     );
     return undefined;
   }
@@ -260,23 +278,26 @@ export function discountCreate(
  * The update of a stored discount planned as a whole body. `kept` are the
  * stored products that stay (`storedProductsKept`); the migrated ones the
  * discount lacks (`missing`) are added by key. The set is sent whenever it
- * changes, or when a stored product's period changes (`periodChanges`, by key)
- * on a repeating discount, which puts back the products the period guard took
- * off and the count fits. A limit or an end date the body drops is cleared.
+ * changes, or when a stored product's period changes in this run on a
+ * repeating discount, which puts back the products the period guard took off
+ * and the count fits; with `periods` off, only when it changes. A limit or an
+ * end date the body drops is cleared.
  */
 export function discountChanges(
+  run: PlanRun,
   body: DiscountBody,
   existing: DiscountEntity,
   kept: string[],
   keyOfProductId: Map<string, string>,
-  periodChanges: Set<string>,
+  { periods = true } = {},
 ): { update: DiscountUpdate; missing: string[] } {
   const stored = existing.appliesToProducts ?? [];
   const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
   const missing = (body.appliesToProductExternalIds ?? []).filter((k) => !storedKeys.has(k));
   const periodChanged =
+    periods &&
     existing.duration === "repeating" &&
-    stored.some((id) => periodChanges.has(keyOfProductId.get(id) ?? ""));
+    stored.some((id) => run.periodChanges.has(keyOfProductId.get(id) ?? ""));
   const { externalId: _key, appliesToProductExternalIds: _keys, ...fields } = body;
   const update: DiscountUpdate = { ...fields };
   if (missing.length || kept.length < stored.length || periodChanged) {
@@ -334,15 +355,17 @@ export function keepFeature(feature: FeatureEntity): Feature | undefined {
 /**
  * Puts the migrated features on a planned body. `features` replaces the stored
  * features of each type it names, so the merchant's other features of those
- * types are sent back as they are; an unkeyed one is reported (`feature_kept`).
- * Only a stored feature with a migrated feature's key is replaced.
+ * types are sent back as they are; an unkeyed one is reported (`feature_kept`)
+ * unless `reportKept` is off. Only a stored feature with a migrated feature's
+ * key is replaced.
  */
 export function setFeatures(
+  run: PlanRun,
   body: ProductBody,
   features: Feature[],
   existing: ProductEntity | undefined,
   item: MigrationItem,
-  creem = "Creem",
+  { reportKept = true } = {},
 ): void {
   if (!features.length) return;
   const types = new Set(features.map((f) => f.type));
@@ -353,11 +376,11 @@ export function setFeatures(
     const kept = keepFeature(stored);
     if (!kept) continue;
     features.push(kept);
-    if (!stored.externalId)
+    if (reportKept && !stored.externalId)
       item.warnings.push(
         issue(
           "feature_kept",
-          `${creem} feature ${stored.id} (${stored.type}) has no key, so it stays next to the migrated one. Remove it in ${creem} if it's the same.`,
+          `${run.creem} feature ${stored.id} (${stored.type}) has no key, so it stays next to the migrated one. Remove it in ${run.creem} if it's the same.`,
         ),
       );
   }
@@ -366,15 +389,10 @@ export function setFeatures(
 }
 
 /** The `tax_category_not_updatable` warning: the API can't change a stored tax category. */
-export const taxCategoryWarning = (
-  source: string,
-  stored: string,
-  planned: string | undefined,
-  creem = "Creem",
-) =>
+export const taxCategoryWarning = (run: PlanRun, stored: string, planned: string | undefined) =>
   issue(
     "tax_category_not_updatable",
-    `The tax category is ${stored} in ${creem} and ${planned} from ${source}; the API cannot change it, so change it in the dashboard.`,
+    `The tax category is ${stored} in ${run.creem} and ${planned} from ${run.source}; the API cannot change it, so change it in the dashboard.`,
   );
 
 /**
@@ -385,12 +403,11 @@ export const taxCategoryWarning = (
  * can't change, and an archived Creem product stays archived: both warn.
  */
 export function keepStored(
-  source: string,
+  run: PlanRun,
   body: ProductBody,
   existing: ProductEntity | undefined,
   item: MigrationItem,
-  metersByKey: Map<string, MeterApiResponseDto>,
-  creem = "Creem",
+  metersByKey: Map<string, MeterApiResponseDto> = new Map(),
 ): void {
   if (existing && body.usagePrices) {
     const ours = new Set(
@@ -402,10 +419,10 @@ export function keepStored(
   if (existing?.payWhatYouWant && !body.payWhatYouWant && body.billingType === "onetime")
     body.payWhatYouWant = false;
   if (existing && body.taxCategory !== undefined && existing.taxCategory !== body.taxCategory)
-    item.warnings.push(taxCategoryWarning(source, existing.taxCategory, body.taxCategory, creem));
+    item.warnings.push(taxCategoryWarning(run, existing.taxCategory, body.taxCategory));
   if (existing?.status === "archived" && body.status !== "archived")
     item.warnings.push(
-      issue("creem_product_archived", `The ${creem} product is archived; it stays archived.`),
+      issue("creem_product_archived", `The ${run.creem} product is archived; it stays archived.`),
     );
 }
 
@@ -437,7 +454,7 @@ export interface SourceFile {
  * from its local copy in the real run, once per run. Every file gets one item
  * in `items`, and its upload is in `uploads`.
  */
-export function filePlanner(products: ProductEntity[], creem = "Creem") {
+export function filePlanner(run: PlanRun, products: ProductEntity[]) {
   const items = new Map<string, MigrationItem>();
   const uploads: MigrationRequest[] = [];
   const nameAndHash = (name: string, sha256: string | null | undefined) =>
@@ -521,7 +538,7 @@ export function filePlanner(products: ProductEntity[], creem = "Creem") {
         warnings.push(
           issue(
             "file_kept",
-            `${creem} file ${f.id} (${f.fileName}) isn't one of ${owner} files; it stays in the feature. Remove it in ${creem} if buyers shouldn't get it.`,
+            `${run.creem} file ${f.id} (${f.fileName}) isn't one of ${owner} files; it stays in the feature. Remove it in ${run.creem} if buyers shouldn't get it.`,
           ),
         );
       }
@@ -548,33 +565,32 @@ export type MeterBody = CreateMeterApiRequestDto & {
  * A mapped meter against the stored one with its key. Creem ignores a changed
  * event name, so usage would go on counting the stored one: the meter fails,
  * with the products priced on it. A stored meter keeps its unit label, which
- * also names its credit bucket (`unit_label_not_writable`), so the body sends
- * none; it gets the filter even when empty, since a sent filter replaces the
+ * also names its credit bucket (`unit_label_not_writable`, in the words of
+ * `unitLabelKept` when the source has its own), so the body sends none; it gets the filter even when empty, since a sent filter replaces the
  * stored one. `unitLabel` is the label the meter has after the run.
  */
 export function meterWrite(
-  source: string,
+  run: PlanRun,
   body: MeterBody,
   existing: MeterApiResponseDto | undefined,
   warnings: MigrationIssue[],
+  {
+    unitLabelKept = (planned: string, stored: string) =>
+      `The ${run.source} unit label is "${planned}"; the ${run.creem} meter keeps "${stored}", which can't change and names the credit bucket of its credit features.`,
+  } = {},
 ): { body: CreateMeterApiRequestDto; unitLabel: string } | { fail: MigrationError } {
   if (existing && existing.eventName !== body.eventName)
     return {
       fail: {
         code: "meter_event_name_changed",
-        message: `The ${source} meter counts the event "${body.eventName}"; the Creem meter counts "${existing.eventName}", and a meter's event name can't change. Neither the meter nor the products priced on it are written.`,
+        message: `The ${run.source} meter counts the event "${body.eventName}"; the ${run.creem} meter counts "${existing.eventName}", and a meter's event name can't change. Neither the meter nor the products priced on it are written.`,
         status: null,
-        hint: `Send the events to Creem as "${existing.eventName}", or create a Creem meter for "${body.eventName}" and move the usage prices to it by hand.`,
+        hint: `Send the events to ${run.creem} as "${existing.eventName}", or create a ${run.creem} meter for "${body.eventName}" and move the usage prices to it by hand.`,
       },
     };
   const { unitLabel } = body;
   if (existing && existing.unitLabel !== unitLabel)
-    warnings.push(
-      issue(
-        "unit_label_not_writable",
-        `The ${source} unit label is "${unitLabel}"; the Creem meter keeps "${existing.unitLabel}", which can't change and names the credit bucket of its credit features.`,
-      ),
-    );
+    warnings.push(issue("unit_label_not_writable", unitLabelKept(unitLabel, existing.unitLabel)));
   const write: CreateMeterApiRequestDto = { ...body };
   if (!body.filter.clauses.length && !existing) delete write.filter;
   if (existing) delete write.unitLabel;

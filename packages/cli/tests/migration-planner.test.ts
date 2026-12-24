@@ -19,6 +19,7 @@ import {
   keepStored,
   meterWrite,
   outOfScope,
+  planRun,
   plannedProductWrite,
   planMeters,
   productKeys,
@@ -30,6 +31,13 @@ import {
 } from "../src/lib/migration/planner";
 import { issue } from "../src/lib/migration/plan";
 import { newItem, type MigrationItem } from "../src/lib/migration/report";
+
+/** A run of the "Test" source; `changed` are the keys whose period it has changed. */
+const run = (...changed: string[]) => {
+  const made = planRun("Test");
+  for (const key of changed) made.periodChanges.add(key);
+  return made;
+};
 
 const product = (fields: Partial<ProductEntity> & { id: string }) =>
   ({
@@ -171,10 +179,10 @@ describe("writes", () => {
 
   it("creates a planned product, and sends it whole to a stored one", () => {
     const body = { externalId: "k", name: "A", price: 1000, billingType: "recurring" as const };
-    const periods = new Set<string>();
+    const periods = run();
 
     const created = item("k");
-    expect(plannedProductWrite("k", body, undefined, created, periods)).toEqual({
+    expect(plannedProductWrite(periods, "k", body, undefined, created)).toEqual({
       type: "upsert_product",
       key: "k",
       request: { createProductRequestEntity: body },
@@ -184,25 +192,25 @@ describe("writes", () => {
     const updated = item("k");
     const stored = product({ id: "p1", externalId: "k", billingPeriod: "every-year" });
     const write = plannedProductWrite(
+      periods,
       "k",
       { ...body, billingPeriod: "every-month" },
       stored,
       updated,
-      periods,
     );
     expect(write.type).toBe("upsert_product");
     expect(updated).toMatchObject({ action: "update", status: "pending", creem_id: "p1" });
-    expect([...periods]).toEqual(["k"]);
+    expect([...periods.periodChanges]).toEqual(["k"]);
   });
 
   it("clears a stored trial the planned product drops, by PATCH", () => {
     const stored = product({ id: "p1", externalId: "k", trialPeriodDays: 7 });
     const write = plannedProductWrite(
+      run(),
       "k",
       { externalId: "k", name: "A", billingType: "recurring", billingPeriod: "every-month" },
       stored,
       item("k"),
-      new Set(),
     );
     expect(write).toEqual({
       type: "update_product",
@@ -221,11 +229,11 @@ describe("writes", () => {
 
   it("adopts a stored product with its key in one PATCH", () => {
     const write = plannedProductWrite(
+      run(),
       "k",
       { externalId: "k", name: "A" },
       product({ id: "p1" }),
       item("k", "product", { adopted_from: "p1" }),
-      new Set(),
     );
     expect(write).toEqual({
       type: "adopt_product",
@@ -237,14 +245,18 @@ describe("writes", () => {
   it("skips a new discount whose code a stored one holds", () => {
     const taken = item("d", "discount");
     const stored = [discount({ id: "c1", code: "SAVE" })];
-    expect(discountCreate("d", { code: "save", name: "S" }, "save", stored, taken)).toBeUndefined();
+    expect(
+      discountCreate(run(), "d", { code: "save", name: "S" }, "save", stored, taken),
+    ).toBeUndefined();
     expect(taken.creem_id).toBe("c1");
     expect(taken.reason).toEqual(
       issue("code_taken", "Creem discount c1 already uses the code save."),
     );
 
     const created = item("d", "discount");
-    expect(discountCreate("d", { code: "NEW", name: "N" }, "NEW", stored, created, ["k"])).toEqual({
+    expect(
+      discountCreate(run(), "d", { code: "NEW", name: "N" }, "NEW", stored, created, ["k"]),
+    ).toEqual({
       type: "upsert_discount",
       key: "d",
       request: { createDiscountRequestEntity: { code: "NEW", name: "N" } },
@@ -256,10 +268,10 @@ describe("writes", () => {
   it("checks the source's code, also one the body leaves to Creem", () => {
     const stored = [discount({ id: "c1", code: "" })];
     const empty = item("d", "discount");
-    expect(discountCreate("d", { name: "S" }, "", stored, empty)).toBeUndefined();
+    expect(discountCreate(run(), "d", { name: "S" }, "", stored, empty)).toBeUndefined();
     expect(empty.reason?.code).toBe("code_taken");
     const none = item("d", "discount");
-    expect(discountCreate("d", { name: "S" }, undefined, stored, none)?.type).toBe(
+    expect(discountCreate(run(), "d", { name: "S" }, undefined, stored, none)?.type).toBe(
       "upsert_discount",
     );
   });
@@ -267,11 +279,11 @@ describe("writes", () => {
   it("adopts a discount and clears its fields in one PATCH, keeping an empty dependsOn", () => {
     const existing = discount({ id: "c1", maxRedemptions: 5, appliesToProducts: [] });
     const { update } = discountChanges(
+      run(),
       { externalId: "d", name: "N", appliesToProductExternalIds: [] },
       existing,
       [],
       new Map(),
-      new Set(),
     );
     const adopted = item("d", "discount", { adopted_from: "c1" });
     expect(discountWrite("d", "c1", update, adopted, [])).toEqual({
@@ -296,11 +308,11 @@ describe("discount updates", () => {
   it("adds the missing products by key and sends the stored ones it keeps", () => {
     const existing = discount({ id: "c1", appliesToProducts: ["p1", "p2"] });
     const { update, missing } = discountChanges(
+      run(),
       { externalId: "d", name: "N", appliesToProductExternalIds: ["k1", "k3"] },
       existing,
       ["p1", "p2"],
       keys,
-      new Set(),
     );
     expect(missing).toEqual(["k3"]);
     expect(update).toEqual({
@@ -317,14 +329,14 @@ describe("discount updates", () => {
       appliesToProducts: ["p1", "p2"],
     });
     const body = { name: "N", appliesToProductExternalIds: ["k1"] };
-    expect(discountChanges(body, existing, ["p1"], keys, new Set()).update).toEqual({
+    expect(discountChanges(run(), body, existing, ["p1"], keys).update).toEqual({
       name: "N",
       appliesToProducts: ["p1"],
     });
-    expect(discountChanges(body, existing, ["p1", "p2"], keys, new Set()).update).toEqual({
+    expect(discountChanges(run(), body, existing, ["p1", "p2"], keys).update).toEqual({
       name: "N",
     });
-    expect(discountChanges(body, existing, ["p1", "p2"], keys, new Set(["k2"])).update).toEqual({
+    expect(discountChanges(run("k2"), body, existing, ["p1", "p2"], keys).update).toEqual({
       name: "N",
       appliesToProducts: ["p1", "p2"],
     });
@@ -336,7 +348,7 @@ describe("discount updates", () => {
       maxRedemptions: 5,
       expiryDate: new Date("2030-01-01"),
     });
-    expect(discountChanges({ name: "N" }, existing, [], keys, new Set()).update).toEqual({
+    expect(discountChanges(run(), { name: "N" }, existing, [], keys).update).toEqual({
       name: "N",
       maxRedemptions: null,
       expiryDate: null,
@@ -377,6 +389,7 @@ describe("what the merchant added in Creem", () => {
     const body: { features?: Feature[] } = {};
     const it_ = item("k");
     setFeatures(
+      run(),
       body,
       [{ type: "custom", externalId: "benefit_1", description: "New", privateNote: "x" }],
       stored,
@@ -393,6 +406,7 @@ describe("what the merchant added in Creem", () => {
   it("never replaces an unkeyed stored feature with an unkeyed migrated one", () => {
     const body: { features?: Feature[] } = {};
     setFeatures(
+      run(),
       body,
       [{ type: "custom", description: "New", privateNote: "x" }],
       stored,
@@ -403,7 +417,7 @@ describe("what the merchant added in Creem", () => {
 
   it("leaves the body alone without migrated features", () => {
     const body: { features?: Feature[] } = {};
-    setFeatures(body, [], stored, item("k"));
+    setFeatures(run(), body, [], stored, item("k"));
     expect(body).toEqual({});
   });
 
@@ -424,7 +438,7 @@ describe("what the merchant added in Creem", () => {
       ],
     };
     const it_ = item("k");
-    keepStored("Test", body, existing, it_, new Map([["meter_1", meter({ id: "m_ours" })]]));
+    keepStored(run(), body, existing, it_, new Map([["meter_1", meter({ id: "m_ours" })]]));
     expect(body).toEqual({
       billingType: "onetime",
       usagePrices: [
@@ -439,11 +453,11 @@ describe("what the merchant added in Creem", () => {
   it("warns about a stored tax category only when the body names one, and an archived product", () => {
     const existing = product({ id: "p1", taxCategory: "saas", status: "archived" } as never);
     const silent = item("k");
-    keepStored("Test", { status: "archived" }, existing, silent, new Map());
+    keepStored(run(), { status: "archived" }, existing, silent);
     expect(silent.warnings).toEqual([]);
 
     const warned = item("k");
-    keepStored("Test", { taxCategory: "ebooks" }, existing, warned, new Map());
+    keepStored(run(), { taxCategory: "ebooks" }, existing, warned);
     expect(warned.warnings).toEqual([
       issue(
         "tax_category_not_updatable",
@@ -478,7 +492,7 @@ describe("file features", () => {
     } as unknown as ProductEntity);
 
   it("uploads a new file once per run, and reports it", () => {
-    const files = filePlanner([]);
+    const files = filePlanner(run(), []);
     const warnings: never[] = [];
     const a = files.feature(
       "b1",
@@ -523,7 +537,7 @@ describe("file features", () => {
   it("keeps the stored copy, reuses another product's, and keeps files the source dropped", () => {
     const stored = withFile("p1", "b1", "file_stored", "a.pdf", "sha_a");
     const other = withFile("p2", "b9", "file_other", "b.pdf", "sha_b");
-    const files = filePlanner([stored, other]);
+    const files = filePlanner(run(), [stored, other]);
     const warnings: ReturnType<typeof issue>[] = [];
     const feature = files.feature(
       "b1",
@@ -548,7 +562,7 @@ describe("file features", () => {
 
   it("finds a stored copy by the digest's SHA-256 when the source names none", () => {
     const stored = withFile("p1", "b1", "file_stored", "a.pdf", "sha_a");
-    const files = filePlanner([stored]);
+    const files = filePlanner(run(), [stored]);
     const warnings: ReturnType<typeof issue>[] = [];
     const feature = files.feature(
       "b1",
@@ -564,7 +578,7 @@ describe("file features", () => {
   });
 
   it("gives a file it can't migrate a reason, and no feature without files", () => {
-    const files = filePlanner([]);
+    const files = filePlanner(run(), []);
     const skip = issue("file_not_found", "Gone.");
     expect(
       files.feature("b1", "D", [file({ key: "x", skip }), file({ key: "y" })], undefined, "", []),
@@ -585,7 +599,7 @@ describe("meters", () => {
   };
 
   it("creates a meter without an empty filter", () => {
-    expect(meterWrite("Test", body, undefined, [])).toEqual({
+    expect(meterWrite(run(), body, undefined, [])).toEqual({
       body: {
         externalId: "m",
         name: "Calls",
@@ -600,7 +614,7 @@ describe("meters", () => {
   it("sends a stored meter its filter and keeps its unit label", () => {
     const warnings: ReturnType<typeof issue>[] = [];
     const stored = meter({ id: "cm", externalId: "m", unitLabel: "requests" });
-    expect(meterWrite("Test", body, stored, warnings)).toEqual({
+    expect(meterWrite(run(), body, stored, warnings)).toEqual({
       body: {
         externalId: "m",
         name: "Calls",
@@ -615,7 +629,7 @@ describe("meters", () => {
 
   it("fails a stored meter whose event name changed", () => {
     const stored = meter({ id: "cm", externalId: "m", eventName: "old_event" });
-    const result = meterWrite("Test", body, stored, []);
+    const result = meterWrite(run(), body, stored, []);
     expect(result).toMatchObject({ fail: { code: "meter_event_name_changed", status: null } });
   });
 
@@ -628,7 +642,7 @@ describe("meters", () => {
       (id, existing, warnings) =>
         id === "3"
           ? { skip: issue("archived", "Archived.") }
-          : meterWrite("Test", { ...body, externalId: `key_${id}` }, existing, warnings),
+          : meterWrite(run(), { ...body, externalId: `key_${id}` }, existing, warnings),
     );
     expect(planned.items.map((i) => [i.key, i.action, i.status, i.creem_id])).toEqual([
       ["key_1", "create", "pending", null],
@@ -758,11 +772,11 @@ describe("the plan", () => {
     const other = product({ id: "p2", externalId: "k2" });
     const held = discount({ id: "c1", duration: "repeating", appliesToProducts: ["p1", "p2"] });
     const write = plannedProductWrite(
+      run(),
       "k",
       { externalId: "k", billingType: "recurring", billingPeriod: "every-year" },
       stored,
       item("k"),
-      new Set(),
     );
     const plan = finishPlan(catalog({ products: [stored, other], discounts: [held] }), {
       source: { provider: "test", store_id: "s", store_name: "S", currency: null },
@@ -811,5 +825,102 @@ describe("the plan", () => {
       "--adopt typo=new",
       "--adopt other=new",
     ]);
+  });
+});
+
+describe("a source's own words", () => {
+  it("names Creem in a meter's failure, and words the kept unit label itself", () => {
+    const named = planRun("Shop", { creem: "CREEM" });
+    const body = {
+      externalId: "m",
+      name: "Calls",
+      eventName: "api_call",
+      aggregation: "count" as const,
+      filter: { conjunction: "and" as const, clauses: [] },
+      unitLabel: "calls",
+    };
+    const renamed = meterWrite(named, body, meter({ id: "cm", eventName: "old_event" }), []);
+    expect(renamed).toMatchObject({
+      fail: {
+        message:
+          'The Shop meter counts the event "api_call"; the CREEM meter counts "old_event", and a meter\'s event name can\'t change. Neither the meter nor the products priced on it are written.',
+        hint: 'Send the events to CREEM as "old_event", or create a CREEM meter for "api_call" and move the usage prices to it by hand.',
+      },
+    });
+
+    const warnings: ReturnType<typeof issue>[] = [];
+    meterWrite(named, body, meter({ id: "cm", unitLabel: "requests" }), warnings, {
+      unitLabelKept: (planned, stored) => `Unit ${planned}, kept ${stored}.`,
+    });
+    expect(warnings).toEqual([issue("unit_label_not_writable", "Unit calls, kept requests.")]);
+  });
+
+  it("sends back an unkeyed stored feature without a warning with `reportKept` off", () => {
+    const stored = product({
+      id: "p1",
+      features: [{ id: "f1", type: "custom", description: "Mine", privateNote: "n" }],
+    } as Partial<ProductEntity> & { id: string });
+    const body: { features?: Feature[] } = {};
+    const kept = item("k");
+    setFeatures(
+      run(),
+      body,
+      [{ type: "custom", externalId: "b1", description: "New", privateNote: "x" }],
+      stored,
+      kept,
+      { reportKept: false },
+    );
+    expect(body.features?.map((f) => f.description)).toEqual(["New", "Mine"]);
+    expect(kept.warnings).toEqual([]);
+  });
+});
+
+describe("the run", () => {
+  it("spells the source and Creem in messages as its migrator names them", () => {
+    const named = planRun("Shop", { creem: "CREEM" });
+    const taken = item("d", "discount");
+    discountCreate(
+      named,
+      "d",
+      { name: "S" },
+      "SAVE",
+      [discount({ id: "c1", code: "save" })],
+      taken,
+    );
+    expect(taken.reason?.message).toBe("CREEM discount c1 already uses the code SAVE.");
+
+    const warned = item("k");
+    keepStored(
+      named,
+      { taxCategory: "ebooks" },
+      product({ id: "p1", taxCategory: "saas" }),
+      warned,
+    );
+    expect(warned.warnings.map((w) => w.message)).toEqual([
+      "The tax category is saas in CREEM and ebooks from Shop; the API cannot change it, so change it in the dashboard.",
+    ]);
+  });
+
+  it("leaves a changed period out of a discount's update with `periods` off", () => {
+    const existing = discount({ id: "c1", duration: "repeating", appliesToProducts: ["p1"] });
+    const keys = new Map([["p1", "k1"]]);
+    const body = { externalId: "d", name: "N", appliesToProductExternalIds: ["k1"] };
+    expect(discountChanges(run("k1"), body, existing, ["p1"], keys).update).toEqual({
+      name: "N",
+      appliesToProducts: ["p1"],
+    });
+    expect(
+      discountChanges(run("k1"), body, existing, ["p1"], keys, { periods: false }).update,
+    ).toEqual({ name: "N" });
+  });
+
+  it("keeps a stored trial for a source that maps none", () => {
+    const stored = product({ id: "p1", externalId: "k", trialPeriodDays: 7 });
+    const body = { externalId: "k", name: "A", billingType: "recurring" as const };
+    expect(plannedProductWrite(run(), "k", body, stored, item("k"), { keepTrial: true })).toEqual({
+      type: "upsert_product",
+      key: "k",
+      request: { createProductRequestEntity: body },
+    });
   });
 });
