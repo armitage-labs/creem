@@ -3564,6 +3564,15 @@
         "operationId": "createCustomerCreditsAccount",
         "x-speakeasy-name-override": "createAccount",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "create_customer_credit_account",
+        "x-mcp-title": "Create customer credit account",
+        "x-mcp-description": "Opens a customer credit account with an optional initial balance. Runs without confirmation. Requires an existing customer of this store, even with no initial balance.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "summary": "Create a customer credits account",
         "description": "Create a new credits account for a customer. Optionally seed it with an initial balance.",
         "parameters": [],
@@ -3959,6 +3968,15 @@
         "operationId": "freezeCustomerCreditsAccount",
         "x-speakeasy-name-override": "freezeAccount",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "freeze_customer_credit_account",
+        "x-mcp-title": "Freeze customer credit account",
+        "x-mcp-description": "Freezes an account. Runs without confirmation.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "summary": "Freeze an account",
         "description": "Freeze an account to prevent new transactions.",
         "parameters": [
@@ -4015,6 +4033,15 @@
         "operationId": "unfreezeCustomerCreditsAccount",
         "x-speakeasy-name-override": "unfreezeAccount",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "unfreeze_customer_credit_account",
+        "x-mcp-title": "Unfreeze customer credit account",
+        "x-mcp-description": "Reactivates a frozen account. Runs without confirmation.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "summary": "Unfreeze an account",
         "description": "Unfreeze a frozen account to allow transactions again.",
         "parameters": [
@@ -4071,6 +4098,15 @@
         "operationId": "creditCustomerCreditsAccount",
         "x-speakeasy-name-override": "creditAccount",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "credit_customer_credit_account",
+        "x-mcp-title": "Credit customer credit account",
+        "x-mcp-description": "Adds credits to an account. Runs without confirmation. Amounts are non-negative integer strings. Reusing retry_key identifies the same posting. Without it, a retry can duplicate the transaction.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "summary": "Credit an account",
         "description": "Add credits to a customer account. Returns the resulting transaction record.",
         "parameters": [
@@ -4137,6 +4173,15 @@
         "operationId": "debitCustomerCreditsAccount",
         "x-speakeasy-name-override": "debitAccount",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "debit_customer_credit_account",
+        "x-mcp-title": "Debit customer credit account",
+        "x-mcp-description": "Debits an account. Auto-refill may charge a saved card. Runs without confirmation. Amounts are non-negative integer strings. Reusing retry_key identifies the same posting. Without it, a retry can duplicate the transaction.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "summary": "Debit an account",
         "description": "Deduct credits from a customer account. Returns the resulting transaction record. A debit from a `generation` account (AI generation credits) needs the `moderation_id` of an allowed Moderation API result; on other accounts it is optional. A failed debit does not use up the moderation result.",
         "parameters": [
@@ -4213,6 +4258,15 @@
         "operationId": "reverseCustomerCreditsAccountTransaction",
         "x-speakeasy-name-override": "reverseTransaction",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "reverse_customer_credit_account_transaction",
+        "x-mcp-title": "Reverse customer credit account transaction",
+        "x-mcp-description": "Reverses the entire transaction, not just this account's entries. Runs without confirmation. Maximum 100 entries including hidden entries.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Reverse a transaction",
         "description": "Reverse a previous credit or debit on this account. Creates a new transaction that undoes the original, preserving the full history.",
         "parameters": [
@@ -4279,6 +4333,15 @@
         "operationId": "closeCustomerCreditsAccount",
         "x-speakeasy-name-override": "closeAccount",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "close_customer_credit_account",
+        "x-mcp-title": "Close customer credit account",
+        "x-mcp-description": "Permanently closes an account. Remaining credits become unusable. Runs without confirmation.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
         "summary": "Close an account",
         "description": "Permanently close an account. This action cannot be undone.",
         "parameters": [
@@ -4335,6 +4398,15 @@
         "operationId": "postCustomerCreditsTransaction",
         "x-speakeasy-name-override": "postTransaction",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "post_customer_credit_transaction",
+        "x-mcp-title": "Post customer credit transaction",
+        "x-mcp-description": "Posts 2 to 100 balanced entries. Auto-refill may charge a saved card. Runs without confirmation. Amounts are non-negative integer strings. Reusing retry_key identifies the same posting. Without it, a retry can duplicate the transaction. The limit includes hidden entries.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
         "summary": "Post a transaction",
         "description": "Post a multi-entry transaction. Entries must balance (total debits must equal total credits). A transaction cannot debit a `generation` account (AI generation credits): spend those with `POST /v1/customer-credits/accounts/{id}/debit`. A `moderation_id` is optional on a transaction that debits another customer account; one per transaction.",
         "parameters": [],
@@ -4512,6 +4584,15 @@
         "operationId": "reverseCustomerCreditsTransaction",
         "x-speakeasy-name-override": "reverseTransactionById",
         "x-speakeasy-group": "customerCredits",
+        "x-mcp-name": "reverse_customer_credit_transaction",
+        "x-mcp-title": "Reverse customer credit transaction",
+        "x-mcp-description": "Reverses a transaction by transaction ID. Runs without confirmation. Maximum 100 entries including hidden entries.",
+        "x-mcp-annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
         "summary": "Reverse a transaction",
         "description": "Reverse a previous transaction. Creates a new transaction that undoes the original, preserving the full history.",
         "parameters": [
@@ -9196,7 +9277,7 @@
           },
           "fx_rate": {
             "type": "number",
-            "description": "Units of `fx_currency` per one unit of `currency` the order was priced at, conversion fee included. Without a discount, `fx_amount` = `amount` × `fx_rate`, rounded. With a discount it is the rate applied to the discounted price, so that product can be off by a few minor units. Absent when no conversion applies.",
+            "description": "Units of `fx_currency` per one unit of `currency`: the exchange rate the order was charged at. Without a discount, `fx_amount` = `amount` × `fx_rate`, rounded. With a discount it is the rate applied to the discounted price, so that product can be off by a few minor units. Absent when no conversion applies.",
             "example": 10.42,
             "nullable": true
           },
@@ -9453,6 +9534,57 @@
         },
         "required": ["id", "mode", "object", "amount", "currency", "type", "status", "created_at"]
       },
+      "SubscriptionNextChargeEntity": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "What is charged: the discounted subtotal plus the tax added on top, in the smallest currency unit.",
+            "example": 2420
+          },
+          "subtotal": {
+            "type": "number",
+            "description": "The price before any discount and tax, in the smallest currency unit.",
+            "example": 2500
+          },
+          "discount_amount": {
+            "type": "number",
+            "description": "The discount still running on this charge, in the smallest currency unit.",
+            "example": 500
+          },
+          "tax_amount": {
+            "type": "number",
+            "description": "The tax added on top of the discounted subtotal, in the smallest currency unit. 0 for a tax-inclusive price, whose tax is inside `subtotal`.",
+            "example": 420
+          },
+          "tax_rate": {
+            "type": "number",
+            "description": "The tax rate added on top, as a fraction (0.21 is 21%). Null when no tax is added on top, including every tax-inclusive price.",
+            "example": 0.21,
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "description": "Three-letter ISO currency code of the charge.",
+            "example": "EUR"
+          },
+          "date": {
+            "type": "string",
+            "description": "The subscription’s `current_period_end`: when the renewal is charged. On a `past_due` subscription the charge is being retried now, and `date` is `current_period_end` as stored: the end of the period being collected when the payment provider moved the cycle on with the decline, otherwise the end of the period whose renewal was declined, which is in the past.",
+            "example": "2027-01-15T10:00:00.000Z",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "amount",
+          "subtotal",
+          "discount_amount",
+          "tax_amount",
+          "tax_rate",
+          "currency",
+          "date"
+        ]
+      },
       "SubscriptionEntity": {
         "type": "object",
         "properties": {
@@ -9607,6 +9739,15 @@
             "type": "boolean",
             "description": "Whether this subscription was started by a recovered checkout. Present on subscription objects returned by the API; absent from webhook payloads, because recovery is attributed asynchronously right after checkout completion.",
             "example": false
+          },
+          "next_charge": {
+            "description": "What the next renewal charges, tax included, in the smallest currency unit (for example cents). Present on the subscription returned by `GET /v1/subscriptions`, `POST /v1/subscriptions/{id}`, `POST /v1/subscriptions/{id}/upgrade`, `POST /v1/subscriptions/{id}/resume` and `POST /v1/subscriptions/{id}/end-trial`; absent from every other subscription object (search, cancel, pause, customers, checkouts, refunds, disputes and webhook payloads). `tax_amount` is the tax added on top of the discounted subtotal: for a tax-inclusive price it is 0 and `tax_rate` is null. `date` is the subscription’s `current_period_end`; on a `past_due` subscription the charge is being retried and `date` can be in the past. For a product with usage prices, the postpaid usage settlement is charged separately and is not in `amount`. Null when Creem cannot state the amount exactly: the subscription is not `active`, `trialing` or `past_due`; it is not billed through Yuno, or Creem’s own billing engine renews it; it has no next billing date; its price version adds tax differently from its product; a once or repeating discount has no recorded start date, or applies to a subscription that is or was trialing; it is `past_due` and no renewal attempt with an amount was declined, or the amount or currency differs from the newest declined renewal attempt; or the amount could not be computed right now. Do not read null as no charge.",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionNextChargeEntity"
+              }
+            ]
           }
         },
         "required": [
@@ -14645,6 +14786,15 @@
             "type": "boolean",
             "description": "Whether this subscription was started by a recovered checkout. Present on subscription objects returned by the API; absent from webhook payloads, because recovery is attributed asynchronously right after checkout completion.",
             "example": false
+          },
+          "next_charge": {
+            "description": "What the next renewal charges, tax included, in the smallest currency unit (for example cents). Present on the subscription returned by `GET /v1/subscriptions`, `POST /v1/subscriptions/{id}`, `POST /v1/subscriptions/{id}/upgrade`, `POST /v1/subscriptions/{id}/resume` and `POST /v1/subscriptions/{id}/end-trial`; absent from every other subscription object (search, cancel, pause, customers, checkouts, refunds, disputes and webhook payloads). `tax_amount` is the tax added on top of the discounted subtotal: for a tax-inclusive price it is 0 and `tax_rate` is null. `date` is the subscription’s `current_period_end`; on a `past_due` subscription the charge is being retried and `date` can be in the past. For a product with usage prices, the postpaid usage settlement is charged separately and is not in `amount`. Null when Creem cannot state the amount exactly: the subscription is not `active`, `trialing` or `past_due`; it is not billed through Yuno, or Creem’s own billing engine renews it; it has no next billing date; its price version adds tax differently from its product; a once or repeating discount has no recorded start date, or applies to a subscription that is or was trialing; it is `past_due` and no renewal attempt with an amount was declined, or the amount or currency differs from the newest declined renewal attempt; or the amount could not be computed right now. Do not read null as no charge.",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionNextChargeEntity"
+              }
+            ]
           }
         },
         "required": [
