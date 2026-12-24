@@ -112,6 +112,30 @@ describe("catalogFileFrom", () => {
     ]);
   });
 
+  it("writes the recurring interval only for a custom billing period", () => {
+    const monthly = { recurring_interval: "month", recurring_interval_count: 1 };
+    const { file } = catalogFileFrom({
+      ...store(),
+      products: [
+        product("prod_1", { external_id: "monthly", billing_period: "every-month", ...monthly }),
+        product("prod_2", {
+          external_id: "fortnightly",
+          billing_period: "custom",
+          recurring_interval: "week",
+          recurring_interval_count: 2,
+        }),
+      ],
+      productGroups: [],
+      discounts: [],
+    });
+    expect(file.products[0]).not.toHaveProperty("recurring_interval");
+    expect(file.products[0]).not.toHaveProperty("recurring_interval_count");
+    expect(file.products[1]).toMatchObject({
+      recurring_interval: "week",
+      recurring_interval_count: 2,
+    });
+  });
+
   it("carries no ids, timestamps or stored-only fields of the item itself", () => {
     const { file } = catalogFileFrom(store());
     for (const entry of [...file.meters, ...file.products, ...file.discounts])

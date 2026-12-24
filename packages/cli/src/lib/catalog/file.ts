@@ -229,6 +229,11 @@ export function catalogFileFrom(catalog: CreemCatalog): CatalogFileResult {
     }
     const wire = components.ProductEntity$outboundSchema.parse(product) as Wire;
     const entry = pick(wire, PRODUCT_FIELDS);
+    // Creem returns the interval of every period, and takes it back only for `custom`.
+    if (entry.billing_period !== "custom") {
+      delete entry.recurring_interval;
+      delete entry.recurring_interval_count;
+    }
     if (Array.isArray(wire.custom_fields) && wire.custom_fields.length)
       entry.custom_fields = withoutNulls(wire.custom_fields);
 
