@@ -688,7 +688,7 @@ export function fromLemonSqueezy(
         uploadRequests.push({
           type: "upload_file",
           key: f.key,
-          lsFileId: f.file.id,
+          sourceFileId: f.file.id,
           request: {
             purpose: "product_file",
             filename: lsName,

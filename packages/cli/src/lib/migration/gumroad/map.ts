@@ -842,7 +842,7 @@ export function fromGumroad(
         uploads.push({
           type: "upload_file",
           key,
-          lsFileId: file.id,
+          sourceFileId: file.id,
           request: {
             purpose: "product_file",
             filename: name,

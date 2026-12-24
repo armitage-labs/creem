@@ -505,7 +505,7 @@ export function filePlanner(products: ProductEntity[], creem = "Creem") {
       uploads.push({
         type: "upload_file",
         key: file.key,
-        lsFileId: file.id,
+        sourceFileId: file.id,
         request: {
           purpose: "product_file",
           filename: file.name,

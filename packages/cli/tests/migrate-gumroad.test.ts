@@ -460,7 +460,7 @@ describe("fromGumroad against an empty Creem store", () => {
     const p = await plan();
     expect(request(p, fileKey(ID.fileZip))).toMatchObject({
       type: "upload_file",
-      lsFileId: ID.fileZip,
+      sourceFileId: ID.fileZip,
       request: { filename: "icons.zip", contentType: "application/zip", size: FILE_BYTES.length },
     });
     expect(body(p, ID.oneTime)?.features).toEqual([
@@ -585,7 +585,7 @@ describe("fromGumroad against an empty Creem store", () => {
         },
       ]);
     expect(p.requests.filter((r) => r.key === fileKey(ID.fileGuide))).toEqual([
-      expect.objectContaining({ type: "upload_file", lsFileId: ID.fileGuide }),
+      expect.objectContaining({ type: "upload_file", sourceFileId: ID.fileGuide }),
     ]);
     expect(p.report.items.filter((i) => i.key === fileKey(ID.fileGuide))).toEqual([
       expect.objectContaining({

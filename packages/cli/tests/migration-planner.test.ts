@@ -507,7 +507,7 @@ describe("file features", () => {
       {
         type: "upload_file",
         key: "f",
-        lsFileId: "f",
+        sourceFileId: "f",
         request: {
           purpose: "product_file",
           filename: "f.pdf",
