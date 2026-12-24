@@ -191,7 +191,8 @@ export function changedWrite<U>(
  * or, stored, sent whole again (the upsert changes only what differs). Clearing
  * a stored trial takes `null`, so a PATCH by id. Sets the item's action, status
  * and Creem id, and records a stored product whose billing period changes in
- * `periodChanges`.
+ * `periodChanges`. With `keepTrial`, for a source that maps no trials, a stored
+ * trial stays.
  */
 export function plannedProductWrite(
   key: string,
@@ -199,6 +200,7 @@ export function plannedProductWrite(
   existing: ProductEntity | undefined,
   item: MigrationItem,
   periodChanges: Set<string>,
+  { keepTrial = false } = {},
 ): MigrationRequest {
   item.status = "pending";
   if (!existing) {
@@ -208,7 +210,7 @@ export function plannedProductWrite(
   if (billingPeriodKey(existing) !== billingPeriodKey(body)) periodChanges.add(key);
   item.creem_id = existing.id;
   item.action = "update";
-  const clearsTrial = Boolean(existing.trialPeriodDays) && !body.trialPeriodDays;
+  const clearsTrial = !keepTrial && Boolean(existing.trialPeriodDays) && !body.trialPeriodDays;
   if (!item.adopted_from && !clearsTrial)
     return { type: "upsert_product", key, request: { createProductRequestEntity: body } };
   const { externalId: _key, ...update } = body;
@@ -233,11 +235,15 @@ export function discountCreate(
   discounts: DiscountEntity[],
   item: MigrationItem,
   dependsOn?: string[],
+  creem = "Creem",
 ): MigrationRequest | undefined {
   const [taken] = discountsWithCode(discounts, code);
   if (taken) {
     item.creem_id = taken.id;
-    item.reason = issue("code_taken", `Creem discount ${taken.id} already uses the code ${code}.`);
+    item.reason = issue(
+      "code_taken",
+      `${creem} discount ${taken.id} already uses the code ${code}.`,
+    );
     return undefined;
   }
   item.action = "create";
@@ -336,6 +342,7 @@ export function setFeatures(
   features: Feature[],
   existing: ProductEntity | undefined,
   item: MigrationItem,
+  creem = "Creem",
 ): void {
   if (!features.length) return;
   const types = new Set(features.map((f) => f.type));
@@ -350,7 +357,7 @@ export function setFeatures(
       item.warnings.push(
         issue(
           "feature_kept",
-          `Creem feature ${stored.id} (${stored.type}) has no key, so it stays next to the migrated one. Remove it in Creem if it's the same.`,
+          `${creem} feature ${stored.id} (${stored.type}) has no key, so it stays next to the migrated one. Remove it in ${creem} if it's the same.`,
         ),
       );
   }
@@ -359,10 +366,15 @@ export function setFeatures(
 }
 
 /** The `tax_category_not_updatable` warning: the API can't change a stored tax category. */
-export const taxCategoryWarning = (source: string, stored: string, planned: string | undefined) =>
+export const taxCategoryWarning = (
+  source: string,
+  stored: string,
+  planned: string | undefined,
+  creem = "Creem",
+) =>
   issue(
     "tax_category_not_updatable",
-    `The tax category is ${stored} in Creem and ${planned} from ${source}; the API cannot change it, so change it in the dashboard.`,
+    `The tax category is ${stored} in ${creem} and ${planned} from ${source}; the API cannot change it, so change it in the dashboard.`,
   );
 
 /**
@@ -378,6 +390,7 @@ export function keepStored(
   existing: ProductEntity | undefined,
   item: MigrationItem,
   metersByKey: Map<string, MeterApiResponseDto>,
+  creem = "Creem",
 ): void {
   if (existing && body.usagePrices) {
     const ours = new Set(
@@ -389,10 +402,10 @@ export function keepStored(
   if (existing?.payWhatYouWant && !body.payWhatYouWant && body.billingType === "onetime")
     body.payWhatYouWant = false;
   if (existing && body.taxCategory !== undefined && existing.taxCategory !== body.taxCategory)
-    item.warnings.push(taxCategoryWarning(source, existing.taxCategory, body.taxCategory));
+    item.warnings.push(taxCategoryWarning(source, existing.taxCategory, body.taxCategory, creem));
   if (existing?.status === "archived" && body.status !== "archived")
     item.warnings.push(
-      issue("creem_product_archived", "The Creem product is archived; it stays archived."),
+      issue("creem_product_archived", `The ${creem} product is archived; it stays archived.`),
     );
 }
 
@@ -424,7 +437,7 @@ export interface SourceFile {
  * from its local copy in the real run, once per run. Every file gets one item
  * in `items`, and its upload is in `uploads`.
  */
-export function filePlanner(products: ProductEntity[]) {
+export function filePlanner(products: ProductEntity[], creem = "Creem") {
   const items = new Map<string, MigrationItem>();
   const uploads: MigrationRequest[] = [];
   const nameAndHash = (name: string, sha256: string | null | undefined) =>
@@ -508,7 +521,7 @@ export function filePlanner(products: ProductEntity[]) {
         warnings.push(
           issue(
             "file_kept",
-            `Creem file ${f.id} (${f.fileName}) isn't one of ${owner} files; it stays in the feature. Remove it in Creem if buyers shouldn't get it.`,
+            `${creem} file ${f.id} (${f.fileName}) isn't one of ${owner} files; it stays in the feature. Remove it in ${creem} if buyers shouldn't get it.`,
           ),
         );
       }
