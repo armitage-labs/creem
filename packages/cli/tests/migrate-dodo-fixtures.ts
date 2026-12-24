@@ -61,6 +61,13 @@ export function dodoFetch(
     updated_at: p.updated_at,
     entitlements: p.entitlements,
     metadata: p.metadata,
+    brand_id: p.brand_id,
+    description: p.description,
+    image: p.image,
+    pricing_mode: p.pricing_mode ?? null,
+    // The list gives the amount as `price` and the full price as `price_detail`.
+    price: p.price?.price ?? p.price?.fixed_price ?? null,
+    price_detail: p.price ?? null,
     currency: p.price?.currency ?? null,
   });
   const page = (url: URL, items: Json[]) => {
@@ -97,9 +104,8 @@ export function dodoFetch(
         );
       const product = /^\/products\/([^/]+)$/.exec(path);
       if (product) {
-        const found = [...docs.products, ...docs.archived].find(
-          (p) => p.product_id === decodeURIComponent(product[1]),
-        );
+        // Dodo Payments answers 404 for an archived product: only the list has it.
+        const found = docs.products.find((p) => p.product_id === decodeURIComponent(product[1]));
         return found
           ? Response.json(structuredClone(found))
           : Response.json({ code: "NOT_FOUND" }, { status: 404 });

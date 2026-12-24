@@ -39,7 +39,7 @@ creem migrate dodo --dodo-mode test
 
 ### What the CLI reads
 
-Only `GET` requests: your business (`/me`), the product list and then each product in full (the list doesn't carry entitlements, license-key settings, add-ons, the collection or the full price), the meters your usage-based prices name, the discount list and the product collections. With `--include-archived` it also reads the archived product list. Each attached file is downloaded once from the short-lived link Dodo Payments returns with the product; the link is never stored or printed. Customers, subscriptions, payments, license keys and webhooks are never read.
+Only `GET` requests: your business (`/me`), the product list and then each active product in full (the list doesn't carry the add-ons, the collection or the older license-key and file-delivery settings). Dodo Payments doesn't return an archived product in full, so with `--include-archived` an archived product is read from the list alone, with its price and entitlements, the meters your usage-based prices name, the discount list and the product collections. With `--include-archived` it also reads the archived product list. Each attached file is downloaded once from the short-lived link Dodo Payments returns with the product; the link is never stored or printed. Customers, subscriptions, payments, license keys and webhooks are never read.
 
 ### Running it again
 

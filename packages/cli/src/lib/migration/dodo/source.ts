@@ -9,8 +9,8 @@ import type { FileDigest, FetchFailure } from "../lemon-squeezy/source";
  * the migrator reads, and a read-only client. The API key stays on the
  * merchant's machine; it is only ever sent to the Dodo Payments API host.
  *
- * Field notes (the API reference and its official TypeScript SDK; no live
- * account was used): objects have no lookup key, so Dodo ids (`pdt_…`,
+ * Field notes (the API reference and its official TypeScript SDK, checked
+ * against a test-mode account): objects have no lookup key, so Dodo ids (`pdt_…`,
  * `dsc_…`, `pdc_…`, `mtr_…`, `ent_…`) are the keys. A product has exactly one
  * price: one-time, recurring or usage-based. The product list is a summary:
  * the full price, entitlements, license-key settings, add-ons and collection
@@ -61,8 +61,8 @@ export interface DodoPriceMeter {
   free_threshold?: number | null;
   measurement_unit?: string | null;
   name?: string | null;
-  /** Minor units per meter unit, as a decimal string. */
-  price_per_unit?: string | null;
+  /** Minor units per meter unit: a number, or a decimal string in older answers. */
+  price_per_unit?: number | string | null;
 }
 
 export interface DodoUsageBasedPrice {
@@ -141,10 +141,46 @@ export interface DodoProduct {
   receipt_note?: string | null;
 }
 
-/** A product of `GET /products`: the summary the list returns. */
+/**
+ * A product of `GET /products`: the summary the list returns. It carries the
+ * full price as `price_detail` (`price` is the amount) and the entitlements,
+ * but not the add-ons, the collection or the deprecated license-key and
+ * delivery fields.
+ */
 export interface DodoProductSummary {
   product_id: string;
+  business_id?: string;
+  brand_id?: string;
   name?: string | null;
+  description?: string | null;
+  image?: string | null;
+  is_recurring?: boolean;
+  tax_category?: string;
+  price_detail?: DodoPrice | null;
+  metadata?: Record<string, unknown>;
+  entitlements?: DodoEntitlement[];
+  pricing_mode?: "by_currency" | "by_country" | null;
+}
+
+/**
+ * An archived product, from its list summary: `GET /products/{id}` answers
+ * 404 for an archived product, so the summary is all the API gives.
+ */
+export function productOfSummary(summary: DodoProductSummary): DodoProduct {
+  return {
+    product_id: summary.product_id,
+    business_id: summary.business_id ?? "",
+    brand_id: summary.brand_id,
+    name: summary.name,
+    description: summary.description,
+    image: summary.image,
+    is_recurring: summary.is_recurring ?? summary.price_detail?.type !== "one_time_price",
+    price: summary.price_detail ?? null,
+    tax_category: summary.tax_category ?? "",
+    metadata: summary.metadata,
+    entitlements: summary.entitlements,
+    pricing_mode: summary.pricing_mode,
+  };
 }
 
 export interface DodoMeterFilterCondition {
@@ -407,7 +443,12 @@ export async function fetchDodoCatalog(
       failures.push({ kind: "archived products", message: message(error) });
     }
   }
+  const archivedIds = new Set(objects.archived);
   for (const summary of listed) {
+    if (archivedIds.has(summary.product_id)) {
+      objects.products.push(productOfSummary(summary));
+      continue;
+    }
     try {
       objects.products.push(
         await client.get<DodoProduct>(`/products/${encodeURIComponent(summary.product_id)}`),
