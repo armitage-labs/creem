@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "external_id": "catalog-action-self-test",
+      "name": "Catalog action self-test",
+      "description": "Used by the self-test of the catalog action. Never applied.",
+      "price": 1000,
+      "currency": "USD",
+      "billing_type": "onetime"
+    }
+  ]
+}

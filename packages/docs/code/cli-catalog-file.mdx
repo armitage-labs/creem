@@ -3,7 +3,7 @@ title: Catalog file
 description: Keep your store's catalog (meters, products, product groups and discounts) in a file with the CREEM CLI, check the file against a store, and apply it.
 ---
 
-`creem catalog init` writes your store's catalog to `creem.catalog.json`. The file holds one entry per item that has a key (`external_id`), and each entry is the request body that creates or updates that item through the API. Keep the file in your repository to review catalog changes like code.
+`creem catalog init` writes your store's catalog to `creem.catalog.json`. The file holds one entry per item that has a key (`external_id`), and each entry is the request body that creates or updates that item through the API. Keep the file in your repository to review catalog changes like code. For the steps from a dashboard-managed store to a checked pull request, see [Review catalog changes in pull requests](/code/cli-catalog-pull-requests).
 
 <Note>
   `init` and `validate` never write to your store. `apply` writes only the entries that are new or

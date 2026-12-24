@@ -1,0 +1,62 @@
+name: CREEM catalog
+description: Check a CREEM catalog file against a store on a pull request, or apply it to the store.
+inputs:
+  api-key:
+    description: The CREEM API key. A test key works on the test store and a live key on the live store.
+    required: true
+  mode:
+    description: "`validate` checks the file and writes nothing. `apply` writes the new and changed entries."
+    default: validate
+  file:
+    description: The path of the catalog file. Without it, the CLI finds `creem.catalog.*` in the working directory.
+    default: ""
+  working-directory:
+    description: The directory to run in.
+    default: "."
+  comment:
+    description: Post the result of `validate` as a comment on the pull request, and update that comment on later runs.
+    default: "true"
+  cli-version:
+    description: The version of `@creem_io/cli` to run.
+    default: latest
+  command:
+    description: A command that runs the CREEM CLI, instead of the published package. For testing a build.
+    default: ""
+  github-token:
+    description: "The token that posts the comment. It needs the permission `pull-requests: write`."
+    default: ${{ github.token }}
+outputs:
+  exit-code:
+    description: "The exit code of the CLI: 0, 2 (the file is not valid), 6 (a write failed) or 8 (CREEM refused an entry)."
+    value: ${{ steps.run.outputs.exit-code }}
+  create:
+    description: The number of entries that are new.
+    value: ${{ steps.run.outputs.create }}
+  update:
+    description: The number of entries that change.
+    value: ${{ steps.run.outputs.update }}
+  unchanged:
+    description: The number of entries the store already matches.
+    value: ${{ steps.run.outputs.unchanged }}
+  failed:
+    description: The number of entries that CREEM refused or that failed to write.
+    value: ${{ steps.run.outputs.failed }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CREEM_API_KEY: ${{ inputs.api-key }}
+        CATALOG_MODE: ${{ inputs.mode }}
+        CATALOG_FILE: ${{ inputs.file }}
+        CATALOG_COMMENT: ${{ inputs.comment }}
+        CATALOG_CLI_VERSION: ${{ inputs.cli-version }}
+        CATALOG_COMMAND: ${{ inputs.command }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"
