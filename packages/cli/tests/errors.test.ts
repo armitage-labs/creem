@@ -30,3 +30,22 @@ it("redacts a key and keeps the npm scope, which has a key's shape", () => {
   );
   expect(redact("user@creem_iosecret and @creem_io")).toBe("user@[REDACTED] and @[REDACTED]");
 });
+
+it("reads the message of an error the API nests under `error`", () => {
+  const nested = Object.assign(new Error("API error"), {
+    statusCode: 400,
+    body: JSON.stringify({
+      error: {
+        type: "invalid_request_error",
+        code: null,
+        message: "unit_label should not be empty",
+      },
+    }),
+  });
+  expect(describeError(nested).result.error.message).toBe("unit_label should not be empty");
+  const flat = Object.assign(new Error("API error"), {
+    statusCode: 400,
+    body: JSON.stringify({ code: "validation_failed", message: "price is too low" }),
+  });
+  expect(describeError(flat).result.error.message).toBe("price is too low");
+});
