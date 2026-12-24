@@ -1,5 +1,11 @@
 # @creem_io/ingestion
 
+## 0.2.3
+
+### Patch Changes
+
+- 37aad0f: Bump creem SDK dependency to 2.7.0
+
 ## 0.2.2
 
 ### Patch Changes
