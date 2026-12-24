@@ -1,33 +1,32 @@
 import type { DiscountEntity, ProductEntity, ProductGroupEntity } from "creem/models/components";
-import type {
-  CreateDiscountRequest,
-  CreateProductRequest,
-  UpdateDiscountRequest,
-} from "creem/models/operations";
+import type { CreateDiscountRequest, CreateProductRequest } from "creem/models/operations";
 import { billing, FULL_DISCOUNT_CYCLES } from "../billing";
 import type { CreemCatalog } from "../catalog";
 import { htmlToText } from "../lemon-squeezy/map";
 import { periodDays } from "../paddle/map";
-import { guardPeriodChanges } from "../period-guard";
 import {
   UPLOAD_PREFIX,
   adoptionMatcher,
-  clearsField,
   issue,
-  sameName,
   type MigrationPlan,
   type MigrationRequest,
 } from "../plan";
-import { keepFeature } from "../polar/map";
 import {
-  MIGRATION_REPORT_SCHEMA,
-  MIGRATION_REPORT_VERSION,
-  newItem,
-  summarize,
-  type MigrationIssue,
-  type MigrationItem,
-  type MigrationReport,
-} from "../report";
+  byKey,
+  discountChanges,
+  discountCreate,
+  discountsWithCode,
+  discountWrite,
+  finishPlan,
+  keepFeature,
+  keepStored,
+  outOfScope,
+  plannedProductWrite,
+  productKeys,
+  productLookalikes,
+  type Feature,
+} from "../planner";
+import { newItem, type MigrationIssue, type MigrationItem } from "../report";
 import type {
   GumroadObjects,
   GumroadOfferCode,
@@ -37,7 +36,6 @@ import type {
 } from "./source";
 
 type ProductBody = CreateProductRequest["createProductRequestEntity"];
-type Feature = NonNullable<ProductBody["features"]>[number];
 type DiscountBody = CreateDiscountRequest["createDiscountRequestEntity"];
 
 export interface FromGumroadOptions {
@@ -735,8 +733,6 @@ export function fromGumroad(
   options: FromGumroadOptions = {},
 ): MigrationPlan {
   const adoption = adoptionMatcher(options.adoption ?? {});
-  const byKey = <T extends { externalId: string | null }>(list: T[]) =>
-    new Map(list.filter((o) => o.externalId).map((o) => [o.externalId as string, o]));
   const productsByKey = byKey<ProductEntity>(creemCatalog.products);
   const discountsByKey = byKey<DiscountEntity>(creemCatalog.discounts);
   const groupsByKey = byKey<ProductGroupEntity>(creemCatalog.productGroups);
@@ -748,6 +744,8 @@ export function fromGumroad(
   const fileItems = new Map<string, MigrationItem>();
   /** The migrated Creem products, by Gumroad product id. */
   const migrated = new Map<string, MigratedProduct[]>();
+  /** The stored products whose billing period this run changes, by key; no write reads it. */
+  const periodChanges = new Set<string>();
 
   /**
    * The ids of the files Gumroad gives the buyers of a Creem product made from
@@ -938,28 +936,16 @@ export function fromGumroad(
             "The product's rich content (the page buyers get after purchase) is not migrated; add it in Creem.",
           ),
         );
-      const found = adoption.match(
+      const found = adoption.resolve(
         "product",
         key,
         productsByKey,
         creemCatalog.products,
-        creemCatalog.products
-          .filter((p) => sameName(p.name, planned.name))
-          .sort(
-            (a, b) =>
-              Number(a.billingType !== body.billingType) -
-                Number(b.billingType !== body.billingType) ||
-              Number(a.status === "archived") - Number(b.status === "archived") ||
-              Math.abs(a.price - body.price!) - Math.abs(b.price - body.price!),
-          ),
+        productLookalikes(creemCatalog.products, body),
         (p) => differences(p, body),
         item,
       );
-      if (found.rejected || found.pending) {
-        item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-        item.reason = found.rejected ?? adoption.unconfirmed("product", key, found.pending!);
-        continue;
-      }
+      if (!found) continue;
       writes.push({
         item,
         body,
@@ -992,53 +978,19 @@ export function fromGumroad(
         body.features = features;
         item.features = features.flatMap((f) => (f.externalId ? [f.externalId] : []));
       }
-      if (existing?.payWhatYouWant && !body.payWhatYouWant && body.billingType === "onetime")
-        body.payWhatYouWant = false;
-      if (existing?.status === "archived" && product.published)
-        item.warnings.push(
-          issue("creem_product_archived", "The Creem product is archived; it stays archived."),
-        );
+      keepStored("Gumroad", body, existing, item, new Map());
       migrated.set(product.id, [
         ...(migrated.get(product.id) ?? []),
         { key, currency: product.currency.toUpperCase(), body },
       ]);
-      item.status = "pending";
-      if (!existing) {
-        item.action = "create";
-        requests.push({
-          type: "upsert_product",
-          key,
-          request: { createProductRequestEntity: body },
-        });
-        continue;
-      }
-      item.creem_id = existing.id;
-      item.action = "update";
-      if (item.adopted_from) {
-        const { externalId: _key, ...update } = body;
-        requests.push({
-          type: "adopt_product",
-          key,
-          request: { id: existing.id, updateProductRequestEntity: { externalId: key, ...update } },
-        });
-      } else
-        requests.push({
-          type: "upsert_product",
-          key,
-          request: { createProductRequestEntity: body },
-        });
+      // Gumroad's trials aren't mapped, so a trial the merchant set in Creem stays.
+      requests.push(
+        plannedProductWrite(key, body, existing, item, periodChanges, { keepTrial: true }),
+      );
     }
   }
 
-  // A Creem product's key after this run: its own, or the one its adoption gives it.
-  const keyOfProductId = new Map([
-    ...creemCatalog.products
-      .filter((p) => p.externalId)
-      .map((p) => [p.id, p.externalId as string] as const),
-    ...productItems
-      .filter((i) => i.adopted_from && i.action !== "skip")
-      .map((i) => [i.adopted_from as string, i.key] as const),
-  ]);
+  const keyOfProductId = productKeys(creemCatalog.products, productItems);
 
   // The Creem product each adoption gives a key, by that key.
   const adoptedIdOfKey = new Map(
@@ -1129,12 +1081,12 @@ export function fromGumroad(
       item,
     );
     if (!body) continue;
-    const found = adoption.match(
+    const found = adoption.resolve(
       "discount",
       key,
       discountsByKey,
       creemCatalog.discounts,
-      creemCatalog.discounts.filter((d) => d.code.toUpperCase() === body.code.toUpperCase()),
+      discountsWithCode(creemCatalog.discounts, body.code),
       (d) =>
         [
           d.type !== body.type ? `type ${d.type} (Gumroad: ${body.type})` : "",
@@ -1142,67 +1094,26 @@ export function fromGumroad(
         ].filter(Boolean),
       item,
     );
-    if (found.rejected || found.pending) {
-      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? adoption.unconfirmed("discount", key, found.pending!);
-      continue;
-    }
-    const existing = found.existing;
-    item.status = "pending";
+    if (!found) continue;
+    const { existing } = found;
     if (!existing) {
-      const taken = creemCatalog.discounts.find(
-        (d) => d.code.toUpperCase() === body.code.toUpperCase(),
-      );
-      if (taken) {
-        Object.assign(item, { creem_id: taken.id, status: null });
-        item.reason = issue(
-          "code_taken",
-          `Creem discount ${taken.id} already uses the code ${body.code}.`,
-        );
-        continue;
-      }
-      item.action = "create";
-      requests.push({
-        type: "upsert_discount",
-        key,
-        request: { createDiscountRequestEntity: body },
-      });
+      const create = discountCreate(key, body, body.code, creemCatalog.discounts, item);
+      if (create) requests.push(create);
       continue;
     }
     // The stored products stay; the migrated ones it lacks are added by key.
-    const stored = existing.appliesToProducts ?? [];
-    const storedKeys = new Set(stored.map((id) => keyOfProductId.get(id)));
-    const missing = (body.appliesToProductExternalIds ?? []).filter((k) => !storedKeys.has(k));
-    const { externalId: _key, appliesToProductExternalIds: _keys, ...update } = body;
-    const changes: UpdateDiscountRequest["updateDiscountRequestEntity"] = { ...update };
-    if (missing.length) {
-      changes.appliesToProducts = stored;
-      changes.appliesToProductExternalIds = missing;
-    }
-    // Clearing a limit or an end date takes `null`, which only a PATCH by id sends.
-    if (existing.maxRedemptions != null && body.maxRedemptions === undefined)
-      changes.maxRedemptions = null;
-    if (existing.expiryDate && !body.expiryDate) changes.expiryDate = null;
+    // The set is sent only when it grows, whatever period changes.
+    const { update } = discountChanges(
+      body,
+      existing,
+      existing.appliesToProducts ?? [],
+      keyOfProductId,
+      new Set(),
+    );
     item.creem_id = existing.id;
     item.action = "update";
-    if (item.adopted_from || clearsField(changes))
-      requests.push({
-        type: item.adopted_from ? "adopt_discount" : "update_discount",
-        key,
-        request: {
-          id: existing.id,
-          updateDiscountRequestEntity: {
-            ...(item.adopted_from ? { externalId: key } : {}),
-            ...changes,
-          },
-        },
-      });
-    else
-      requests.push({
-        type: "upsert_discount",
-        key,
-        request: { createDiscountRequestEntity: { ...(changes as DiscountBody), externalId: key } },
-      });
+    item.status = "pending";
+    requests.push(discountWrite(key, existing.id, update, item));
   }
 
   // Files of products this run doesn't write are reported too.
@@ -1221,41 +1132,18 @@ export function fromGumroad(
           }),
         );
 
-  adoption.finish();
-  const items = [...productItems, ...groupItems, ...fileItems.values(), ...discountItems];
   const currencies = [...migrated.values()].flat().map((p) => p.currency);
   const count = (c: string) => currencies.filter((x) => x === c).length;
-  const report: MigrationReport = {
-    schema: MIGRATION_REPORT_SCHEMA,
-    version: MIGRATION_REPORT_VERSION,
+  return finishPlan(creemCatalog, {
     source: {
       provider: "gumroad",
       store_id: objects.user.id ?? objects.user.user_id ?? "",
       store_name: objects.user.name ?? "",
       currency: currencies.length ? (count("EUR") > count("USD") ? "EUR" : "USD") : null,
     },
-    mode: "plan",
-    summary: summarize(items),
-    items,
-    proposals: adoption.proposals,
-    not_migrated: NOT_MIGRATED.map(([kind, message]) => ({
-      kind,
-      reason: issue("out_of_scope", message),
-    })),
-    fetch_failures: [],
-  };
-  // A product whose billing period changes leaves every stored repeating discount first.
-  return guardPeriodChanges(
-    {
-      requests: [...uploads, ...requests],
-      report,
-      answerErrors: adoption.answerErrors,
-      productGroupOf: Object.fromEntries(
-        creemCatalog.productGroups.flatMap((g) =>
-          g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
-        ),
-      ),
-    },
-    creemCatalog,
-  );
+    items: [...productItems, ...groupItems, ...fileItems.values(), ...discountItems],
+    notMigrated: outOfScope(NOT_MIGRATED),
+    requests: [...uploads, ...requests],
+    matchers: [adoption],
+  });
 }

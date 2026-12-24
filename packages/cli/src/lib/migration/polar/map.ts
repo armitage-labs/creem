@@ -1,18 +1,12 @@
 import type {
   CreateMeterApiRequestDto,
   DiscountEntity,
-  FeatureEntity,
   MeterApiResponseDto,
   ProductEntity,
   ProductGroupEntity,
 } from "creem/models/components";
-import type {
-  CreateDiscountRequest,
-  CreateProductRequest,
-  UpdateDiscountRequest,
-} from "creem/models/operations";
+import type { CreateDiscountRequest, CreateProductRequest } from "creem/models/operations";
 import { billing, FULL_DISCOUNT_CYCLES, trialDays } from "../billing";
-import { billingPeriodKey, guardPeriodChanges } from "../period-guard";
 import {
   changesTerms,
   countKept,
@@ -23,25 +17,27 @@ import {
   type Repeating,
 } from "../repeating";
 import type { CreemCatalog } from "../catalog";
+import { adoptionMatcher, issue, type MigrationPlan, type MigrationRequest } from "../plan";
 import {
-  UPLOAD_PREFIX,
-  adoptionMatcher,
-  clearsField,
-  issue,
-  sameName,
-  type MigrationPlan,
-  type MigrationRequest,
-} from "../plan";
-import {
-  MIGRATION_REPORT_SCHEMA,
-  MIGRATION_REPORT_VERSION,
-  newItem,
-  summarize,
-  type MigrationError,
-  type MigrationIssue,
-  type MigrationItem,
-  type MigrationReport,
-} from "../report";
+  byKey,
+  detachRequest,
+  discountChanges,
+  discountCreate,
+  discountsWithCode,
+  discountWrite,
+  filePlanner,
+  finishPlan,
+  keepStored,
+  meterWrite,
+  outOfScope,
+  plannedProductWrite,
+  planMeters,
+  productKeys,
+  productLookalikes,
+  setFeatures,
+  type Feature,
+} from "../planner";
+import { newItem, type MigrationError, type MigrationIssue, type MigrationItem } from "../report";
 import type {
   PolarDiscount,
   PolarFilterClause,
@@ -55,7 +51,6 @@ import type {
 const POLAR_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type ProductBody = CreateProductRequest["createProductRequestEntity"];
-type Feature = NonNullable<ProductBody["features"]>[number];
 type UsagePrice = NonNullable<ProductBody["usagePrices"]>[number];
 type DiscountBody = CreateDiscountRequest["createDiscountRequestEntity"];
 
@@ -118,16 +113,6 @@ function mapMeter(
   const rest = flat.filter((c) => c !== name);
   if (conjunction === "or" && rest.length)
     return unsupported("The filter joins its clauses with `or`, so they don't narrow the event.");
-  // Creem ignores a changed event name: usage would go on counting the stored one.
-  if (existing && existing.eventName !== name.value)
-    return {
-      fail: {
-        code: "meter_event_name_changed",
-        message: `The Polar meter counts the event "${name.value}"; the Creem meter counts "${existing.eventName}", and a meter's event name can't change. Neither the meter nor the products priced on it are written.`,
-        status: null,
-        hint: `Send the events to Creem as "${existing.eventName}", or create a Creem meter for "${name.value}" and move the usage prices to it by hand.`,
-      },
-    };
   let unitLabel = meter.name;
   if (meter.unit === "custom" && meter.custom_label) unitLabel = meter.custom_label;
   else if (meter.unit === "token") unitLabel = "tokens";
@@ -138,34 +123,28 @@ function mapMeter(
         `The Polar meter has no unit label, so the Creem unit label is its name, "${meter.name}". It names the meter's credit bucket and can't change once the meter exists.`,
       ),
     );
-  // A stored meter keeps its unit label, which also names its credit bucket.
-  if (existing && existing.unitLabel !== unitLabel)
-    warnings.push(
-      issue(
-        "unit_label_not_writable",
-        `The Polar unit label is "${unitLabel}"; the Creem meter keeps "${existing.unitLabel}", which can't change and names the credit bucket of its credit features.`,
-      ),
-    );
   const { aggregation } = meter;
-  const body: CreateMeterApiRequestDto = {
-    externalId: meter.id,
-    name: meter.name,
-    eventName: name.value,
-    aggregation: aggregation.func === "avg" ? "average" : aggregation.func,
-  };
-  if ("property" in aggregation) body.aggregationProperty = aggregation.property;
-  // A sent filter replaces the stored one, so a stored meter gets it even when empty.
-  if (rest.length || existing)
-    body.filter = {
-      conjunction,
-      clauses: rest.map((c) => ({
-        property: c.property,
-        operator: OPERATORS[c.operator] ?? c.operator,
-        value: c.value,
-      })),
-    };
-  if (!existing) body.unitLabel = unitLabel;
-  return { body, unitLabel: existing?.unitLabel ?? unitLabel };
+  return meterWrite(
+    "Polar",
+    {
+      externalId: meter.id,
+      name: meter.name,
+      eventName: name.value,
+      aggregation: aggregation.func === "avg" ? "average" : aggregation.func,
+      ...("property" in aggregation ? { aggregationProperty: aggregation.property } : {}),
+      filter: {
+        conjunction,
+        clauses: rest.map((c) => ({
+          property: c.property,
+          operator: OPERATORS[c.operator] ?? c.operator,
+          value: c.value,
+        })),
+      },
+      unitLabel,
+    },
+    existing,
+    warnings,
+  );
 }
 
 const STATIC_PRICES = new Set(["fixed", "custom", "free"]);
@@ -233,24 +212,6 @@ function mapPrice(
       `Creem prices are 0 or at least 100 (one whole unit); this one is ${amount}.`,
     );
   return { body };
-}
-
-/** A stored feature sent back as it is, so a per-type replace keeps it. */
-export function keepFeature(feature: FeatureEntity): Feature | undefined {
-  const base = { id: feature.id, description: feature.description };
-  if (feature.type === "licenseKey" && feature.licenseKey)
-    return { ...base, type: "licenseKey", licenseKey: feature.licenseKey };
-  if (feature.type === "custom")
-    return { ...base, type: "custom", privateNote: feature.privateNote ?? "" };
-  if (feature.type === "customerCredits" && feature.customerCredits)
-    return { ...base, type: "customerCredits", customerCredits: feature.customerCredits };
-  if (feature.type === "file" && feature.file)
-    return {
-      ...base,
-      type: "file",
-      file: { files: feature.file.files.map((f) => ({ id: f.id })) },
-    };
-  return undefined;
 }
 
 const BENEFIT_NAMES: Record<string, string> = {
@@ -524,39 +485,19 @@ export function fromPolar(
   options: FromPolarOptions = {},
 ): MigrationPlan {
   const adoption = adoptionMatcher(options.adoption ?? {});
-  const byKey = <T extends { externalId: string | null }>(list: T[]) =>
-    new Map(list.filter((o) => o.externalId).map((o) => [o.externalId as string, o]));
   const metersByKey = byKey<MeterApiResponseDto>(creemCatalog.meters ?? []);
   const productsByKey = byKey<ProductEntity>(creemCatalog.products);
   const groupsByKey = byKey<ProductGroupEntity>(creemCatalog.productGroups);
   const preferred = (objects.organization.default_presentment_currency ?? "").toUpperCase();
   const requests: MigrationRequest[] = [];
-  const meterItems: MigrationItem[] = [];
   const productItems: MigrationItem[] = [];
   const groupItems: MigrationItem[] = [];
   const discountItems: MigrationItem[] = [];
-  const fileItems = new Map<string, MigrationItem>();
-  const uploads: MigrationRequest[] = [];
   const filesById = new Map(objects.files.map((f) => [f.id, f]));
+  const files = filePlanner(creemCatalog.products);
   /**
-   * The Creem files of the whole store by name and SHA-256: a Polar file
-   * another product holds already (an earlier run uploaded it for that one)
-   * is reused, never uploaded again.
-   */
-  const fileKey = (name: string, sha256: string | null | undefined) =>
-    sha256 ? `${name}\0${sha256}` : undefined;
-  const creemFiles = new Map<string, string>();
-  for (const p of creemCatalog.products)
-    for (const f of p.features ?? [])
-      for (const stored of f.type === "file" ? (f.file?.files ?? []) : []) {
-        const key = fileKey(stored.fileName, stored.sha256);
-        if (key && !creemFiles.has(key)) creemFiles.set(key, stored.id);
-      }
-  /**
-   * The file feature of a downloadables benefit, keyed by the benefit id. A
-   * Polar file the stored feature holds (same name and SHA-256) is kept, one
-   * another product holds is reused; any other is uploaded from its local
-   * copy in the real run, once per run.
+   * The file feature of a downloadables benefit, keyed by the benefit id, from
+   * the local copies of its Polar files.
    */
   const fileFeature = (
     benefit: PolarProduct["benefits"][number],
@@ -574,123 +515,51 @@ export function fromPolar(
           `Every file of the downloadables benefit "${benefit.description}" is archived in Polar, so it has no file to migrate.`,
         ),
       );
-    const stored = existing?.features?.find(
-      (f) => f.type === "file" && f.externalId === benefit.id,
-    );
-    const storedFiles = stored?.file?.files ?? [];
-    const kept = new Set<string>();
-    const files: { id: string }[] = [];
-    for (const id of ids) {
+    const sources = ids.map((id) => {
       const file = filesById.get(id);
-      const fileItem =
-        fileItems.get(id) ??
-        newItem({
-          kind: "file",
-          key: id,
-          name: file?.name ?? id,
-          source: { type: "file", id, product_id: product.id },
-          action: "skip",
-        });
-      fileItems.set(id, fileItem);
-      if (!file?.is_uploaded) {
-        fileItem.reason = issue("file_not_found", "Polar has no uploaded file with this id.");
-        continue;
-      }
-      const sha256 = file.checksum_sha256_base64 ?? objects.fileDigests[id]?.sha256;
-      const same = storedFiles.find((f) => f.fileName === file.name && f.sha256 === sha256);
-      const reused = same?.id ?? creemFiles.get(fileKey(file.name, sha256) ?? "");
-      if (reused) {
-        if (same) kept.add(same.id);
-        files.push({ id: reused });
-        if (fileItem.action === "skip")
-          Object.assign(fileItem, { action: "unchanged", creem_id: reused, reason: null });
-        continue;
-      }
       const digest = objects.fileDigests[id];
-      if (!digest) {
-        fileItem.reason =
+      return {
+        key: id,
+        id,
+        name: file?.name ?? id,
+        productId: product.id,
+        sha256: file?.checksum_sha256_base64 ?? digest?.sha256,
+        digest,
+        skip: file?.is_uploaded
+          ? undefined
+          : issue("file_not_found", "Polar has no uploaded file with this id."),
+        unavailable:
           objects.fileProblems[id] ??
           issue(
             "file_not_available",
-            `Polar's API hands out no file downloads, so the migrator uploads your own copy: download ${file.name} from Polar into a folder and pass it with --polar-files-dir.`,
-          );
-        continue;
-      }
-      files.push({ id: `${UPLOAD_PREFIX}${id}` });
-      if (fileItem.status === "pending") continue;
-      Object.assign(fileItem, { action: "create", status: "pending", reason: null });
-      uploads.push({
-        type: "upload_file",
-        key: id,
-        lsFileId: id,
-        request: {
-          purpose: "product_file",
-          filename: file.name,
-          contentType: digest.contentType,
-          size: digest.size,
-          sha256: digest.sha256,
-        },
-      });
-    }
-    // A stored file Polar no longer lists stays, so past buyers keep their download.
-    for (const f of storedFiles)
-      if (!kept.has(f.id)) {
-        files.push({ id: f.id });
-        warnings.push(
-          issue(
-            "file_kept",
-            `Creem file ${f.id} (${f.fileName}) isn't one of the Polar benefit's files; it stays in the feature. Remove it in Creem if buyers shouldn't get it.`,
+            `Polar's API hands out no file downloads, so the migrator uploads your own copy: download ${file?.name} from Polar into a folder and pass it with --polar-files-dir.`,
           ),
-        );
-      }
-    if (!files.length) return undefined;
-    return {
-      type: "file",
-      externalId: benefit.id,
-      description: stored?.description ?? benefit.description,
-      file: { files },
-    };
+      };
+    });
+    return files.feature(
+      benefit.id,
+      benefit.description,
+      sources,
+      existing,
+      "the Polar benefit's",
+      warnings,
+    );
   };
 
   // ---- meters
+  const meters = planMeters(
+    objects.meters,
+    metersByKey,
+    (meter) => ({ key: meter.id, id: meter.id, name: meter.name }),
+    (meter, existing, warnings) =>
+      meter.archived_at
+        ? { skip: issue("archived", "The meter is archived in Polar.") }
+        : mapMeter(meter, existing, warnings),
+  );
   /** The unit label of each migrated meter, by Polar id. */
-  const meterLabels = new Map<string, string>();
+  const meterLabels = meters.unitLabels;
   /** Stored meters this run can't write, by Polar id: their products fail too. */
-  const failedMeters = new Set<string>();
-  for (const meter of objects.meters) {
-    const item = newItem({
-      kind: "meter",
-      key: meter.id,
-      name: meter.name,
-      source: { type: "meter", id: meter.id },
-      action: "skip",
-    });
-    meterItems.push(item);
-    const existing = metersByKey.get(meter.id);
-    if (existing) item.creem_id = existing.id;
-    if (meter.archived_at) {
-      item.reason = issue("archived", "The meter is archived in Polar.");
-      continue;
-    }
-    const mapped = mapMeter(meter, existing, item.warnings);
-    if ("skip" in mapped) {
-      item.reason = mapped.skip;
-      continue;
-    }
-    if ("fail" in mapped) {
-      Object.assign(item, { action: "update", status: "failed", error: mapped.fail });
-      failedMeters.add(meter.id);
-      continue;
-    }
-    meterLabels.set(meter.id, mapped.unitLabel);
-    item.action = existing ? "update" : "create";
-    item.status = "pending";
-    requests.push({
-      type: "upsert_meter",
-      key: meter.id,
-      request: { createMeterApiRequestDto: mapped.body },
-    });
-  }
+  const failedMeters = meters.failed;
 
   // ---- products: one per Polar product, or per price of a legacy product
   const offers: { offer: Offer; item: MigrationItem }[] = [];
@@ -903,104 +772,26 @@ export function fromPolar(
       item.warnings,
     );
 
-    const found = adoption.match(
+    const found = adoption.resolve(
       "product",
       offer.key,
       productsByKey,
       creemCatalog.products,
-      creemCatalog.products
-        .filter((p) => sameName(p.name, offer.name))
-        .sort(
-          (a, b) =>
-            Number(a.billingType !== body.billingType) -
-              Number(b.billingType !== body.billingType) ||
-            Number(a.status === "archived") - Number(b.status === "archived") ||
-            Math.abs(a.price - body.price!) - Math.abs(b.price - body.price!),
-        ),
+      productLookalikes(creemCatalog.products, body),
       (p) => differences(p, body),
       item,
     );
-    if (found.rejected || found.pending) {
-      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? adoption.unconfirmed("product", offer.key, found.pending!);
-      continue;
-    }
-    const existing = found.existing;
+    if (!found) continue;
+    const { existing } = found;
     for (const benefit of product.benefits) {
       const feature =
         benefit.type === "downloadables" && fileFeature(benefit, product, existing, item.warnings);
       if (feature) features.push(feature);
     }
-    if (features.length) {
-      // `features` replaces the stored features of each type it names: the
-      // merchant's other features of those types are sent back as they are.
-      const types = new Set(features.map((f) => f.type));
-      const keys = new Set(features.map((f) => f.externalId));
-      for (const stored of existing?.features ?? []) {
-        if (!types.has(stored.type as Feature["type"]) || keys.has(stored.externalId ?? undefined))
-          continue;
-        const kept = keepFeature(stored);
-        if (!kept) continue;
-        features.push(kept);
-        if (!stored.externalId)
-          item.warnings.push(
-            issue(
-              "feature_kept",
-              `Creem feature ${stored.id} (${stored.type}) has no key, so it stays next to the migrated one. Remove it in Creem if it's the same.`,
-            ),
-          );
-      }
-      body.features = features;
-      item.features = features.flatMap((f) => (f.externalId ? [f.externalId] : []));
-    }
-    if (existing && body.usagePrices) {
-      // `usage_prices` is the complete set: the merchant's own are sent back.
-      const ours = new Set(body.usagePrices.map((u) => metersByKey.get(u.meterExternalId!)?.id));
-      for (const u of existing.usagePrices ?? [])
-        if (!ours.has(u.meterId)) body.usagePrices.push({ ...u, cap: u.cap ?? null });
-    }
-    if (existing?.payWhatYouWant && !body.payWhatYouWant && body.billingType === "onetime")
-      body.payWhatYouWant = false;
-    if (existing?.status === "archived" && !product.is_archived)
-      item.warnings.push(
-        issue("creem_product_archived", "The Creem product is archived; it stays archived."),
-      );
+    setFeatures(body, features, existing, item);
+    keepStored("Polar", body, existing, item, metersByKey);
     planned.set(offer.key, body);
-    item.status = "pending";
-    if (!existing) {
-      item.action = "create";
-      requests.push({
-        type: "upsert_product",
-        key: offer.key,
-        request: { createProductRequestEntity: body },
-      });
-      continue;
-    }
-    if (billingPeriodKey(existing) !== billingPeriodKey(body)) periodChanges.add(offer.key);
-    item.creem_id = existing.id;
-    item.action = "update";
-    const { externalId: _key, ...update } = body;
-    // Only a PATCH by id can adopt, or clear a trial (the upsert takes no `null`).
-    const clearsTrial = Boolean(existing.trialPeriodDays) && !body.trialPeriodDays;
-    if (item.adopted_from || clearsTrial)
-      requests.push({
-        type: item.adopted_from ? "adopt_product" : "update_product",
-        key: offer.key,
-        request: {
-          id: existing.id,
-          updateProductRequestEntity: {
-            ...(item.adopted_from ? { externalId: offer.key } : {}),
-            ...update,
-            ...(clearsTrial ? { trialPeriodDays: null } : {}),
-          },
-        },
-      });
-    else
-      requests.push({
-        type: "upsert_product",
-        key: offer.key,
-        request: { createProductRequestEntity: body },
-      });
+    requests.push(plannedProductWrite(offer.key, body, existing, item, periodChanges));
   }
 
   // ---- product groups: the migrated recurring prices of a legacy product
@@ -1077,15 +868,7 @@ export function fromPolar(
     keys.filter((k) => (created.has(k) && periodOf(k) !== 0) || periodChanges.has(k));
   /** Removal-only updates, sent before any product write. */
   const removals: MigrationRequest[] = [];
-  /** The key of each stored product: its own, or the one an adoption in this run gives it. */
-  const keyOfProductId = new Map([
-    ...creemCatalog.products
-      .filter((p) => p.externalId)
-      .map((p) => [p.id, p.externalId as string] as const),
-    ...productItems
-      .filter((i) => i.adopted_from && i.action !== "skip")
-      .map((i) => [i.adopted_from as string, i.key] as const),
-  ]);
+  const keyOfProductId = productKeys(creemCatalog.products, productItems);
   const productById = new Map(creemCatalog.products.map((p) => [p.id, p] as const));
   const plannedKeys = new Set(productItems.filter((i) => i.action !== "skip").map((i) => i.key));
   for (const discount of objects.discounts) {
@@ -1102,12 +885,12 @@ export function fromPolar(
     if (!mapped) continue;
     const { body } = mapped;
     let { narrowed, repeating } = mapped;
-    const found = adoption.match(
+    const found = adoption.resolve(
       "discount",
       discount.id,
       discountsByKey,
       creemCatalog.discounts,
-      creemCatalog.discounts.filter((d) => d.code.toUpperCase() === body.code.toUpperCase()),
+      discountsWithCode(creemCatalog.discounts, body.code),
       (d) =>
         [
           d.name !== body.name ? `name "${d.name}" (Polar: "${body.name}")` : "",
@@ -1116,32 +899,18 @@ export function fromPolar(
         ].filter(Boolean),
       item,
     );
-    if (found.rejected || found.pending) {
-      item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
-      item.reason = found.rejected ?? adoption.unconfirmed("discount", discount.id, found.pending!);
-      continue;
-    }
-    const existing = found.existing;
+    if (!found) continue;
+    const { existing } = found;
     if (!existing) {
-      const taken = creemCatalog.discounts.find(
-        (d) => d.code.toUpperCase() === body.code.toUpperCase(),
+      const create = discountCreate(
+        discount.id,
+        body,
+        body.code,
+        creemCatalog.discounts,
+        item,
+        repeating ? unsettled(body.appliesToProductExternalIds ?? []) : undefined,
       );
-      if (taken) {
-        item.creem_id = taken.id;
-        item.reason = issue(
-          "code_taken",
-          `Creem discount ${taken.id} already uses the code ${body.code}.`,
-        );
-        continue;
-      }
-      item.action = "create";
-      item.status = "pending";
-      requests.push({
-        type: "upsert_discount",
-        key: discount.id,
-        request: { createDiscountRequestEntity: body },
-        ...(repeating ? { dependsOn: unsettled(body.appliesToProductExternalIds ?? []) } : {}),
-      });
+      if (create) requests.push(create);
       continue;
     }
     const redeemed = (existing.redeemCount ?? 0) > 0;
@@ -1189,62 +958,29 @@ export function fromPolar(
       },
       item.warnings,
     );
-    const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
-    const missing = (body.appliesToProductExternalIds ?? []).filter((k) => !storedKeys.has(k));
+    const { update, missing } = discountChanges(
+      body,
+      existing,
+      kept,
+      keyOfProductId,
+      periodChanges,
+    );
     const dependsOn = repeating
       ? unsettled([...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing])])
       : undefined;
     // The products the count leaves out leave first, in a request of their own.
     // Products whose period changes leave every stored repeating discount
-    // first too (`guardPeriodChanges`, below); naming the set here puts back
-    // the ones the new count fits.
-    const detached = stored.filter((id) => !kept.includes(id));
-    // Not before an update Creem refuses: the products would leave for nothing.
-    if (detached.length && kept.length && !(redeemed && changesTerms(existing, body)))
-      removals.push({
-        type: "detach_discount_products",
-        key: discount.id,
-        request: { id: existing.id, updateDiscountRequestEntity: { appliesToProducts: kept } },
-        removed: detached.map((id) => keyOfProductId.get(id) ?? id),
-      });
-    const periodChanged =
-      existing.duration === "repeating" &&
-      stored.some((id) => periodChanges.has(keyOfProductId.get(id) ?? ""));
-    const { externalId: _key, appliesToProductExternalIds: _keys, ...update } = body;
-    const changes: UpdateDiscountRequest["updateDiscountRequestEntity"] = { ...update };
-    if (missing.length || kept.length < stored.length || periodChanged) {
-      changes.appliesToProducts = kept;
-      if (missing.length) changes.appliesToProductExternalIds = missing;
-    }
-    // Clearing a limit or an end date takes `null`, which only a PATCH by id sends.
-    if (existing.maxRedemptions != null && body.maxRedemptions === undefined)
-      changes.maxRedemptions = null;
-    if (existing.expiryDate && !body.expiryDate) changes.expiryDate = null;
+    // first too (`guardPeriodChanges`, in `finishPlan`); naming the set here
+    // puts back the ones the new count fits. Not before an update Creem
+    // refuses: the products would leave for nothing.
+    const detach =
+      !(redeemed && changesTerms(existing, body)) &&
+      detachRequest(discount.id, existing, kept, keyOfProductId);
+    if (detach) removals.push(detach);
     item.creem_id = existing.id;
     item.action = "update";
     item.status = "pending";
-    if (item.adopted_from || clearsField(changes))
-      requests.push({
-        type: item.adopted_from ? "adopt_discount" : "update_discount",
-        key: discount.id,
-        request: {
-          id: existing.id,
-          updateDiscountRequestEntity: {
-            ...(item.adopted_from ? { externalId: discount.id } : {}),
-            ...changes,
-          },
-        },
-        ...(dependsOn ? { dependsOn } : {}),
-      });
-    else
-      requests.push({
-        type: "upsert_discount",
-        key: discount.id,
-        request: {
-          createDiscountRequestEntity: { ...(changes as DiscountBody), externalId: discount.id },
-        },
-        ...(dependsOn ? { dependsOn } : {}),
-      });
+    requests.push(discountWrite(discount.id, existing.id, update, item, dependsOn));
   }
 
   // Files of products this run doesn't write are reported too.
@@ -1260,8 +996,8 @@ export function fromPolar(
     ),
   );
   for (const file of objects.files)
-    if (!fileItems.has(file.id))
-      fileItems.set(
+    if (!files.items.has(file.id))
+      files.items.set(
         file.id,
         newItem({
           kind: "file",
@@ -1278,51 +1014,22 @@ export function fromPolar(
         }),
       );
 
-  adoption.finish();
-  const items = [
-    ...meterItems,
-    ...productItems,
-    ...groupItems,
-    ...fileItems.values(),
-    ...discountItems,
-  ];
-  const report: MigrationReport = {
-    schema: MIGRATION_REPORT_SCHEMA,
-    version: MIGRATION_REPORT_VERSION,
+  return finishPlan(creemCatalog, {
     source: {
       provider: "polar",
       store_id: objects.organization.id,
       store_name: objects.organization.name,
       currency: preferred || null,
     },
-    mode: "plan",
-    summary: summarize(items),
-    items,
-    proposals: adoption.proposals,
-    not_migrated: NOT_MIGRATED.map(([kind, message]) => ({
-      kind,
-      reason: issue("out_of_scope", message),
-    })),
-    fetch_failures: [],
-  };
-  const meters = requests.filter((r) => r.type === "upsert_meter");
-  // A product whose billing period changes leaves every stored repeating discount first.
-  return guardPeriodChanges(
-    {
-      requests: [
-        ...meters,
-        ...removals,
-        ...uploads,
-        ...requests.filter((r) => r.type !== "upsert_meter"),
-      ],
-      report,
-      answerErrors: adoption.answerErrors,
-      productGroupOf: Object.fromEntries(
-        creemCatalog.productGroups.flatMap((g) =>
-          g.products.map((p) => [p.id, { id: g.id, externalId: g.externalId }]),
-        ),
-      ),
-    },
-    creemCatalog,
-  );
+    items: [
+      ...meters.items,
+      ...productItems,
+      ...groupItems,
+      ...files.items.values(),
+      ...discountItems,
+    ],
+    notMigrated: outOfScope(NOT_MIGRATED),
+    requests: [...meters.requests, ...removals, ...files.uploads, ...requests],
+    matchers: [adoption],
+  });
 }
