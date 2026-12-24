@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { RequestTimeoutError, SDKValidationError } from "creem/models/errors";
-import { describeError, CliError } from "../src/lib/errors";
+import { describeError, CliError, redact } from "../src/lib/errors";
 it("timeout has network exit code and repair guidance", () => {
   const r = describeError(new RequestTimeoutError("timed out"));
   expect(r.exitCode).toBe(5);
@@ -23,4 +23,10 @@ it("redacts secrets containing JSON escape characters", () => {
   const secret = 'license-"quoted"-\\key';
   const result = describeError(new Error(`Rejected ${secret}`), [secret]);
   expect(result.result.error.message).toBe("Rejected [REDACTED]");
+});
+it("redacts a key and keeps the npm scope, which has a key's shape", () => {
+  expect(redact("npm install @creem_io/cli with creem_test_abc123 and creem_live_x-9")).toBe(
+    "npm install @creem_io/cli with [REDACTED] and [REDACTED]",
+  );
+  expect(redact("user@creem_iosecret and @creem_io")).toBe("user@[REDACTED] and @[REDACTED]");
 });

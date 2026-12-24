@@ -1,0 +1,253 @@
+---
+title: Catalog file
+description: Keep your store's catalog (meters, products, product groups and discounts) in a file with the CREEM CLI, check the file against a store, and apply it.
+---
+
+`creem catalog init` writes your store's catalog to `creem.catalog.json`. The file holds one entry per item that has a key (`external_id`), and each entry is the request body that creates or updates that item through the API. Keep the file in your repository to review catalog changes like code.
+
+<Note>
+  `init` and `validate` never write to your store. `apply` writes only the entries that are new or
+  changed, and never archives or deletes anything.
+</Note>
+
+## Write the file
+
+```bash
+creem catalog init
+creem catalog init --file billing/creem.catalog.json
+creem catalog init --environment test --json
+```
+
+The command uses the API key you are signed in with, so the file describes that environment. It refuses to overwrite an existing file unless you pass `--force`.
+
+## What is in the file
+
+```json
+{
+  "$schema": "https://unpkg.com/@creem_io/cli/schemas/creem.catalog.schema.json",
+  "version": 1,
+  "meters": [
+    {
+      "external_id": "api-calls",
+      "name": "API calls",
+      "event_name": "api.call",
+      "aggregation": "count",
+      "unit_label": "calls"
+    }
+  ],
+  "products": [
+    {
+      "external_id": "pro-monthly",
+      "name": "Pro",
+      "price": 2900,
+      "currency": "USD",
+      "billing_type": "recurring",
+      "billing_period": "every-month",
+      "usage_prices": [
+        { "meter_external_id": "api-calls", "unit_price": 0.002, "settlement_mode": "postpaid" }
+      ]
+    }
+  ],
+  "product_groups": [
+    { "external_id": "plans", "name": "Plans", "products": [{ "external_id": "pro-monthly" }] }
+  ],
+  "discounts": [
+    {
+      "external_id": "launch",
+      "code": "LAUNCH20",
+      "name": "Launch",
+      "type": "percentage",
+      "percentage": 20,
+      "applies_to_product_external_ids": ["pro-monthly"]
+    }
+  ]
+}
+```
+
+- **Entries are API request bodies.** The fields are the ones [create product](/api-reference/endpoint/create-product) and the other create calls document. The file has no ids of its own items and no timestamps.
+- **References use keys.** A usage price names its meter with `meter_external_id`, a product group lists `{ "external_id": … }`, and a discount uses `applies_to_product_external_ids`. Because keys are the same in test and live, the same file describes both.
+
+## Autocomplete in your editor
+
+`init` writes a `$schema` line at the top of the file. It names the file's JSON Schema, which is generated from the API contract and published with the CLI. An editor that reads JSON Schema, such as VS Code, then completes field names and values, shows each field's description, and marks a field the API does not have.
+
+To get the same in a file you already have, add the line by hand as the first key:
+
+```json
+{
+  "$schema": "https://unpkg.com/@creem_io/cli/schemas/creem.catalog.schema.json",
+  "version": 1
+}
+```
+
+The CLI ignores the line. `creem catalog validate` remains the check that counts: it also catches what a schema cannot, such as a key used twice, and it asks CREEM what each entry would do.
+
+## What is left out
+
+`init` reports everything it did not write, in the terminal or under `notes` with `--json`:
+
+- **Items without a key.** The CLI never invents a key. Give the item one, then run `init` again: `creem products update <id> --external-id pro-monthly`. See [Promote test to live](/code/cli-promote) for pairing test and live items by key.
+- **Archived meters.** A meter entry cannot say that a meter is archived.
+- **File and GitHub repository features.** They stay on the product; the entry lists the product's other features.
+- **A reference to an item without a key** is written by id and reported, because an id only exists in one environment.
+
+## Write the catalog in YAML
+
+The catalog file can be YAML. It holds the same object as `creem.catalog.json`, so every field and every check is the same. Use it when you want comments next to prices.
+
+```bash
+creem catalog init --file creem.catalog.yaml
+creem catalog validate
+creem catalog apply
+```
+
+```yaml creem.catalog.yaml
+# yaml-language-server: $schema=https://unpkg.com/@creem_io/cli/schemas/creem.catalog.schema.json
+version: 1
+products:
+  - external_id: pro-monthly
+    name: Pro
+    price: 2900 # in cents
+    currency: USD
+    billing_type: recurring
+    billing_period: every-month
+```
+
+- `init` writes YAML when the path ends in `.yaml` or `.yml`. The first line names the schema, so an editor with YAML support completes field names.
+- Without `--file`, `validate` and `apply` find `creem.catalog.yaml` and `creem.catalog.yml` as they find the JSON file. If the directory has more than one catalog file, they stop and ask you to pass `--file`.
+- A value is read as JSON would hold it: `2026-01-01` stays text, and an anchor is copied where it is used. A syntax error or a key written twice in one entry is refused with its line, and nothing is sent.
+- `init --force` writes the file again from the store, so comments you added are lost. Keep comments in a file you edit by hand.
+
+## Write the catalog in TypeScript
+
+`validate` and `apply` also read a TypeScript or JavaScript file whose default export is the catalog. Use it when plans share values, or when you want your editor to complete field names and mark a field the API does not have.
+
+```bash
+npm install --save-dev @creem_io/cli
+```
+
+```ts creem.catalog.ts
+import { defineCatalog, type CatalogProduct } from "@creem_io/cli/catalog";
+
+const plan = (key: string, name: string, price: number): CatalogProduct => ({
+  external_id: key,
+  name,
+  price,
+  currency: "USD",
+  billing_type: "recurring",
+  billing_period: "every-month",
+});
+
+export default defineCatalog({
+  version: 1,
+  products: [plan("starter-monthly", "Starter", 900), plan("pro-monthly", "Pro", 2900)],
+});
+```
+
+```bash
+creem catalog validate
+creem catalog apply --file billing/creem.catalog.ts
+```
+
+- The object has the same shape as `creem.catalog.json`, in the same field names, and goes through the same checks.
+- Without `--file`, the commands look for `creem.catalog.json`, then `creem.catalog.yaml` and `.yml`, then `creem.catalog.ts`, `.mts`, `.js` and `.mjs`. If the directory has more than one, they stop and ask you to pass `--file`.
+- The CLI runs your file to read the catalog, so it can read environment variables or other modules. A file that throws is reported with its error, and nothing is sent.
+- Because the CLI runs the file, it runs with your permissions and your environment, including an API key set there. Run `validate` and `apply` only on a file you trust: in CI, do not run them on a pull request from someone you do not trust.
+- A `.ts` file needs Node.js 22.18 or later, and only syntax Node.js can run without a build step: types are removed, but `enum` and `namespace` are not supported.
+- `creem catalog init` writes JSON or YAML, not TypeScript. To start a TypeScript file from an existing store, run `init` and move the entries over.
+
+## Check the file against a store
+
+```bash
+creem catalog validate
+creem catalog validate --file billing/creem.catalog.json --environment live
+creem catalog validate --json
+```
+
+`validate` reads the file, asks CREEM what writing each entry would do, and writes nothing. Each entry is reported as one of:
+
+- **`create`**: no item in the store has this key.
+- **`update`**, with the fields that would change.
+- **`unchanged`**: the store already matches the entry.
+
+```text
+creem.catalog.json against the test store
+Create 1 · Update 1 · Unchanged 1
+
+Products
+  ~  pro-monthly  Pro (price)
+  +  team-monthly  Team
+  =  starter  Starter
+
+Nothing was written.
+```
+
+What the file means:
+
+- **A field you leave out stays as it is in the store.** An entry changes only the fields it names.
+- **An item the file does not name is left alone.** `validate` lists the store's items that are not in the file, for each kind the file has, so you can see them. Nothing is archived or deleted.
+- **A section you leave out is not checked.** A file with only `products` says nothing about your discounts.
+
+### When the check fails
+
+| Exit code | Meaning                                                                                                                                               |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`       | Every entry can be written.                                                                                                                           |
+| `2`       | The file is not a valid catalog file: bad JSON, an entry without `external_id`, a key used twice, or a field the API does not have. Nothing was sent. |
+| `8`       | CREEM refused at least one entry. The entry carries the error.                                                                                        |
+
+A misspelt field is an error, not a field that is silently ignored:
+
+```text
+creem.catalog.json is not a valid catalog file. Nothing was sent.
+  products[0].pirce: Not a field of a product request.
+```
+
+With `--json` the report has `summary`, `items` (each with `action`, `changes`, `warnings` and `error`) and `not_in_file`, so a pull request check can post it.
+
+<Note>
+  `creem catalog validate --data` still checks a raw batch of writes through [validate
+  catalog](/api-reference/endpoint/validate-catalog) without a file.
+</Note>
+
+## Apply the file
+
+```bash
+creem catalog apply
+creem catalog apply --environment live --yes
+creem catalog apply --dry-run
+```
+
+`apply` runs the same check as `validate`, then writes the entries that are new or changed, in order: meters, products, product groups, discounts. An entry the store already matches is not sent.
+
+- **It asks first.** In a terminal it shows what will change and asks once. In a script, or with `--json`, it needs `--yes`.
+- **It writes nothing when the check fails.** If CREEM refuses one entry, no entry is written.
+- **It writes nothing when the catalog changed under it.** If someone changes the store's catalog between the check and the first write, `apply` stops and asks you to run it again.
+- **It never archives or deletes.** Removing an entry from the file leaves the item in the store.
+- **`--dry-run`** is the same as `validate`.
+
+Run it against test first, then against live with the same file:
+
+```bash
+creem catalog apply --environment test
+creem catalog apply --environment live
+```
+
+### When a write fails
+
+Each entry is written on its own, so a run is not all-or-nothing. If a write fails midway, the entries already written stay written, the report says which entries failed, and the next run finishes the rest: entries that were written answer `unchanged`.
+
+A product group or discount that names a product which failed to write is written without that product, with a `product_not_written` warning. The next run adds it.
+
+| Exit code | Meaning                                                                                 |
+| --------- | --------------------------------------------------------------------------------------- |
+| `0`       | Every changed entry was written, or the store already matched the file.                 |
+| `1`       | The catalog changed since the check, or the run stopped early. Run it again.            |
+| `2`       | The file is not valid, or `--yes` is missing where it is required. Nothing was written. |
+| `6`       | At least one entry failed during the run. The others were written.                      |
+| `8`       | CREEM refused at least one entry in the check. Nothing was written.                     |
+
+<Note>
+  A change made in the dashboard to an item the file names shows up as a change in the next
+  `validate`, and `apply` overwrites it with the file's values.
+</Note>
