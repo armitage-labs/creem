@@ -109,6 +109,7 @@ creem catalog apply --file billing/creem.catalog.ts
 - The object has the same shape as `creem.catalog.json`, in the same field names, and goes through the same checks.
 - Without `--file`, the commands look for `creem.catalog.json`, then `creem.catalog.ts`, `.mts`, `.js` and `.mjs`. If the directory has more than one, they stop and ask you to pass `--file`.
 - The CLI runs your file to read the catalog, so it can read environment variables or other modules. A file that throws is reported with its error, and nothing is sent.
+- Because the CLI runs the file, it runs with your permissions and your environment, including an API key set there. Run `validate` and `apply` only on a file you trust: in CI, do not run them on a pull request from someone you do not trust.
 - A `.ts` file needs Node.js 22.18 or later, and only syntax Node.js can run without a build step: types are removed, but `enum` and `namespace` are not supported.
 - `creem catalog init` writes JSON only. To start a TypeScript file from an existing store, run `init` and move the entries over.
 
