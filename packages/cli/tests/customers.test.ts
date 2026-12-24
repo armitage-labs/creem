@@ -11,6 +11,16 @@ it("customers list sends the exact SDK arguments", async () => {
   expect(result.stderr).toContain("SDK_SENTINEL");
   expect(result.stdout).toBe("");
 });
+it("customers list sends --email as the email filter", async () => {
+  const h = harness();
+  const spy = vi.spyOn(h.client.customers, "list").mockRejectedValue(new Error("SDK_SENTINEL"));
+  const result = await h.run(["customers", "list", "--email", "buyer@example.com", "--json"]);
+  expect(spy, result.stderr).toHaveBeenCalledExactlyOnceWith(
+    { pageNumber: 1, pageSize: 20, email: "buyer@example.com" },
+    expect.objectContaining({ retries: { strategy: "none" } }),
+  );
+  expect(result.stderr).toContain("SDK_SENTINEL");
+});
 it("customers getOrders sends the exact SDK arguments", async () => {
   const h = harness();
   const spy = vi

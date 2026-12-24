@@ -18,6 +18,10 @@ export type ListCustomersRequest = {
    * The number of items per page.
    */
   pageSize?: number | undefined;
+  /**
+   * Exact customer email address (case-insensitive).
+   */
+  email?: string | undefined;
 };
 
 export type ListCustomersResponse = {
@@ -32,6 +36,7 @@ export const ListCustomersRequest$inboundSchema: z.ZodType<
 > = z.object({
   page_number: z.number().default(1),
   page_size: z.number().default(50),
+  email: z.string().optional(),
 }).transform((v) => {
   return remap$(v, {
     "page_number": "pageNumber",
@@ -42,6 +47,7 @@ export const ListCustomersRequest$inboundSchema: z.ZodType<
 export type ListCustomersRequest$Outbound = {
   page_number: number;
   page_size: number;
+  email?: string | undefined;
 };
 
 /** @internal */
@@ -52,6 +58,7 @@ export const ListCustomersRequest$outboundSchema: z.ZodType<
 > = z.object({
   pageNumber: z.number().default(1),
   pageSize: z.number().default(50),
+  email: z.string().optional(),
 }).transform((v) => {
   return remap$(v, {
     pageNumber: "page_number",

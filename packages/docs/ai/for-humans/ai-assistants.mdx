@@ -1,22 +1,78 @@
 ---
-title: Use CREEM in Claude and ChatGPT
-description: Connect Claude or ChatGPT to your CREEM store and manage products, checkout links, customers and subscriptions by chatting. No code and no API key.
+title: Use CREEM in Your AI Assistant
+description: Connect Claude Code, Codex, Claude, ChatGPT or Cursor to your CREEM store and manage products, checkout links, customers and subscriptions by chatting. No API key.
 ---
 
-Connect Claude or ChatGPT to your CREEM store, and you can ask about sales, find a customer, create a checkout link or cancel a subscription in a normal chat. You sign in with your CREEM account, so there is nothing to install and no API key to copy.
+Connect Claude Code, Codex, Claude, ChatGPT or Cursor to your CREEM store, and you can ask about sales, find a customer, create a checkout link or refund a payment in a normal chat. No store yet? Your assistant can create one with you. You sign in with your CREEM account, so there is no API key to copy.
 
 ## What you can ask
 
 Once CREEM is connected, ask in your own words. For example:
 
+- "Create my CREEM store."
 - "How much revenue did I make in the last 30 days?"
-- "List my products and create a checkout link for the Pro plan."
-- "Find the customer jane@example.com and show me her subscription."
+- "Create a $29 monthly Pro plan and give me a checkout link."
+- "Put Basic and Pro in one group so customers can switch between them."
 - "Create a 20% discount code called LAUNCH20."
-- "Cancel the subscription for jane@example.com."
+- "Find jane@example.com and pause her subscription."
+- "Refund the last payment from jane@example.com."
+- "Send me a billing portal link for jane@example.com."
+- "Which webhook endpoints do I have? Add one for https://example.com/webhooks."
+- "How many API calls did this customer use this month?"
 - "What do I still need to fill in before I can take live payments?"
 
-Your assistant can work with products, checkout links, discount codes, customers, subscriptions, transactions, disputes, revenue and your business details. In live mode it can fill in your business details for you, but you submit them yourself in the dashboard. It can't move money: there are no tools for refunds or payouts, so you make those in the [dashboard](https://creem.io/dashboard).
+Your assistant can't make payouts, answer disputes or verify your identity. For the full list by area, see [What your agent can do](/ai/for-agents/hosted-mcp#what-your-agent-can-do).
+
+## Start without a store
+
+You only need a CREEM account. If it has no store yet, connect your assistant as described below, select **Allow**, then go back to the chat and say "Create my CREEM store". It asks for the store name, your country and what you sell, and creates the store. You can carry on in the same chat with your first product and checkout link.
+
+Your new store can't take real payments until live payments are enabled for it. Ask your assistant what is missing: it can fill in and submit your business details with you, and gives you a link to verify your identity.
+
+## Connect Claude Code
+
+<Tip>
+  Already connected CREEM in Claude? Claude Code signed in with the same Claude account picks up
+  your Claude connectors, so CREEM is already there. Type `/mcp` in Claude Code to check.
+</Tip>
+
+<Steps>
+  <Step title="Add CREEM">
+    In your terminal, run:
+
+    ```bash
+    claude mcp add --transport http --scope user creem https://mcp.creem.io/mcp
+    ```
+
+    `--scope user` makes CREEM available in every project.
+
+  </Step>
+  <Step title="Sign in">
+    Start Claude Code, type `/mcp`, select **creem** and choose **Authenticate**. Your browser opens
+    the CREEM sign-in, as described in [Sign in and choose what it can do](#sign-in-and-choose-what-it-can-do).
+  </Step>
+  <Step title="Ask">Ask Claude Code a question about your store.</Step>
+</Steps>
+
+## Connect Codex
+
+Codex 0.147 or newer works. The Codex CLI, the Codex IDE extension and the ChatGPT desktop app share one setup, so adding CREEM once makes it available in all three.
+
+<Steps>
+  <Step title="Add CREEM">
+    In your terminal, run:
+
+    ```bash
+    codex mcp add creem --url https://mcp.creem.io/mcp
+    ```
+
+  </Step>
+  <Step title="Sign in">
+    Run `codex mcp login creem`. Your browser opens the CREEM sign-in, as described in [Sign in and
+    choose what it can do](#sign-in-and-choose-what-it-can-do).
+  </Step>
+  <Step title="Ask">Start Codex and ask a question about your store.</Step>
+</Steps>
 
 ## Connect Claude
 
@@ -55,45 +111,73 @@ Custom connections work in ChatGPT on the web, and your plan or workspace has to
   </Step>
 </Steps>
 
+## Connect Cursor
+
+<Steps>
+  <Step title="Add CREEM">
+    Open `~/.cursor/mcp.json`, or create it, and add CREEM:
+
+    ```json
+    {
+      "mcpServers": {
+        "creem": {
+          "url": "https://mcp.creem.io/mcp"
+        }
+      }
+    }
+    ```
+
+    If the file already lists other servers, add the `creem` entry next to them.
+
+  </Step>
+  <Step title="Sign in">
+    Open **Customize** in Cursor's sidebar, connect **creem** and sign in with your CREEM account.
+    The sign-in page shows Cursor as **Not verified by CREEM**. That is expected for apps that
+    register themselves when they connect.
+  </Step>
+  <Step title="Ask">Ask Cursor's agent a question about your store.</Step>
+</Steps>
+
+Cursor's cloud agents can't connect: sign-in only completes in Cursor on your own computer.
+
 ## Sign in and choose what it can do
 
 When you connect, CREEM's sign-in page opens. Sign in with the account you use for the CREEM dashboard. Then choose:
 
-- **Store:** the store the assistant works in. One connection works on one store.
-- **Start in:** **Test mode** uses your test data, with no real payments or customers. **Live mode** works on your real store. Live mode is preselected, so pick **Test mode** if you want to try things out first.
-- **Permissions:** every permission the assistant asks for starts ticked. Untick what you don't want it to do:
-
-| Permission                                        | What it allows                                                                                                                          |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| **View your store**                               | See products, customers, subscriptions, transactions, disputes, revenue and your business details                                       |
-| **Manage products, checkout links and discounts** | Create, edit and archive products, create checkout links, and create and delete discount codes                                          |
-| **Fill in and submit your business details**      | Save your business details as a draft and submit them to CREEM for review. Today's tools only save a draft: you submit in the dashboard |
-| **Manage subscriptions**                          | Change, upgrade, pause, resume or cancel your customers' subscriptions. Today's tools can only cancel                                   |
-
-- **Ask before risky actions:** ticked by default. Leave it ticked so the assistant asks you before cancelling a subscription, creating or deleting a discount code, changing a product's price, currency, trial or success URL, or archiving a product.
+- **Store:** the store the assistant works in. One connection works on one store. If you have no store, this shows **New store** and your assistant creates it with you.
+- **Start in:** **Test mode** uses your test data, with no real payments or customers. **Live mode** works on your real store. Live mode is preselected, so pick **Test mode** if you want to try things out first. A new store always starts in live mode.
+- **Permissions:** every permission the assistant asks for starts ticked. Untick what you don't want it to do. The [full list](/ai/for-agents/hosted-mcp#sign-in-and-permissions) says what each one allows.
 
 Select **Allow** to finish. You, and the store owner if that's someone else, get an email when an assistant is connected.
 
 ## Stay in control
 
-- **You confirm risky actions.** With **Ask before risky actions** on, CREEM asks you, not the assistant, before anything that can't be undone. Switching to live mode always asks.
+<Warning>
+  Your assistant can make most changes without CREEM asking you first, including refunds,
+  cancellations and deletions. This is also true with **Ask before risky actions** turned on.
+</Warning>
+
 - **Try it in test mode.** In test mode nothing touches real payments or customers, so mistakes don't matter.
 - **Grant only what you need.** An assistant that only answers questions about your sales needs **View your store** and nothing else.
-- **Every answer shows the mode.** Results and confirmations say whether they ran in test or live mode.
+- **Connect read-only.** Use `https://mcp.creem.io/mcp?readonly=true` as the address, and the assistant can look things up but can't change anything in your store.
+- **Keep your app's own approvals on.** Many AI apps can ask you before each action. Leave that on for live mode.
+- **Some steps always ask.** Switching to live mode and submitting your business details wait for your OK.
+
+CREEM also limits how many changes a connection can make, and keeps a record of each one. See [Security](/ai/for-agents/hosted-mcp#security).
 
 ## Change mode or disconnect
 
-In the [dashboard](https://creem.io/dashboard), go to **Settings → Connected apps**. There you can switch a connection between test and live mode, turn **Ask before risky actions** on or off, or disconnect it. You can also ask your assistant to "switch CREEM to live mode".
+In the [dashboard](https://creem.io/dashboard), go to **Settings → Connected apps**. There you can switch a connection between test and live mode, or disconnect it. You can also ask your assistant to "switch CREEM to live mode".
 
-When you disconnect, the assistant stops working with your store within a minute. Anything it already changed, such as a new product or a cancelled subscription, stays.
+When you disconnect, the assistant stops working with your store within a minute. Anything it already changed, such as a refund or a cancelled subscription, stays.
 
-## Using Claude Code, Codex or Cursor?
+## Other apps
 
-The same connection works in coding tools and any other MCP client. The [Hosted MCP Server](/ai/for-agents/hosted-mcp) page has the setup for each one, the full tool list and troubleshooting.
+Any other app that connects to remote MCP servers can use CREEM: add `https://mcp.creem.io/mcp` and sign in. Sign-in has to finish on your own computer, so apps that run only in the browser, apart from Claude and ChatGPT, can't connect yet. The [Hosted MCP Server](/ai/for-agents/hosted-mcp#other-clients) page has the setup, everything your assistant can do, and troubleshooting.
 
 <CardGroup cols={2}>
   <Card title="Hosted MCP Server" icon="server" href="/ai/for-agents/hosted-mcp">
-    Technical reference: every client, every tool, limits and troubleshooting.
+    Every client, what your agent can do, limits and troubleshooting.
   </Card>
   <Card title="Test mode" icon="flask" href="/getting-started/test-mode">
     How test mode works and what you can try there without real payments.

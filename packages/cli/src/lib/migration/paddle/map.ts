@@ -93,7 +93,9 @@ const overrides = (price: PaddlePrice, only?: (code: string) => boolean) =>
 const priceName = (price: PaddlePrice) => price.name?.trim() || price.description;
 
 /** How long a billing period is, in days, to order a group's members. */
-function periodDays(body: CreateProductBody): number {
+export function periodDays(
+  body: Pick<CreateProductBody, "billingPeriod" | "recurringInterval" | "recurringIntervalCount">,
+): number {
   if (body.billingPeriod === "custom")
     return (UNIT_DAYS[body.recurringInterval ?? ""] ?? 0) * (body.recurringIntervalCount ?? 1);
   return PERIOD_DAYS[body.billingPeriod ?? ""] ?? 0;

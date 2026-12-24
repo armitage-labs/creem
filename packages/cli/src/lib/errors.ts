@@ -13,7 +13,19 @@ export class CliError extends Error {
 }
 export function redact(text: string, secrets: readonly string[] = []): string {
   for (const secret of secrets) if (secret) text = text.split(secret).join("[REDACTED]");
-  return text.replace(/creem_(?:test_|live_)?[a-zA-Z0-9_-]+/g, "[REDACTED]");
+  // The npm scope `@creem_io/` has the shape of a key and is not one.
+  return text.replace(/(@creem_io\/)|creem_(?:test_|live_)?[a-zA-Z0-9_-]+/g, (match, scope) =>
+    scope ? match : "[REDACTED]",
+  );
+}
+/**
+ * The fields of an API error. Most endpoints answer them at the top
+ * (`{ code, message }`); the meter endpoints nest them (`{ error: { code,
+ * message } }`).
+ */
+export function apiErrorBody(body: unknown): Record<string, unknown> {
+  if (!isRecord(body)) return {};
+  return isRecord(body.error) ? body.error : body;
 }
 export function describeError(error: unknown, secrets: readonly string[] = []) {
   const e = isRecord(error) ? error : {};
@@ -26,7 +38,7 @@ export function describeError(error: unknown, secrets: readonly string[] = []) {
       details = e.body;
     }
   }
-  const api = isRecord(details) ? details : {};
+  const api = apiErrorBody(details);
   const status = typeof e.statusCode === "number" ? e.statusCode : null;
   const validation =
     name !== "ResponseValidationError" && /ValidationError|ZodError|InvalidRequestError/.test(name);
