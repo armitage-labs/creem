@@ -389,6 +389,7 @@ async function updateSubscriptionFromEvent(
 
     // Prepare update data
     const updateData: Partial<SubscriptionRecord> = {
+      productId,
       status,
       cancelAtPeriodEnd: status === "scheduled_cancel",
       creemSubscriptionId: subscriptionData.id,
