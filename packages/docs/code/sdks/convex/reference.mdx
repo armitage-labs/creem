@@ -34,9 +34,9 @@ cancel call when you need to override that default.
 
 **`creem.checkouts.*`**
 
-| Method                                                                                                              | Data source | Description                                                                  |
-| ------------------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------- |
-| `.create(ctx, { entityId, userId, email, productId, successUrl?, fallbackSuccessUrl?, units?, metadata?, theme? })` | CREEM API   | Create checkout URL with 3-tier `successUrl` resolution and optional `theme` |
+| Method                                                                                                                             | Data source | Description                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------- |
+| `.create(ctx, { entityId, userId, email, productId, successUrl?, fallbackSuccessUrl?, units?, metadata?, discountCode?, theme? })` | CREEM API   | Create checkout URL with 3-tier `successUrl` resolution and optional `theme` |
 
 **`creem.products.*`**
 
