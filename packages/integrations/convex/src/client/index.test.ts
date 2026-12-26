@@ -2774,6 +2774,41 @@ describe("api() convenience exports", () => {
     });
   });
 
+  describe("checkouts.create", () => {
+    async function createdWith(args: Record<string, unknown>) {
+      const create = vi.spyOn(creem.sdk.checkouts, "create").mockResolvedValue({
+        id: "ch_1",
+        checkoutUrl: "https://creem.io/checkout/ch_1",
+      } as never);
+      resolve.mockResolvedValue({
+        userId: "user_1",
+        email: "a@b.com",
+        entityId: "user_1",
+      });
+      const handler = extractHandler(apiExports.checkouts.create as never);
+      await handler(createMockCtx({}), {
+        productId: "prod_1",
+        successUrl: "https://app.test/ok",
+        ...args,
+      });
+      return create.mock.calls[0]?.[0];
+    }
+
+    it("sends the discount code to Creem", async () => {
+      expect(await createdWith({ discountCode: "LAUNCH50" })).toMatchObject({
+        productId: "prod_1",
+        discountCode: "LAUNCH50",
+      });
+    });
+
+    it.each([{}, { discountCode: "" }])(
+      "sends no discount code for %o",
+      async (args) => {
+        expect(await createdWith(args)).not.toHaveProperty("discountCode");
+      },
+    );
+  });
+
   describe("transactions.search", () => {
     it("returns the first SDK page result without the pagination iterator", async () => {
       resolve.mockResolvedValue({
