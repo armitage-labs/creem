@@ -1373,6 +1373,60 @@ export class Creem {
     return debitAmount > 0n ? debitAmount.toString() : null;
   }
 
+  /**
+   * Mark the stored one-time order `refunded` once its payment is refunded in
+   * full, so the product stops counting as owned. Creem keeps the order itself
+   * `paid`; only the transaction records the refund. A partial refund leaves
+   * the order alone, and so does the refund of a subscription payment.
+   */
+  private async markRefundedOrder(ctx: RunMutationCtx, refund: RefundEntity) {
+    if (refund.status !== "succeeded") return;
+    // The transaction adds up several partial refunds; `refundAmount` is only
+    // this one.
+    if (refund.transaction.status !== "refunded") return;
+    const orderObj =
+      refund.order && typeof refund.order === "object"
+        ? refund.order
+        : undefined;
+    const orderId =
+      orderObj?.id ??
+      (typeof refund.order === "string" ? refund.order : undefined) ??
+      refund.transaction.order;
+    if (!orderId) return;
+    if (orderObj && orderObj.type !== "onetime") return;
+
+    const stored = await ctx.runQuery(this.component.lib.getOrder, {
+      id: orderId,
+    });
+    let current = stored;
+    if (current) {
+      if (current.type !== "onetime") return;
+    } else {
+      if (!orderObj) return;
+      const customerId = orderObj.customer ?? getCustomerId(refund.customer);
+      if (!customerId) return;
+      // The refund can arrive before the checkout that stores the order.
+      current = convertToOrder(orderObj, {
+        checkoutId:
+          typeof refund.checkout === "object"
+            ? refund.checkout.id
+            : refund.checkout,
+        customerId,
+      });
+    }
+    // Dated by the refund, so `createOrder` treats a redelivered or late
+    // checkout as older and does not set the order back to `paid`.
+    const refundedAt = new Date(refund.createdAt).toISOString();
+    await ctx.runMutation(this.component.lib.createOrder, {
+      order: {
+        ...current,
+        status: "refunded",
+        updatedAt:
+          current.updatedAt > refundedAt ? current.updatedAt : refundedAt,
+      },
+    });
+  }
+
   private async debitRefundedCustomerCredits(refund: RefundEntity) {
     if (refund.status && refund.status !== "succeeded") return;
     const order =
@@ -3141,6 +3195,7 @@ export class Creem {
           typeof eventData === "object" &&
           event.eventType === "refund.created"
         ) {
+          await this.markRefundedOrder(ctx, event.object);
           await this.debitRefundedCustomerCredits(event.object);
         }
 
