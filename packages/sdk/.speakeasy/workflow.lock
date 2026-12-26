@@ -2,8 +2,8 @@ speakeasyVersion: 1.797.0
 sources:
     Creem API:
         sourceNamespace: creem-api
-        sourceRevisionDigest: sha256:6fcf40594f923296a3af0773108e09d50ee8399b823cca40e4e65c21480956e8
-        sourceBlobDigest: sha256:054ea746c65e6151c039b89b949f3718af065f9d0c74c459eba1214bd816f04e
+        sourceRevisionDigest: sha256:e76626242bfc97c2f1e0855f2b72e162d2f0783cbfec3c9c4b476fcc33cd6dcc
+        sourceBlobDigest: sha256:39a60eb2961ac5def79d6d7e71b2bbf2d26a7e9c3582e03a2fa69728667008cc
         tags:
             - latest
             - main
@@ -12,10 +12,10 @@ targets:
     creem:
         source: Creem API
         sourceNamespace: creem-api
-        sourceRevisionDigest: sha256:6fcf40594f923296a3af0773108e09d50ee8399b823cca40e4e65c21480956e8
-        sourceBlobDigest: sha256:054ea746c65e6151c039b89b949f3718af065f9d0c74c459eba1214bd816f04e
+        sourceRevisionDigest: sha256:e76626242bfc97c2f1e0855f2b72e162d2f0783cbfec3c9c4b476fcc33cd6dcc
+        sourceBlobDigest: sha256:39a60eb2961ac5def79d6d7e71b2bbf2d26a7e9c3582e03a2fa69728667008cc
         codeSamplesNamespace: creem-api-typescript-code-samples
-        codeSamplesRevisionDigest: sha256:8c17e98cfdaf1e3e9276c10d04786cca0ba967a65db787277eb24a3ad6213dcc
+        codeSamplesRevisionDigest: sha256:e27159a23cdf94947b0f805209d075359e0ce33296c35cc81d0e0b4defb772ab
 workflow:
     workflowVersion: 1.0.0
     speakeasyVersion: 1.797.0

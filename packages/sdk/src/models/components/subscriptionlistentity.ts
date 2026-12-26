@@ -21,13 +21,13 @@ import {
 
 export type SubscriptionListEntity = {
   /**
-   * List of subscription items
-   */
-  items: Array<SubscriptionEntity>;
-  /**
    * Pagination details for the list
    */
   pagination: PaginationEntity;
+  /**
+   * List of subscription items
+   */
+  items: Array<SubscriptionEntity>;
 };
 
 /** @internal */
@@ -36,13 +36,13 @@ export const SubscriptionListEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  items: z.array(SubscriptionEntity$inboundSchema),
   pagination: PaginationEntity$inboundSchema,
+  items: z.array(SubscriptionEntity$inboundSchema),
 });
 /** @internal */
 export type SubscriptionListEntity$Outbound = {
-  items: Array<SubscriptionEntity$Outbound>;
   pagination: PaginationEntity$Outbound;
+  items: Array<SubscriptionEntity$Outbound>;
 };
 
 /** @internal */
@@ -51,8 +51,8 @@ export const SubscriptionListEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   SubscriptionListEntity
 > = z.object({
-  items: z.array(SubscriptionEntity$outboundSchema),
   pagination: PaginationEntity$outboundSchema,
+  items: z.array(SubscriptionEntity$outboundSchema),
 });
 
 export function subscriptionListEntityToJSON(

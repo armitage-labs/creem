@@ -6,6 +6,13 @@
 import { TransactionListEntity } from "creem/models/components";
 
 let value: TransactionListEntity = {
+  pagination: {
+    totalRecords: 0,
+    totalPages: 0,
+    currentPage: 1,
+    nextPage: 2,
+    prevPage: null,
+  },
   items: [
     {
       id: "<id>",
@@ -23,13 +30,6 @@ let value: TransactionListEntity = {
       createdAt: 8206.71,
     },
   ],
-  pagination: {
-    totalRecords: 0,
-    totalPages: 0,
-    currentPage: 1,
-    nextPage: 2,
-    prevPage: null,
-  },
 };
 ```
 
@@ -37,5 +37,5 @@ let value: TransactionListEntity = {
 
 | Field                                                                          | Type                                                                           | Required                                                                       | Description                                                                    |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `items`                                                                        | [components.TransactionEntity](../../models/components/transactionentity.md)[] | :heavy_check_mark:                                                             | List of transactions items                                                     |
 | `pagination`                                                                   | [components.PaginationEntity](../../models/components/paginationentity.md)     | :heavy_check_mark:                                                             | Pagination details for the list                                                |
+| `items`                                                                        | [components.TransactionEntity](../../models/components/transactionentity.md)[] | :heavy_check_mark:                                                             | List of transactions items                                                     |

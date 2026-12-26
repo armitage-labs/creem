@@ -7,6 +7,13 @@ import { SearchSubscriptionsResponse } from "creem/models/operations";
 
 let value: SearchSubscriptionsResponse = {
   result: {
+    pagination: {
+      totalRecords: 0,
+      totalPages: 0,
+      currentPage: 1,
+      nextPage: 2,
+      prevPage: null,
+    },
     items: [
       {
         id: "<id>",
@@ -72,13 +79,6 @@ let value: SearchSubscriptionsResponse = {
         },
       },
     ],
-    pagination: {
-      totalRecords: 0,
-      totalPages: 0,
-      currentPage: 1,
-      nextPage: 2,
-      prevPage: null,
-    },
   },
 };
 ```

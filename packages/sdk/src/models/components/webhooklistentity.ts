@@ -21,13 +21,13 @@ import {
 
 export type WebhookListEntity = {
   /**
-   * List of webhook endpoints
-   */
-  items: Array<WebhookEntity>;
-  /**
    * Pagination details for the list
    */
   pagination: PaginationEntity;
+  /**
+   * List of webhook endpoints
+   */
+  items: Array<WebhookEntity>;
 };
 
 /** @internal */
@@ -36,13 +36,13 @@ export const WebhookListEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  items: z.array(WebhookEntity$inboundSchema),
   pagination: PaginationEntity$inboundSchema,
+  items: z.array(WebhookEntity$inboundSchema),
 });
 /** @internal */
 export type WebhookListEntity$Outbound = {
-  items: Array<WebhookEntity$Outbound>;
   pagination: PaginationEntity$Outbound;
+  items: Array<WebhookEntity$Outbound>;
 };
 
 /** @internal */
@@ -51,8 +51,8 @@ export const WebhookListEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   WebhookListEntity
 > = z.object({
-  items: z.array(WebhookEntity$outboundSchema),
   pagination: PaginationEntity$outboundSchema,
+  items: z.array(WebhookEntity$outboundSchema),
 });
 
 export function webhookListEntityToJSON(

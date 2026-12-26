@@ -21,13 +21,13 @@ import {
 
 export type CustomerListEntity = {
   /**
-   * List of customer items
-   */
-  items: Array<CustomerEntity>;
-  /**
    * Pagination details for the list
    */
   pagination: PaginationEntity;
+  /**
+   * List of customer items
+   */
+  items: Array<CustomerEntity>;
 };
 
 /** @internal */
@@ -36,13 +36,13 @@ export const CustomerListEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  items: z.array(CustomerEntity$inboundSchema),
   pagination: PaginationEntity$inboundSchema,
+  items: z.array(CustomerEntity$inboundSchema),
 });
 /** @internal */
 export type CustomerListEntity$Outbound = {
-  items: Array<CustomerEntity$Outbound>;
   pagination: PaginationEntity$Outbound;
+  items: Array<CustomerEntity$Outbound>;
 };
 
 /** @internal */
@@ -51,8 +51,8 @@ export const CustomerListEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   CustomerListEntity
 > = z.object({
-  items: z.array(CustomerEntity$outboundSchema),
   pagination: PaginationEntity$outboundSchema,
+  items: z.array(CustomerEntity$outboundSchema),
 });
 
 export function customerListEntityToJSON(
