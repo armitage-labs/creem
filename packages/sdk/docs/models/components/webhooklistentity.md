@@ -6,6 +6,13 @@
 import { WebhookListEntity } from "creem/models/components";
 
 let value: WebhookListEntity = {
+  pagination: {
+    totalRecords: 0,
+    totalPages: 0,
+    currentPage: 1,
+    nextPage: 2,
+    prevPage: null,
+  },
   items: [
     {
       id: "<id>",
@@ -23,13 +30,6 @@ let value: WebhookListEntity = {
       secret: "whsec_xxxxxxxxxxxxxxxxxxxx",
     },
   ],
-  pagination: {
-    totalRecords: 0,
-    totalPages: 0,
-    currentPage: 1,
-    nextPage: 2,
-    prevPage: null,
-  },
 };
 ```
 
@@ -37,5 +37,5 @@ let value: WebhookListEntity = {
 
 | Field                                                                      | Type                                                                       | Required                                                                   | Description                                                                |
 | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `items`                                                                    | [components.WebhookEntity](../../models/components/webhookentity.md)[]     | :heavy_check_mark:                                                         | List of webhook endpoints                                                  |
 | `pagination`                                                               | [components.PaginationEntity](../../models/components/paginationentity.md) | :heavy_check_mark:                                                         | Pagination details for the list                                            |
+| `items`                                                                    | [components.WebhookEntity](../../models/components/webhookentity.md)[]     | :heavy_check_mark:                                                         | List of webhook endpoints                                                  |

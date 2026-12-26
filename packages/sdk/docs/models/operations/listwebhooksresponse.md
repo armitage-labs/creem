@@ -7,7 +7,6 @@ import { ListWebhooksResponse } from "creem/models/operations";
 
 let value: ListWebhooksResponse = {
   result: {
-    items: [],
     pagination: {
       totalRecords: 0,
       totalPages: 0,
@@ -15,6 +14,7 @@ let value: ListWebhooksResponse = {
       nextPage: 2,
       prevPage: null,
     },
+    items: [],
   },
 };
 ```

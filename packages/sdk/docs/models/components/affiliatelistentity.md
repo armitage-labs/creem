@@ -6,6 +6,13 @@
 import { AffiliateListEntity } from "creem/models/components";
 
 let value: AffiliateListEntity = {
+  pagination: {
+    totalRecords: 0,
+    totalPages: 0,
+    currentPage: 1,
+    nextPage: 2,
+    prevPage: null,
+  },
   items: [
     {
       id: "<id>",
@@ -22,13 +29,6 @@ let value: AffiliateListEntity = {
       currency: "USD",
     },
   ],
-  pagination: {
-    totalRecords: 0,
-    totalPages: 0,
-    currentPage: 1,
-    nextPage: 2,
-    prevPage: null,
-  },
 };
 ```
 
@@ -36,5 +36,5 @@ let value: AffiliateListEntity = {
 
 | Field                                                                      | Type                                                                       | Required                                                                   | Description                                                                |
 | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `items`                                                                    | [components.AffiliateEntity](../../models/components/affiliateentity.md)[] | :heavy_check_mark:                                                         | List of affiliate items                                                    |
 | `pagination`                                                               | [components.PaginationEntity](../../models/components/paginationentity.md) | :heavy_check_mark:                                                         | Pagination details for the list                                            |
+| `items`                                                                    | [components.AffiliateEntity](../../models/components/affiliateentity.md)[] | :heavy_check_mark:                                                         | List of affiliate items                                                    |

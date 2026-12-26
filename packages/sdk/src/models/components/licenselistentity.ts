@@ -21,13 +21,13 @@ import {
 
 export type LicenseListEntity = {
   /**
-   * List of license items
-   */
-  items: Array<LicenseEntity>;
-  /**
    * Pagination details for the list
    */
   pagination: PaginationEntity;
+  /**
+   * List of license items
+   */
+  items: Array<LicenseEntity>;
 };
 
 /** @internal */
@@ -36,13 +36,13 @@ export const LicenseListEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  items: z.array(LicenseEntity$inboundSchema),
   pagination: PaginationEntity$inboundSchema,
+  items: z.array(LicenseEntity$inboundSchema),
 });
 /** @internal */
 export type LicenseListEntity$Outbound = {
-  items: Array<LicenseEntity$Outbound>;
   pagination: PaginationEntity$Outbound;
+  items: Array<LicenseEntity$Outbound>;
 };
 
 /** @internal */
@@ -51,8 +51,8 @@ export const LicenseListEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   LicenseListEntity
 > = z.object({
-  items: z.array(LicenseEntity$outboundSchema),
   pagination: PaginationEntity$outboundSchema,
+  items: z.array(LicenseEntity$outboundSchema),
 });
 
 export function licenseListEntityToJSON(
