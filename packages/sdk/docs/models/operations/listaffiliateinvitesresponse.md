@@ -7,6 +7,13 @@ import { ListAffiliateInvitesResponse } from "creem/models/operations";
 
 let value: ListAffiliateInvitesResponse = {
   result: {
+    pagination: {
+      totalRecords: 0,
+      totalPages: 0,
+      currentPage: 1,
+      nextPage: 2,
+      prevPage: null,
+    },
     items: [
       {
         id: "<id>",
@@ -18,13 +25,6 @@ let value: ListAffiliateInvitesResponse = {
         createdAt: 9261.98,
       },
     ],
-    pagination: {
-      totalRecords: 0,
-      totalPages: 0,
-      currentPage: 1,
-      nextPage: 2,
-      prevPage: null,
-    },
   },
 };
 ```

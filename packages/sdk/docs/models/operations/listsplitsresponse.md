@@ -7,7 +7,6 @@ import { ListSplitsResponse } from "creem/models/operations";
 
 let value: ListSplitsResponse = {
   result: {
-    items: [],
     pagination: {
       totalRecords: 0,
       totalPages: 0,
@@ -15,6 +14,7 @@ let value: ListSplitsResponse = {
       nextPage: 2,
       prevPage: null,
     },
+    items: [],
   },
 };
 ```

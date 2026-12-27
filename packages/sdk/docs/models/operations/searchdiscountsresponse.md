@@ -7,6 +7,13 @@ import { SearchDiscountsResponse } from "creem/models/operations";
 
 let value: SearchDiscountsResponse = {
   result: {
+    pagination: {
+      totalRecords: 0,
+      totalPages: 0,
+      currentPage: 1,
+      nextPage: 2,
+      prevPage: null,
+    },
     items: [
       {
         id: "<id>",
@@ -31,13 +38,6 @@ let value: SearchDiscountsResponse = {
         externalId: "spring-2026",
       },
     ],
-    pagination: {
-      totalRecords: 0,
-      totalPages: 0,
-      currentPage: 1,
-      nextPage: 2,
-      prevPage: null,
-    },
   },
 };
 ```
