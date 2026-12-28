@@ -21,13 +21,13 @@ import {
 
 export type CommissionListEntity = {
   /**
-   * List of commission items
-   */
-  items: Array<CommissionEntity>;
-  /**
    * Pagination details for the list
    */
   pagination: PaginationEntity;
+  /**
+   * List of commission items
+   */
+  items: Array<CommissionEntity>;
 };
 
 /** @internal */
@@ -36,13 +36,13 @@ export const CommissionListEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  items: z.array(CommissionEntity$inboundSchema),
   pagination: PaginationEntity$inboundSchema,
+  items: z.array(CommissionEntity$inboundSchema),
 });
 /** @internal */
 export type CommissionListEntity$Outbound = {
-  items: Array<CommissionEntity$Outbound>;
   pagination: PaginationEntity$Outbound;
+  items: Array<CommissionEntity$Outbound>;
 };
 
 /** @internal */
@@ -51,8 +51,8 @@ export const CommissionListEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   CommissionListEntity
 > = z.object({
-  items: z.array(CommissionEntity$outboundSchema),
   pagination: PaginationEntity$outboundSchema,
+  items: z.array(CommissionEntity$outboundSchema),
 });
 
 export function commissionListEntityToJSON(

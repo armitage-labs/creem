@@ -21,13 +21,13 @@ import {
 
 export type TransactionListEntity = {
   /**
-   * List of transactions items
-   */
-  items: Array<TransactionEntity>;
-  /**
    * Pagination details for the list
    */
   pagination: PaginationEntity;
+  /**
+   * List of transactions items
+   */
+  items: Array<TransactionEntity>;
 };
 
 /** @internal */
@@ -36,13 +36,13 @@ export const TransactionListEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  items: z.array(TransactionEntity$inboundSchema),
   pagination: PaginationEntity$inboundSchema,
+  items: z.array(TransactionEntity$inboundSchema),
 });
 /** @internal */
 export type TransactionListEntity$Outbound = {
-  items: Array<TransactionEntity$Outbound>;
   pagination: PaginationEntity$Outbound;
+  items: Array<TransactionEntity$Outbound>;
 };
 
 /** @internal */
@@ -51,8 +51,8 @@ export const TransactionListEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   TransactionListEntity
 > = z.object({
-  items: z.array(TransactionEntity$outboundSchema),
   pagination: PaginationEntity$outboundSchema,
+  items: z.array(TransactionEntity$outboundSchema),
 });
 
 export function transactionListEntityToJSON(

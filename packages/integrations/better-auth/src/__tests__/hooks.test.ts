@@ -24,6 +24,7 @@ import {
   mockSubscriptionPaidEvent,
   mockSubscriptionExpiredEvent,
   mockSubscriptionPausedEvent,
+  mockProduct,
   mockSubscription,
   mockDbSubscription,
   mockUser,
@@ -317,6 +318,31 @@ describe("updateSubscriptionFromEvent (via subscription hooks)", () => {
     const ctx = createMockContext({ adapter });
     await onSubscriptionActive(ctx, mockSubscriptionActiveEvent, defaultOptions);
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("Subscription not found"));
+  });
+
+  it.each([
+    { eventType: "subscription.update", handler: onSubscriptionUpdate },
+    { eventType: "subscription.paid", handler: onSubscriptionPaid },
+    { eventType: "subscription.active", handler: onSubscriptionActive },
+  ] as const)("stores the new product after a plan change: $eventType", async (testCase) => {
+    const adapter = createMockAdapter();
+    adapter.findOne.mockResolvedValue(mockDbSubscription);
+
+    const ctx = createMockContext({ adapter });
+    const event = {
+      eventType: testCase.eventType,
+      id: "evt_plan_change",
+      created_at: Date.now() / 1000,
+      object: { ...mockSubscription, product: { ...mockProduct, id: "prod_upgraded" } },
+    };
+    await testCase.handler(ctx, event as never, defaultOptions);
+
+    expect(adapter.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: [{ field: "id", value: mockDbSubscription.id }],
+        update: expect.objectContaining({ productId: "prod_upgraded" }),
+      }),
+    );
   });
 
   it("onSubscriptionCanceled sets status to canceled", async () => {

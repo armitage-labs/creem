@@ -119,6 +119,7 @@
                 "group": "Account Reviews",
                 "pages": [
                   "merchant-of-record/account-reviews/account-reviews",
+                  "merchant-of-record/account-reviews/identity-verification",
                   "merchant-of-record/account-reviews/re-review-guide",
                   "merchant-of-record/account-reviews/rejected-accounts",
                   {
