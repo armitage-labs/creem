@@ -229,5 +229,6 @@ Two transition kinds:
 ## What to keep in mind
 
 - `type="one-time"` is ownable, `type="recurring"` is repeatable. Choose per product. Both can live in the same `Product.Root`.
+- A full refund marks the one-time order `refunded`: the product is no longer owned, and the card offers checkout again. A partial refund leaves it owned.
 - Subscription checkouts also create CREEM orders, but the billing snapshot only exposes one-time orders as owned access. See [Concepts](/code/sdks/convex/concepts#the-billing-state-model).
 - Full `Product.Root` / `Product.Item` prop tables live in the [Reference](/code/sdks/convex/reference#component-reference).
