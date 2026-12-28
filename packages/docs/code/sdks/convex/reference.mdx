@@ -298,15 +298,17 @@ import { v } from "convex/values";
 
 // Example: create a discount (not synced, since Creem has no webhook for discounts)
 export const createDiscount = action({
-  args: { code: v.string(), percentage: v.number() },
+  args: { code: v.string(), percentage: v.number(), productId: v.string() },
   handler: async (ctx, args) => {
     return await creem.sdk.discounts.create({
-      name: args.code,
-      code: args.code,
-      type: "percentage",
-      percentage: args.percentage,
-      duration: "forever",
-      appliesTo: [],
+      createDiscountRequestEntity: {
+        name: args.code,
+        code: args.code,
+        type: "percentage",
+        percentage: args.percentage,
+        duration: "forever",
+        appliesToProducts: [args.productId],
+      },
     });
   },
 });

@@ -39,24 +39,28 @@ const creem = new Creem({
 
 // Create a percentage discount
 const percentageDiscount = await creem.discounts.create({
-  name: "Percentage Discount",
-  code: "PERC10",
-  currency: "USD",
-  type: "percentage",
-  percentage: 10,
-  duration: "forever",
-  appliesToProducts: ["prod_YOUR_PRODUCT_ID"],
+  createDiscountRequestEntity: {
+    name: "Percentage Discount",
+    code: "PERC10",
+    currency: "USD",
+    type: "percentage",
+    percentage: 10,
+    duration: "forever",
+    appliesToProducts: ["prod_YOUR_PRODUCT_ID"],
+  },
 });
 
 // Create a fixed amount discount
 const fixedDiscount = await creem.discounts.create({
-  name: "Fixed Discount",
-  code: "FIXED10",
-  amount: 1000, // In cents
-  currency: "USD",
-  type: "fixed",
-  duration: "forever",
-  appliesToProducts: ["prod_YOUR_PRODUCT_ID"],
+  createDiscountRequestEntity: {
+    name: "Fixed Discount",
+    code: "FIXED10",
+    amount: 1000, // In cents
+    currency: "USD",
+    type: "fixed",
+    duration: "forever",
+    appliesToProducts: ["prod_YOUR_PRODUCT_ID"],
+  },
 });
 ```
 
@@ -281,7 +285,7 @@ const discount = await creem.discounts.get({
   discountCode: "LAUNCH50",
 });
 
-console.log(discount.redeem_count); // See how many times it's been used
+console.log(discount.redeemCount); // See how many times it's been used
 ```
 
   </Tab>
@@ -310,7 +314,7 @@ Permanently delete a discount code. This action cannot be undone.
 
 ```typescript
 await creem.discounts.delete({
-  discountId: "disc_1234567890",
+  id: "disc_1234567890",
 });
 ```
 

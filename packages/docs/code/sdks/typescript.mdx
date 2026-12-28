@@ -270,13 +270,15 @@ See [License Keys](/features/addons/licenses) for the whole flow.
 ```ts
 // Create a discount code
 const discount = await creem.discounts.create({
-  name: "Summer Sale 2024",
-  code: "SUMMER2024", // Optional: Auto-generated if not provided
-  type: "percentage",
-  percentage: 20, // 20% off
-  duration: "forever", // "forever" | "once" | "repeating"
-  maxRedemptions: 100,
-  appliesToProducts: ["prod_xxxxx"],
+  createDiscountRequestEntity: {
+    name: "Summer Sale 2024",
+    code: "SUMMER2024", // Optional: Auto-generated if not provided
+    type: "percentage",
+    percentage: 20, // 20% off
+    duration: "forever", // "forever" | "once" | "repeating"
+    maxRedemptions: 100,
+    appliesToProducts: ["prod_xxxxx"],
+  },
 });
 
 // Retrieve a discount by ID
@@ -319,7 +321,7 @@ const creem = new CreemCore({
   apiKey: process.env["CREEM_API_KEY"] ?? "",
 });
 
-const res = await productsGet(creem, "prod_1234567890");
+const res = await productsGet(creem, { id: "prod_1234567890" });
 if (!res.ok) throw res.error;
 
 console.log(res.value);

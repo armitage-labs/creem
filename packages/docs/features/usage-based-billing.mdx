@@ -50,11 +50,13 @@ import { Creem } from "creem";
 const creem = new Creem({ apiKey: process.env.CREEM_API_KEY! });
 
 const meter = await creem.meters.createMeter({
-  name: "Tokens used",
-  eventName: "tokens_used",
-  aggregation: "sum",
-  aggregationProperty: "tokens",
-  unitLabel: "tokens",
+  createMeterApiRequestDto: {
+    name: "Tokens used",
+    eventName: "tokens_used",
+    aggregation: "sum",
+    aggregationProperty: "tokens",
+    unitLabel: "tokens",
+  },
 });
 ```
 
@@ -214,7 +216,7 @@ const credits = (BigInt(tokens) + 999n) / 1000n;
 
 await creem.customerCredits.debitAccount({
   id: "cca_...",
-  creditDebitRequestDto: {
+  debitRequestDto: {
     amount: credits.toString(),
     reference: eventId,
     idempotencyKey: `debit-${eventId}`,

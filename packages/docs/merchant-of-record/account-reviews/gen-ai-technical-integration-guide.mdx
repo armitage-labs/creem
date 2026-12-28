@@ -83,7 +83,7 @@ The steps below walk through each part of the flow.
 
 ## Step 0: Set up the SDK
 
-Install the [TypeScript SDK](/code/sdks/typescript), version 1.14.0 or later, and create one client. Your API key decides the environment: keys that start with `creem_test_` use the sandbox, live keys use production.
+Install the [TypeScript SDK](/code/sdks/typescript), version 2.0.0 or later, and create one client. Your API key decides the environment: keys that start with `creem_test_` use the sandbox, live keys use production.
 
 ```bash
 npm install creem
@@ -271,7 +271,9 @@ Before you screen and generate, check that the wallet has enough credits for the
 <CodeGroup>
 
 ```typescript TypeScript
-const { balance } = await creem.customerCredits.getAccountBalance(user.creditAccountId);
+const { balance } = await creem.customerCredits.getAccountBalance({
+  id: user.creditAccountId,
+});
 
 if (Number(balance) < cost) {
   return needCredits(cost); // ask the user to buy more credits
@@ -343,11 +345,14 @@ import { CustomerCreditsErrorResponseDto } from "creem/models/errors";
 
 let debit;
 try {
-  debit = await creem.customerCredits.debitAccount(user.creditAccountId, {
-    amount: String(cost), // for example 5 per image, 40 per video
-    reference: `gen:${genId}`,
-    idempotencyKey: `debit_${genId}`, // one key per generation
-    moderationId: mod.id, // required on the generation wallet
+  debit = await creem.customerCredits.debitAccount({
+    id: user.creditAccountId,
+    debitRequestDto: {
+      amount: String(cost), // for example 5 per image, 40 per video
+      reference: `gen:${genId}`,
+      idempotencyKey: `debit_${genId}`, // one key per generation
+      moderationId: mod.id, // required on the generation wallet
+    },
   });
 } catch (err) {
   if (err instanceof CustomerCreditsErrorResponseDto && err.error.code === "insufficient_balance") {
@@ -386,8 +391,11 @@ try {
 } catch (err) {
   // the model failed after the debit: give the credits back
   try {
-    await creem.customerCredits.reverseTransaction(user.creditAccountId, {
-      transactionId: debit.id, // cct_..., reversals are idempotent
+    await creem.customerCredits.reverseTransaction({
+      id: user.creditAccountId,
+      reverseTransactionRequestDto: {
+        transactionId: debit.id, // cct_..., reversals are idempotent
+      },
     });
   } catch {
     await flagForReconciliation(genId); // don't claim a refund that didn't happen
