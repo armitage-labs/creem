@@ -7,6 +7,13 @@ import { SearchProductsResponse } from "creem/models/operations";
 
 let value: SearchProductsResponse = {
   result: {
+    pagination: {
+      totalRecords: 0,
+      totalPages: 0,
+      currentPage: 1,
+      nextPage: 2,
+      prevPage: null,
+    },
     items: [
       {
         id: "<id>",
@@ -81,13 +88,6 @@ let value: SearchProductsResponse = {
         updatedAt: new Date("2023-01-01T00:00:00Z"),
       },
     ],
-    pagination: {
-      totalRecords: 0,
-      totalPages: 0,
-      currentPage: 1,
-      nextPage: 2,
-      prevPage: null,
-    },
   },
 };
 ```

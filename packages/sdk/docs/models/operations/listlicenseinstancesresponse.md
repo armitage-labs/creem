@@ -7,7 +7,6 @@ import { ListLicenseInstancesResponse } from "creem/models/operations";
 
 let value: ListLicenseInstancesResponse = {
   result: {
-    items: [],
     pagination: {
       totalRecords: 0,
       totalPages: 0,
@@ -15,6 +14,7 @@ let value: ListLicenseInstancesResponse = {
       nextPage: 2,
       prevPage: null,
     },
+    items: [],
   },
 };
 ```

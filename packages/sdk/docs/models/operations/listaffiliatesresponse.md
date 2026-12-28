@@ -7,7 +7,6 @@ import { ListAffiliatesResponse } from "creem/models/operations";
 
 let value: ListAffiliatesResponse = {
   result: {
-    items: [],
     pagination: {
       totalRecords: 0,
       totalPages: 0,
@@ -15,6 +14,7 @@ let value: ListAffiliatesResponse = {
       nextPage: 2,
       prevPage: null,
     },
+    items: [],
   },
 };
 ```
