@@ -156,8 +156,8 @@ A pull request is in one of three states:
 Use the `Don't merge` label when the merge waits for something outside the pull
 request, such as a backend deploy, a feature going live, or a manual step:
 
-1. Add the label. If you can't add labels, say so in the description and a
-   maintainer adds it.
+1. Add the label. If you can't add labels, ask for the label in the description
+   and a maintainer adds it.
 2. Under a `## Before merge` heading in the description, name the condition, how
    to check it, who confirms it, and the ticket if there is one.
 3. Whoever confirms the condition removes the label. The pull request can then

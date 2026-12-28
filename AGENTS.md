@@ -117,7 +117,9 @@ A pull request is in one of three states. Pick the one that matches it:
 - **Ready with the `Don't merge` label:** the content is finished and up for
   review, but the merge waits for something outside the pull request, such as a
   backend deploy or a manual step. Name that condition under `## Before merge`
-  in the description, and remove the label only once the condition is met.
+  in the description, and remove the label only once the condition is met. If
+  you can't add labels, ask for the label in the description and a maintainer
+  adds it.
 - **Ready:** the content is finished, up for review, and can be merged once it
   is approved.
 
