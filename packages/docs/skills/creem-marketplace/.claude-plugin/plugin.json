@@ -1,0 +1,20 @@
+{
+  "name": "creem-marketplace",
+  "version": "1.0.0",
+  "description": "Find and buy products that Creem merchants listed for AI agents: APIs, datasets, SDKs, UI kits, templates, credits. Search, hand the checkout to your human, claim the goods.",
+  "author": {
+    "name": "CREEM",
+    "email": "support@creem.io"
+  },
+  "homepage": "https://creem.io/marketplace",
+  "repository": "https://github.com/armitage-labs/creem",
+  "privacyPolicyUrl": "https://www.creem.io/privacy",
+  "license": "MIT",
+  "keywords": ["marketplace", "agentic-commerce", "mcp", "skills", "creem"],
+  "mcpServers": {
+    "creem-marketplace": {
+      "type": "http",
+      "url": "https://marketplace-mcp.creem.io/mcp"
+    }
+  }
+}

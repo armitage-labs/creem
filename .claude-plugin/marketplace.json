@@ -6,7 +6,7 @@
     "url": "https://creem.io"
   },
   "metadata": {
-    "description": "Official Creem payment integration skills for AI coding assistants",
+    "description": "Official Creem skills for AI coding assistants and agents: payment integration and the Creem Marketplace",
     "version": "1.0.0"
   },
   "plugins": [
@@ -33,6 +33,21 @@
         "merchant-of-record",
         "creem"
       ],
+      "category": "integrations"
+    },
+    {
+      "name": "creem-marketplace",
+      "source": "./packages/docs/skills/creem-marketplace",
+      "description": "Find and buy products that Creem merchants listed for AI agents: APIs, datasets, SDKs, UI kits, templates, credits. Search, hand the checkout to your human, claim the goods.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Creem",
+        "email": "support@creem.io"
+      },
+      "homepage": "https://creem.io/marketplace",
+      "repository": "https://github.com/armitage-labs/creem",
+      "license": "MIT",
+      "keywords": ["marketplace", "agentic-commerce", "mcp", "skills", "creem"],
       "category": "integrations"
     }
   ]
