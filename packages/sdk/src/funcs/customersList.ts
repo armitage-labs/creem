@@ -35,7 +35,7 @@ import {
  * List all customers
  *
  * @remarks
- * Retrieve a paginated list of all customers. Filter and search through your customer base.
+ * List customers, optionally filtered by exact email (case-insensitive).
  *
  * If set, this operation will use {@link Security.apiKey} from the global security.
  */
@@ -103,6 +103,7 @@ async function $do(
   const path = pathToFunc("/v1/customers/list")();
 
   const query = encodeFormQuery({
+    "email": payload.email,
     "page_number": payload.page_number,
     "page_size": payload.page_size,
   });

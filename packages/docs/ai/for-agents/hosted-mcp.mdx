@@ -3,16 +3,16 @@ title: Hosted MCP Server
 description: Connect Claude, Claude Code, ChatGPT, Codex, Cursor or any remote MCP client to your CREEM store at mcp.creem.io. Sign in with your CREEM account, no API key.
 ---
 
-CREEM runs an [MCP](https://modelcontextprotocol.io) server at `https://mcp.creem.io/mcp`. Add it to Claude, Claude Code, ChatGPT, Codex, Cursor or another MCP client, sign in with your CREEM account, and your agent can look up customers, subscriptions and payments, create products, checkout links and discount codes, and cancel subscriptions. There is nothing to install and no API key to paste.
+CREEM runs an [MCP](https://modelcontextprotocol.io) server at `https://mcp.creem.io/mcp`. Add it to Claude, Claude Code, ChatGPT, Codex, Cursor or another MCP client, sign in with your CREEM account, and your agent can run most of your store: answer questions about sales and customers, set up products and checkout links, change subscriptions, refund payments and more. No store yet? It can [create one with you](#start-without-a-store). There is nothing to install and no API key to paste.
 
 <Tip>
-  Want to use CREEM in the Claude or ChatGPT app without the technical detail? See [Use CREEM in
-  Claude and ChatGPT](/ai/for-humans/ai-assistants).
+  Want step-by-step setup for Claude, ChatGPT, Claude Code, Codex or Cursor without the technical
+  detail? See [Use CREEM in your AI assistant](/ai/for-humans/ai-assistants).
 </Tip>
 
 ## Requirements
 
-- A CREEM account with at least one store ([sign up](https://creem.io/dashboard))
+- A CREEM account ([sign up](https://creem.io/dashboard)). You don't need a store: your agent can [create your first one](#start-without-a-store)
 - An MCP client: [Claude](#claude), [Claude Code](#claude-code), [ChatGPT](#chatgpt), [Codex](#codex) 0.147 or newer, [Cursor](#cursor), or [another client](#other-clients) that supports remote MCP servers
 
 ## Quickstart
@@ -21,7 +21,7 @@ CREEM runs an [MCP](https://modelcontextprotocol.io) server at `https://mcp.cree
 claude mcp add --transport http creem https://mcp.creem.io/mcp
 ```
 
-Then run `/mcp` in Claude Code, select **creem** and choose **Authenticate**. Your browser opens the CREEM sign-in. On the consent screen, pick **Test mode** to try things out first: **Live mode** is preselected. For other clients, see below.
+Then run `/mcp` in Claude Code, select **creem** and choose **Authenticate**. Your browser opens the CREEM sign-in. If you already have a store, pick **Test mode** on the consent screen to try things out first: **Live mode** is preselected. For other clients, see below.
 
 ## Claude
 
@@ -108,22 +108,50 @@ The example pins `mcp-remote` to a version because the bridge holds your CREEM s
 
 Your browser opens the CREEM sign-in the first time the client starts the server. A client not listed above can sign in only if it completes sign-in on your own machine, as `mcp-remote` does. If your client sends the sign-in back to its own website instead, connect it through `mcp-remote`.
 
+## Start without a store
+
+If your account has no store, connect anyway. Your agent creates the store with you in the chat.
+
+<Steps>
+  <Step title="Connect">
+    Add CREEM to your client and sign in. Instead of a store picker, the consent screen shows **New
+    store**. Select **Allow**.
+  </Step>
+  <Step title="Ask for a store">
+    Go back to your client and say "Create my CREEM store". Your agent asks for the store name, your
+    country and what you sell. You can also give it your website.
+  </Step>
+  <Step title="Keep going">
+    The same connection now works on your new store, with no second sign-in. Ask your agent to
+    create your first product and a checkout link.
+  </Step>
+</Steps>
+
+CREEM checks your country and what you sell before it creates the store. If it can't support them, your agent tells you why and nothing is created. See [what you can sell](/merchant-of-record/account-reviews/account-reviews).
+
+A new store starts in live mode, but no real payments run until live payments are enabled for it. To get there, ask your agent what is missing: it can fill in and submit your business details and give you the link to verify your identity. To try things out with test data first, ask it to "switch CREEM to test mode".
+
+One connection creates one store. If your account already has a store, you pick it on the consent screen instead, and you create more stores in the [dashboard](https://creem.io/dashboard).
+
 ## Sign-in and permissions
 
 When you connect, your browser opens CREEM's sign-in and consent screen. You sign in, pick a store and a [mode](#test-and-live-mode), and choose what the agent can do. A connection works on one store; picking another store later replaces it.
 
 On a first connect every permission the client asks for is ticked. Untick what the agent doesn't need:
 
-| Permission                                        | What it allows                                                                                                                |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **View your store**                               | Read products, checkouts, discount codes, customers, transactions, subscriptions, disputes, revenue and your business details |
-| **Manage products, checkout links and discounts** | Create, edit and archive products, create checkout links, and create and delete discount codes                                |
-| **Fill in and submit your business details**      | Save your business details as a draft and submit them to CREEM for review. Today's tools only save a draft                    |
-| **Manage subscriptions**                          | Change, upgrade, pause, resume or cancel your customers' subscriptions. Today's tools can only cancel                         |
+| Permission                                                           | What it allows                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **View your store**                                                  | Read your products, checkouts, discount codes, customers, licenses, transactions, subscriptions, disputes, revenue, usage, customer credits, affiliates, splits, webhook endpoints and business details                                                         |
+| **Set up your store: business details, products and checkout links** | Create, edit and archive products, manage product groups, create checkout links, and save and submit your business details                                                                                                                                      |
+| **Create, edit and delete discount codes (up to 100% off)**          | Create, edit and delete discount codes                                                                                                                                                                                                                          |
+| **Manage customers and license keys**                                | Create and edit customers, and import, activate and deactivate license keys                                                                                                                                                                                     |
+| **Payments: subscriptions and usage billing**                        | Pause, resume, upgrade, change and cancel subscriptions, end trials early, create customer portal links, and manage usage meters and events. Some of these charge the customer                                                                                  |
+| **Refunds and customer credits**                                     | Refund payments in full, and manage customer credits: open, credit, debit, freeze, unfreeze and close credit accounts, and post and reverse credit transactions. A debit or a posted transaction can charge the customer's saved card if automatic refill is on |
+| **Manage webhooks**                                                  | Add, change and delete webhook endpoints                                                                                                                                                                                                                        |
 
-When the agent calls a tool the connection has no permission for, your client asks you to sign in again. Tick the permission on the consent screen; it keeps what you already allowed. A client that can't do this shows an authorization error instead. Connect again from your client and tick the permission.
+What the agent can do also depends on your own role in the store: it never gets more access than you have.
 
-When you grant a permission that changes your store, the consent screen also shows **Confirmations**: **Ask before risky actions**, ticked by default. Leave it ticked unless you trust the agent to act without asking. See [Security](#security).
+When the agent needs a permission the connection doesn't have, your client asks you to sign in again. Tick the permission on the consent screen; it keeps what you already allowed. A client that can't do this shows an authorization error instead. Connect again from your client and tick the permission.
 
 You, and the store owner if that's someone else, get an email when an agent is connected or gets new permissions.
 
@@ -131,78 +159,85 @@ You, and the store owner if that's someone else, get an email when an agent is c
 
 Each connection works in one mode at a time. **Test mode** uses your store's [test mode](/getting-started/test-mode) data, and no real money moves. **Live mode** works on real payments, customers and subscriptions.
 
-You choose the mode on the consent screen. **Live mode** is preselected on every new connection; pick **Test mode** to try things out first. If live payments aren't enabled for your store yet, no real payments run until they are. Every tool result says which mode it ran in, and every confirmation starts with `[Test mode]` or `[LIVE mode]`.
+You choose the mode on the consent screen. **Live mode** is preselected; pick **Test mode** to try things out first. If live payments aren't enabled for your store yet, no real payments run until they are. Results say which mode they ran in.
 
 To change mode later, ask your agent (for example "switch CREEM to live mode") or use **Settings → Connected apps** in the dashboard. Switching to live asks you to confirm.
 
-## Available tools
+## What your agent can do
 
-25 tools. All of them work in both modes except `get_business_details_requirements` and `save_business_details`, which work in live mode only.
+Your agent can take more than 80 actions in your store. Ask in your own words; it finds the right action itself.
 
-| Group             | Count | Tools                                                                                                               |
-| ----------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
-| **Products**      | 5     | `list_products`, `get_product`, `create_product`, `update_product`, `archive_product`                               |
-| **Checkouts**     | 2     | `get_checkout`, `create_checkout_link`                                                                              |
-| **Discounts**     | 4     | `list_discounts`, `get_discount`, `create_discount`, `delete_discount`                                              |
-| **Customers**     | 2     | `search_customers`, `get_customer`                                                                                  |
-| **Subscriptions** | 3     | `list_subscriptions`, `get_subscription`, `cancel_subscription`                                                     |
-| **Transactions**  | 1     | `list_transactions`                                                                                                 |
-| **Disputes**      | 2     | `list_disputes`, `get_dispute`                                                                                      |
-| **Stats**         | 1     | `get_revenue_summary`                                                                                               |
-| **Onboarding**    | 4     | `get_business_details_requirements`, `save_business_details`, `open_business_details`, `open_identity_verification` |
-| **Connection**    | 1     | `switch_mode`                                                                                                       |
+| Area                          | Look up                                                       | Change                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Products**                  | Products, prices and product groups                           | Create, edit and archive products. Create, edit and delete product groups, and choose which products are in them                                                                      |
+| **Checkouts**                 | A checkout and what was bought                                | Create checkout links                                                                                                                                                                 |
+| **Discounts**                 | Discount codes and how often they were used                   | Create, edit and delete discount codes                                                                                                                                                |
+| **Customers**                 | Customers with their orders, subscriptions and licenses       | Create and edit customers, and create a customer portal link                                                                                                                          |
+| **Subscriptions**             | Subscriptions and their status                                | Pause, resume, upgrade, change or cancel a subscription, and end a trial early                                                                                                        |
+| **Payments**                  | Transactions, disputes and revenue over time                  | Refund a payment in full                                                                                                                                                              |
+| **Licenses**                  | The devices a license is active on                            | Activate and deactivate a license. Import existing keys, once CREEM has enabled key import for your store                                                                             |
+| **Usage billing and credits** | Usage meters, usage events and customer credit balances       | Create, edit, archive and restore meters, and record usage events. Open, credit, debit, freeze, unfreeze and close customer credit accounts, and post and reverse credit transactions |
+| **Webhooks**                  | Webhook endpoints, and events waiting for a CLI listener      | Add, change and delete webhook endpoints                                                                                                                                              |
+| **Affiliates and splits**     | Affiliates, their commissions and invites, and revenue splits | Not available: use the dashboard                                                                                                                                                      |
+| **Your store**                | What is still missing before you can take live payments       | Create your first store, save and submit your business details, and switch between test and live mode                                                                                 |
 
-`get_business_details_requirements` shows what your store's business details still need, the first step to live payments. `save_business_details` saves what you tell the agent into the same draft the dashboard form shows; it submits nothing. Close the business details form in the dashboard while the agent saves: an open form overwrites the save the next time it autosaves. The two `open_` tools return a dashboard link, where you fill in or submit the form yourself.
+Your agent can't make payouts, answer disputes or verify your identity. For identity verification it gives you a link, and you finish it yourself.
+
+Business details work in live mode only. While the agent saves them, close the business details form in the dashboard: an open form overwrites the save the next time it autosaves.
 
 ## Security
 
-Some tools change your store and can't be undone. By default, CREEM asks **you**, not the agent, to confirm them before anything happens.
-
-| Tool                  | Asks you to confirm                                                                          |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `cancel_subscription` | Yes, unless you turn confirmations off                                                       |
-| `create_discount`     | Yes, unless you turn confirmations off                                                       |
-| `delete_discount`     | Yes, unless you turn confirmations off                                                       |
-| `archive_product`     | Yes, unless you turn confirmations off                                                       |
-| `update_product`      | When it changes the price, currency, trial or success URL, unless you turn confirmations off |
-| `switch_mode`         | Always when switching to live, even with confirmations off                                   |
-
-Clients that can show a prompt display it with **Accept** and **Decline**. In other clients, the agent shows you the question in the chat and runs the tool only after you reply "yes". A confirmation covers exactly that action, works once and expires after 10 minutes.
-
-To let a connection act without asking, turn off **Ask before risky actions** for it in [Connected apps](#connected-apps). The setting applies to that connection only, in test and live mode.
-
 <Warning>
-  With confirmations off, the agent may also act on text your buyers wrote, such as a customer name,
-  without asking you. Someone could hide instructions in that text. CREEM recommends keeping
-  confirmations on.
+  Most changes run as soon as your agent asks for them, including refunds, cancellations and
+  deletions. CREEM doesn't ask you to confirm each one. Your agent may also act on text your buyers
+  wrote, such as a customer name, where someone could hide instructions.
 </Warning>
 
-Two more things to do:
+Take extra care with customer credits. A debit or a posted transaction can charge the customer's saved card if automatic refill is on, and closing a credit account is permanent: any credits left in it can't be used.
 
-**Develop in test mode.** Connect in test mode while you try things out. Nothing you break is real.
+CREEM asks you to confirm two things first: switching a connection to live mode, and submitting your business details for review. Your client may have its own approval prompt for each action as well. Keep it on for live mode.
 
-**Grant only the permissions you need.** An agent that only reports on your store needs **View your store** and nothing else.
+**Ask before risky actions** on the consent screen and in [Connected apps](#connected-apps) doesn't change this: even with it on, refunds, cancellations and other changes can run without asking.
+
+What limits a connection instead:
+
+- **Permissions.** An agent can only do what you ticked. One that only reports on your store needs **View your store** and nothing else.
+- **Read-only connections.** Connect with the [read-only address](#read-only-connections) and nothing in your store can be changed.
+- **A cap on high-impact changes.** When an agent makes several changes in one request, CREEM runs at most three high-impact ones, such as refunds, cancellations, deletions, plan upgrades and credit debits, and refuses the rest. The agent can send another request, so the cap slows a mistake down; it doesn't rule one out.
+- **Limits per minute.** See [Limits](#limits).
+- **A record of every change.** CREEM logs each change with the connection that made it. If you see a change you don't recognize, disconnect the agent and contact [support](mailto:support@creem.io).
+
+Use [test mode](#test-and-live-mode) while you try things out. Nothing you break there is real.
+
+### Read-only connections
+
+Add `?readonly=true` to the address when you connect:
+
+```bash
+claude mcp add --transport http creem "https://mcp.creem.io/mcp?readonly=true"
+```
+
+In other clients, use `https://mcp.creem.io/mcp?readonly=true` as the URL. The agent can look things up, switch between test and live mode and send feedback to CREEM, and CREEM refuses everything else, whatever permissions you ticked. To allow changes again, connect with the address without `?readonly=true`.
 
 ## Connected apps
 
-**Settings → Connected apps** in the dashboard lists the agents connected to your store, who connected them, their mode and whether they ask before risky actions. There you can:
+**Settings → Connected apps** in the dashboard lists the agents connected to your store, who connected them and their mode. There you can:
 
 - switch a connection between test and live mode
-- turn **Ask before risky actions** on or off with **Change**. The change takes effect within a minute
 - disconnect a connection
 
-You can manage the connections you made; the store owner can manage all of them. Connecting the same app again keeps its current confirmation setting, so change it here.
+You can manage the connections you made; the store owner can manage all of them.
 
-When you disconnect an agent, its calls stop within a minute and it has to sign in again. Changes it already made, such as cancelled subscriptions or new products, stay.
+When you disconnect an agent, its calls stop within a minute and it has to sign in again. Changes it already made, such as refunds, cancelled subscriptions or new products, stay. A webhook endpoint it added keeps receiving events until you delete it.
 
 ## Limits
 
-| Limit                  | Per connection | Per store |
-| ---------------------- | -------------- | --------- |
-| Calls per minute       | 120            | 300       |
-| Write calls per minute | 30             | 60        |
+| Limit               | Per connection | Per store |
+| ------------------- | -------------- | --------- |
+| Requests per minute | 120            | 300       |
+| Changes per minute  | 30             | 60        |
 
-Store limits count test-mode and live-mode calls separately. A call over a limit fails with `rate_limited` and changes nothing. Wait for the minute to pass and try again.
+Store limits count test mode and live mode separately. Anything over a limit fails with `rate_limited` and isn't run. Changes made before the limit was reached stay. Wait for the minute to pass and try again.
 
 ## Verifying it works
 
@@ -228,8 +263,18 @@ The result ends with `Ran in test mode: test data, no real money.` If you get an
     Otherwise contact [support](mailto:support@creem.io). Once the store is enabled, the same
     connection works without signing in again.
   </Accordion>
-  <Accordion title="A tool says it needs a permission this connection does not have yet">
-    The connection doesn't have the permission the tool needs. Connect again and tick it on the
+  <Accordion title="The sign-in page says “No store to connect”">
+    Your client didn't ask for permission to create a store. Create one in the
+    [dashboard](https://creem.io/dashboard), then connect again and pick it.
+  </Accordion>
+  <Accordion title="My agent says this connection isn't linked to a store yet">
+    Ask it to create your store first. See [Start without a store](#start-without-a-store).
+  </Accordion>
+  <Accordion title="My agent says this connection is read-only">
+    You connected with `?readonly=true`. See [Read-only connections](#read-only-connections).
+  </Accordion>
+  <Accordion title="My agent says it needs a permission this connection does not have yet">
+    The connection doesn't have the permission this action needs. Connect again and tick it on the
     consent screen. See [Sign-in and permissions](#sign-in-and-permissions).
   </Accordion>
   <Accordion title="My client asks me to sign in again">
@@ -243,8 +288,8 @@ The result ends with `Ran in test mode: test data, no real money.` If you get an
     the minute to pass and try again.
   </Accordion>
   <Accordion title="A call fails with unavailable">
-    CREEM couldn't complete the call. Try again in a moment. If it was a write, check whether it ran
-    first, for example with `list_products` after creating a product.
+    CREEM couldn't complete the call. Try again in a moment. If it was a change, first ask your
+    agent whether it went through, so you don't create or refund something twice.
   </Accordion>
 </AccordionGroup>
 

@@ -29,6 +29,7 @@ jobs:
       - run: pnpm --filter @creem_io/cli lint
       - run: pnpm --filter @creem_io/cli parity:check --strict
       - run: node packages/cli/scripts/sync-reference.mjs --check
+      - run: pnpm --filter @creem_io/cli catalog-schema:check
       - run: pnpm --filter @creem_io/cli format:check
       - name: Prepare SDK and CLI tarballs
         run: |

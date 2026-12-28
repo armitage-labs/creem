@@ -441,7 +441,7 @@ describe("fromPolar against an empty Creem store", () => {
     expect(request(p, ID.fileGuide)).toEqual({
       type: "upload_file",
       key: ID.fileGuide,
-      lsFileId: ID.fileGuide,
+      sourceFileId: ID.fileGuide,
       request: {
         purpose: "product_file",
         filename: "guide.txt",

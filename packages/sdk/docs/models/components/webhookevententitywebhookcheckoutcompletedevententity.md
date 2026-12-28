@@ -167,8 +167,30 @@ let value: WebhookEventEntityWebhookCheckoutCompletedEventEntity = {
         "plan": "pro",
       },
       recovered: false,
+      nextCharge: {
+        amount: 2420,
+        subtotal: 2500,
+        discountAmount: 500,
+        taxAmount: 420,
+        taxRate: 0.21,
+        currency: "EUR",
+        date: new Date("2027-01-15T10:00:00.000Z"),
+      },
     },
-    customer: "<value>",
+    customer: {
+      id: "<id>",
+      mode: "sandbox",
+      object: "<value>",
+      email: "user@example.com",
+      name: "John Doe",
+      metadata: {
+        "key": "value",
+      },
+      country: "US",
+      externalId: "user-42",
+      createdAt: new Date("2023-01-01T00:00:00Z"),
+      updatedAt: new Date("2023-01-01T00:00:00Z"),
+    },
     successUrl: "https://example.com/return",
     licenseKeys: [
       {

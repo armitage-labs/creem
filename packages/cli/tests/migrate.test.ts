@@ -249,7 +249,7 @@ describe("fromLemonSqueezy against an empty Creem store", () => {
     expect(p.requests.find((r) => r.type === "upload_file")).toEqual({
       type: "upload_file",
       key: "ls_file_920001",
-      lsFileId: "920001",
+      sourceFileId: "920001",
       request: {
         purpose: "product_file",
         filename: "icons.zip",

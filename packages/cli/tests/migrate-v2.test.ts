@@ -834,6 +834,53 @@ describe("ENG-2972 review: only an item-level 4xx is a refusal in the check", ()
     await expect(checkMigration(other.client, plan, {})).rejects.toBeInstanceOf(CreemCheckError);
   });
 
+  it("reports a refused item with the API's message, in either error shape", async () => {
+    const objects = await lsObjects();
+    const plan = fromLemonSqueezy(objects, await readCreemCatalog(fakeCreem().client), {
+      now: NOW,
+    });
+    const products = plan.requests.filter((r) => r.type === "upsert_product");
+    // Products answer `{ code, message }`; the meter endpoints nest it under `error`.
+    const shapes = [
+      { code: "validation_failed", message: "price must not be less than 100" },
+      {
+        error: {
+          type: "invalid_request_error",
+          code: null,
+          message: "unit_label should not be empty",
+          param: null,
+        },
+      },
+    ];
+    for (const shape of shapes) {
+      const creem = fakeCreem();
+      creem.fail((c) => c.path === "/v1/catalog/validate", 422, {
+        object: "catalog_validation",
+        valid: false,
+        items: products.map((_r, index) => ({
+          kind: "product",
+          id: null,
+          valid: index !== 0,
+          status: index === 0 ? 400 : 200,
+          response:
+            index === 0
+              ? null
+              : { id: "prod_x", write_result: { result: "created", dry_run: true, warnings: [] } },
+          error: index === 0 ? shape : null,
+        })),
+      });
+      const checked = await checkMigration(creem.client, plan, {});
+      const refused = checked.report.items.filter(
+        (i) => i.status === "failed" && i.error?.status === 400,
+      );
+      expect(refused).toHaveLength(1);
+      expect(refused[0].error).toMatchObject({
+        code: "validation_failed",
+        message: "error" in shape ? shape.error.message : shape.message,
+      });
+    }
+  });
+
   it("waits as long as Retry-After says on a 429 and goes on; stops after three 429s in a row", async () => {
     const creem = fakeCreem(V1_STORE);
     creem.state.discounts[0].name = "Renamed";

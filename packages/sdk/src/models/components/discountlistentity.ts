@@ -21,13 +21,13 @@ import {
 
 export type DiscountListEntity = {
   /**
-   * List of discount items
-   */
-  items: Array<DiscountEntity>;
-  /**
    * Pagination details for the list
    */
   pagination: PaginationEntity;
+  /**
+   * List of discount items
+   */
+  items: Array<DiscountEntity>;
 };
 
 /** @internal */
@@ -36,13 +36,13 @@ export const DiscountListEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  items: z.array(DiscountEntity$inboundSchema),
   pagination: PaginationEntity$inboundSchema,
+  items: z.array(DiscountEntity$inboundSchema),
 });
 /** @internal */
 export type DiscountListEntity$Outbound = {
-  items: Array<DiscountEntity$Outbound>;
   pagination: PaginationEntity$Outbound;
+  items: Array<DiscountEntity$Outbound>;
 };
 
 /** @internal */
@@ -51,8 +51,8 @@ export const DiscountListEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   DiscountListEntity
 > = z.object({
-  items: z.array(DiscountEntity$outboundSchema),
   pagination: PaginationEntity$outboundSchema,
+  items: z.array(DiscountEntity$outboundSchema),
 });
 
 export function discountListEntityToJSON(

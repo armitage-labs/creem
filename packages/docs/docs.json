@@ -119,6 +119,7 @@
                 "group": "Account Reviews",
                 "pages": [
                   "merchant-of-record/account-reviews/account-reviews",
+                  "merchant-of-record/account-reviews/identity-verification",
                   "merchant-of-record/account-reviews/re-review-guide",
                   "merchant-of-record/account-reviews/rejected-accounts",
                   {
@@ -136,8 +137,11 @@
               {
                 "group": "Migrate to CREEM",
                 "pages": [
+                  "getting-started/migrate/overview",
                   "getting-started/migrate/lemon-squeezy",
                   "getting-started/migrate/lemon-squeezy/technical-guide",
+                  "getting-started/migrate/dodo",
+                  "getting-started/migrate/gumroad",
                   "getting-started/migrate/paddle",
                   "getting-started/migrate/polar",
                   "getting-started/migrate/stripe"
@@ -293,6 +297,8 @@
               },
               "code/cli",
               "code/cli-promote",
+              "code/cli-catalog-file",
+              "code/cli-catalog-pull-requests",
               "code/webhooks"
             ]
           },

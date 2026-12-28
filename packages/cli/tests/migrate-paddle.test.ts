@@ -925,6 +925,42 @@ describe("ENG-2015 discounts", () => {
     expect(item(p, NO_CODE).warnings.map((w) => w.code)).toContain("discount_code_generated");
   });
 
+  it("matches an empty Paddle code against Creem's codes like any other", async () => {
+    const { objects } = await paddleObjects();
+    const noCode = objects.discounts.find((d) => d.id === NO_CODE)!;
+    Object.assign(noCode, { enabled_for_checkout: true, code: "" });
+    const stored = (externalId: string | null) =>
+      ({
+        id: "dis_stored",
+        externalId,
+        code: "",
+        name: "Stored",
+        type: "percentage",
+        percentage: 10,
+        duration: "once",
+        status: "active",
+      }) as unknown as CreemCatalog["discounts"][number];
+    const taken = fromPaddle(
+      objects,
+      { ...emptyCatalog, discounts: [stored("other")] },
+      { now: NOW },
+    );
+    expect(item(taken, NO_CODE)).toMatchObject({
+      action: "skip",
+      creem_id: "dis_stored",
+      reason: { code: "code_taken" },
+    });
+    const lookalike = fromPaddle(
+      objects,
+      { ...emptyCatalog, discounts: [stored(null)] },
+      { now: NOW },
+    );
+    expect(item(lookalike, NO_CODE)).toMatchObject({
+      action: "skip",
+      reason: { code: "adoption_unconfirmed" },
+    });
+  });
+
   it("skips per-seat, other currencies, archived, expired, used-up and over-long codes, each with its reason", async () => {
     const p = await plan({ includeArchived: true });
     const reasons = Object.fromEntries(

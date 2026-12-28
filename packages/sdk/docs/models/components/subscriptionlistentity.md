@@ -6,6 +6,13 @@
 import { SubscriptionListEntity } from "creem/models/components";
 
 let value: SubscriptionListEntity = {
+  pagination: {
+    totalRecords: 0,
+    totalPages: 0,
+    currentPage: 1,
+    nextPage: 2,
+    prevPage: null,
+  },
   items: [
     {
       id: "<id>",
@@ -60,15 +67,17 @@ let value: SubscriptionListEntity = {
         "plan": "pro",
       },
       recovered: false,
+      nextCharge: {
+        amount: 2420,
+        subtotal: 2500,
+        discountAmount: 500,
+        taxAmount: 420,
+        taxRate: 0.21,
+        currency: "EUR",
+        date: new Date("2027-01-15T10:00:00.000Z"),
+      },
     },
   ],
-  pagination: {
-    totalRecords: 0,
-    totalPages: 0,
-    currentPage: 1,
-    nextPage: 2,
-    prevPage: null,
-  },
 };
 ```
 
@@ -76,5 +85,5 @@ let value: SubscriptionListEntity = {
 
 | Field                                                                            | Type                                                                             | Required                                                                         | Description                                                                      |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `items`                                                                          | [components.SubscriptionEntity](../../models/components/subscriptionentity.md)[] | :heavy_check_mark:                                                               | List of subscription items                                                       |
 | `pagination`                                                                     | [components.PaginationEntity](../../models/components/paginationentity.md)       | :heavy_check_mark:                                                               | Pagination details for the list                                                  |
+| `items`                                                                          | [components.SubscriptionEntity](../../models/components/subscriptionentity.md)[] | :heavy_check_mark:                                                               | List of subscription items                                                       |

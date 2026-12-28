@@ -1,0 +1,72 @@
+---
+title: "Migrate to CREEM"
+sidebarTitle: "Overview"
+description: "Copy your catalog from Lemon Squeezy, Stripe, Paddle, Polar, Gumroad or Dodo Payments into CREEM with one CLI command. CREEM checks the plan before anything is written."
+keywords: "migrate to creem, payment platform migration, switch merchant of record, creem migrate, import products, import discount codes"
+icon: "arrow-right-arrow-left"
+---
+
+`creem migrate <source>` copies your catalog from another platform into the CREEM store you're logged in to. The command reads the other platform, shows you a plan, and writes to CREEM only after you confirm. The command never changes anything on the other platform.
+
+## Pick your platform
+
+| You sell on                                             | Command                       | What the CLI copies                                                      |
+| ------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------ |
+| [Lemon Squeezy](/getting-started/migrate/lemon-squeezy) | `creem migrate lemon-squeezy` | Products, product groups, discount codes, license key settings and files |
+| [Stripe](/getting-started/migrate/stripe)               | `creem migrate stripe`        | Billing Meters, prices and coupons                                       |
+| [Paddle](/getting-started/migrate/paddle)               | `creem migrate paddle`        | Paddle Billing products, prices and discount codes                       |
+| [Polar](/getting-started/migrate/polar)                 | `creem migrate polar`         | Meters, products, usage prices, benefits and discount codes              |
+| [Gumroad](/getting-started/migrate/gumroad)             | `creem migrate gumroad`       | Products, memberships, files and offer codes                             |
+| [Dodo Payments](/getting-started/migrate/dodo)          | `creem migrate dodo`          | Meters, products, usage prices, license keys, files and discount codes   |
+
+Each guide lists what the CLI copies, what the CLI skips and why, and the options of the command.
+
+## Run a migration
+
+Run the migration into a CREEM [test store](/getting-started/test-mode) first. Read the plan, check the products in the dashboard, and then run the same command with your live API key.
+
+<Steps>
+  <Step title="Install the CLI and log in">
+    ```bash
+    brew tap armitage-labs/creem
+    brew install creem
+    creem login --api-key creem_test_YOUR_KEY
+    ```
+  </Step>
+  <Step title="Give the CLI a key for the other platform">
+    Each guide says where to create the key and which environment variable holds it. The key stays on your machine. The CLI sends the key only to the platform that issued it, never to CREEM.
+  </Step>
+  <Step title="Print the plan">
+    ```bash
+    creem migrate gumroad --dry-run
+    ```
+
+    CREEM checks the whole plan and writes nothing. The plan lists every item the run creates, updates or skips, with the reason for each skip.
+
+  </Step>
+  <Step title="Run it">
+    ```bash
+    creem migrate gumroad
+    ```
+
+    The command prints the plan again and asks before the first write. Pass `--yes` to skip the question, for example in a script.
+
+  </Step>
+</Steps>
+
+## What every migration does
+
+- **Reads only.** The CLI sends read requests to the other platform. Your catalog there stays as it is.
+- **Checks before it writes.** CREEM validates the plan first. When CREEM refuses an item, the command writes nothing and exits with `8`. Fix what the error says, or pass `--force` to write the other items.
+- **Is safe to run again.** Every object carries its id on the other platform as its key in `external_id`. A second run changes only what differs, and never creates an object twice.
+- **Never picks for you.** When your CREEM store already has a product with the same name or a discount with the same code, the plan proposes to adopt it. You answer with `--adopt`.
+
+## What doesn't move
+
+The CLI copies your catalog. Customers, running subscriptions, past payments and license keys that are already issued stay on the other platform, and your subscribers keep paying there until you move them. Create your checkouts and add your webhook endpoint in CREEM.
+
+For Lemon Squeezy, your AI agent or our team can move more than the catalog. See the [Lemon Squeezy guide](/getting-started/migrate/lemon-squeezy#choose-how-to-migrate).
+
+## Need help?
+
+Email support@creem.io. Tell us which platform you're on and how many products and subscribers you have.

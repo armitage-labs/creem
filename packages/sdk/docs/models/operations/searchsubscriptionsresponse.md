@@ -7,6 +7,13 @@ import { SearchSubscriptionsResponse } from "creem/models/operations";
 
 let value: SearchSubscriptionsResponse = {
   result: {
+    pagination: {
+      totalRecords: 0,
+      totalPages: 0,
+      currentPage: 1,
+      nextPage: 2,
+      prevPage: null,
+    },
     items: [
       {
         id: "<id>",
@@ -61,15 +68,17 @@ let value: SearchSubscriptionsResponse = {
           "plan": "pro",
         },
         recovered: false,
+        nextCharge: {
+          amount: 2420,
+          subtotal: 2500,
+          discountAmount: 500,
+          taxAmount: 420,
+          taxRate: 0.21,
+          currency: "EUR",
+          date: new Date("2027-01-15T10:00:00.000Z"),
+        },
       },
     ],
-    pagination: {
-      totalRecords: 0,
-      totalPages: 0,
-      currentPage: 1,
-      nextPage: 2,
-      prevPage: null,
-    },
   },
 };
 ```

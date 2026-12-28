@@ -85,6 +85,40 @@ export type WebhookSubscriptionEntityDiscount = {
   durationInMonths?: number | undefined;
 };
 
+/**
+ * What the next renewal charges, tax included, in the smallest currency unit (for example cents). Present on the subscription returned by `GET /v1/subscriptions`, `POST /v1/subscriptions/{id}`, `POST /v1/subscriptions/{id}/upgrade`, `POST /v1/subscriptions/{id}/resume` and `POST /v1/subscriptions/{id}/end-trial`; absent from every other subscription object (search, cancel, pause, customers, checkouts, refunds, disputes and webhook payloads). `tax_amount` is the tax added on top of the discounted subtotal: for a tax-inclusive price it is 0 and `tax_rate` is null. `date` is the subscription’s `current_period_end`; on a `past_due` subscription the charge is being retried and `date` can be in the past. For a product with usage prices, the postpaid usage settlement is charged separately and is not in `amount`. Null when Creem cannot state the amount exactly: the subscription is not `active`, `trialing` or `past_due`; it is not billed through Yuno, or Creem’s own billing engine renews it; it has no next billing date; its price version adds tax differently from its product; a once or repeating discount has no recorded start date, or applies to a subscription that is or was trialing; it is `past_due` and no renewal attempt with an amount was declined, or the amount or currency differs from the newest declined renewal attempt; or the amount could not be computed right now. Do not read null as no charge.
+ */
+export type WebhookSubscriptionEntityNextCharge = {
+  /**
+   * What is charged: the discounted subtotal plus the tax added on top, in the smallest currency unit.
+   */
+  amount: number;
+  /**
+   * The price before any discount and tax, in the smallest currency unit.
+   */
+  subtotal: number;
+  /**
+   * The discount still running on this charge, in the smallest currency unit.
+   */
+  discountAmount: number;
+  /**
+   * The tax added on top of the discounted subtotal, in the smallest currency unit. 0 for a tax-inclusive price, whose tax is inside `subtotal`.
+   */
+  taxAmount: number;
+  /**
+   * The tax rate added on top, as a fraction (0.21 is 21%). Null when no tax is added on top, including every tax-inclusive price.
+   */
+  taxRate: number | null;
+  /**
+   * Three-letter ISO currency code of the charge.
+   */
+  currency: string;
+  /**
+   * The subscription’s `current_period_end`: when the renewal is charged. On a `past_due` subscription the charge is being retried now, and `date` is `current_period_end` as stored: the end of the period being collected when the payment provider moved the cycle on with the decline, otherwise the end of the period whose renewal was declined, which is in the past.
+   */
+  date: Date;
+};
+
 export type WebhookSubscriptionEntity = {
   /**
    * Unique identifier for the object.
@@ -166,6 +200,10 @@ export type WebhookSubscriptionEntity = {
    * Whether this subscription was started by a recovered checkout. Present on subscription objects returned by the API; absent from webhook payloads, because recovery is attributed asynchronously right after checkout completion.
    */
   recovered?: boolean | undefined;
+  /**
+   * What the next renewal charges, tax included, in the smallest currency unit (for example cents). Present on the subscription returned by `GET /v1/subscriptions`, `POST /v1/subscriptions/{id}`, `POST /v1/subscriptions/{id}/upgrade`, `POST /v1/subscriptions/{id}/resume` and `POST /v1/subscriptions/{id}/end-trial`; absent from every other subscription object (search, cancel, pause, customers, checkouts, refunds, disputes and webhook payloads). `tax_amount` is the tax added on top of the discounted subtotal: for a tax-inclusive price it is 0 and `tax_rate` is null. `date` is the subscription’s `current_period_end`; on a `past_due` subscription the charge is being retried and `date` can be in the past. For a product with usage prices, the postpaid usage settlement is charged separately and is not in `amount`. Null when Creem cannot state the amount exactly: the subscription is not `active`, `trialing` or `past_due`; it is not billed through Yuno, or Creem’s own billing engine renews it; it has no next billing date; its price version adds tax differently from its product; a once or repeating discount has no recorded start date, or applies to a subscription that is or was trialing; it is `past_due` and no renewal attempt with an amount was declined, or the amount or currency differs from the newest declined renewal attempt; or the amount could not be computed right now. Do not read null as no charge.
+   */
+  nextCharge?: WebhookSubscriptionEntityNextCharge | null | undefined;
 };
 
 /** @internal */
@@ -254,6 +292,78 @@ export function webhookSubscriptionEntityDiscountFromJSON(
 }
 
 /** @internal */
+export const WebhookSubscriptionEntityNextCharge$inboundSchema: z.ZodType<
+  WebhookSubscriptionEntityNextCharge,
+  z.ZodTypeDef,
+  unknown
+> = z.object({
+  amount: z.number(),
+  subtotal: z.number(),
+  discount_amount: z.number(),
+  tax_amount: z.number(),
+  tax_rate: z.nullable(z.number()),
+  currency: z.string(),
+  date: z.string().datetime({ offset: true }).transform(v => new Date(v)),
+}).transform((v) => {
+  return remap$(v, {
+    "discount_amount": "discountAmount",
+    "tax_amount": "taxAmount",
+    "tax_rate": "taxRate",
+  });
+});
+/** @internal */
+export type WebhookSubscriptionEntityNextCharge$Outbound = {
+  amount: number;
+  subtotal: number;
+  discount_amount: number;
+  tax_amount: number;
+  tax_rate: number | null;
+  currency: string;
+  date: string;
+};
+
+/** @internal */
+export const WebhookSubscriptionEntityNextCharge$outboundSchema: z.ZodType<
+  WebhookSubscriptionEntityNextCharge$Outbound,
+  z.ZodTypeDef,
+  WebhookSubscriptionEntityNextCharge
+> = z.object({
+  amount: z.number(),
+  subtotal: z.number(),
+  discountAmount: z.number(),
+  taxAmount: z.number(),
+  taxRate: z.nullable(z.number()),
+  currency: z.string(),
+  date: z.date().transform(v => v.toISOString()),
+}).transform((v) => {
+  return remap$(v, {
+    discountAmount: "discount_amount",
+    taxAmount: "tax_amount",
+    taxRate: "tax_rate",
+  });
+});
+
+export function webhookSubscriptionEntityNextChargeToJSON(
+  webhookSubscriptionEntityNextCharge: WebhookSubscriptionEntityNextCharge,
+): string {
+  return JSON.stringify(
+    WebhookSubscriptionEntityNextCharge$outboundSchema.parse(
+      webhookSubscriptionEntityNextCharge,
+    ),
+  );
+}
+export function webhookSubscriptionEntityNextChargeFromJSON(
+  jsonString: string,
+): SafeParseResult<WebhookSubscriptionEntityNextCharge, SDKValidationError> {
+  return safeParse(
+    jsonString,
+    (x) =>
+      WebhookSubscriptionEntityNextCharge$inboundSchema.parse(JSON.parse(x)),
+    `Failed to parse 'WebhookSubscriptionEntityNextCharge' from JSON`,
+  );
+}
+
+/** @internal */
 export const WebhookSubscriptionEntity$inboundSchema: z.ZodType<
   WebhookSubscriptionEntity,
   z.ZodTypeDef,
@@ -290,6 +400,9 @@ export const WebhookSubscriptionEntity$inboundSchema: z.ZodType<
     .optional(),
   metadata: z.record(z.any()).optional(),
   recovered: z.boolean().optional(),
+  next_charge: z.nullable(
+    z.lazy(() => WebhookSubscriptionEntityNextCharge$inboundSchema),
+  ).optional(),
 }).transform((v) => {
   return remap$(v, {
     "collection_method": "collectionMethod",
@@ -302,6 +415,7 @@ export const WebhookSubscriptionEntity$inboundSchema: z.ZodType<
     "canceled_at": "canceledAt",
     "created_at": "createdAt",
     "updated_at": "updatedAt",
+    "next_charge": "nextCharge",
   });
 });
 /** @internal */
@@ -326,6 +440,7 @@ export type WebhookSubscriptionEntity$Outbound = {
   discount?: WebhookSubscriptionEntityDiscount$Outbound | undefined;
   metadata?: { [k: string]: any } | undefined;
   recovered?: boolean | undefined;
+  next_charge?: WebhookSubscriptionEntityNextCharge$Outbound | null | undefined;
 };
 
 /** @internal */
@@ -355,6 +470,9 @@ export const WebhookSubscriptionEntity$outboundSchema: z.ZodType<
     .optional(),
   metadata: z.record(z.any()).optional(),
   recovered: z.boolean().optional(),
+  nextCharge: z.nullable(
+    z.lazy(() => WebhookSubscriptionEntityNextCharge$outboundSchema),
+  ).optional(),
 }).transform((v) => {
   return remap$(v, {
     collectionMethod: "collection_method",
@@ -367,6 +485,7 @@ export const WebhookSubscriptionEntity$outboundSchema: z.ZodType<
     canceledAt: "canceled_at",
     createdAt: "created_at",
     updatedAt: "updated_at",
+    nextCharge: "next_charge",
   });
 });
 

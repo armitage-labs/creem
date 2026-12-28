@@ -14,7 +14,7 @@ export const tool$customersList: ToolDefinition<typeof args> = {
   name: "customers-list",
   description: `List all customers
 
-Retrieve a paginated list of all customers. Filter and search through your customer base.`,
+List customers, optionally filtered by exact email (case-insensitive).`,
   args,
   tool: async (client, args, ctx) => {
     const [result, apiCall] = await customersList(

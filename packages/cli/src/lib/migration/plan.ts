@@ -53,7 +53,8 @@ export type MigrationRequest =
   | {
       type: "upload_file";
       key: string;
-      lsFileId: string;
+      /** The file's id in the source, which names its local copy. */
+      sourceFileId: string;
       request: CreateFileUploadRequestEntity;
     }
   | {
@@ -230,6 +231,28 @@ export function adoptionMatcher(answers: Record<string, string>) {
     );
   }
 
+  /**
+   * `match`, for an item that is skipped while its proposal waits or its answer
+   * is rejected: then the item gets the reason (`pending`, else `unconfirmed`)
+   * and the one candidate as its Creem id, and the result is `undefined`.
+   */
+  function resolve<T extends { id: string; externalId: string | null; name?: string }>(
+    kind: AdoptionKind,
+    key: string,
+    byKey: Map<string, T>,
+    all: T[],
+    lookalikes: T[],
+    differences: (candidate: T) => string[],
+    item: MigrationItem,
+    pending?: MigrationIssue,
+  ): { existing?: T } | undefined {
+    const found = match(kind, key, byKey, all, lookalikes, differences, item);
+    if (!found.rejected && !found.pending) return { existing: found.existing };
+    item.creem_id = found.pending?.length === 1 ? found.pending[0].id : null;
+    item.reason = found.rejected ?? pending ?? unconfirmed(kind, key, found.pending!);
+    return undefined;
+  }
+
   /** Rejects the answers no item looked at; call once every item is matched. */
   function finish() {
     for (const id of Object.keys(answers))
@@ -240,5 +263,7 @@ export function adoptionMatcher(answers: Record<string, string>) {
         );
   }
 
-  return { match, unconfirmed, finish, proposals, answerErrors };
+  return { match, resolve, unconfirmed, finish, proposals, answerErrors };
 }
+
+export type AdoptionMatcher = ReturnType<typeof adoptionMatcher>;

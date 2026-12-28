@@ -1,6 +1,6 @@
 ---
 title: "Charge a customer"
-description: "Charge a customer's saved card an amount you set, for a product with Auto top-ups switched on."
+description: "Charge a customer's saved card an amount you set, for a product with Card-on-file charges switched on."
 api: "POST https://api.creem.io/v1/customers/{customer_id}/charge"
 authMethod: "none"
 tag: "NEW"
@@ -9,10 +9,9 @@ tag: "NEW"
 Charges the card a customer saved at checkout, plus tax. CREEM opens an order for the product, charges the card and answers with the result. See [Card-on-file Charges](/features/card-on-file-charges) for how a card gets saved.
 
 <Note>
-  **When this works.** Card-on-file charges must be enabled for your store, the product must have
-  Auto top-ups switched on, and the customer must have paid for an Auto top-ups product through a
-  CREEM checkout with a card. Cards saved by a subscription checkout can't be charged yet. Otherwise
-  the request is refused and nothing is charged.
+  **When this works.** Card-on-file charges must be enabled for your store and switched on for the
+  product, and the customer must have paid for such a product, one-time or subscription, through a
+  CREEM checkout with a card. Otherwise the request is refused and nothing is charged.
 </Note>
 
 <RequestExample>
@@ -70,8 +69,9 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
 ## Body
 
 <ParamField body="product_id" type="string" required>
-  The product to charge for. It must be a one-time product with a fixed price and Auto top-ups
-  switched on.
+  The product to charge for. It must have a fixed price, one-time or subscription, and Card-on-file
+  charges switched on. A charge for a subscription product is a separate one-time order and never
+  changes the subscription.
 </ParamField>
 
 <ParamField body="currency" type="string" required>
@@ -174,17 +174,17 @@ curl -X POST https://api.creem.io/v1/customers/cust_123/charge \
 
 A `422` writes nothing and never touches the card. The response carries one of these codes:
 
-| Code                                                                                   | What to do                                                                                         |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `consent_revoked`                                                                      | The customer has no card on file for your store any more. Send them a new checkout.                |
-| `product_not_top_up_enabled`                                                           | Switch on Auto top-ups for the product.                                                            |
-| `card_unavailable`                                                                     | The saved card can't be used (replaced, expired, or saved by a subscription). Send a new checkout. |
-| `card_do_not_retry`                                                                    | The bank said never to charge this card again. Send the customer a new checkout.                   |
-| `reattempt_limit`                                                                      | Too many recent declines on this card. Wait before trying again.                                   |
-| `over_per_charge_ceiling`, `over_customer_monthly_ceiling`, `over_store_daily_ceiling` | The charge would pass a CREEM limit. Charge less, or wait for the window to reset.                 |
-| `credits_required`                                                                     | The product grants credits and the amount isn't its price. Pass `credits`.                         |
-| `credits_account_required`                                                             | The product has no single credits delivery. Pass `credits.account_id`.                             |
-| `credits_account_not_found`, `credits_account_frozen`, `credits_account_closed`        | The credits account can't receive credits.                                                         |
+| Code                                                                                   | What to do                                                                          |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `consent_revoked`                                                                      | The customer has no card on file for your store any more. Send them a new checkout. |
+| `product_not_top_up_enabled`                                                           | Switch on Card-on-file charges for the product.                                     |
+| `card_unavailable`                                                                     | The saved card can't be used (replaced or expired). Send a new checkout.            |
+| `card_do_not_retry`                                                                    | The bank said never to charge this card again. Send the customer a new checkout.    |
+| `reattempt_limit`                                                                      | Too many recent declines on this card. Wait before trying again.                    |
+| `over_per_charge_ceiling`, `over_customer_monthly_ceiling`, `over_store_daily_ceiling` | The charge would pass a CREEM limit. Charge less, or wait for the window to reset.  |
+| `credits_required`                                                                     | The product grants credits and the amount isn't its price. Pass `credits`.          |
+| `credits_account_required`                                                             | The product has no single credits delivery. Pass `credits.account_id`.              |
+| `credits_account_not_found`, `credits_account_frozen`, `credits_account_closed`        | The credits account can't receive credits.                                          |
 
 ## Get a card-on-file charge
 

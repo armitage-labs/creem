@@ -1,0 +1,12 @@
+{
+  "business_id": "bus_0NYexampleStudio01",
+  "business_name": "Example Studio",
+  "live_mode": false,
+  "credential": {
+    "allowed_cidrs": [],
+    "scopes": [],
+    "type": "api_key",
+    "id": null,
+    "name": "migration"
+  }
+}

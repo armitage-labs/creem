@@ -1,0 +1,966 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://unpkg.com/@creem_io/cli/schemas/creem.catalog.schema.json",
+  "$comment": "Generated from the API contract by packages/cli/scripts/sync-catalog-schema.mjs. Do not edit.",
+  "title": "Creem catalog file",
+  "description": "A store's catalog in `creem.catalog.json`: meters, products, product groups and discounts. Each entry is the request body that creates or updates the item through the API, matched to the store's item by its `external_id`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "$schema": {
+      "description": "The address of this schema. Editors use it to complete and check the file; the CLI ignores it.",
+      "type": "string"
+    },
+    "version": {
+      "description": "The version of the file format. Always 1.",
+      "const": 1
+    },
+    "meters": {
+      "description": "Meters. An entry is the request body of `POST /v1/meters`, with `external_id` required.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/$defs/CreateMeterApiRequestDto",
+        "required": ["external_id"],
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "products": {
+      "description": "Products. An entry is the request body of `POST /v1/products`, with `external_id` required.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/$defs/CreateProductRequestEntity",
+        "required": ["external_id"],
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "product_groups": {
+      "description": "Product groups. An entry is the request body of `POST /v1/product-groups`, with `external_id` required.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/$defs/CreateProductGroupRequestEntity",
+        "required": ["external_id"],
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "discounts": {
+      "description": "Discounts. An entry is the request body of `POST /v1/discounts`, with `external_id` required.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/$defs/CreateDiscountRequestEntity",
+        "required": ["external_id"],
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "CheckboxFieldConfig": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "The markdown text to display for the checkbox.",
+          "examples": ["I agree to the [terms and conditions](https://example.com/terms)"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CouponDurationType": {
+      "type": "string",
+      "description": "The duration type. Fixed once the discount has been redeemed.",
+      "enum": ["forever", "once", "repeating"]
+    },
+    "CreateDiscountRequestEntity": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the discount. Required when creating a discount.",
+          "examples": ["Holiday Sale"]
+        },
+        "code": {
+          "type": "string",
+          "description": "Optional discount code, case-insensitive (stored upper-cased). If left empty, a code will be generated. The code of an existing discount cannot change: a different code sent with its `external_id` is ignored with a `field_not_writable` warning.",
+          "examples": ["HOLIDAY2024"]
+        },
+        "type": {
+          "$ref": "#/$defs/DiscountType"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The fixed value for the discount. Only applicable if the type is \"fixed\".",
+          "examples": [20]
+        },
+        "currency": {
+          "type": "string",
+          "description": "The currency of the discount. Only required if type is \"fixed\".",
+          "examples": ["USD"]
+        },
+        "percentage": {
+          "type": "number",
+          "description": "The percentage value for the discount. Only applicable if the type is \"percentage\".",
+          "examples": [15]
+        },
+        "expiry_date": {
+          "format": "date-time",
+          "type": "string",
+          "description": "The expiry date of the discount.",
+          "examples": ["2024-12-31T23:59:59Z"]
+        },
+        "max_redemptions": {
+          "type": "number",
+          "description": "The maximum number of redemptions for the discount.",
+          "examples": [100]
+        },
+        "duration": {
+          "examples": ["repeating"],
+          "$ref": "#/$defs/CouponDurationType"
+        },
+        "duration_in_months": {
+          "type": "number",
+          "description": "The number of months the discount is valid for. Only applicable if the duration is \"repeating\" and the product is a subscription.",
+          "examples": [6]
+        },
+        "applies_to_products": {
+          "description": "The list of product IDs to which this discount applies. The discount covers these products and the ones in `applies_to_product_external_ids`; at least one product is required across both lists. An id no product of your store has answers `400` with code `reference_not_found`.",
+          "examples": [["prod_123", "prod_456"]],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "applies_to_product_external_ids": {
+          "description": "Products this discount applies to, named by their `external_id`, at most 100. Combined with `applies_to_products`; a key no product of your store has answers `400` with code `reference_not_found`.",
+          "examples": [["pro-monthly"]],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "external_id": {
+          "type": "string",
+          "description": "Your own key for the discount, unique in your store: 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. Case-sensitive. With a key the call is an upsert: a new key creates the discount, and a key a discount of your store holds updates that discount. Deleting a discount frees its key.",
+          "examples": ["spring-2026"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CreateMeterApiRequestDto": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Human-readable meter name, unique within your store. Required when creating a meter. On an existing meter (by `external_id`) a different name renames it.",
+          "examples": ["Image generations"]
+        },
+        "event_name": {
+          "type": "string",
+          "description": "The usage event name this meter consumes. Required when creating a meter. It cannot change after create: on an existing meter (by `external_id`) a different value is ignored and reported as a `field_not_writable` warning.",
+          "examples": ["image.generated"]
+        },
+        "aggregation": {
+          "type": "string",
+          "description": "Aggregation applied to the matching events. Required when creating a meter. Part of the meter definition: on an existing meter (by `external_id`) a different value is accepted only while the meter is not locked.",
+          "enum": ["count", "sum", "average", "min", "max", "unique"],
+          "examples": ["sum"]
+        },
+        "aggregation_property": {
+          "type": ["string", "null"],
+          "description": "Event property the aggregation reduces. Required for every aggregation except \"count\", which ignores it. On an existing meter (by `external_id`), omit it to leave it unchanged or send `null` to clear it.",
+          "examples": ["tokens"]
+        },
+        "filter": {
+          "description": "Optional filter narrowing which events the meter counts. Omitted means \"count every event with this event name\" on a create, and leaves the filter unchanged on an existing meter (by `external_id`), where a sent filter replaces the whole filter and `null` is rejected (`400`), as on update.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/MeterFilterApiRequestDto"
+            }
+          ]
+        },
+        "unit_label": {
+          "type": "string",
+          "description": "Display unit for the metered quantity. Also names the customer-credits bucket the meter settles into. Required when creating a meter. It cannot change after create: on an existing meter (by `external_id`) a different value is ignored and reported as a `field_not_writable` warning.",
+          "examples": ["images"]
+        },
+        "external_id": {
+          "type": "string",
+          "description": "Your own key for this meter. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. With a key the call is an upsert: it creates the meter when no meter of your store has the key, and otherwise updates the meter that has it (archived meters too, which stay archived). Send `If-None-Match: *` to create only.",
+          "examples": ["image-generations"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CreateProductGroupRequestEntity": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the product group, 3 to 255 characters. Required when creating a product group. On an existing group (by `external_id`) a different name renames it."
+        },
+        "description": {
+          "type": ["string", "null"],
+          "description": "A description of the product group. On an existing group (by `external_id`), send `null` to clear it."
+        },
+        "external_id": {
+          "type": "string",
+          "description": "Your own key for this product group. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. With a key the call is an upsert: it creates the group when the key is new (`201`) and updates the group that holds it otherwise (`200`). Send `If-None-Match: *` to create only.",
+          "examples": ["pro-plans"]
+        },
+        "products": {
+          "type": "array",
+          "description": "The products of the group, in display order, each named by exactly one of `id` or `external_id`. Required when creating a product group, with at least one product. On an existing group (by `external_id`) it is the complete ordered member list: products it does not contain are removed, its order is the display order, and `[]` removes every member; omit it to leave the members unchanged. A product already in another group answers `409` with code `product_already_grouped`.",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ProductGroupProductIdReferenceEntity"
+              },
+              {
+                "$ref": "#/$defs/ProductGroupProductExternalIdReferenceEntity"
+              }
+            ]
+          },
+          "maxItems": 100
+        },
+        "upgrades_enabled": {
+          "type": "boolean",
+          "description": "Whether customers can switch between the products of this group. Defaults to `true` on a create."
+        },
+        "upgrade_behavior": {
+          "type": ["string", "null"],
+          "description": "How a switch between the products of this group is billed. On an existing group (by `external_id`), send `null` to clear it.",
+          "enum": ["proration-charge-immediately", "proration-charge", "proration-none", null]
+        },
+        "upsells_enabled": {
+          "type": "boolean",
+          "description": "Whether the products of this group are offered as checkout upsells. Defaults to `true` on a create."
+        },
+        "is_active": {
+          "type": "boolean",
+          "description": "Whether the product group is active. Stored and returned; it does not yet stop upgrades or upsells. Defaults to `true` on a create."
+        }
+      },
+      "additionalProperties": false
+    },
+    "CreateProductRequestEntity": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the product. Required when creating a product."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the product. Required when creating a product."
+        },
+        "image_url": {
+          "type": "string",
+          "description": "URL of the product image",
+          "examples": ["https://picsum.photos/200/300"]
+        },
+        "image_urls": {
+          "description": "Ordered list of product image URLs (max 8). The first entry is the cover image; when provided it takes precedence over image_url.",
+          "examples": [["https://picsum.photos/200/300", "https://picsum.photos/200/301"]],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "price": {
+          "type": "integer",
+          "description": "The price of the product in cents. Must be 0 (free product) or at least 100 (one whole unit of the currency). Required when creating a product.",
+          "examples": [400]
+        },
+        "currency": {
+          "examples": ["USD"],
+          "$ref": "#/$defs/ProductCurrency"
+        },
+        "billing_type": {
+          "examples": ["recurring"],
+          "$ref": "#/$defs/ProductRequestBillingType"
+        },
+        "billing_period": {
+          "examples": ["every-month"],
+          "$ref": "#/$defs/ProductRequestBillingPeriod"
+        },
+        "recurring_interval": {
+          "examples": ["week"],
+          "$ref": "#/$defs/ProductRequestRecurringInterval"
+        },
+        "recurring_interval_count": {
+          "type": "integer",
+          "description": "Number of `recurring_interval` units per billing cycle. Required when `billing_period` is `custom`. Bounds: day 1–365, week 1–52, month 1–24, year 1–3.",
+          "examples": [1]
+        },
+        "tax_mode": {
+          "examples": ["inclusive"],
+          "$ref": "#/$defs/TaxMode"
+        },
+        "business_net_pricing": {
+          "type": "boolean",
+          "description": "When true, business customers whose valid VAT ID triggers reverse charge pay the price excluding VAT instead of the tax-inclusive price. Only supported for tax-inclusive one-time products; the merchant gives up the VAT portion on those sales. Defaults to false.",
+          "examples": [false]
+        },
+        "tax_category": {
+          "examples": ["saas"],
+          "$ref": "#/$defs/TaxCategory"
+        },
+        "pay_what_you_want": {
+          "type": "boolean",
+          "description": "Enable pay-what-you-want pricing: the customer chooses the amount at checkout. The `price` field acts as the minimum the customer must pay. Only supported for one-time payment products.",
+          "examples": [false]
+        },
+        "suggested_price": {
+          "type": "integer",
+          "description": "Suggested amount in cents, pre-filled at checkout when pay_what_you_want is enabled. Must be greater than or equal to `price` (the minimum). Ignored when pay_what_you_want is disabled.",
+          "examples": [1500]
+        },
+        "trial_period_days": {
+          "type": "integer",
+          "description": "Length of the trial period in days. A whole number of days, at least 1. Only supported for recurring products. Omit for no trial.",
+          "examples": [7]
+        },
+        "trial_price": {
+          "type": "integer",
+          "description": "Amount charged at checkout to start the trial, instead of a free card verification. In cents (100 = $1.00). Requires a trial period and must be at least 100 and lower than `price`; only supported on standard-priced recurring products without pay-what-you-want. Omit (or send 0) for a free trial.",
+          "examples": [100]
+        },
+        "default_success_url": {
+          "type": "string",
+          "description": "The URL to which the user will be redirected after successfull payment.",
+          "examples": ["https://example.com/?status=successful"]
+        },
+        "external_id": {
+          "type": "string",
+          "description": "Your own key for this product, such as your SKU or internal product id. Creem never sets it. Unique per store, case-sensitive; 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`. With a key, this call creates the product when the key is new and updates the product that holds it otherwise, archived or not: only the fields you send change, each with the meaning `PATCH /v1/products/{id}` gives it, and a request that changes nothing answers `write_result.result` `unchanged` and writes nothing, so a retry after a timeout is safe. Send `If-None-Match: *` to create only: an existing key then answers `412` with code `precondition_failed`. Omit it for a product without a key; every call then creates a product.",
+          "examples": ["pro-monthly"]
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Key-value pairs for your own use, for example `{ \"plan\": \"pro\" }`. Values are strings or numbers.",
+          "examples": [
+            {
+              "plan": "pro"
+            }
+          ],
+          "additionalProperties": true
+        },
+        "custom_fields": {
+          "description": "Collect additional information from your customer using custom fields during checkout.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CustomFieldRequestEntity"
+          }
+        },
+        "custom_field": {
+          "description": "DEPRECATED: Use `custom_fields` instead. Collect additional information from your customer using custom fields during checkout.",
+          "deprecated": true,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CustomFieldRequestEntity"
+          }
+        },
+        "abandoned_cart_recovery_enabled": {
+          "type": "boolean",
+          "description": "Enable abandoned cart recovery for this product. When omitted on create, the product follows the store default (on, unless the store switched it off in the dashboard); when an `external_id` names an existing product, an omitted value leaves the setting unchanged."
+        },
+        "cancel_reason_email_enabled": {
+          "type": "boolean",
+          "description": "Turn on the cancel reason email: a customer who cancels a subscription to this product is emailed asking why, and replies go to your store email. Subscription products only. Defaults to `false` when creating; when an `external_id` names an existing product, an omitted value leaves the setting unchanged."
+        },
+        "usage_prices": {
+          "description": "Metered charges billed on top of the base price, one per meter. Recurring products only. When an `external_id` names an existing product, the array is the complete set: a usage price matches a stored one by `id`, else by its meter (`meter_id` or `meter_external_id`); when `id` and the meter disagree, `id` wins and the usage price moves to the other meter, which is refused while subscriptions use it. A stored usage price the array leaves out is removed.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UsagePriceRequestEntity"
+          }
+        },
+        "features": {
+          "type": "array",
+          "description": "Features granted by purchase: `customerCredits` (a credit grant into one of the customer credit buckets), `licenseKey` (a license key per purchased unit), `custom` (a private note) and `file` (files buyers download, named by the ids of confirmed uploads from `POST /v1/files`). A file id that is unknown, of another store, or of an upload that was never confirmed answers `400` with code `reference_not_found`; a file of the store that is not stored under its own product-file key answers `400` with code `file_location_invalid`. `githubRepository` features are managed in the dashboard: an entry of that type answers `400` with code `feature_type_not_writable`. When an `external_id` names an existing product, `features` works as on `PATCH /v1/products/{id}`: only the types the array contains are replaced, and an entry matches a stored feature by `id`, else by its `external_id`, else (a feature without either) the stored feature of its type that has no `external_id` either. To remove a feature, send `{ id, deleted: true }` or `{ external_id, deleted: true }` with an `external_id` that names the product, or use `PATCH /v1/products/{id}`. A create takes no `id` and no deletion.",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ProductFeatureRequestEntity"
+              },
+              {
+                "$ref": "#/$defs/ProductLicenseKeyFeatureRequestEntity"
+              },
+              {
+                "$ref": "#/$defs/ProductPrivateNoteFeatureRequestEntity"
+              },
+              {
+                "$ref": "#/$defs/ProductFileFeatureRequestEntity"
+              }
+            ]
+          }
+        },
+        "status": {
+          "examples": ["active"],
+          "$ref": "#/$defs/ProductStatus"
+        }
+      },
+      "additionalProperties": false
+    },
+    "CustomFieldRequestEntity": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "examples": ["text"],
+          "$ref": "#/$defs/CustomFieldRequestType"
+        },
+        "key": {
+          "type": "string",
+          "description": "Unique key for custom field. Must be unique to this field, alphanumeric, and up to 200 characters.",
+          "examples": ["companyName"],
+          "maxLength": 200
+        },
+        "label": {
+          "type": "string",
+          "description": "The label for the field, displayed to the customer, up to 50 characters.",
+          "examples": ["Company Name"],
+          "maxLength": 50
+        },
+        "optional": {
+          "type": "boolean",
+          "description": "Whether the customer is required to complete the field. Defaults to `false`"
+        },
+        "text": {
+          "description": "Configuration for text field type.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/TextFieldConfig"
+            }
+          ]
+        },
+        "checkbox": {
+          "description": "Configuration for checkbox field type.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/CheckboxFieldConfig"
+            }
+          ]
+        }
+      },
+      "required": ["type", "key", "label"],
+      "additionalProperties": false
+    },
+    "CustomFieldRequestType": {
+      "type": "string",
+      "description": "The type of the field.",
+      "enum": ["text", "checkbox"]
+    },
+    "CustomerCreditsFeatureEntity": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "string",
+          "description": "The number of credits to grant. String to preserve BigInt precision.",
+          "examples": ["100"]
+        },
+        "unit_label": {
+          "type": ["string", "null"],
+          "description": "Optional label for the credit unit (e.g. \"tokens\", \"credits\").",
+          "examples": ["tokens"]
+        },
+        "bucket_name": {
+          "type": ["string", "null"],
+          "description": "The customer-credit bucket this grant funds — the `name` of the customer's credit account. Set it to a meter bucket (e.g. \"images\") so the credits fund a per-unit metered price; otherwise they land in `default` and metered usage cannot spend them. Distinct from `unit_label`, which is only a display label. On UPDATE the field is tri-state: OMIT it to leave the stored bucket unchanged, send `null` to clear it to the shared `default` wallet, or send a name to set it. On CREATE, omitted or null both mean `default`. A present-but-blank value is rejected.",
+          "examples": ["images"]
+        },
+        "requires_moderation": {
+          "type": "boolean",
+          "description": "When `true`, the credits go to the customer's AI generation wallet: spending them requires a `moderation_id` from the Moderation API. `bucket_name` must be omitted (422 `bucket_name_not_allowed_with_requires_moderation`); that wallet is the reserved `generation` bucket. `generation` and `generation:*` (any casing) cannot be named directly (422 `generation_bucket_reserved`). Defaults to `false` on create; on update, omitting it keeps the stored setting, also when `bucket_name` is sent as `null` (as reads return it); send `false` to move the credits to the shared wallet, or to the `bucket_name` sent with it. Always present on reads.",
+          "examples": [false]
+        },
+        "resets_each_period": {
+          "type": "boolean",
+          "description": "Unused credits from subscription grants expire at each renewal and when the subscription ends; credits from one-time purchases never expire. The reset runs on every paid subscription transaction of the product: renewals, and also the first paid charge after a trial and plan changes charged immediately. Each time, the part of the previous grant the customer did not spend expires before the new grant lands. When the subscription ends (its status becomes `canceled` or `expired`), the unused part of its last grant expires: at once on an immediate cancel, and the day after `current_period_end` on a cancel scheduled for the period end. Subscription products only (422 `credits_reset_requires_subscription` on a one-time product). Defaults to `false` on create. On update, omitting it keeps the stored setting only when the feature's `id` is sent; a feature sent without `id` is replaced and defaults to `false`. Always present on reads.",
+          "examples": [false]
+        }
+      },
+      "required": ["amount"],
+      "additionalProperties": false
+    },
+    "DiscountType": {
+      "type": "string",
+      "description": "The type of the discount. Fixed once the discount has been redeemed, or while a checkout confirmed with it in the last 7 days holds it (`409` `discount_redeemed`); the same applies to `amount`, `percentage`, `currency`, `duration` and `duration_in_months`. Changing it needs the new `amount` or `percentage`.",
+      "enum": ["percentage", "fixed"]
+    },
+    "FilterClauseApiRequestDto": {
+      "type": "object",
+      "properties": {
+        "property": {
+          "type": "string",
+          "description": "Event property to test — a key of the event's `properties` bag, unprefixed.",
+          "examples": ["tier"]
+        },
+        "operator": {
+          "type": "string",
+          "description": "Comparison operator",
+          "enum": ["equals", "not_equals", "gt", "gte", "lt", "lte", "contains", "not_contains"],
+          "examples": ["equals"]
+        },
+        "value": {
+          "description": "Value to compare against. Auto-parsed (number → boolean → string) on both sides before comparison, so \"10\" and 10 behave the same — which is why a raw number or boolean is accepted here as well as a string.",
+          "examples": ["pro"],
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "required": ["property", "operator", "value"],
+      "additionalProperties": false
+    },
+    "LicenseKeyExpiryEntity": {
+      "type": "object",
+      "properties": {
+        "interval": {
+          "examples": ["year"],
+          "$ref": "#/$defs/LicenseKeyExpiryInterval"
+        },
+        "interval_count": {
+          "type": "integer",
+          "description": "How many `interval`s a license key stays valid after it is issued.",
+          "examples": [1],
+          "minimum": 1,
+          "maximum": 10000
+        }
+      },
+      "required": ["interval", "interval_count"],
+      "additionalProperties": false
+    },
+    "LicenseKeyExpiryInterval": {
+      "type": "string",
+      "description": "The unit of the license key validity period.",
+      "enum": ["day", "month", "year"]
+    },
+    "LicenseKeyFeatureEntity": {
+      "type": "object",
+      "properties": {
+        "activation_limit": {
+          "type": ["integer", "null"],
+          "description": "How many devices or instances one license key can be activated on. `null` for unlimited activations; `0` for keys that can't be activated at all. On a write, `0` only when sending back a stored feature whose limit is `0`; anywhere else it answers `400`. The limit is checked at each activation, so a change applies to keys already issued too: activations they already have stay, and a key at or above a lowered limit can't be activated again.",
+          "examples": [3],
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expiry": {
+          "description": "How long a license key stays valid after it is issued. `null` for keys that never expire. Each key keeps the expiry it was issued with, so a change applies only to keys issued later.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/LicenseKeyExpiryEntity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["activation_limit", "expiry"],
+      "additionalProperties": false
+    },
+    "MeterFilterApiRequestDto": {
+      "type": "object",
+      "properties": {
+        "conjunction": {
+          "type": "string",
+          "description": "How the clauses combine",
+          "enum": ["and", "or"],
+          "examples": ["and"]
+        },
+        "clauses": {
+          "description": "Filter clauses. An empty list means the meter counts every event with the given event name.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FilterClauseApiRequestDto"
+          }
+        }
+      },
+      "required": ["conjunction", "clauses"],
+      "additionalProperties": false
+    },
+    "ProductCurrency": {
+      "type": "string",
+      "description": "Three-letter uppercase ISO 4217 currency code. Must be one of Creem's supported currencies.",
+      "enum": ["EUR", "USD"]
+    },
+    "ProductFeatureFileRequestEntity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier of a file of the store: a confirmed upload (`POST /v1/files/{id}/confirm`), or a file read from a product. An unknown id, a file of another store and an upload that was never confirmed answer `400` with code `reference_not_found`; a file of the store that is not stored under its own product-file key answers `400` with code `file_location_invalid`.",
+          "examples": ["file_4dGTkmBdnTnU9vV3KZ2Hcz"]
+        },
+        "file_name": {
+          "type": "string",
+          "description": "Read-only: returned on reads, ignored on writes.",
+          "examples": ["ebook.pdf"]
+        },
+        "type": {
+          "type": "string",
+          "description": "Read-only: returned on reads, ignored on writes.",
+          "examples": ["application/pdf"]
+        },
+        "size": {
+          "type": "integer",
+          "description": "Read-only: returned on reads, ignored on writes.",
+          "examples": [1024000]
+        },
+        "sha256": {
+          "type": ["string", "null"],
+          "description": "Read-only: returned on reads, ignored on writes.",
+          "examples": ["n4bQgYhMfWWaL+qgxVrQFaO/TxsrC4Is0V1sFbDwCgg="]
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "ProductFeatureRequestEntity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier of an existing feature to edit in place (update only). Omit to add a new feature. On update the array replaces the features of each type it contains: send the `id` of every feature to keep, as returned on reads; a feature sent without its `id` is added as a new one and the stored feature it stood for is removed. An `id` that is not one of the product features answers `400` with code `feature_not_found`; an `id` of a feature of another type answers `400` with code `feature_type_mismatch`.",
+          "examples": ["feat_abc123"]
+        },
+        "external_id": {
+          "type": ["string", "null"],
+          "description": "Your own key for this feature, the same in test and live and unique per product: 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`, case-sensitive. Omit it to leave the key unchanged; send `null` to clear it. On update, an entry without `id` whose `external_id` matches a stored feature edits that feature. An entry with `id` whose key another feature of the product holds, of any type, answers `409` with code `external_id_taken`. An entry without `id` whose key belongs to a feature of another type answers `400` with code `feature_type_mismatch`.",
+          "examples": ["pro-credits"]
+        },
+        "type": {
+          "examples": ["customerCredits"],
+          "$ref": "#/$defs/ProductFeatureRequestType"
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the feature, shown to the customer. Required and not blank on every write, including a stored feature sent back unchanged: a stored feature whose description is blank needs one before it can be sent back.",
+          "examples": ["500 image credits"]
+        },
+        "customer_credits": {
+          "description": "The credit grant this feature carries. Set `requires_moderation` to `true` to grant into the customer's AI generation wallet; its credits can only be spent with a `moderation_id` from the Moderation API.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/CustomerCreditsFeatureEntity"
+            }
+          ]
+        }
+      },
+      "required": ["type", "description", "customer_credits"],
+      "additionalProperties": false
+    },
+    "ProductFeatureRequestType": {
+      "type": "string",
+      "description": "The feature type of a credit grant entry. `licenseKey`, `custom` and `file` entries have their own variants; `githubRepository` features are managed in the dashboard, and an entry of that type answers `400` with code `feature_type_not_writable`.",
+      "enum": ["customerCredits"]
+    },
+    "ProductFileFeatureFilesRequestEntity": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "description": "The files buyers can download after purchase. The array is the complete set of files of the feature, each file once. It needs at least one file, unless it sends back a stored feature that has none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProductFeatureFileRequestEntity"
+          }
+        }
+      },
+      "required": ["files"],
+      "additionalProperties": false
+    },
+    "ProductFileFeatureRequestEntity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier of an existing feature to edit in place (update only). Omit to add a new feature. On update the array replaces the features of each type it contains: send the `id` of every feature to keep, as returned on reads; a feature sent without its `id` is added as a new one and the stored feature it stood for is removed. An `id` that is not one of the product features answers `400` with code `feature_not_found`; an `id` of a feature of another type answers `400` with code `feature_type_mismatch`.",
+          "examples": ["feat_abc123"]
+        },
+        "external_id": {
+          "type": ["string", "null"],
+          "description": "Your own key for this feature, the same in test and live and unique per product: 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`, case-sensitive. Omit it to leave the key unchanged; send `null` to clear it. On update, an entry without `id` whose `external_id` matches a stored feature edits that feature. An entry with `id` whose key another feature of the product holds, of any type, answers `409` with code `external_id_taken`. An entry without `id` whose key belongs to a feature of another type answers `400` with code `feature_type_mismatch`.",
+          "examples": ["ebook-downloads"]
+        },
+        "type": {
+          "examples": ["file"],
+          "$ref": "#/$defs/ProductFileFeatureRequestType"
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the feature, shown to the customer. Required and not blank on every write, including a stored feature sent back unchanged: a stored feature whose description is blank needs one before it can be sent back.",
+          "examples": ["Ebook download"]
+        },
+        "file": {
+          "description": "The files of the feature. Upload a file with `POST /v1/files` and `POST /v1/files/{id}/confirm`, then name it here by its id. Removing a file, or the feature, removes the download for every past buyer, as in the dashboard; adding it again restores it.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/ProductFileFeatureFilesRequestEntity"
+            }
+          ]
+        }
+      },
+      "required": ["type", "description", "file"],
+      "additionalProperties": false
+    },
+    "ProductFileFeatureRequestType": {
+      "type": "string",
+      "description": "The feature type of a file entry.",
+      "enum": ["file"]
+    },
+    "ProductGroupProductExternalIdReferenceEntity": {
+      "type": "object",
+      "properties": {
+        "external_id": {
+          "type": "string",
+          "description": "The product's `external_id`.",
+          "examples": ["pro-monthly"]
+        }
+      },
+      "required": ["external_id"],
+      "additionalProperties": false
+    },
+    "ProductGroupProductIdReferenceEntity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The product ID.",
+          "examples": ["prod_4dGTkmBdnTnU9vV3KZ2Hcz"]
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "ProductLicenseKeyFeatureRequestEntity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier of an existing feature to edit in place (update only). Omit to add a new feature. On update the array replaces the features of each type it contains: send the `id` of every feature to keep, as returned on reads; a feature sent without its `id` is added as a new one and the stored feature it stood for is removed. An `id` that is not one of the product features answers `400` with code `feature_not_found`; an `id` of a feature of another type answers `400` with code `feature_type_mismatch`.",
+          "examples": ["feat_abc123"]
+        },
+        "external_id": {
+          "type": ["string", "null"],
+          "description": "Your own key for this feature, the same in test and live and unique per product: 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`, case-sensitive. Omit it to leave the key unchanged; send `null` to clear it. On update, an entry without `id` whose `external_id` matches a stored feature edits that feature. An entry with `id` whose key another feature of the product holds, of any type, answers `409` with code `external_id_taken`. An entry without `id` whose key belongs to a feature of another type answers `400` with code `feature_type_mismatch`.",
+          "examples": ["pro-license"]
+        },
+        "type": {
+          "examples": ["licenseKey"],
+          "$ref": "#/$defs/ProductLicenseKeyFeatureRequestType"
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the feature, shown to the customer. Required and not blank on every write, including a stored feature sent back unchanged: a stored feature whose description is blank needs one before it can be sent back.",
+          "examples": ["License key"]
+        },
+        "license_key": {
+          "description": "The license key settings. Each purchase issues one key per unit. Editing them in place keeps every key already issued: a new `activation_limit` applies to those keys at once, a new `expiry` only to keys issued later.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/LicenseKeyFeatureEntity"
+            }
+          ]
+        }
+      },
+      "required": ["type", "description", "license_key"],
+      "additionalProperties": false
+    },
+    "ProductLicenseKeyFeatureRequestType": {
+      "type": "string",
+      "description": "The feature type of a license-key entry.",
+      "enum": ["licenseKey"]
+    },
+    "ProductPrivateNoteFeatureRequestEntity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier of an existing feature to edit in place (update only). Omit to add a new feature. On update the array replaces the features of each type it contains: send the `id` of every feature to keep, as returned on reads; a feature sent without its `id` is added as a new one and the stored feature it stood for is removed. An `id` that is not one of the product features answers `400` with code `feature_not_found`; an `id` of a feature of another type answers `400` with code `feature_type_mismatch`.",
+          "examples": ["feat_abc123"]
+        },
+        "external_id": {
+          "type": ["string", "null"],
+          "description": "Your own key for this feature, the same in test and live and unique per product: 1 to 255 characters: letters, digits, `_`, `-`, `.` and `:`, case-sensitive. Omit it to leave the key unchanged; send `null` to clear it. On update, an entry without `id` whose `external_id` matches a stored feature edits that feature. An entry with `id` whose key another feature of the product holds, of any type, answers `409` with code `external_id_taken`. An entry without `id` whose key belongs to a feature of another type answers `400` with code `feature_type_mismatch`.",
+          "examples": ["welcome-note"]
+        },
+        "type": {
+          "examples": ["custom"],
+          "$ref": "#/$defs/ProductPrivateNoteFeatureRequestType"
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the feature, shown to the customer. Required and not blank on every write, including a stored feature sent back unchanged: a stored feature whose description is blank needs one before it can be sent back.",
+          "examples": ["Private note"]
+        },
+        "private_note": {
+          "type": "string",
+          "description": "The note shown to the customer after purchase (Markdown). Must not be blank on a new feature; a note read back from a stored feature is accepted as it is.",
+          "examples": ["Thanks for your purchase! Your access code is XYZ123."]
+        }
+      },
+      "required": ["type", "description", "private_note"],
+      "additionalProperties": false
+    },
+    "ProductPrivateNoteFeatureRequestType": {
+      "type": "string",
+      "description": "The feature type of a private-note entry.",
+      "enum": ["custom"]
+    },
+    "ProductRequestBillingPeriod": {
+      "type": "string",
+      "description": "Billing interval. Required when `billing_type` is `recurring`. Use a preset for the common cadences, or `custom` together with `recurring_interval` + `recurring_interval_count` for anything else (e.g. weekly).",
+      "enum": [
+        "once",
+        "every-day",
+        "every-month",
+        "every-three-months",
+        "every-six-months",
+        "every-year",
+        "custom"
+      ]
+    },
+    "ProductRequestBillingType": {
+      "type": "string",
+      "description": "Billing method for the product: `recurring` subscription or `onetime` payment.",
+      "enum": ["recurring", "onetime"]
+    },
+    "ProductRequestRecurringInterval": {
+      "type": "string",
+      "description": "Unit of a custom billing period. Required when `billing_period` is `custom`; must be omitted for preset billing periods.",
+      "enum": ["day", "week", "month", "year"]
+    },
+    "ProductStatus": {
+      "type": "string",
+      "description": "Lifecycle status of the product: `active` or `archived`.",
+      "enum": ["active", "archived"]
+    },
+    "TaxCategory": {
+      "type": "string",
+      "description": "Categorizes the type of product or service for tax purposes. This helps determine the applicable tax rules based on the nature of the item or service.",
+      "enum": ["saas", "digital-goods-service", "ebooks"]
+    },
+    "TaxMode": {
+      "type": "string",
+      "description": "Specifies the tax calculation mode for the transaction. If set to \"inclusive,\" the tax is included in the price. If set to \"exclusive,\" the tax is added on top of the price.",
+      "enum": ["inclusive", "exclusive"]
+    },
+    "TextFieldConfig": {
+      "type": "object",
+      "properties": {
+        "max_length": {
+          "type": "number",
+          "description": "Maximum character length constraint for the input.",
+          "examples": [200]
+        },
+        "min_length": {
+          "type": "number",
+          "description": "Minimum character length requirement for the input.",
+          "examples": [1]
+        }
+      },
+      "additionalProperties": false
+    },
+    "UsagePriceRequestEntity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier of an existing usage price to edit in place (update only). Omit to add a new charge.",
+          "examples": ["price_abc123"]
+        },
+        "meter_id": {
+          "type": "string",
+          "description": "The meter this charge bills. Must belong to the same store. One charge per meter per product. Required unless `meter_external_id` names the meter.",
+          "examples": ["mtr_abc123"]
+        },
+        "meter_external_id": {
+          "type": "string",
+          "description": "The `external_id` of the meter, instead of `meter_id`. Resolved to the meter when the product is written; a key no meter of the store has answers `400` with code `reference_not_found` (`details.field`, `details.key`). When both are sent they must name the same meter.",
+          "examples": ["api-calls"]
+        },
+        "unit_price": {
+          "type": "number",
+          "description": "Tax-exclusive price per SINGLE meter unit, in minor units of the product currency. \"$20 per 1,000,000 tokens\" is 0.002 (2000 cents / 1,000,000), not 20. Fractional values are allowed.",
+          "examples": [0.002]
+        },
+        "free_allowance": {
+          "type": "integer",
+          "description": "Meter units free per billing period, per customer, before the charge applies. Defaults to 0.",
+          "examples": [1000]
+        },
+        "cap": {
+          "type": ["integer", "null"],
+          "description": "Optional ceiling on the charge per billing period, in minor units.",
+          "examples": [50000]
+        },
+        "settlement_mode": {
+          "examples": ["prepaid"],
+          "$ref": "#/$defs/UsagePriceSettlementMode"
+        },
+        "target_account": {
+          "examples": ["per_unit"],
+          "$ref": "#/$defs/UsagePriceTargetAccount"
+        },
+        "target_account_name": {
+          "type": ["string", "null"],
+          "description": "Explicit name for the per-unit bucket. Only meaningful with `target_account: per_unit`; defaults to the meter unit label. The `generation` and `generation:*` buckets (any casing) hold AI generation credits and cannot be used (422 `generation_credits_usage_price_unsupported`).",
+          "examples": ["images"]
+        },
+        "trial_usage_mode": {
+          "examples": ["free"],
+          "$ref": "#/$defs/UsagePriceTrialUsageMode"
+        }
+      },
+      "required": ["unit_price", "settlement_mode"],
+      "additionalProperties": false
+    },
+    "UsagePriceSettlementMode": {
+      "type": "string",
+      "description": "How the charge settles: `prepaid` debits the customer credit account as usage aggregates; `postpaid` bills at renewal where the store supports it.",
+      "enum": ["prepaid", "postpaid"]
+    },
+    "UsagePriceTargetAccount": {
+      "type": "string",
+      "description": "Credit bucket a prepaid charge debits: `shared` (the customer default wallet) or `per_unit` (a bucket named after the meter unit label, or `target_account_name`). Defaults to `shared`.",
+      "enum": ["shared", "per_unit"]
+    },
+    "UsagePriceTrialUsageMode": {
+      "type": "string",
+      "description": "Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts. Defaults to `free`.",
+      "enum": ["free", "accrue"]
+    }
+  }
+}

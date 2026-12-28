@@ -21,7 +21,7 @@ export class Customers extends ClientSDK {
    * List all customers
    *
    * @remarks
-   * Retrieve a paginated list of all customers. Filter and search through your customer base.
+   * List customers, optionally filtered by exact email (case-insensitive).
    */
   async list(
     request: operations.ListCustomersRequest,

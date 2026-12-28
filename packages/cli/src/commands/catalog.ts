@@ -1,3 +1,5 @@
+import { existsSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Command, Option } from "commander";
 import chalk from "chalk";
 import type { Creem } from "creem";
@@ -42,7 +44,18 @@ import {
   type LinkReport,
   type PairKind,
 } from "../lib/catalog/pairing";
-import { addGlobalOptions, outputFormat } from "./resource";
+import {
+  CATALOG_FILE_NAME,
+  catalogFileFrom,
+  serializeCatalogFile,
+  serializeCatalogYaml,
+  type CatalogNote,
+} from "../lib/catalog/file";
+import { isCatalogModule, isCatalogYaml } from "../lib/catalog/load";
+import { readCreemCatalog } from "../lib/migration/catalog";
+import { applyCommand, validateCommand } from "./catalog-file";
+import { operationManifest } from "../operation-manifest";
+import { addGlobalOptions, executeOperation, outputFormat } from "./resource";
 import { writeResult } from "../utils/results";
 
 /**
@@ -885,9 +898,72 @@ async function unlinkCommand(command: Command, context: CliContext): Promise<voi
 }
 
 /**
+ * ENG-4529: `creem catalog init` writes the store's keyed catalog to a file
+ * (ADR catalog-as-code § 2.11). It reads with GETs only and writes nothing to
+ * Creem. An item without a key is listed, never given one.
+ */
+async function initCommand(command: Command, context: CliContext): Promise<void> {
+  const opts = command.optsWithGlobals();
+  const machine = outputFormat(command) !== "table";
+  const path = resolve(opts.file ?? CATALOG_FILE_NAME);
+  if (isCatalogModule(path))
+    throw new CliError(
+      `init writes JSON or YAML, not ${path}.`,
+      2,
+      `Write ${CATALOG_FILE_NAME}, then move its entries into your TypeScript file.`,
+    );
+  if (existsSync(path) && !opts.force)
+    throw new CliError(
+      `${path} already exists.`,
+      2,
+      "Pass --force to overwrite it, or --file <path> to write another file.",
+    );
+  const client = context.client({ environment: opts.environment, timeout: opts.timeout });
+  const catalog = await readCreemCatalog(client, { meters: true });
+  const { file, notes } = catalogFileFrom(catalog);
+  writeFileSync(
+    path,
+    isCatalogYaml(path) ? serializeCatalogYaml(file) : serializeCatalogFile(file),
+  );
+  const written = {
+    meters: file.meters.length,
+    products: file.products.length,
+    product_groups: file.product_groups.length,
+    discounts: file.discounts.length,
+  };
+  if (machine) {
+    writeResult(
+      context,
+      { file: path, environment: context.environment(), written, notes },
+      "json",
+    );
+    return;
+  }
+  const total = Object.values(written).reduce((sum, n) => sum + n, 0);
+  context.stdout(
+    `Wrote ${path} from the ${context.environment()} store: ${plural(written.meters, "meter")}, ${plural(written.products, "product")}, ${plural(written.product_groups, "product group")}, ${plural(written.discounts, "discount")}.\n`,
+  );
+  const leftOut = notes.filter((note) =>
+    ["no_key", "archived_meter", "not_expressible"].includes(note.code),
+  );
+  const rest = notes.filter((note) => !leftOut.includes(note));
+  const line = (note: CatalogNote) =>
+    `  ${note.kind.replace("_", " ")} ${note.key ?? note.id} "${note.name}": ${note.message}\n`;
+  if (leftOut.length) {
+    context.stdout(`\nNot in the file (${leftOut.length}):\n`);
+    for (const note of leftOut) context.stdout(line(note));
+  }
+  if (rest.length) {
+    context.stdout(`\nTo know about the entries (${rest.length}):\n`);
+    for (const note of rest) context.stdout(line(note));
+  }
+  if (!total && !notes.length) context.stdout("The store has no catalog yet.\n");
+}
+
+/**
  * Gives `creem catalog` its promote flow (the manifest's `promote` command,
  * whose generic action would send one page) and the `link` and `unlink`
- * commands.
+ * commands, and `init`, `validate` and `apply` for the catalog file.
  */
 export function extendCatalogCommand(root: Command, context: CliContext): void {
   const promote = root.commands.find((c) => c.name() === "promote");
@@ -916,6 +992,54 @@ export function extendCatalogCommand(root: Command, context: CliContext): void {
       force.description =
         "Real run: write the other items even when the check before the first write refuses one";
   }
+  root.addCommand(
+    addGlobalOptions(new Command("init"))
+      .description(
+        "Write the store's catalog to a file: one upsert body per item that has a key (external_id). Reads only",
+      )
+      .option(
+        "--file <path>",
+        `Where to write it; a .yaml or .yml path writes YAML (default: ${CATALOG_FILE_NAME})`,
+      )
+      .option("--force", "Overwrite the file when it exists")
+      .action(async (...args: unknown[]) => initCommand(args.at(-1) as Command, context)),
+  );
+  // `validate` is the generated command of `POST /v1/catalog/validate`, which
+  // takes a raw batch with --data. Without --data it checks the catalog file.
+  const validate = root.commands.find((c) => c.name() === "validate");
+  const validateRow = operationManifest.find((row) => row.cliPath === "catalog validate");
+  if (validate && validateRow)
+    validate
+      .description(
+        "Check a catalog file against the store and show what an apply would change (with --data: check a raw batch of writes). Writes nothing",
+      )
+      .option(
+        "--file <path>",
+        `The catalog file: JSON, YAML, or a TypeScript or JavaScript module that exports it (default: ${CATALOG_FILE_NAME}, creem.catalog.yaml or creem.catalog.ts)`,
+      )
+      .action(async (...args: unknown[]) => {
+        const command = args.at(-1) as Command;
+        const opts = command.optsWithGlobals();
+        if (opts.data === undefined) return validateCommand(command, context);
+        if (opts.file !== undefined) throw new CliError("--file cannot be combined with --data.");
+        return executeOperation(validateRow, command, context);
+      });
+  root.addCommand(
+    addGlobalOptions(new Command("apply"))
+      .description(
+        "Write a catalog file to the store: the entries that are new or changed, after the same check as validate. Archives and deletes nothing",
+      )
+      .option(
+        "--file <path>",
+        `The catalog file: JSON, YAML, or a TypeScript or JavaScript module that exports it (default: ${CATALOG_FILE_NAME}, creem.catalog.yaml or creem.catalog.ts)`,
+      )
+      .option("--dry-run", "Only check, as validate does: write nothing")
+      .addHelpText(
+        "after",
+        "\nWrites nothing when the check refuses an entry (exit 8), or when the catalog changed between the check and the first write (run it again).\nIn a terminal it asks once before writing; elsewhere, and with --json, it requires --yes. Exit 6 when an entry fails in the run: the entries written stay written, and the next run finishes the rest.",
+      )
+      .action(async (...args: unknown[]) => applyCommand(args.at(-1) as Command, context)),
+  );
   root.addCommand(
     addGlobalOptions(new Command("link"))
       .description(

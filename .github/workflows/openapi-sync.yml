@@ -275,6 +275,8 @@ jobs:
           # New commands and flags need a decision; cli-parity reports those.
           node packages/cli/scripts/sync-schemas.mjs > "$RUNNER_TEMP/cli-schemas.txt"
           cat "$RUNNER_TEMP/cli-schemas.txt"
+          # The catalog file's JSON Schema follows from the contract too.
+          node packages/cli/scripts/sync-catalog-schema.mjs
           pnpm install --lockfile-only
           # Only added or removed files count: description changes modify
           # existing files through their JSDoc comments. A removed file takes an

@@ -39,6 +39,8 @@ import {
   executeMigration,
 } from "../lib/migration/writer";
 import { addGlobalOptions, outputFormat } from "./resource";
+import { DODO_SCOPE, dodo } from "./migrate-dodo";
+import { GUMROAD_SCOPE, gumroad } from "./migrate-gumroad";
 import { PADDLE_SCOPE, paddle } from "./migrate-paddle";
 import { STRIPE_SCOPE, stripeSource } from "./migrate-stripe";
 import { writeResult } from "../utils/results";
@@ -51,11 +53,15 @@ const NOT_MIGRATED_LABELS: Record<string, string> = {
   customers: "customers",
   subscriptions: "subscriptions",
   orders: "orders",
+  payments: "payments",
   transactions: "transactions",
   notification_settings: "notification settings",
   license_keys: "issued license keys",
+  sales: "sales",
+  workflows: "workflows and emails",
   discounts: "discounts (--exclude-discounts)",
   checkout_links: "checkout links",
+  meter_events: "meter usage history",
   webhooks: "webhooks",
   benefits: "benefits no product grants",
 };
@@ -669,6 +675,8 @@ ${chalk.dim("Available migrations:")}
   ${chalk.cyan("creem migrate lemon-squeezy")}    Migrate ${LS_SCOPE} from Lemon Squeezy
   ${chalk.cyan("creem migrate paddle")}           Migrate ${PADDLE_SCOPE} from Paddle Billing
   ${chalk.cyan("creem migrate polar")}            Migrate ${POLAR_SCOPE} from Polar
+  ${chalk.cyan("creem migrate dodo")}             Migrate ${DODO_SCOPE} from Dodo Payments
+  ${chalk.cyan("creem migrate gumroad")}          Migrate ${GUMROAD_SCOPE} from Gumroad
 
 ${chalk.dim("Options:")}
   --dry-run               Check the plan with Creem's dry run and write nothing
@@ -681,7 +689,11 @@ ${chalk.dim("Options:")}
   --polar-files-dir <dir> Your copies of the Polar benefit files, to upload
   --paddle-key <key>      Paddle API key (or PADDLE_API_KEY)
   --paddle-environment    sandbox or production (default: the key's own environment)
-  --include-archived      Write archived Polar products, archived Paddle prices and inactive Stripe prices and products as archived Creem products
+  --dodo-api-key <key>    Dodo Payments API key (or DODO_PAYMENTS_API_KEY)
+  --dodo-mode <mode>      Dodo Payments mode of the key: live (default) or test
+  --gumroad-token <token> Gumroad access token (or GUMROAD_ACCESS_TOKEN)
+  --include-membership-codes  Apply Gumroad offer codes to memberships too, on every renewal
+  --include-archived      Write archived Polar and Dodo Payments products, archived Paddle prices, unpublished Gumroad products and inactive Stripe prices and products as archived Creem products
   --adopt [key=id|new]    Answer adoption proposals (alone: adopt every single match)
   --force                 Write even when Creem's check refuses items (they are left out)
   --yes                   Write without asking
@@ -695,11 +707,15 @@ ${chalk.dim("Examples:")}
   ${chalk.cyan("creem migrate lemon-squeezy --ls-api-key ls_xxx --ls-store-id 123 --yes")}  Non-interactive run
   ${chalk.cyan("creem migrate lemon-squeezy --json > plan.json")} Export the plan as JSON
   ${chalk.cyan("creem migrate polar --polar-server sandbox --dry-run")}  Print the plan for a Polar sandbox
+  ${chalk.cyan("creem migrate dodo --dodo-mode test --dry-run")}  Print the plan for a Dodo Payments test-mode catalog
+  ${chalk.cyan("creem migrate gumroad --dry-run")}               Print the plan for a Gumroad account
 `,
     );
   command.addCommand(createSourceCommand(context, stripeSource));
   command.addCommand(createSourceCommand(context, lemonSqueezy));
   command.addCommand(createSourceCommand(context, paddle));
   command.addCommand(createSourceCommand(context, polar));
+  command.addCommand(createSourceCommand(context, dodo));
+  command.addCommand(createSourceCommand(context, gumroad));
   return command;
 }

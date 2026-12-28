@@ -89,7 +89,7 @@ export type OrderEntity = {
    */
   fxCurrency?: string | null | undefined;
   /**
-   * Units of `fx_currency` per one unit of `currency` the order was priced at, conversion fee included. Without a discount, `fx_amount` = `amount` × `fx_rate`, rounded. With a discount it is the rate applied to the discounted price, so that product can be off by a few minor units. Absent when no conversion applies.
+   * Units of `fx_currency` per one unit of `currency`: the exchange rate the order was charged at. Without a discount, `fx_amount` = `amount` × `fx_rate`, rounded. With a discount it is the rate applied to the discounted price, so that product can be off by a few minor units. Absent when no conversion applies.
    */
   fxRate?: number | null | undefined;
   /**

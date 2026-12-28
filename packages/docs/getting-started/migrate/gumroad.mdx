@@ -1,0 +1,77 @@
+---
+title: "Migrate from Gumroad"
+sidebarTitle: "Gumroad"
+description: "Copy your Gumroad products, memberships, files and offer codes into CREEM with one CLI command, checked by CREEM before anything is written."
+keywords: "gumroad migration, migrate from gumroad, gumroad alternative, switch from gumroad, gumroad to creem"
+icon: "store"
+---
+
+The [CREEM CLI](/code/cli) copies a Gumroad catalog into your CREEM store: each product becomes a CREEM product (one per option of a product with variants), a membership becomes a subscription (one per tier and billing interval of a tiered membership), its files become file features, and offer codes become discount codes. It reads Gumroad with your access token, has CREEM check the whole plan with a dry run, prints what it creates, updates and skips, and writes only after you confirm. It only reads from Gumroad and never changes anything there. Your Gumroad token stays on your machine and is never sent to CREEM.
+
+## Before you start
+
+1. **Your products can be in USD or EUR.** CREEM has one price per product and doesn't convert currencies. A product in another currency is skipped.
+2. **Create a Gumroad access token.** In Gumroad, open **Settings → Advanced** and create an application. The form asks for a redirect URI. The CLI doesn't use it, so enter any URL, for example `http://127.0.0.1`. Then open the application and select **Generate access token**. Put the token in `GUMROAD_ACCESS_TOKEN` or pass it with `--gumroad-token`.
+3. **Run it against a CREEM test store first.** Gumroad has no test mode, so the CLI always reads your live account. The CLI only reads from Gumroad, so a trial run changes nothing there.
+
+## Run the migration
+
+```bash
+brew tap armitage-labs/creem
+brew install creem
+creem login --api-key creem_..._KEY
+export GUMROAD_ACCESS_TOKEN=YOUR_TOKEN
+creem migrate gumroad --dry-run
+creem migrate gumroad
+```
+
+| Option                       | What it does                                                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `--gumroad-token <token>`    | Your Gumroad access token, instead of `GUMROAD_ACCESS_TOKEN`                                                                      |
+| `--include-archived`         | Writes unpublished Gumroad products as archived CREEM products instead of skipping them                                           |
+| `--include-membership-codes` | Applies offer codes to memberships too, discounting every renewal (see [Offer codes on memberships](#offer-codes-on-memberships)) |
+| `--dry-run`                  | Has CREEM check the plan with a dry run, prints it and writes nothing                                                             |
+| `--yes`                      | Writes without asking. Required when no terminal is attached                                                                      |
+| `--adopt [answers]`          | Answers adoption proposals, as for [Lemon Squeezy](/getting-started/migrate/lemon-squeezy#creem-checks-the-plan-first)            |
+| `--force`                    | Writes even when CREEM's check refuses items, and leaves those items out                                                          |
+| `--json`                     | Prints the plan as a JSON report. With `--yes`, runs it and prints the result                                                     |
+
+### Running it again
+
+Every object the CLI writes carries its Gumroad id as the key in `external_id`: `gumroad_product_<id>` for a product and for the product group of a tiered membership, `gumroad_variant_<id>` for an option of a product with variants, `gumroad_variant_<id>.<interval>` for a membership tier billed at that interval (for example `gumroad_variant_<id>.monthly`), `gumroad_file_<id>` for a file feature and `gumroad_offer_<id>` for a discount. CREEM keys allow letters, digits and `_ . : -`, so every other character of the id, and `.` itself, is written as `.` and its hex code (`=` becomes `.3D`). Each object is written with CREEM's keyed upsert, which creates it when its key is new and otherwise changes only what differs, so a run that stopped halfway or a second run never creates an object twice. When nothing changed in Gumroad, CREEM's dry run answers every item unchanged and nothing is written.
+
+### CREEM checks the plan first
+
+Before the first write, CREEM checks the products together in one validation and each discount with a dry run. When CREEM refuses an item, nothing is written, the item carries CREEM's error and a hint, and the command exits with `8`. Fix what the error says and run it again, or pass `--force` to write everything else and leave the refused items out. A CREEM product without a key that has the same name, or a discount with the same code, is proposed for adoption and never picked for you, the same way as for [Lemon Squeezy](/getting-started/migrate/lemon-squeezy#creem-checks-the-plan-first).
+
+## What the CLI copies
+
+- **Products** without variants, one CREEM product each, with their name, description (as plain text) and price in cents.
+- **Products with one variant category** become one CREEM product per option, named `<product> - <option>`, at the product's price plus the option's price difference. Gumroad's product list returns options without an ID, so the CLI also reads the product's variant categories and variants (with their IDs) and matches each option to its variant by the category's title and the option's name. When a title or name is missing on either side or appears twice in a category, the product is skipped with the reason in the plan; the CLI never guesses.
+- **Memberships** without tiers become subscriptions: monthly, quarterly, every six months and yearly as they are, and every two years as a custom period of 24 months.
+- **Tiered memberships** become one subscription per tier and billing interval the tier has a price for, named `<product> - <tier> - <interval>` (for example `Studio - Pro - Yearly`). The subscriptions of one Gumroad product go into one CREEM product group, keyed by the Gumroad product. A product group is made whenever a Gumroad product becomes two or more subscriptions. An unpublished product that `--include-archived` writes as archived isn't put in a product group.
+- **Pay what you want.** A one-time product becomes a pay-what-you-want product with Gumroad's minimum as its price. Each option of a product with variants is pay what you want when the product is, as in Gumroad; a tier of a membership follows its own setting. CREEM's pay what you want starts at 1.00, so a product from 0 (`$0+`) becomes a free product, with a warning. Subscriptions can't be pay what you want in CREEM, so a membership gets its minimum price as a fixed price, with a warning.
+- **Files** you uploaded to a product are downloaded to your machine and uploaded to CREEM in the real run, one file feature each, uploaded once. A file CREEM already has with the same name and SHA-256 isn't uploaded again. Each CREEM product gets the files Gumroad gives its buyers: the files embedded in the content buyers get after purchase, or every file of the product when that content embeds none. When the options or tiers of a product share its content, every CREEM product made from it gets the same files. When each option has its own content, each gets only the files embedded in its own content; an option whose content embeds no file gets none, with a warning, because Gumroad's API doesn't say which files it then gives. A file no buyer gets isn't copied.
+- **Offer codes.** A percentage code stays a percentage, and a fixed one becomes a fixed discount in its currency, on the products in that currency only. A code applies to the migrated one-time products it belongs to, including every option made from a product with variants. A universal code applies to the migrated products Gumroad applies it to, leaving out the ones you excluded from it, with a warning, because CREEM doesn't add products you create later. The usage limit becomes the redemption limit, minus the uses Gumroad has already counted. The expiry date carries over.
+
+### Offer codes on memberships
+
+Gumroad's API doesn't say how many membership payments a code discounts, so "50% off for 3 months" can't be told apart from 50% off forever. By default, a code leaves out the memberships it applies to in Gumroad, with a warning, and a code that applies only to memberships is skipped. Create those discounts in CREEM with their real duration. With `--include-membership-codes`, codes apply to memberships too and discount every renewal, forever, so no buyer pays more than in Gumroad, with a warning on each such code; check their duration in CREEM. CREEM has no 100% discount forever, so a 100% code becomes a discount repeating for 1,200 billing cycles, as CREEM advises.
+
+The API also doesn't return a code's limits to certain options, to new or existing customers or to a minimum quantity, so the CREEM discount has none of them; the plan warns about it on every code. Check your codes in Gumroad and set them up in CREEM where needed.
+
+It skips, with the reason in the plan: products with two or more variant categories (a CREEM product has one price), products whose options can't be matched to their variant IDs, bundles, physical products, preorders that aren't released yet, deleted products, unpublished products (unless `--include-archived`), products in other currencies, free memberships, prices below 1.00, and offer codes that start in the future, need a minimum purchase amount, have expired or are used up, are in another currency, are longer than 14 characters, or apply only to memberships (unless `--include-membership-codes`). Files that are external links are listed and not copied.
+
+These are reported and not copied: purchasing power parity prices (also an option's or a tier's), custom checkout fields, purchase limits (also a variant's), rich content (the page buyers get after purchase), product images, and auto-applied codes (buyers enter the code in CREEM). Files that Gumroad only lets buyers stream become downloadable in CREEM, with a warning.
+
+Gumroad's API doesn't return a membership's free trial or its fixed length (a membership that ends after a number of payments), so the CLI copies neither. Set them up in CREEM for the memberships that have them. The API doesn't return the suggested price of a pay-what-you-want product either, so the CREEM product has none.
+
+With `--json`, the report lists every product, file and discount with its action, its CREEM ID, and the reason or error. The exit codes are the same as for [Lemon Squeezy](/getting-started/migrate/lemon-squeezy#with-the-creem-cli): `0` when every item went through, `2` for invalid options or a missing token, `3` when Gumroad or CREEM refused the token, `4` when part of the Gumroad catalog couldn't be read (nothing is written then), `6` when the run finished with failed items, `7` when an adoption proposal is unanswered and `8` when CREEM's check refused an item.
+
+## What doesn't move
+
+Customers, subscriptions, sales, issued license keys, workflows and their emails, and webhooks aren't migrated. Your members keep paying Gumroad until you move them. Create your checkouts and add your webhook endpoint in CREEM.
+
+## Need help?
+
+Email support@creem.io. Tell us how many products and members you have.
