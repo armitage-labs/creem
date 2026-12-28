@@ -13,8 +13,73 @@ function stripAnsi(str: string): string {
   return str.replace(ANSI_RE, "");
 }
 
+const EMOJI_PRESENTATION_RE = /\p{Emoji_Presentation}/u;
+
+function charDisplayWidth(cp: number): number {
+  if (
+    cp === 0 ||
+    cp < 0x20 ||
+    (cp >= 0x7f && cp < 0xa0) ||
+    (cp >= 0x0300 && cp <= 0x036f) ||
+    (cp >= 0x1ab0 && cp <= 0x1aff) ||
+    (cp >= 0x1dc0 && cp <= 0x1dff) ||
+    (cp >= 0x200b && cp <= 0x200d) ||
+    (cp >= 0x20d0 && cp <= 0x20ff) ||
+    (cp >= 0xfe00 && cp <= 0xfe0f) ||
+    (cp >= 0xfe20 && cp <= 0xfe2f) ||
+    cp === 0xfeff ||
+    (cp >= 0xe0100 && cp <= 0xe01ef)
+  ) {
+    return 0;
+  }
+
+  if (
+    (cp >= 0x1100 && cp <= 0x115f) ||
+    cp === 0x2329 ||
+    cp === 0x232a ||
+    (cp >= 0x2e80 && cp <= 0x303e) ||
+    (cp >= 0x3041 && cp <= 0x33ff) ||
+    (cp >= 0x3400 && cp <= 0x4dbf) ||
+    (cp >= 0x4e00 && cp <= 0xa4cf) ||
+    (cp >= 0xac00 && cp <= 0xd7a3) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0xfe10 && cp <= 0xfe19) ||
+    (cp >= 0xfe30 && cp <= 0xfe6f) ||
+    (cp >= 0xff01 && cp <= 0xff60) ||
+    (cp >= 0xffe0 && cp <= 0xffe6) ||
+    (cp >= 0x20000 && cp <= 0x3fffd) ||
+    EMOJI_PRESENTATION_RE.test(String.fromCodePoint(cp))
+  ) {
+    return 2;
+  }
+
+  return 1;
+}
+
+function sliceByDisplayWidth(str: string, maxWidth: number): [string, string] {
+  if (maxWidth <= 0) return ["", str];
+  let width = 0;
+  let i = 0;
+  while (i < str.length) {
+    const cp = str.codePointAt(i)!;
+    const step = cp > 0xffff ? 2 : 1;
+    const w = charDisplayWidth(cp);
+    if (width + w > maxWidth && i > 0) break;
+    width += w;
+    i += step;
+  }
+  return [str.slice(0, i), str.slice(i)];
+}
+
 function displayWidth(str: string): number {
-  return stripAnsi(str).length;
+  const stripped = stripAnsi(str);
+  let width = 0;
+  for (let i = 0; i < stripped.length; ) {
+    const cp = stripped.codePointAt(i)!;
+    width += charDisplayWidth(cp);
+    i += cp > 0xffff ? 2 : 1;
+  }
+  return width;
 }
 
 /**
@@ -23,17 +88,16 @@ function displayWidth(str: string): number {
  */
 function truncateAnsi(str: string, maxWidth: number): string {
   if (maxWidth <= 0) return "";
-  const stripped = stripAnsi(str);
-  if (stripped.length <= maxWidth) return str;
+  if (displayWidth(str) <= maxWidth) return str;
 
-  // Walk the original string, tracking visible character count
+  // Walk the original string, tracking visible display width
   let visible = 0;
   let result = "";
   const ellipsis = maxWidth > 1 ? "\u2026" : "";
   const limit = maxWidth - (ellipsis ? 1 : 0);
   let i = 0;
 
-  while (i < str.length && visible < limit) {
+  while (i < str.length) {
     // Check if current position starts an ANSI escape
     if (str[i] === "\x1b" && str[i + 1] === "[") {
       const end = str.indexOf("m", i);
@@ -43,9 +107,13 @@ function truncateAnsi(str: string, maxWidth: number): string {
         continue;
       }
     }
-    result += str[i];
-    visible++;
-    i++;
+    const cp = str.codePointAt(i)!;
+    const step = cp > 0xffff ? 2 : 1;
+    const w = charDisplayWidth(cp);
+    if (visible + w > limit) break;
+    result += str.slice(i, i + step);
+    visible += w;
+    i += step;
   }
 
   // Close any open ANSI sequences with a reset
@@ -233,14 +301,15 @@ export function wrapDetailLines(lines: string[], maxWidth: number): string[] {
 
     if (kvMatch) {
       // Key-value line: wrap the value portion, indent continuation lines
-      const labelEnd = plain.indexOf(kvMatch[2]!);
+      const labelEnd = displayWidth(plain.slice(0, plain.indexOf(kvMatch[2]!)));
 
       if (labelEnd >= maxWidth) {
         // Label itself fills the line — treat as plain text wrap
-        let remaining = stripAnsi(line);
-        while (remaining.length > maxWidth) {
-          wrapped.push(remaining.slice(0, maxWidth));
-          remaining = remaining.slice(maxWidth);
+        let remaining = plain;
+        while (displayWidth(remaining) > maxWidth) {
+          const [chunk, rest] = sliceByDisplayWidth(remaining, maxWidth);
+          wrapped.push(chunk);
+          remaining = rest;
         }
         if (remaining.length > 0) wrapped.push(remaining);
       } else {
@@ -252,33 +321,35 @@ export function wrapDetailLines(lines: string[], maxWidth: number): string[] {
         // Wrap remaining value text with indentation (plain text for continuations is fine)
         const valueText = kvMatch[2]!;
         const firstValueWidth = maxWidth - labelEnd;
-        if (firstValueWidth < valueText.length && firstValueWidth > 1) {
-          // Account for ellipsis taking one character position on truncated first line
-          // (need at least 2 chars of space to show 1 char + ellipsis)
-          const firstLineValueChars = Math.max(0, firstValueWidth - 1);
-          let remaining = valueText.slice(firstLineValueChars);
+        if (firstValueWidth < displayWidth(valueText) && firstValueWidth > 1) {
+          // Account for ellipsis taking one cell on truncated first line
+          // (need at least 2 cells of space to show 1 cell + ellipsis)
+          const [, afterFirst] = sliceByDisplayWidth(valueText, firstValueWidth - 1);
+          let remaining = afterFirst;
           const wrapWidth = Math.max(1, maxWidth - indentWidth);
           while (remaining.length > 0) {
-            const chunk = remaining.slice(0, wrapWidth);
+            const [chunk, rest] = sliceByDisplayWidth(remaining, wrapWidth);
             wrapped.push(" ".repeat(indentWidth) + chunk);
-            remaining = remaining.slice(wrapWidth);
+            remaining = rest;
           }
         }
       }
     } else {
       // Plain text line: first chunk preserves ANSI colors, rest is plain
-      let remaining = stripAnsi(line);
+      let remaining = plain;
       let isFirst = true;
-      while (remaining.length > maxWidth) {
+      while (displayWidth(remaining) > maxWidth) {
         if (isFirst) {
           wrapped.push(truncateAnsi(line, maxWidth));
           isFirst = false;
-          // Account for ellipsis taking one character position in truncateAnsi
-          remaining = remaining.slice(maxWidth - 1);
+          // Account for ellipsis taking one cell in truncateAnsi
+          const [, rest] = sliceByDisplayWidth(remaining, maxWidth - 1);
+          remaining = rest;
         } else {
           // Continuation lines also need ellipsis when more content follows
-          wrapped.push(remaining.slice(0, maxWidth - 1) + "\u2026");
-          remaining = remaining.slice(maxWidth - 1);
+          const [chunk, rest] = sliceByDisplayWidth(remaining, maxWidth - 1);
+          wrapped.push(chunk + "\u2026");
+          remaining = rest;
         }
       }
       if (remaining.length > 0) {
@@ -307,6 +378,12 @@ function buildBar(controls: string, cols: number): string {
   return chalk.inverse(controls + " ".repeat(padRight));
 }
 
+function fitLine(text: string, cols: number): string {
+  const truncated = truncateAnsi(text, cols);
+  const padRight = Math.max(0, cols - displayWidth(truncated));
+  return truncated + " ".repeat(padRight);
+}
+
 function renderBottomBar<T>(
   descriptor: TuiModuleDescriptor<T>,
   state: TuiState<T>,
@@ -320,24 +397,20 @@ function renderBottomBar<T>(
         : state.statusType === "success"
           ? chalk.green
           : chalk.blue;
-    const msg = truncateAnsi(` ${state.statusMessage}`, cols);
-    const padRight = Math.max(0, cols - displayWidth(msg));
-    return colorFn(msg + " ".repeat(padRight));
+    return colorFn(fitLine(` ${state.statusMessage}`, cols));
   }
 
   if (state.mode === "command") {
-    const msg = ` :${state.commandInput}`;
-    return chalk.inverse(msg.padEnd(cols));
+    return chalk.inverse(fitLine(` :${state.commandInput}`, cols));
   }
 
   if (state.mode === "search") {
-    const msg = ` /${state.searchQuery}`;
-    return chalk.inverse(msg.padEnd(cols));
+    return chalk.inverse(fitLine(` /${state.searchQuery}`, cols));
   }
 
   if (state.mode === "confirm" && state.pendingCommand) {
     const msg = ` ${getCachedEnv().toUpperCase()}: ${state.pendingCommand.name} selected item? (y/n)`;
-    return chalk.yellow.inverse(msg.padEnd(cols));
+    return chalk.yellow.inverse(fitLine(msg, cols));
   }
 
   if (state.mode === "detail") {
