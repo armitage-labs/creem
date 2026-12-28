@@ -21,13 +21,13 @@ import {
 
 export type SplitListEntity = {
   /**
-   * List of split items
-   */
-  items: Array<SplitEntity>;
-  /**
    * Pagination details for the list
    */
   pagination: PaginationEntity;
+  /**
+   * List of split items
+   */
+  items: Array<SplitEntity>;
 };
 
 /** @internal */
@@ -36,13 +36,13 @@ export const SplitListEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  items: z.array(SplitEntity$inboundSchema),
   pagination: PaginationEntity$inboundSchema,
+  items: z.array(SplitEntity$inboundSchema),
 });
 /** @internal */
 export type SplitListEntity$Outbound = {
-  items: Array<SplitEntity$Outbound>;
   pagination: PaginationEntity$Outbound;
+  items: Array<SplitEntity$Outbound>;
 };
 
 /** @internal */
@@ -51,8 +51,8 @@ export const SplitListEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   SplitListEntity
 > = z.object({
-  items: z.array(SplitEntity$outboundSchema),
   pagination: PaginationEntity$outboundSchema,
+  items: z.array(SplitEntity$outboundSchema),
 });
 
 export function splitListEntityToJSON(

@@ -7,6 +7,13 @@ import { ListCustomersResponse } from "creem/models/operations";
 
 let value: ListCustomersResponse = {
   result: {
+    pagination: {
+      totalRecords: 0,
+      totalPages: 0,
+      currentPage: 1,
+      nextPage: 2,
+      prevPage: null,
+    },
     items: [
       {
         id: "<id>",
@@ -23,13 +30,6 @@ let value: ListCustomersResponse = {
         updatedAt: new Date("2023-01-01T00:00:00Z"),
       },
     ],
-    pagination: {
-      totalRecords: 0,
-      totalPages: 0,
-      currentPage: 1,
-      nextPage: 2,
-      prevPage: null,
-    },
   },
 };
 ```
