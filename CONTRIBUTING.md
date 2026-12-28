@@ -145,17 +145,19 @@ For product support and usage questions, use the support routes in the
 
 ### Draft, ready, and `Don't merge`
 
-| State                 | Meaning                                                                  |
-| --------------------- | ------------------------------------------------------------------------ |
-| Draft                 | The content is unfinished. Nobody needs to review it yet.                |
-| Ready                 | The content is finished. Review it, and merge it once it is approved.    |
-| Ready + `Don't merge` | The content is finished. Review it now, but something must happen first. |
+A pull request is in one of three states:
 
-Use the label when the merge waits for something outside the pull request, such
-as a backend deploy, a feature going live, or a manual step:
+| State                 | Content     | Review | Merge                                        |
+| --------------------- | ----------- | ------ | -------------------------------------------- |
+| Draft                 | In progress | No     | No                                           |
+| Ready + `Don't merge` | Finished    | Yes    | Once it is approved and the condition is met |
+| Ready                 | Finished    | Yes    | Once it is approved                          |
 
-1. Open the pull request as ready and add the `Don't merge` label. If you can't
-   add labels, say so in the description and a maintainer adds it.
+Use the `Don't merge` label when the merge waits for something outside the pull
+request, such as a backend deploy, a feature going live, or a manual step:
+
+1. Add the label. If you can't add labels, say so in the description and a
+   maintainer adds it.
 2. Under a `## Before merge` heading in the description, name the condition, how
    to check it, who confirms it, and the ticket if there is one.
 3. Whoever confirms the condition removes the label. The pull request can then

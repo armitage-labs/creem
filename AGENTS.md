@@ -111,16 +111,15 @@ only `@AGENTS.md`. Put new instructions in `AGENTS.md`, never in `CLAUDE.md`.
 
 ## Pull request state
 
-Open a finished pull request as ready, even when its merge must wait for
-something else, such as a backend deploy or a manual step. In that case add the
-`Don't merge` label when you open it, and name the condition, how to check it
-and who confirms it under `## Before merge` in the description. Draft means the
-content itself is unfinished.
+A pull request is in one of three states. Pick the one that matches it:
 
-The label blocks the merge through the required `conventional_pr_title` check.
-Remove it only after you verified the condition or its owner confirmed it, and
-say in a comment what you checked. See
-[CONTRIBUTING.md](./CONTRIBUTING.md#draft-ready-and-dont-merge).
+- **Draft:** the content is still in progress and not up for review.
+- **Ready with the `Don't merge` label:** the content is finished and up for
+  review, but the merge waits for something outside the pull request, such as a
+  backend deploy or a manual step. Name that condition under `## Before merge`
+  in the description, and remove the label only once the condition is met.
+- **Ready:** the content is finished, up for review, and can be merged once it
+  is approved.
 
 ## Releases and documentation
 
