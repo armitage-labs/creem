@@ -109,6 +109,19 @@ package. Claude Code reads `CLAUDE.md` instead, so every directory with an
 `AGENTS.md` that Claude Code should load also has a `CLAUDE.md` that contains
 only `@AGENTS.md`. Put new instructions in `AGENTS.md`, never in `CLAUDE.md`.
 
+## Pull request state
+
+Open a finished pull request as ready, even when its merge must wait for
+something else, such as a backend deploy or a manual step. In that case add the
+`Don't merge` label when you open it, and name the condition, how to check it
+and who confirms it under `## Before merge` in the description. Draft means the
+content itself is unfinished.
+
+The label blocks the merge through the required `conventional_pr_title` check.
+Remove it only after you verified the condition or its owner confirmed it, and
+say in a comment what you checked. See
+[CONTRIBUTING.md](./CONTRIBUTING.md#draft-ready-and-dont-merge).
+
 ## Releases and documentation
 
 Add a changeset for user-visible behavior, APIs, types, CLI output, shipped
