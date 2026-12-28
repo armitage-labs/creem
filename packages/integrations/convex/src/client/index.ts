@@ -720,6 +720,7 @@ export class Creem {
       successUrl,
       units,
       metadata,
+      discountCode,
     }: {
       productId: string;
       entityId: string;
@@ -728,6 +729,7 @@ export class Creem {
       successUrl?: string;
       units?: number;
       metadata?: Record<string, string>;
+      discountCode?: string;
     },
   ): Promise<CheckoutEntity> {
     const dbCustomer = await ctx.runQuery(
@@ -741,6 +743,7 @@ export class Creem {
       productId,
       ...(successUrl ? { successUrl } : {}),
       units,
+      ...(discountCode ? { discountCode } : {}),
       metadata: {
         ...(metadata ?? {}),
         convexUserId: userId,
@@ -2125,6 +2128,7 @@ export class Creem {
           ...(resolvedSuccessUrl ? { successUrl: resolvedSuccessUrl } : {}),
           units: args.units,
           metadata: args.metadata,
+          discountCode: args.discountCode,
         });
         let checkoutUrl = checkout.checkoutUrl;
         if (!checkoutUrl)
