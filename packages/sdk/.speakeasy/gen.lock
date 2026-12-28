@@ -4,7 +4,7 @@ management:
   docVersion: v1
   speakeasyVersion: 1.797.0
   generationVersion: 2.937.18
-  releaseVersion: 2.6.0
+  releaseVersion: 2.7.0
   repoURL: https://github.com/armitage-labs/creem.git
   repoSubDirectory: packages/sdk
   installationURL: https://github.com/armitage-labs/creem
@@ -2157,7 +2157,7 @@ examples:
           page_size: 10
       responses:
         "200":
-          application/json: {"items": [{"id": "<id>", "mode": "test", "object": "commission", "affiliate": "aff_1234567890", "amount": 600, "currency": "USD", "status": "paid", "sale": "tran_1234567890", "tier": 1, "created_at": 44.95}], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": [{"id": "<id>", "mode": "test", "object": "commission", "affiliate": "aff_1234567890", "amount": 600, "currency": "USD", "status": "paid", "sale": "tran_1234567890", "tier": 1, "created_at": 44.95}]}
   listAffiliateInvites:
     speakeasy-default-list-affiliate-invites:
       parameters:
@@ -2166,7 +2166,7 @@ examples:
           page_size: 50
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   listAffiliates:
     speakeasy-default-list-affiliates:
       parameters:
@@ -2175,7 +2175,7 @@ examples:
           page_size: 50
       responses:
         "200":
-          application/json: {"items": [{"id": "<id>", "mode": "test", "object": "affiliate", "email": "partner@example.com", "name": "Jane Partner", "status": "active", "referral_code": "a1b2c3d4", "referral_link": "https://creem.io/affiliate?code=a1b2c3d4", "clicks": 128, "conversions": 12, "earnings": 4200, "currency": "USD"}], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": [{"id": "<id>", "mode": "test", "object": "affiliate", "email": "partner@example.com", "name": "Jane Partner", "status": "active", "referral_code": "a1b2c3d4", "referral_link": "https://creem.io/affiliate?code=a1b2c3d4", "clicks": 128, "conversions": 12, "earnings": 4200, "currency": "USD"}]}
   listCustomerCreditsAccountEntries:
     speakeasy-default-list-customer-credits-account-entries:
       parameters:
@@ -2213,7 +2213,7 @@ examples:
           page_size: 10
       responses:
         "200":
-          application/json: {"items": [{"id": "<id>", "mode": "test", "object": "<value>", "product_id": "prod_abc123", "status": "inactive", "key": "ABC123-XYZ456-XYZ456-XYZ456", "activation": 5, "activation_limit": 1, "expires_at": "2023-09-13T00:00:00Z", "created_at": "2023-09-13T00:00:00Z", "instance": {"id": "<id>", "mode": "sandbox", "object": "license-instance", "name": "My Customer License Instance", "status": "active", "created_at": "2023-09-13T00:00:00Z"}}], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": [{"id": "<id>", "mode": "test", "object": "<value>", "product_id": "prod_abc123", "status": "inactive", "key": "ABC123-XYZ456-XYZ456-XYZ456", "activation": 5, "activation_limit": 1, "expires_at": "2023-09-13T00:00:00Z", "created_at": "2023-09-13T00:00:00Z", "instance": {"id": "<id>", "mode": "sandbox", "object": "license-instance", "name": "My Customer License Instance", "status": "active", "created_at": "2023-09-13T00:00:00Z"}}]}
   listCustomerOrders:
     speakeasy-default-list-customer-orders:
       parameters:
@@ -2224,7 +2224,7 @@ examples:
           page_size: 10
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   listCustomerSubscriptions:
     speakeasy-default-list-customer-subscriptions:
       parameters:
@@ -2235,7 +2235,7 @@ examples:
           page_size: 10
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   listCustomers:
     speakeasy-default-list-customers:
       parameters:
@@ -2246,7 +2246,7 @@ examples:
           x-api-key: "<value>"
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   listLicenseInstances:
     speakeasy-default-list-license-instances:
       parameters:
@@ -2257,7 +2257,7 @@ examples:
           page_size: 10
       responses:
         "200":
-          application/json: {"items": [{"id": "<id>", "mode": "prod", "object": "license-instance", "name": "My Customer License Instance", "status": "active", "created_at": "2023-09-13T00:00:00Z"}], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": [{"id": "<id>", "mode": "prod", "object": "license-instance", "name": "My Customer License Instance", "status": "active", "created_at": "2023-09-13T00:00:00Z"}]}
   listMeters:
     speakeasy-default-list-meters:
       parameters:
@@ -2305,7 +2305,7 @@ examples:
           page_size: 50
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   listUsageEvents:
     speakeasy-default-list-usage-events:
       parameters:
@@ -2326,7 +2326,7 @@ examples:
           page_size: 10
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   logout: {}
   pauseSubscription:
     speakeasy-default-pause-subscription:
@@ -2519,7 +2519,7 @@ examples:
           created_before: "2024-12-31T23:59:59Z"
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   searchProducts:
     speakeasy-default-search-products:
       parameters:
@@ -2531,7 +2531,7 @@ examples:
           x-api-key: "<value>"
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   searchSubscriptions:
     speakeasy-default-search-subscriptions:
       parameters:
@@ -2544,7 +2544,7 @@ examples:
           customer_id: "cust_1234567890"
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   searchTransactions:
     speakeasy-default-search-transactions:
       parameters:
@@ -2561,7 +2561,7 @@ examples:
           x-api-key: "<value>"
       responses:
         "200":
-          application/json: {"items": [], "pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}}
+          application/json: {"pagination": {"total_records": 0, "total_pages": 0, "current_page": 1, "next_page": 2, "prev_page": null}, "items": []}
   signInWithGoogle: {}
   unarchiveMeter:
     speakeasy-default-unarchive-meter:

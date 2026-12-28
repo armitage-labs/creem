@@ -21,13 +21,13 @@ import {
 
 export type AffiliateInviteListEntity = {
   /**
-   * List of affiliate invitation items
-   */
-  items: Array<AffiliateInviteEntity>;
-  /**
    * Pagination details for the list
    */
   pagination: PaginationEntity;
+  /**
+   * List of affiliate invitation items
+   */
+  items: Array<AffiliateInviteEntity>;
 };
 
 /** @internal */
@@ -36,13 +36,13 @@ export const AffiliateInviteListEntity$inboundSchema: z.ZodType<
   z.ZodTypeDef,
   unknown
 > = z.object({
-  items: z.array(AffiliateInviteEntity$inboundSchema),
   pagination: PaginationEntity$inboundSchema,
+  items: z.array(AffiliateInviteEntity$inboundSchema),
 });
 /** @internal */
 export type AffiliateInviteListEntity$Outbound = {
-  items: Array<AffiliateInviteEntity$Outbound>;
   pagination: PaginationEntity$Outbound;
+  items: Array<AffiliateInviteEntity$Outbound>;
 };
 
 /** @internal */
@@ -51,8 +51,8 @@ export const AffiliateInviteListEntity$outboundSchema: z.ZodType<
   z.ZodTypeDef,
   AffiliateInviteListEntity
 > = z.object({
-  items: z.array(AffiliateInviteEntity$outboundSchema),
   pagination: PaginationEntity$outboundSchema,
+  items: z.array(AffiliateInviteEntity$outboundSchema),
 });
 
 export function affiliateInviteListEntityToJSON(

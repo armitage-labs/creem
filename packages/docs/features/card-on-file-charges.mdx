@@ -32,14 +32,17 @@ Every charge is a full CREEM order. Tax, invoices, receipts, fraud checks, payou
 A charge works only when all of these are true:
 
 1. **Card-on-file charges are enabled for your store.** The feature is available on request. Contact [support@creem.io](mailto:support@creem.io) to turn it on.
-2. **The product has Auto top-ups switched on.** It must be a one-time product with a fixed price. Subscriptions, pay what you want and usage pricing can't use it.
-3. **The customer has a card on file for that store.** They paid for an Auto top-ups product through a CREEM checkout with a card, and saw the notice above the Pay button.
+2. **The product has Card-on-file charges switched on.** It must have a fixed price, one-time or subscription. Pay what you want, usage pricing and free products can't use it.
+3. **The customer has a card on file for that store.** They paid for a product with Card-on-file charges switched on, one-time or subscription, through a CREEM checkout with a card, and saw the notice above the Pay button. Apple Pay and Google Pay payments don't save a card.
 4. **The customer hasn't stopped it.** Charges stop when the customer asks CREEM to stop them, when the card is replaced or can no longer be used, or when the customer's data is erased.
 
-<Warning>
-  Cards saved by a subscription checkout can't be charged yet. Today, a card is on file only after
-  the customer pays for a one-time product with Auto top-ups switched on.
-</Warning>
+<Note>
+  A subscription checkout saves the card too, once Card-on-file charges are switched on for the
+  plan. Customers who subscribed before you switched it on don't have a card on file yet. They get
+  one the next time they pay through a CREEM checkout for a product with Card-on-file charges
+  switched on. A top-up on a subscription product is a separate one-time order. It never changes the
+  subscription, its price or its billing date.
+</Note>
 
 ## How it works
 
@@ -49,7 +52,7 @@ sequenceDiagram
     participant App as Your App
     participant Creem as Creem API
 
-    Customer->>Creem: Pays for an Auto top-ups product at checkout
+    Customer->>Creem: Pays for a Card-on-file charges product at checkout
     Creem-->>Customer: Card saved behind the checkout notice
     App->>Creem: POST /v1/customers/{customer_id}/charge
     Creem-->>App: 201 charged (order paid, credits granted)
@@ -58,14 +61,14 @@ sequenceDiagram
 ## Set it up
 
 <Steps>
-  <Step title="Switch on Auto top-ups for a product">
-    In the dashboard, open **Products**, create or edit a one-time product with a fixed price, and
-    switch on **Auto top-ups** in the Pricing section.
+  <Step title="Switch on Card-on-file charges for a product">
+    In the dashboard, open **Products**, create or edit a product with a fixed price (one-time or
+    subscription), and switch on **Card-on-file charges** in the Pricing section.
 
     <Frame>
       <img
         src="/images/card-on-file-charges/dashboard-auto-top-ups-switch.png"
-        alt="The Auto top-ups switch in the Pricing section of the product form"
+        alt="The Card-on-file charges switch in the Pricing section of the product form"
       />
     </Frame>
 
@@ -164,7 +167,7 @@ CREEM caps card-on-file charges to protect your customers and your store:
 
 ## Good to know
 
-- **One card per customer per store.** When a customer pays for an Auto top-ups product again, the newer card replaces the old one for your store.
+- **One card per customer per store.** When a customer pays for a Card-on-file charges product again, the newer card replaces the old one for your store.
 - **Refunds work as usual.** A charge is an order, so you refund it from the dashboard or the API. A full refund also takes back the credits it granted.
 - **Customers can stop charges.** Today they do so by contacting [support@creem.io](mailto:support@creem.io), as the checkout notice says.
 
