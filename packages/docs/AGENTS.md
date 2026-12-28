@@ -382,9 +382,9 @@ The `llms.txt` file at the root provides an LLM-friendly summary of Creem. This 
 
 ## Legal Entity
 
-- **Company Name**: Armitage Labs OÜ (Estonia)
+- **Company Name**: CREEM OÜ (Estonia)
 - **Product Name**: Creem
-- Use "Armitage Labs OÜ" only in legal/compliance contexts (terms of service, invoices, email footers)
+- Use "CREEM OÜ" only in legal/compliance contexts (terms of service, invoices, email footers)
 - Use "Creem" for all product branding and documentation
 
 ---
