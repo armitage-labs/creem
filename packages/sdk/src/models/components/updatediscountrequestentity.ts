@@ -24,7 +24,7 @@ export type UpdateDiscountRequestEntity = {
    */
   name?: string | undefined;
   /**
-   * The type of the discount. Fixed once the discount has been redeemed, or while a checkout confirmed with it in the last 7 days holds it (`409` `discount_redeemed`); the same applies to `amount`, `percentage`, `currency`, `duration` and `duration_in_months`. Changing it needs the new `amount` or `percentage`.
+   * The type of the discount, either "percentage" or "fixed". Required when creating a discount.
    */
   type?: DiscountType | undefined;
   /**
@@ -48,7 +48,7 @@ export type UpdateDiscountRequestEntity = {
    */
   maxRedemptions?: number | null | undefined;
   /**
-   * The duration type. Fixed once the discount has been redeemed.
+   * The duration type for the discount. Required when creating a discount.
    */
   duration?: CouponDurationType | undefined;
   /**

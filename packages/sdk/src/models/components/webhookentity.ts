@@ -61,6 +61,9 @@ export type WebhookEntity = {
    * Whether the endpoint receives deliveries. Disabled endpoints keep their configuration but receive nothing.
    */
   status: WebhookStatus;
+  /**
+   * Event types delivered to this endpoint. An empty list means every event type.
+   */
   events: Array<WebhookEventType>;
   /**
    * The signing secret used to verify delivery signatures. Only returned when the endpoint is created; retrieve it later via the secret endpoint.

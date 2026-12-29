@@ -7,7 +7,7 @@ import * as openEnums from "../../types/enums.js";
 import { OpenEnum } from "../../types/enums.js";
 
 /**
- * The event type carried in the delivery.
+ * Event types delivered to this endpoint. An empty list means every event type.
  */
 export const WebhookEventType = {
   CheckoutCompleted: "checkout.completed",
@@ -31,7 +31,7 @@ export const WebhookEventType = {
   MarketplaceGrantRequested: "marketplace.grant.requested",
 } as const;
 /**
- * The event type carried in the delivery.
+ * Event types delivered to this endpoint. An empty list means every event type.
  */
 export type WebhookEventType = OpenEnum<typeof WebhookEventType>;
 
