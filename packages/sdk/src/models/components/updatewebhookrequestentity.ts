@@ -30,6 +30,9 @@ export type UpdateWebhookRequestEntity = {
    * Whether the endpoint receives deliveries. Disabled endpoints keep their configuration but receive nothing.
    */
   status?: WebhookStatus | undefined;
+  /**
+   * Event types to deliver to this endpoint. An empty list subscribes the endpoint to every event type.
+   */
   events?: Array<WebhookEventType> | undefined;
 };
 

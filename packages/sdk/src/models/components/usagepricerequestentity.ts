@@ -53,7 +53,7 @@ export type UsagePriceRequestEntity = {
    */
   settlementMode: UsagePriceSettlementMode;
   /**
-   * Credit bucket a prepaid charge debits: `shared` (the customer default wallet) or `per_unit` (a bucket named after the meter unit label, or `target_account_name`). Defaults to `shared`.
+   * Credit bucket a prepaid charge debits: `shared` (the customer default wallet) or `per_unit` (a bucket named after the meter unit label, or `target_account_name`).
    */
   targetAccount?: UsagePriceTargetAccount | undefined;
   /**
@@ -61,7 +61,7 @@ export type UsagePriceRequestEntity = {
    */
   targetAccountName?: string | null | undefined;
   /**
-   * Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts. Defaults to `free`.
+   * Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts.
    */
   trialUsageMode?: UsagePriceTrialUsageMode | undefined;
 };
