@@ -142,12 +142,14 @@ const createWebhookHandler = (creem: Creem, options: CreemOptions) => {
 
         const object = current ?? subscriptionEvent.object;
         // The handlers store the status their event stands for. For a late event, the subscription's
-        // own status is the right one, unless the event reports an end that still holds.
+        // own status is the right one, unless the event reports an end that still holds. A canceled
+        // subscription stays canceled when CREEM reports the end of its last period.
         const { eventType } = subscriptionEvent;
         const isExpiry = eventType === "subscription.expired";
         const isEnd = isExpiry || eventType === "subscription.canceled";
         const useOwnStatus =
-          (current || isExpiry) && !(isEnd && mayRevokeAccess(subscriptionEvent, current));
+          current?.status === "canceled" ||
+          ((current || isExpiry) && !(isEnd && mayRevokeAccess(subscriptionEvent, current)));
         const applied = await persist(
           useOwnStatus
             ? onSubscriptionUpdate(

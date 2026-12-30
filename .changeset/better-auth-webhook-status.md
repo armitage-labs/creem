@@ -17,5 +17,5 @@ Webhooks that fail are now retried. The webhook route answered HTTP 200 even whe
 - For events older than 10 seconds, the plugin asks CREEM for the subscription's current state. The stored subscription, `onGrantAccess` and `onRevokeAccess` follow that state, so a late retry does not bring back an outdated one. Event-specific callbacks still receive the event as it was sent.
 - `onGrantAccess` no longer runs for a payment on a canceled, expired or paused subscription, and `onRevokeAccess` no longer runs for an expiry when the subscription was already renewed.
 - A repeated `checkout.completed` no longer resets a stored subscription's status, period or product.
-- Events that arrive after a cancellation no longer reopen the stored subscription.
+- Events that arrive after a cancellation no longer reopen the stored subscription. It also stays `canceled` when CREEM reports the end of its last period; before, it changed to `expired`.
 - Event types the plugin does not handle, such as `credits.granted`, are acknowledged with `200`.

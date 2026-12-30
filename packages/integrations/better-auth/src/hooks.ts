@@ -139,7 +139,7 @@ export async function onCheckoutCompleted(
         if (!existingSubscription) {
           current = await getCurrent?.();
           // The lookup takes a moment, in which another delivery can have created the row.
-          if (current) existingSubscription = await findExisting();
+          existingSubscription = await findExisting();
         }
 
         if (existingSubscription) {
@@ -424,8 +424,8 @@ async function updateSubscriptionFromEvent(
       return;
     }
 
-    // A delayed event must not reopen a terminated subscription. `canceled` is final, although CREEM
-    // may still report the end of its last period as `expired`. An expired subscription can be
+    // A delayed event must not reopen a terminated subscription. `canceled` is final and also stays
+    // when CREEM reports the end of the last period as `expired`. An expired subscription can be
     // followed by a payment, but not by a scheduled cancellation. The status `scheduled_cancel`
     // alone does not tell the two apart: the customer can cancel right after the payment.
     const isNewPaidPeriod = (isLate || isPayment) && isPaidUp(subscriptionData);
@@ -434,9 +434,7 @@ async function updateSubscriptionFromEvent(
         ? isNewPaidPeriod
           ? ["canceled"]
           : ["canceled", "expired"]
-        : status !== "canceled" &&
-            status !== "expired" &&
-            subscription.creemSubscriptionId === subscriptionData.id
+        : status !== "canceled" && subscription.creemSubscriptionId === subscriptionData.id
           ? ["canceled"]
           : [];
     const isTerminated = (record: SubscriptionRecord | null | undefined) =>

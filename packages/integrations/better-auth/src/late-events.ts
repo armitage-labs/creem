@@ -21,10 +21,13 @@ const PAID_UP_STATUSES = new Set<string>(["active", "trialing", "scheduled_cance
 
 /**
  * Whether a later lookup can succeed. The SDK throws a `CreemError` once it has a complete answer.
- * Anything else is a connection that failed or timed out, also halfway through the answer.
+ * Anything else is a connection that failed or timed out, or an answer that was cut off.
  */
 const isTemporary = (error: unknown) =>
-  !(error instanceof CreemError) || error.statusCode === 429 || error.statusCode >= 500;
+  !(error instanceof CreemError) ||
+  error.statusCode === 408 ||
+  error.statusCode === 429 ||
+  error.statusCode >= 500;
 
 const hasPeriodEnded = (subscription: NormalizedSubscriptionEntity) =>
   new Date(subscription.current_period_end_date).getTime() <= Date.now();

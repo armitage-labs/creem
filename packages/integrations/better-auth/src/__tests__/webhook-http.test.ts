@@ -416,7 +416,7 @@ describe("late webhook retries", () => {
     },
   );
 
-  it.each(["unreachable", 429, 503])(
+  it.each(["unreachable", 408, 429, 503])(
     "answers 500 and changes nothing when the lookup fails temporarily: %s",
     async (failure) => {
       const onRevokeAccess = vi.fn();
@@ -502,17 +502,20 @@ describe("late webhook retries", () => {
     expect(creemApi).not.toHaveBeenCalled();
   });
 
-  it("does not store a late checkout twice when another delivery finishes during the lookup", async () => {
-    const { db, deliver } = setup();
-    currentSubscriptionIs("active");
-    const answer = creemApi.getMockImplementation()!;
-    creemApi.mockImplementationOnce(async (...args) => {
-      await deliver("checkout.completed", mockCheckout);
-      return answer(...args);
-    });
-    expect((await deliver("checkout.completed", mockCheckout, hoursAgo(1))).status).toBe(200);
-    expect(db.creem_subscription).toHaveLength(1);
-  });
+  it.each(["answers", "refuses"])(
+    "does not store a late checkout twice when another delivery finishes before CREEM %s",
+    async (outcome) => {
+      const { db, deliver } = setup();
+      currentSubscriptionIs("active");
+      const answer = creemApi.getMockImplementation()!;
+      creemApi.mockImplementationOnce(async (...args) => {
+        await deliver("checkout.completed", mockCheckout);
+        return outcome === "answers" ? answer(...args) : Response.json({}, { status: 403 });
+      });
+      expect((await deliver("checkout.completed", mockCheckout, hoursAgo(1))).status).toBe(200);
+      expect(db.creem_subscription).toHaveLength(1);
+    },
+  );
 
   it("revokes access although the expiry of a subscription set to cancel cannot be stored", async () => {
     const onRevokeAccess = vi.fn();
@@ -637,13 +640,50 @@ describe("events that arrive out of order", () => {
     },
   );
 
-  it("still reports the expiry of a canceled subscription", async () => {
-    const onSubscriptionExpired = vi.fn();
-    const { deliver } = setup({ onSubscriptionExpired });
+  // `row` is what an earlier cancellation left behind: stored, or lost because its write failed.
+  it.each([
+    ["stored", "in time", 0],
+    ["stored", "late", 6],
+    ["lost", "late", 6],
+  ])(
+    "keeps a subscription canceled (%s) when its last period is reported as expired %s",
+    async (row, _when, hours) => {
+      const onSubscriptionExpired = vi.fn();
+      const onRevokeAccess = vi.fn();
+      const onGrantAccess = vi.fn();
+      const { db, deliver } = setup({ onSubscriptionExpired, onRevokeAccess, onGrantAccess });
+      await deliver("checkout.completed", mockCheckout);
+      if (row === "stored") await deliver("subscription.canceled", subscription("canceled"));
+      onRevokeAccess.mockClear();
+
+      const ended = { ...mockSubscription, status: "canceled" };
+      currentSubscriptionIs("canceled", { current_period_end_date: "2025-01-01T00:00:00.000Z" });
+      expect((await deliver("subscription.expired", ended, hoursAgo(hours))).status).toBe(200);
+      expect(db.creem_subscription[0].status).toBe("canceled");
+      expect(onSubscriptionExpired).toHaveBeenCalledTimes(1);
+      expect(onRevokeAccess).toHaveBeenCalledTimes(1);
+
+      // So a payment that is retried afterwards stays out, even if CREEM refuses the lookup.
+      creemApi.mockImplementation(async () => Response.json({}, { status: 403 }));
+      await deliver("subscription.paid", subscription("active"), hoursAgo(12));
+      expect(db.creem_subscription[0].status).toBe("canceled");
+      expect(onGrantAccess).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not reopen an expired subscription for a payment whose period is over", async () => {
+    const onGrantAccess = vi.fn();
+    const { db, deliver } = setup({ onGrantAccess });
     await deliver("checkout.completed", mockCheckout);
-    await deliver("subscription.canceled", subscription("canceled"));
-    await deliver("subscription.expired", subscription("canceled"));
-    expect(onSubscriptionExpired).toHaveBeenCalledTimes(1);
+    await deliver("subscription.expired", mockSubscription);
+    const ended = {
+      ...mockSubscription,
+      status: "scheduled_cancel",
+      current_period_end_date: "2025-01-01T00:00:00.000Z",
+    };
+    await deliver("subscription.paid", ended);
+    expect(db.creem_subscription[0].status).toBe("expired");
+    expect(onGrantAccess).not.toHaveBeenCalled();
   });
 
   it.each([
