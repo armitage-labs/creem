@@ -29,8 +29,8 @@ function createSubscriptionStore() {
     for (const condition of where) {
       if (
         condition.field === "status" &&
-        condition.operator === "not_in" &&
-        condition.value.includes(record.status)
+        condition.operator === "ne" &&
+        condition.value === record.status
       ) {
         return null;
       }

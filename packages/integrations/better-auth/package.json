@@ -95,6 +95,7 @@
     "better-auth": "^1.5.6",
     "better-call": "^2.0.1",
     "better-sqlite3": "^12.8.0",
+    "drizzle-orm": "^0.45.1",
     "prettier": "^3.8.1",
     "tsup": "^8.0.0",
     "typescript": "^5",

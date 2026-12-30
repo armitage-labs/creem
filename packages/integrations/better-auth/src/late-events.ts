@@ -1,5 +1,7 @@
 import type { Creem } from "creem";
-import type { NormalizedWebhookEvent } from "@creem_io/webhook-types";
+import { subscriptionEntityToJSON } from "creem/models/components";
+import { CreemError, HTTPClientError } from "creem/models/errors";
+import type { NormalizedSubscriptionEntity, NormalizedWebhookEvent } from "@creem_io/webhook-types";
 import { logger } from "better-auth";
 import type { CreemOptions } from "./types.js";
 
@@ -16,97 +18,78 @@ const LOOKUP_TIMEOUT_MS = 5_000;
 
 const INACTIVE_STATUSES = new Set<string>(["canceled", "expired", "paused"]);
 
-export const isInactive = (event: SubscriptionWebhookEvent) =>
-  INACTIVE_STATUSES.has(event.object.status);
+/** Connection errors, timeouts and server errors. A later attempt can succeed. */
+const isTemporary = (error: unknown) =>
+  error instanceof HTTPClientError ||
+  (error instanceof CreemError && (error.statusCode === 429 || error.statusCode >= 500));
 
-export type RefreshedEvent = {
-  event: NormalizedWebhookEvent;
-  /** Whether the event was late and now carries the subscription's current status and period. */
-  refreshed: boolean;
-  /** The subscription's current product, when the event was refreshed. */
-  currentProductId?: string;
-};
+const isInactive = (subscription: NormalizedSubscriptionEntity) =>
+  INACTIVE_STATUSES.has(subscription.status);
+
+const hasPeriodEnded = (subscription: NormalizedSubscriptionEntity) =>
+  new Date(subscription.current_period_end_date).getTime() <= Date.now();
 
 /**
  * Retries carry the original payload and keep its `created_at`. They can arrive hours later, after
- * events that changed the subscription again. A late event therefore gets the subscription's
- * current status and period from CREEM, so that it cannot bring back an outdated state.
+ * events that changed the subscription again. For a late event this returns the subscription as it
+ * is now, in the shape of a webhook payload, so that an outdated state is not brought back.
  *
- * If the lookup fails, the event is processed as delivered.
+ * Returns `undefined` when the event is recent, has no subscription, or CREEM refuses the lookup,
+ * for example because the API key may not read subscriptions. Throws when CREEM cannot be reached:
+ * the delivery then fails and is repeated.
  */
-export async function refreshLateEvent(
+export async function getCurrentSubscription(
   creem: Creem,
   options: CreemOptions,
   event: NormalizedWebhookEvent,
-): Promise<RefreshedEvent> {
-  const subscription =
-    event.eventType === "checkout.completed"
-      ? event.object.subscription
-      : event.object.object === "subscription"
-        ? event.object
-        : undefined;
+): Promise<NormalizedSubscriptionEntity | undefined> {
+  if (!options.apiKey || Date.now() - event.created_at < LATE_AFTER_MS) return undefined;
 
-  if (!subscription?.id || !options.apiKey || Date.now() - event.created_at < LATE_AFTER_MS) {
-    return { event, refreshed: false };
-  }
+  const subscriptionId =
+    event.eventType === "checkout.completed"
+      ? event.object.subscription?.id
+      : event.eventType.startsWith("subscription.")
+        ? event.object.id
+        : undefined;
+  if (!subscriptionId) return undefined;
 
   try {
     const current = await creem.subscriptions.get(
-      { subscriptionId: subscription.id },
+      { subscriptionId },
       { timeoutMs: LOOKUP_TIMEOUT_MS, retries: { strategy: "none" } },
     );
-    // Webhook payloads are JSON: their dates are ISO strings, although the types say `Date`.
-    const toPayloadDate = (date: Date | undefined, delivered: Date) =>
-      date ? (date.toISOString() as unknown as Date) : delivered;
-    const refreshedSubscription = {
-      ...subscription,
-      status: current.status as typeof subscription.status,
-      current_period_start_date: toPayloadDate(
-        current.currentPeriodStartDate,
-        subscription.current_period_start_date,
-      ),
-      current_period_end_date: toPayloadDate(
-        current.currentPeriodEndDate,
-        subscription.current_period_end_date,
-      ),
-    };
-    const object =
-      event.eventType === "checkout.completed"
-        ? { ...event.object, subscription: refreshedSubscription }
-        : refreshedSubscription;
-
-    return {
-      event: { ...event, object } as NormalizedWebhookEvent,
-      refreshed: true,
-      currentProductId: typeof current.product === "string" ? current.product : current.product.id,
-    };
+    if (typeof current.product === "string" || typeof current.customer === "string") {
+      throw new Error("The product or customer is not expanded");
+    }
+    return JSON.parse(subscriptionEntityToJSON(current)) as NormalizedSubscriptionEntity;
   } catch (error) {
+    if (isTemporary(error)) throw error;
+
     const message = error instanceof Error ? error.message : String(error);
-    logger.warn(
-      `[creem] Could not check the current state of subscription ${subscription.id} for a late webhook: ${message}`,
+    logger.error(
+      `[creem] Could not check the current state of subscription ${subscriptionId}. The late webhook is processed as delivered: ${message}`,
     );
-    return { event, refreshed: false };
+    return undefined;
   }
 }
 
-/** Whether the subscription has moved on, so that acting on this event would be wrong. */
-export function isSuperseded(event: SubscriptionWebhookEvent, refreshed: boolean): boolean {
-  switch (event.eventType) {
-    case "subscription.expired":
-      // Sent when a billing period ends without a renewal. A renewal can still follow.
-      return (
-        !isInactive(event) && new Date(event.object.current_period_end_date).getTime() > Date.now()
-      );
-    case "subscription.active":
-    case "subscription.trialing":
-      return refreshed && isInactive(event);
-    case "subscription.paused":
-      return refreshed && !isInactive(event);
-    case "subscription.scheduled_cancel":
-    case "subscription.past_due":
-    case "subscription.unpaid":
-      return refreshed && event.eventType !== `subscription.${event.object.status}`;
-    default:
-      return false;
+/** Whether a granting event may still give access. `current` is only known for late events. */
+export function mayGrantAccess(
+  event: SubscriptionWebhookEvent,
+  current: NormalizedSubscriptionEntity | undefined,
+): boolean {
+  return !isInactive(current ?? event.object) && !(current && hasPeriodEnded(current));
+}
+
+/** Whether a revoking event may still take access away. */
+export function mayRevokeAccess(
+  event: SubscriptionWebhookEvent,
+  current: NormalizedSubscriptionEntity | undefined,
+): boolean {
+  if (event.eventType === "subscription.expired") {
+    // Sent when a billing period ends without a renewal. The renewal may have followed since.
+    const subscription = current ?? event.object;
+    return isInactive(subscription) || hasPeriodEnded(subscription);
   }
+  return !current || isInactive(current);
 }

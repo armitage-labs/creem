@@ -16,7 +16,7 @@ const hoursAgo = (hours: number) => Date.now() - hours * 60 * 60 * 1000;
 /** The plugin's real SDK client runs; only the network is replaced. */
 const creemApi = vi.fn<typeof fetch>();
 beforeEach(() => {
-  creemApi.mockReset().mockRejectedValue(new Error("Unexpected CREEM API call"));
+  creemApi.mockReset().mockRejectedValue(new Error("CREEM cannot be reached"));
   vi.stubGlobal("fetch", creemApi);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -196,6 +196,14 @@ describe("webhook persistence failures", () => {
 });
 
 describe("webhook reference IDs", () => {
+  it("stores the customer when only the first user lookup fails", async () => {
+    const { auth, db, deliver } = setup();
+    const { adapter } = await auth.$context;
+    vi.spyOn(adapter, "findOne").mockRejectedValueOnce(new Error("Statement timeout"));
+    expect((await deliver("checkout.completed", mockCheckout)).status).toBe(200);
+    expect(db.user[0].creemCustomerId).toBe(mockCheckout.customer!.id);
+  });
+
   it("accepts a reference that the user table's ID type rejects", async () => {
     const { auth, db, deliver } = setup();
     const { adapter } = await auth.$context;
@@ -239,7 +247,11 @@ describe("late webhook retries", () => {
     expect(response.status).toBe(200);
     expect(db.creem_subscription[0].status).toBe("active");
     expect(onRevokeAccess).not.toHaveBeenCalled();
-    expect(onSubscriptionPaused).not.toHaveBeenCalled();
+    // The event did happen, so its own callback reports it as it was sent.
+    expect(onSubscriptionPaused).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ status: "paused" }),
+      expect.anything(),
+    );
   });
 
   it.each(["paused", "canceled"])("does not grant access to a %s subscription", async (status) => {
@@ -252,7 +264,7 @@ describe("late webhook retries", () => {
     await deliver("subscription.active", subscription("active"), hoursAgo(1));
     expect(db.creem_subscription[0].status).toBe(status);
     expect(onGrantAccess).not.toHaveBeenCalled();
-    expect(onSubscriptionActive).not.toHaveBeenCalled();
+    expect(onSubscriptionActive).toHaveBeenCalledTimes(1);
   });
 
   it("applies without persistence too", async () => {
@@ -318,6 +330,7 @@ describe("late webhook retries", () => {
   it("stores a retried checkout as canceled when the cancellation came first", async () => {
     const { auth, db, deliver } = setup();
     await failNextWrite(auth, "create", "creem_subscription");
+    currentSubscriptionIs("active");
     expect((await deliver("checkout.completed", mockCheckout, hoursAgo(1))).status).toBe(500);
     await deliver("subscription.canceled", subscription("canceled"));
     currentSubscriptionIs("canceled");
@@ -337,23 +350,101 @@ describe("late webhook retries", () => {
     expect(onSubscriptionPaid).toHaveBeenCalledTimes(1);
   });
 
-  it("stores the current product after a plan change", async () => {
-    const { db, deliver } = setup();
+  it("uses the current product for access and the paid product for the payment", async () => {
+    const onGrantAccess = vi.fn();
+    const onSubscriptionPaid = vi.fn();
+    const { db, deliver } = setup({ onGrantAccess, onSubscriptionPaid });
     await deliver("checkout.completed", mockCheckout);
-    currentSubscriptionIs("active", { product: "prod_upgraded" });
-    await deliver("subscription.paid", subscription("active"), hoursAgo(1));
+    currentSubscriptionIs("active", {
+      product: { ...mockProduct, external_id: null, metadata: {}, id: "prod_upgraded" },
+    });
+
+    const paid = { ...mockSubscription, current_period_end_date: "2025-01-01T00:00:00.000Z" };
+    await deliver("subscription.paid", paid, hoursAgo(1));
     expect(db.creem_subscription[0].productId).toBe("prod_upgraded");
+    expect(onGrantAccess.mock.calls[0][0]).toMatchObject({
+      product: { id: "prod_upgraded", name: mockProduct.name },
+      customer: { email: mockSubscription.customer.email },
+      metadata: { referenceId: "user_123" },
+      current_period_end_date: nextYear,
+    });
+    expect(onSubscriptionPaid.mock.calls[0][0]).toMatchObject({
+      product: { id: mockProduct.id },
+      current_period_end_date: paid.current_period_end_date,
+    });
   });
 
-  it("processes the event as delivered when CREEM cannot be reached", async () => {
+  it("creates the subscription of a late checkout with the current product", async () => {
+    const { db, deliver } = setup();
+    currentSubscriptionIs("active", {
+      product: { ...mockProduct, external_id: null, metadata: {}, id: "prod_upgraded" },
+    });
+    await deliver("checkout.completed", mockCheckout, hoursAgo(1));
+    expect(db.creem_subscription[0]).toMatchObject({
+      productId: "prod_upgraded",
+      periodEnd: new Date(nextYear),
+    });
+  });
+
+  it.each(["subscription.active", "subscription.paid", "subscription.update"])(
+    "does not reopen an expired period for a late %s",
+    async (eventType) => {
+      const onGrantAccess = vi.fn();
+      const { db, deliver } = setup({ onGrantAccess });
+      await deliver("checkout.completed", mockCheckout);
+      await deliver("subscription.expired", mockSubscription);
+      // CREEM's own status stays active when a period ends without a renewal.
+      currentSubscriptionIs("active", {
+        current_period_end_date: new Date(mockSubscription.current_period_end_date).toISOString(),
+      });
+      await deliver(eventType, mockSubscription, hoursAgo(6));
+      expect(db.creem_subscription[0].status).toBe("expired");
+      expect(onGrantAccess).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["unreachable", 429, 503])(
+    "answers 500 and changes nothing when the lookup fails temporarily: %s",
+    async (failure) => {
+      const onRevokeAccess = vi.fn();
+      const { db, deliver } = setup({ onRevokeAccess });
+      await deliver("checkout.completed", mockCheckout);
+      if (typeof failure === "number") {
+        creemApi.mockImplementation(async () => Response.json({}, { status: failure }));
+      }
+      const response = await deliver("subscription.paused", subscription("paused"), hoursAgo(1));
+      expect(response.status).toBe(500);
+      expect(creemApi).toHaveBeenCalledTimes(1);
+      expect(db.creem_subscription[0].status).toBe("active");
+      expect(onRevokeAccess).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["the key may not read subscriptions", () => Response.json({}, { status: 403 })],
+    ["the response cannot be read", () => Response.json({ id: "sub_test_789" })],
+  ])("processes the event as delivered when %s", async (_reason, respond) => {
     const onGrantAccess = vi.fn();
     const { db, deliver } = setup({ onGrantAccess });
     await deliver("checkout.completed", mockCheckout);
+    creemApi.mockImplementation(async () => respond());
     const response = await deliver("subscription.paid", subscription("active"), hoursAgo(1));
     expect(response.status).toBe(200);
-    expect(creemApi).toHaveBeenCalledTimes(1);
     expect(db.creem_subscription[0].periodEnd).toEqual(new Date(nextYear));
     expect(onGrantAccess).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not announce a scheduled cancellation that was undone", async () => {
+    const onSubscriptionScheduledCancel = vi.fn();
+    const { db, deliver } = setup({ onSubscriptionScheduledCancel });
+    await deliver("checkout.completed", mockCheckout);
+    currentSubscriptionIs("active");
+    const scheduled = subscription("scheduled_cancel");
+    expect((await deliver("subscription.scheduled_cancel", scheduled, hoursAgo(1))).status).toBe(
+      200,
+    );
+    expect(db.creem_subscription[0].status).toBe("active");
+    expect(onSubscriptionScheduledCancel).not.toHaveBeenCalled();
   });
 });
 

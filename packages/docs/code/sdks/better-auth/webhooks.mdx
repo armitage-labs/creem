@@ -33,11 +33,12 @@ creem({
   webhookSecret: process.env.CREEM_WEBHOOK_SECRET!,
   persistSubscriptions: true,
 
-  onGrantAccess: async ({ reason, customer, product, metadata }) => {
+  onGrantAccess: async ({ id, reason, product, metadata }) => {
     const userId = metadata?.referenceId;
     if (typeof userId !== "string") return;
 
-    await setPlanAccess({
+    await setSubscriptionAccess({
+      subscriptionId: id,
       userId,
       productId: product.id,
       enabled: true,
@@ -45,11 +46,12 @@ creem({
     });
   },
 
-  onRevokeAccess: async ({ reason, product, metadata }) => {
+  onRevokeAccess: async ({ id, reason, product, metadata }) => {
     const userId = metadata?.referenceId;
     if (typeof userId !== "string") return;
 
-    await setPlanAccess({
+    await setSubscriptionAccess({
+      subscriptionId: id,
       userId,
       productId: product.id,
       enabled: false,
@@ -58,6 +60,10 @@ creem({
   },
 });
 ```
+
+Store access per subscription, as above, and let a user in while any of their subscriptions is
+enabled. A customer can cancel and buy the same product again. If you store access per user and
+product only, the end of the old subscription removes the access that the new one gives.
 
 `onGrantAccess` runs with one of these reasons:
 
@@ -100,7 +106,9 @@ in your own access checks.
 
 The route answers `500` when one of your callbacks throws or when the plugin cannot write to your
 database. CREEM then [delivers the event again](/code/webhooks), up to five times in total. Let
-errors you want retried propagate out of your callbacks instead of catching them.
+errors you want retried propagate out of your callbacks instead of catching them. A callback that
+throws also stops the callbacks after it: `onGrantAccess` and `onRevokeAccess` run before the
+event-specific callback.
 
 A failed database write does not stop your callbacks: they run, and they run again on the retry.
 The exception is an event with the status `scheduled_cancel`, whose callbacks wait until the status
@@ -112,15 +120,19 @@ is stored.
 | `400`    | The signature is invalid                                                |
 | `500`    | A callback or a database write failed, or the payload could not be read |
 
-A retry can arrive hours later, after the subscription has changed again. For a late event, the
-plugin asks CREEM for the subscription's current status and period, stores those, and passes them to
-your callbacks. If the event no longer applies, its callbacks are skipped: a late
-`subscription.paused` does not revoke access once the subscription is active again, and a late
-`subscription.active` does not grant access to a canceled one. `onSubscriptionPaid` always runs, so
-that you can record the payment, but `onGrantAccess` does not run when the subscription is canceled,
-expired or paused.
+A retry can arrive hours later, after the subscription has changed again. For an event older than
+10 seconds, the plugin therefore asks CREEM for the subscription as it is now:
 
-This lookup uses your `apiKey`. If it fails, the event is processed as it was delivered.
+- The stored subscription, `onGrantAccess` and `onRevokeAccess` use the current status, period and
+  product. A late `subscription.paused` does not revoke access once the subscription is active
+  again, and a late `subscription.active` does not grant access to a canceled one.
+- Event-specific callbacks such as `onSubscriptionPaid` still run and receive the event as it was
+  sent. Use them to record what happened, not to decide about access. Only
+  `onSubscriptionScheduledCancel` is skipped when the cancellation no longer stands.
+
+This lookup needs an `apiKey` with the `subscriptions:read` scope. Without it, late events are
+processed as they were sent, and the plugin logs an error. If CREEM cannot be reached, the route
+answers `500` and the event is delivered again.
 
 ## Event-specific callbacks
 
