@@ -77,7 +77,7 @@ pnpm install
 
 It installs the following important dependencies:
 
-- `creem` is the official SDK (version 2.0.0 or later) through which the Customer Credits and Moderation are managed.
+- `creem` is the official SDK (version 2.7.0 or later) through which the Customer Credits and Moderation are managed.
 - `@creem_io/better-auth` is the Better Auth plugin of CREEM.
 - `better-auth` handles email and password sign-in.
 - `@neondatabase/serverless` to query Postgres in serverless functions over HTTP requests.
@@ -211,6 +211,8 @@ export async function screenPrompt(prompt: string, externalId?: string): Promise
     const decision = data.decision;
 
     if (decision === "allow") {
+      // An allow without an id cannot pay for a debit. Fail closed.
+      if (!data.id) return blocked("error", data);
       return { decision: "allow", allowed: true, id: data.id, raw: data };
     }
     if (decision === "deny") return blocked("deny", data);
@@ -224,7 +226,7 @@ export async function screenPrompt(prompt: string, externalId?: string): Promise
 }
 ```
 
-`allowed` is `true` only on an explicit `allow`. Every other branch, including the empty `catch`, returns `false`. So the request is blocked on any error, timeout, or an unknown response code. This ensures that generations are always moderated. On `allow`, the result also carries the moderation `id`, which the route passes to the debit.
+`allowed` is `true` only on an explicit `allow` with an `id`. Every other branch, including the empty `catch`, returns `false`. So the request is blocked on any error, timeout, or an unknown response code. This ensures that generations are always moderated. On `allow`, the result also carries the moderation `id`, which the route passes to the debit.
 
 ## Implement the wallet layer
 

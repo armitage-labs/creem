@@ -280,8 +280,8 @@ Special scope: `*:*` grants full access to all resources.
 
 | Tool | Purpose |
 |------|---------|
-| `@creem/sdk` | Core TypeScript SDK |
-| `@creem/next` | Next.js adapter with server-side helpers |
+| `creem` | Core TypeScript SDK |
+| `@creem_io/nextjs` | Next.js adapter with server-side helpers |
 | `@creem_io/cli` | CLI tool for managing products, customers, subscriptions |
 | Webhooks | Event-driven notifications (checkout.completed, subscription.active, etc.) |
 

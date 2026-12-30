@@ -1,6 +1,7 @@
 'use client'
 
 import { signOut } from '@/lib/auth-client'
+import type { AccountStatus, LedgerSide } from '@/lib/creem/types'
 import { EXAMPLE_PROMPTS, ExampleKind, KIND_META, displayPrompt } from '@/lib/examples'
 import { MAX_IMAGE_BYTES, MAX_IMAGE_LABEL } from '@/lib/limits'
 import Link from 'next/link'
@@ -10,9 +11,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 type PackDto = { id: 'starter' | 'pro' | 'studio'; name: string; credits: number; priceUsd: number; featured: boolean }
 type Costs = { image: number; video: number }
 
-type BalanceState = { hasWallet: boolean; balance: string; unitLabel: string; status: 'active' | 'frozen' | 'closed' | null; asOf?: string }
+type BalanceState = { hasWallet: boolean; balance: string; unitLabel: string; status: AccountStatus | null; asOf?: string }
 type Generation = { id: string; prompt: string; mediaType: string; cost: number; status: string; decision: string | null; url: string | null; createdAt: string }
-type Entry = { id: string; side: 'credit' | 'debit'; amount: string; reference?: string | null; created_at: string }
+type Entry = { id: string; side: LedgerSide; amount: string; reference?: string | null; created_at: string }
 
 const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -476,7 +477,7 @@ function HistoryPanel({ entries, unit }: { entries: Entry[]; unit: string }) {
                 {referenceLabel(e.reference)}
               </span>
               <span className={e.side === 'credit' ? 'font-medium text-[var(--color-good)]' : 'font-medium text-[var(--color-ink)]'}>
-                {e.side === 'credit' ? '+' : '−'}
+                {e.side === 'credit' ? '+' : e.side === 'debit' ? '−' : ''}
                 {Number(e.amount).toLocaleString()}
               </span>
             </li>
@@ -497,7 +498,7 @@ function referenceLabel(ref?: string | null): string {
 }
 
 /* ---------------------------------------------------------------- OpsPanel */
-function OpsPanel({ status, onChanged }: { status: 'active' | 'frozen' | 'closed' | null; onChanged: (msg: string, ok: boolean) => void }) {
+function OpsPanel({ status, onChanged }: { status: AccountStatus | null; onChanged: (msg: string, ok: boolean) => void }) {
   const [busy, setBusy] = useState(false)
 
   async function act(action: 'freeze' | 'unfreeze' | 'close') {

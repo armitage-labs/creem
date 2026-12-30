@@ -89,8 +89,10 @@ const product = await creem.products.get({
 ```
 
 ```ts creem
-const product = await creem.products.get({ id: "prod_123" });
+const { result: product } = await creem.products.get({ id: "prod_123" });
 ```
+
+In the `creem` SDK, calls that read or write a single product or meter return `{ headers, result }`. The product is in `result`, and `headers.etag` holds its version tag.
 
 ## Search and Pagination
 

@@ -16,7 +16,6 @@
   "dependencies": {
     "better-auth": "1.5.6",
     "better-sqlite3": "^12.4.1",
-    "creem": "^0.4.0",
     "kysely": "^0.28.8",
     "next": "^15.0.0",
     "react": "^18",
