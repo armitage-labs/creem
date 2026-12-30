@@ -103,7 +103,8 @@ database. CREEM then [delivers the event again](/code/webhooks), up to five time
 errors you want retried propagate out of your callbacks instead of catching them.
 
 A failed database write does not stop your callbacks: they run, and they run again on the retry.
-The exception is `subscription.scheduled_cancel`, whose callback waits until the status is stored.
+The exception is an event with the status `scheduled_cancel`, whose callbacks wait until the status
+is stored.
 
 | Response | When                                                                    |
 | -------- | ----------------------------------------------------------------------- |
@@ -111,10 +112,15 @@ The exception is `subscription.scheduled_cancel`, whose callback waits until the
 | `400`    | The signature is invalid                                                |
 | `500`    | A callback or a database write failed, or the payload could not be read |
 
-A retry can arrive after newer events. With persistence enabled, a late event does not reopen a
-stored `canceled` subscription and does not call `onGrantAccess` for it. A late
-`checkout.completed` does not reset the status, period or product of a subscription that is
-already stored.
+A retry can arrive hours later, after the subscription has changed again. For a late event, the
+plugin asks CREEM for the subscription's current status and period, stores those, and passes them to
+your callbacks. If the event no longer applies, its callbacks are skipped: a late
+`subscription.paused` does not revoke access once the subscription is active again, and a late
+`subscription.active` does not grant access to a canceled one. `onSubscriptionPaid` always runs, so
+that you can record the payment, but `onGrantAccess` does not run when the subscription is canceled,
+expired or paused.
+
+This lookup uses your `apiKey`. If it fails, the event is processed as it was delivered.
 
 ## Event-specific callbacks
 

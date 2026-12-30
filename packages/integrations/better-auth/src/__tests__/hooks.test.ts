@@ -3,6 +3,7 @@ import {
   onCheckoutCompleted,
   onSubscriptionActive,
   onSubscriptionTrialing,
+  markUserAsHadTrial,
   onSubscriptionCanceled,
   onSubscriptionPaid,
   onSubscriptionExpired,
@@ -184,6 +185,7 @@ describe("onSubscriptionTrialing", () => {
 
     const ctx = createMockContext({ adapter });
     await onSubscriptionTrialing(ctx, mockSubscriptionTrialingEvent, defaultOptions);
+    await markUserAsHadTrial(ctx, mockSubscriptionTrialingEvent.object, defaultOptions);
     expect(adapter.update).toHaveBeenCalledWith(
       expect.objectContaining({
         model: "creem_subscription",
@@ -206,12 +208,10 @@ describe("onSubscriptionTrialing", () => {
 
   it("does not re-mark hadTrial if already true (idempotent)", async () => {
     const adapter = createMockAdapter();
-    adapter.findOne.mockResolvedValueOnce(mockDbSubscription);
     adapter.findOne.mockResolvedValueOnce({ id: "user_123", hadTrial: true });
 
     const ctx = createMockContext({ adapter });
-    await onSubscriptionTrialing(ctx, mockSubscriptionTrialingEvent, defaultOptions);
-    // Should only update subscription status, not user hadTrial
+    await markUserAsHadTrial(ctx, mockSubscriptionTrialingEvent.object, defaultOptions);
     const userUpdateCalls = adapter.update.mock.calls.filter((c: any) => c[0].model === "user");
     expect(userUpdateCalls).toHaveLength(0);
   });
@@ -300,7 +300,7 @@ describe("updateSubscriptionFromEvent (via subscription hooks)", () => {
 
     expect(adapter.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: [{ field: "id", value: mockDbSubscription.id }],
+        where: expect.arrayContaining([{ field: "id", value: mockDbSubscription.id }]),
         update: expect.objectContaining({
           status: "canceled",
           creemSubscriptionId: mockSubscriptionCanceledEvent.object.id,
@@ -339,7 +339,7 @@ describe("updateSubscriptionFromEvent (via subscription hooks)", () => {
 
     expect(adapter.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: [{ field: "id", value: mockDbSubscription.id }],
+        where: expect.arrayContaining([{ field: "id", value: mockDbSubscription.id }]),
         update: expect.objectContaining({ productId: "prod_upgraded" }),
       }),
     );
@@ -406,8 +406,9 @@ describe("onCheckoutCompleted - adapter errors", () => {
   it("logs and rethrows when adapter.findOne throws during user lookup", async () => {
     const { logger } = await import("better-auth");
     const adapter = createMockAdapter();
-    // First findOne (user lookup) throws
+    // The user table cannot be read at all
     adapter.findOne.mockRejectedValueOnce(new Error("DB connection lost"));
+    adapter.findMany.mockRejectedValueOnce(new Error("DB connection lost"));
 
     const ctx = createMockContext({ adapter });
     await expect(
@@ -499,14 +500,12 @@ describe("updateSubscriptionFromEvent - adapter errors", () => {
   it("logs and rethrows when markUserAsHadTrial adapter throws", async () => {
     const { logger } = await import("better-auth");
     const adapter = createMockAdapter();
-    // updateSubscriptionFromEvent: findOne succeeds for subscription
-    adapter.findOne.mockResolvedValueOnce(mockDbSubscription);
-    // markUserAsHadTrial: findOne throws for user
     adapter.findOne.mockRejectedValueOnce(new Error("DB user error"));
+    adapter.findMany.mockRejectedValueOnce(new Error("DB user error"));
 
     const ctx = createMockContext({ adapter });
     await expect(
-      onSubscriptionTrialing(ctx, mockSubscriptionTrialingEvent, defaultOptions),
+      markUserAsHadTrial(ctx, mockSubscriptionTrialingEvent.object, defaultOptions),
     ).rejects.toThrow("DB user error");
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining("Failed to mark user as hadTrial"),

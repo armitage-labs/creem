@@ -371,7 +371,9 @@ object unions and parse date values before using date methods.
 ```typescript
 const signature = req.headers.get("creem-signature");
 if (generateSignature(payload, secret) !== signature) {
-  return ctx.json({ error: "Invalid signature" }, { status: 401 });
+  // Better Auth ignores a status passed to ctx.json().
+  ctx.setStatus(400);
+  return ctx.json({ error: "Invalid signature" });
 }
 ```
 

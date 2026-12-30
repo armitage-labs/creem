@@ -144,7 +144,7 @@ export const creem = <T extends CreemOptions>(options: T) => {
       searchTransactions: createSearchTransactionsEndpoint(creem, options),
       hasAccessGranted: createHasAccessGrantedEndpoint(options),
       ...(options.webhookSecret && {
-        creemWebhook: createWebhookEndpoint(options),
+        creemWebhook: createWebhookEndpoint(creem, options),
       }),
     },
     schema: getSchema(options),

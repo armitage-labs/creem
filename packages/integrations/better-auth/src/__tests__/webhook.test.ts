@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { generateSignature } from "../utils.js";
 import {
   createMockContext,
+  createMockCreem,
   defaultOptions,
   mockCheckout,
   mockSubscription,
@@ -20,6 +21,7 @@ vi.mock("better-auth/api", () => ({
 
 // Mock hooks
 vi.mock("../hooks.js", () => ({
+  markUserAsHadTrial: vi.fn(),
   onCheckoutCompleted: vi.fn(),
   onSubscriptionActive: vi.fn(),
   onSubscriptionTrialing: vi.fn(),
@@ -63,7 +65,7 @@ async function callWebhook(
   (req as any).text = vi.fn().mockResolvedValue(payloadStr);
   (ctx as any).request = req;
 
-  const handler = createWebhookEndpoint(options);
+  const handler = createWebhookEndpoint(createMockCreem() as any, options);
   await handler(ctx as any);
   return ctx;
 }
@@ -76,7 +78,7 @@ describe("webhook handler", () => {
   it("rejects when no request", async () => {
     const ctx = createMockContext({ request: null });
     (ctx as any).request = undefined;
-    const handler = createWebhookEndpoint(defaultOptions);
+    const handler = createWebhookEndpoint(createMockCreem() as any, defaultOptions);
     await handler(ctx as any);
     expect(ctx.setStatus).toHaveBeenCalledWith(400);
     expect(ctx.json).toHaveBeenCalledWith({ error: "Request is required" });
@@ -96,7 +98,7 @@ describe("webhook handler", () => {
     (req as any).text = vi.fn().mockResolvedValue(JSON.stringify(payload));
     (ctx as any).request = req;
 
-    const handler = createWebhookEndpoint(options);
+    const handler = createWebhookEndpoint(createMockCreem() as any, options);
     await handler(ctx as any);
     expect(ctx.setStatus).toHaveBeenCalledWith(400);
     expect(ctx.json).toHaveBeenCalledWith({ error: "Webhook secret is not configured" });
@@ -120,7 +122,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "checkout.completed",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: mockCheckout,
     };
     await callWebhook(options, event);
@@ -135,7 +137,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "subscription.active",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: mockSubscription,
     };
     const ctx = await callWebhook(options, event);
@@ -153,7 +155,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "subscription.trialing",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: { ...mockSubscription, status: "trialing" },
     };
     const ctx = await callWebhook(options, event);
@@ -170,7 +172,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "subscription.paid",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: mockSubscription,
     };
     const ctx = await callWebhook(options, event);
@@ -187,7 +189,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "subscription.expired",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: mockSubscription,
     };
     const ctx = await callWebhook(options, event);
@@ -204,7 +206,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "subscription.paused",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: { ...mockSubscription, status: "paused" },
     };
     const ctx = await callWebhook(options, event);
@@ -221,7 +223,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "subscription.canceled",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: { ...mockSubscription, status: "canceled" },
     };
     await callWebhook(options, event);
@@ -233,7 +235,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "subscription.unpaid",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: { ...mockSubscription, status: "unpaid" },
     };
     await callWebhook(defaultOptions, event);
@@ -244,7 +246,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "subscription.update",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: mockSubscription,
     };
     await callWebhook(defaultOptions, event);
@@ -255,7 +257,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "subscription.past_due",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: mockSubscription,
     };
     await callWebhook(defaultOptions, event);
@@ -268,7 +270,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "refund.created",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: mockRefund,
     };
     await callWebhook(options, event);
@@ -281,7 +283,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "dispute.created",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: mockDispute,
     };
     await callWebhook(options, event);
@@ -320,7 +322,7 @@ describe("webhook handler", () => {
     const ctx = await callWebhook(options, {
       eventType,
       id: `context-${eventType}`,
-      created_at: 1234567890,
+      created_at: Date.now(),
       object,
     });
 
@@ -336,7 +338,7 @@ describe("webhook handler", () => {
       {
         eventType: "subscription.scheduled_cancel",
         id: "stale-scheduled-event",
-        created_at: 1234567890,
+        created_at: Date.now(),
         object: { ...mockSubscription, status: "scheduled_cancel" },
       },
     );
@@ -354,7 +356,7 @@ describe("webhook handler", () => {
     (req as any).text = vi.fn().mockRejectedValue(new Error("Read error"));
     (ctx as any).request = req;
 
-    const handler = createWebhookEndpoint(defaultOptions);
+    const handler = createWebhookEndpoint(createMockCreem() as any, defaultOptions);
     await handler(ctx as any);
     expect(ctx.setStatus).toHaveBeenCalledWith(500);
     expect(ctx.json).toHaveBeenCalledWith({ error: "Failed to process webhook" });
@@ -378,7 +380,7 @@ describe("webhook handler", () => {
     const event = {
       eventType: "checkout.completed",
       id: "e1",
-      created_at: 1234567890,
+      created_at: Date.now(),
       object: mockCheckout,
     };
     const ctx = await callWebhook(defaultOptions, event);
@@ -403,7 +405,7 @@ describe("webhook handler", () => {
       const event = {
         eventType: "checkout.completed",
         id: "e1",
-        created_at: 1234567890,
+        created_at: Date.now(),
         object: mockCheckout,
       };
       await callWebhook(options, event);
@@ -425,7 +427,7 @@ describe("webhook handler", () => {
       const event = {
         eventType: "subscription.active",
         id: "e1",
-        created_at: 1234567890,
+        created_at: Date.now(),
         object: mockSubscription,
       };
       await callWebhook(options, event);
@@ -443,7 +445,7 @@ describe("webhook handler", () => {
       const event = {
         eventType: "subscription.expired",
         id: "e1",
-        created_at: 1234567890,
+        created_at: Date.now(),
         object: { ...mockSubscription, status: "expired" },
       };
       await callWebhook(options, event);
@@ -460,7 +462,7 @@ describe("webhook handler", () => {
       const event = {
         eventType: "refund.created",
         id: "e1",
-        created_at: 1234567890,
+        created_at: Date.now(),
         object: mockRefund,
       };
       await callWebhook(options, event);

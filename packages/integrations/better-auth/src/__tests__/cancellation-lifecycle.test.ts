@@ -3,6 +3,7 @@ import type { CreemOptions, SubscriptionRecord } from "../types.js";
 import {
   createMockAdapter,
   createMockContext,
+  createMockCreem,
   defaultOptions,
   mockDbSubscription,
   mockSubscription,
@@ -53,7 +54,7 @@ async function deliver(
 ) {
   const payload = JSON.stringify({
     id: "evt_cancellation",
-    created_at: 1896000000,
+    created_at: Date.now(),
     eventType,
     object: { ...mockSubscription, status, current_period_end_date: periodEnd },
   });
@@ -63,7 +64,7 @@ async function deliver(
     requestText: payload,
     headers: { "creem-signature": signature },
   });
-  await createWebhookEndpoint(options)(ctx);
+  await createWebhookEndpoint(createMockCreem() as any, options)(ctx);
   return ctx;
 }
 
@@ -91,7 +92,7 @@ describe("cancellation lifecycle through verified webhooks", () => {
       expect(data).toMatchObject({
         webhookEventType: "subscription.scheduled_cancel",
         webhookId: "evt_cancellation",
-        webhookCreatedAt: 1896000000,
+        webhookCreatedAt: Date.now(),
         id: mockSubscription.id,
         current_period_end_date: periodEnd.toISOString(),
       });

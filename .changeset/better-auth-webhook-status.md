@@ -4,9 +4,10 @@
 
 Webhooks that fail are now retried. The webhook route answered HTTP 200 even when it rejected or failed to process an event, so CREEM treated the event as delivered and it was lost.
 
-- The route returns `500` when a callback throws or a database write fails, and `400` for an invalid signature. Database errors were only logged before.
-- Your callbacks can now run more than once for the same event, so make sure they are idempotent. They still run when a database write fails.
-- Event types the plugin does not handle, such as `credits.granted`, are acknowledged with `200`.
-- A late retry no longer reopens a canceled subscription or calls `onGrantAccess` for it, and a repeated `checkout.completed` no longer resets a stored subscription's status, period or product.
+**Before you upgrade:** make sure your callbacks are idempotent. CREEM delivers a failed event up to five times, and your callbacks run each time, also when only the plugin's database write failed. If you never created the `creem_subscription` table, every subscription checkout and subscription event now fails and is repeated. Create the table, or set `persistSubscriptions: false`.
 
-After upgrading, check your endpoint's deliveries in the CREEM dashboard. Failures that were hidden until now, such as a missing `creem_subscription` table, show up there.
+- The route returns `500` when a callback throws or a database write fails, and `400` for an invalid signature. Database errors were only logged before.
+- Late events no longer bring back an outdated state. The plugin checks the subscription's current status with CREEM, and skips the callbacks of an event that no longer applies.
+- `onGrantAccess` no longer runs for a payment on a canceled, expired or paused subscription, and `onRevokeAccess` no longer runs for an expiry when the subscription was already renewed.
+- A repeated `checkout.completed` no longer resets a stored subscription's status, period or product.
+- Event types the plugin does not handle, such as `credits.granted`, are acknowledged with `200`.
