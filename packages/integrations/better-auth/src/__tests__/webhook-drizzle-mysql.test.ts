@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { getAuthTables } from "better-auth/db";
 import { boolean, mysqlTable, text } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql-proxy";
 import { expect, it, vi } from "vitest";
@@ -39,6 +40,19 @@ function setup(status: string) {
     periodEnd: text("periodEnd"),
     cancelAtPeriodEnd: boolean("cancelAtPeriodEnd"),
   });
+  // Better Auth checks the whole schema since 1.7, although this test only uses the table above.
+  const otherTables = Object.entries(
+    getAuthTables({ plugins: [creem({ apiKey: "creem_test_key" })] }),
+  )
+    .filter(([name]) => name !== "creem_subscription")
+    .map(([name, { fields }]) => {
+      const columns = Object.keys(fields).map((field) => [field, text(field)]);
+      return [
+        name,
+        mysqlTable(name, { id: text("id").primaryKey(), ...Object.fromEntries(columns) }),
+      ];
+    });
+  const schema = { ...Object.fromEntries(otherTables), creem_subscription };
   const toSqlite = (value: unknown) =>
     value instanceof Date
       ? value.toISOString()
@@ -57,7 +71,7 @@ function setup(status: string) {
   const auth = betterAuth({
     baseURL: "https://example.com",
     secret: "a-test-secret-that-is-long-enough-for-better-auth",
-    database: drizzleAdapter(db, { provider: "mysql", schema: { creem_subscription } }),
+    database: drizzleAdapter(db, { provider: "mysql", schema }),
     logger: { disabled: true },
     telemetry: { enabled: false },
     plugins: [

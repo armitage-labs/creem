@@ -111,8 +111,9 @@ throws also stops the callbacks after it: `onGrantAccess` and `onRevokeAccess` r
 event-specific callback.
 
 A failed database write does not stop your callbacks: they run, and they run again on the retry.
-The exception is an event with the status `scheduled_cancel`, whose callbacks wait until the status
-is stored.
+The exception is a scheduled cancellation: the callbacks of `subscription.scheduled_cancel`, and of a
+`subscription.paid` or `subscription.update` with the status `scheduled_cancel`, wait until the
+status is stored.
 
 | Response | When                                                                    |
 | -------- | ----------------------------------------------------------------------- |
@@ -125,7 +126,8 @@ A retry can arrive hours later, after the subscription has changed again. For an
 
 - The stored subscription, `onGrantAccess` and `onRevokeAccess` use the current status, period and
   product. A late `subscription.paused` does not revoke access once the subscription is active
-  again, and a late `subscription.active` does not grant access to a canceled one.
+  again, and a late `subscription.active` does not grant access to a canceled one. The transaction
+  (`last_transaction_id`) stays the one the event is about.
 - Event-specific callbacks such as `onSubscriptionPaid` still run and receive the event as it was
   sent. Use them to record what happened, not to decide about access. Only
   `onSubscriptionScheduledCancel` is skipped when the cancellation no longer stands.

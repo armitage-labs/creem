@@ -57,13 +57,13 @@ async function findReferencedUser<T extends { id: string }>(
  * - Updates user with creemCustomerId (for first-time checkout)
  * - Creates or updates subscription record
  *
- * `current` is the subscription's state from CREEM when the event is late.
+ * `getCurrent` returns the subscription's state from CREEM when the event is late.
  */
 export async function onCheckoutCompleted(
   ctx: GenericEndpointContext,
   event: NormalizedCheckoutCompletedEvent,
   options: CreemOptions,
-  current?: NormalizedSubscriptionEntity,
+  getCurrent?: () => Promise<NormalizedSubscriptionEntity | undefined>,
 ) {
   // Skip database operations if persistSubscriptions is disabled
   const shouldPersist = options.persistSubscriptions !== false;
@@ -123,32 +123,24 @@ export async function onCheckoutCompleted(
 
     // Handle subscription if this is a recurring product
     if (checkout.subscription && checkout.order) {
-      const subscriptionData = current ?? checkout.subscription;
+      const subscriptionId = checkout.subscription.id;
       const orderId = typeof checkout.order === "object" ? checkout.order.id : checkout.order;
-      const productId = current?.product.id ?? checkout.product.id;
 
-      if (subscriptionData.id) {
-        const subscriptionUpdate = {
-          productId: productId || "",
-          referenceId,
-          creemCustomerId: customerId,
-          creemSubscriptionId: subscriptionData.id,
-          creemOrderId: orderId,
-          status: subscriptionData.status,
-          cancelAtPeriodEnd: subscriptionData.status === "scheduled_cancel",
-          periodStart: subscriptionData.current_period_start_date
-            ? new Date(subscriptionData.current_period_start_date)
-            : undefined,
-          periodEnd: subscriptionData.current_period_end_date
-            ? new Date(subscriptionData.current_period_end_date)
-            : undefined,
-        };
-
+      if (subscriptionId) {
         // Try to find existing subscription by creemSubscriptionId
-        const existingSubscription = await ctx.context.adapter.findOne<SubscriptionRecord>({
-          model: "creem_subscription",
-          where: [{ field: "creemSubscriptionId", value: subscriptionData.id }],
-        });
+        const findExisting = () =>
+          ctx.context.adapter.findOne<SubscriptionRecord>({
+            model: "creem_subscription",
+            where: [{ field: "creemSubscriptionId", value: subscriptionId }],
+          });
+        let existingSubscription = await findExisting();
+
+        let current: NormalizedSubscriptionEntity | undefined;
+        if (!existingSubscription) {
+          current = await getCurrent?.();
+          // The lookup takes a moment, in which another delivery can have created the row.
+          if (current) existingSubscription = await findExisting();
+        }
 
         if (existingSubscription) {
           // The row was written by an earlier delivery of this event or by a subscription event.
@@ -162,9 +154,25 @@ export async function onCheckoutCompleted(
           logger.info(`[creem] Updated subscription ${existingSubscription.id} from checkout`);
         } else {
           // Create new subscription
+          const subscriptionData = current ?? checkout.subscription;
+          const productId = current?.product.id ?? checkout.product.id;
           const newSubscription = await ctx.context.adapter.create<SubscriptionRecord>({
             model: "creem_subscription",
-            data: subscriptionUpdate,
+            data: {
+              productId: productId || "",
+              referenceId,
+              creemCustomerId: customerId,
+              creemSubscriptionId: subscriptionId,
+              creemOrderId: orderId,
+              status: subscriptionData.status,
+              cancelAtPeriodEnd: subscriptionData.status === "scheduled_cancel",
+              periodStart: subscriptionData.current_period_start_date
+                ? new Date(subscriptionData.current_period_start_date)
+                : undefined,
+              periodEnd: subscriptionData.current_period_end_date
+                ? new Date(subscriptionData.current_period_end_date)
+                : undefined,
+            },
           });
           logger.info(`[creem] Created subscription ${newSubscription.id} from checkout`);
         }
@@ -289,7 +297,9 @@ export async function onSubscriptionPaid(
   event: NormalizedSubscriptionPaidEvent,
   options: CreemOptions,
 ) {
-  return updateSubscriptionFromEvent(ctx, event.object, event.object.status, options);
+  return updateSubscriptionFromEvent(ctx, event.object, event.object.status, options, {
+    isPayment: true,
+  });
 }
 
 /**
@@ -326,7 +336,7 @@ export async function onSubscriptionUpdate(
   options: CreemOptions,
   { isLate = false } = {},
 ) {
-  return updateSubscriptionFromEvent(ctx, event.object, event.object.status, options, isLate);
+  return updateSubscriptionFromEvent(ctx, event.object, event.object.status, options, { isLate });
 }
 
 /**
@@ -362,7 +372,7 @@ async function updateSubscriptionFromEvent(
   subscriptionData: NormalizedSubscriptionEntity,
   status: SubscriptionStatus,
   options: CreemOptions,
-  isLate = false,
+  { isLate = false, isPayment = false } = {},
 ): Promise<false | void> {
   // Skip database operations if persistSubscriptions is disabled
   const shouldPersist = options.persistSubscriptions !== false;
@@ -416,10 +426,14 @@ async function updateSubscriptionFromEvent(
 
     // A delayed event must not reopen a terminated subscription. `canceled` is final, although CREEM
     // may still report the end of its last period as `expired`. An expired subscription can be
-    // followed by a payment, but not by a scheduled cancellation.
+    // followed by a payment, but not by a scheduled cancellation. The status `scheduled_cancel`
+    // alone does not tell the two apart: the customer can cancel right after the payment.
+    const isNewPaidPeriod = (isLate || isPayment) && isPaidUp(subscriptionData);
     const terminalStatuses: string[] =
       status === "scheduled_cancel"
-        ? ["canceled", "expired"]
+        ? isNewPaidPeriod
+          ? ["canceled"]
+          : ["canceled", "expired"]
         : status !== "canceled" &&
             status !== "expired" &&
             subscription.creemSubscriptionId === subscriptionData.id
