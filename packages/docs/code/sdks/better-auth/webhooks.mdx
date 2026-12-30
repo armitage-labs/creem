@@ -96,6 +96,26 @@ in your own access checks.
   same event twice must produce the same final state.
 </Warning>
 
+## Failed deliveries and retries
+
+The route answers `500` when one of your callbacks throws or when the plugin cannot write to your
+database. CREEM then [delivers the event again](/code/webhooks), up to five times in total. Let
+errors you want retried propagate out of your callbacks instead of catching them.
+
+A failed database write does not stop your callbacks: they run, and they run again on the retry.
+The exception is `subscription.scheduled_cancel`, whose callback waits until the status is stored.
+
+| Response | When                                                                    |
+| -------- | ----------------------------------------------------------------------- |
+| `200`    | The event was processed, or it is an event type the plugin ignores      |
+| `400`    | The signature is invalid                                                |
+| `500`    | A callback or a database write failed, or the payload could not be read |
+
+A retry can arrive after newer events. With persistence enabled, a late event does not reopen a
+stored `canceled` subscription and does not call `onGrantAccess` for it. A late
+`checkout.completed` does not reset the status, period or product of a subscription that is
+already stored.
+
 ## Event-specific callbacks
 
 Use event-specific callbacks when you need more than the high-level access decision:

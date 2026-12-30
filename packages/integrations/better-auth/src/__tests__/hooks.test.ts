@@ -403,21 +403,22 @@ describe("onCheckoutCompleted - adapter errors", () => {
     vi.clearAllMocks();
   });
 
-  it("does not crash when adapter.findOne throws during user lookup", async () => {
+  it("logs and rethrows when adapter.findOne throws during user lookup", async () => {
     const { logger } = await import("better-auth");
     const adapter = createMockAdapter();
     // First findOne (user lookup) throws
     adapter.findOne.mockRejectedValueOnce(new Error("DB connection lost"));
 
     const ctx = createMockContext({ adapter });
-    // Should not throw
-    await onCheckoutCompleted(ctx, mockCheckoutCompletedEvent, defaultOptions);
+    await expect(
+      onCheckoutCompleted(ctx, mockCheckoutCompletedEvent, defaultOptions),
+    ).rejects.toThrow("DB connection lost");
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining("Failed to update user with creemCustomerId"),
     );
   });
 
-  it("does not crash when adapter.create throws during subscription creation", async () => {
+  it("logs and rethrows when adapter.create throws during subscription creation", async () => {
     const { logger } = await import("better-auth");
     const adapter = createMockAdapter();
     // First findOne (user lookup) succeeds
@@ -428,12 +429,13 @@ describe("onCheckoutCompleted - adapter errors", () => {
     adapter.create.mockRejectedValueOnce(new Error("DB write error"));
 
     const ctx = createMockContext({ adapter });
-    // Should not throw - outer catch handles it
-    await onCheckoutCompleted(ctx, mockCheckoutCompletedEvent, defaultOptions);
+    await expect(
+      onCheckoutCompleted(ctx, mockCheckoutCompletedEvent, defaultOptions),
+    ).rejects.toThrow("DB write error");
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("checkout.completed"));
   });
 
-  it("does not crash when adapter.update throws during subscription update", async () => {
+  it("logs and rethrows when adapter.update throws during subscription update", async () => {
     const { logger } = await import("better-auth");
     const adapter = createMockAdapter();
     // First findOne (user lookup) succeeds - user already has creemCustomerId so user update is skipped
@@ -444,7 +446,9 @@ describe("onCheckoutCompleted - adapter errors", () => {
     adapter.update.mockRejectedValueOnce(new Error("DB update error"));
 
     const ctx = createMockContext({ adapter });
-    await onCheckoutCompleted(ctx, mockCheckoutCompletedEvent, defaultOptions);
+    await expect(
+      onCheckoutCompleted(ctx, mockCheckoutCompletedEvent, defaultOptions),
+    ).rejects.toThrow("DB update error");
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("checkout.completed"));
   });
 });
@@ -454,39 +458,45 @@ describe("updateSubscriptionFromEvent - adapter errors", () => {
     vi.clearAllMocks();
   });
 
-  it("logs error when adapter.findOne throws during subscription lookup", async () => {
+  it("logs and rethrows when adapter.findOne throws during subscription lookup", async () => {
     const { logger } = await import("better-auth");
     const adapter = createMockAdapter();
     adapter.findOne.mockRejectedValueOnce(new Error("DB read error"));
 
     const ctx = createMockContext({ adapter });
-    await onSubscriptionActive(ctx, mockSubscriptionActiveEvent, defaultOptions);
+    await expect(
+      onSubscriptionActive(ctx, mockSubscriptionActiveEvent, defaultOptions),
+    ).rejects.toThrow("DB read error");
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("subscription update"));
   });
 
-  it("logs error when adapter.update throws during subscription update", async () => {
+  it("logs and rethrows when adapter.update throws during subscription update", async () => {
     const { logger } = await import("better-auth");
     const adapter = createMockAdapter();
     adapter.findOne.mockResolvedValueOnce(mockDbSubscription);
     adapter.update.mockRejectedValueOnce(new Error("DB update error"));
 
     const ctx = createMockContext({ adapter });
-    await onSubscriptionActive(ctx, mockSubscriptionActiveEvent, defaultOptions);
+    await expect(
+      onSubscriptionActive(ctx, mockSubscriptionActiveEvent, defaultOptions),
+    ).rejects.toThrow("DB update error");
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("subscription update"));
   });
 
-  it("logs error when adapter.findMany throws during fallback lookup", async () => {
+  it("logs and rethrows when adapter.findMany throws during fallback lookup", async () => {
     const { logger } = await import("better-auth");
     const adapter = createMockAdapter();
     adapter.findOne.mockResolvedValueOnce(null); // not found by ID
     adapter.findMany.mockRejectedValueOnce(new Error("DB query error"));
 
     const ctx = createMockContext({ adapter });
-    await onSubscriptionActive(ctx, mockSubscriptionActiveEvent, defaultOptions);
+    await expect(
+      onSubscriptionActive(ctx, mockSubscriptionActiveEvent, defaultOptions),
+    ).rejects.toThrow("DB query error");
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("subscription update"));
   });
 
-  it("does not crash when markUserAsHadTrial adapter throws", async () => {
+  it("logs and rethrows when markUserAsHadTrial adapter throws", async () => {
     const { logger } = await import("better-auth");
     const adapter = createMockAdapter();
     // updateSubscriptionFromEvent: findOne succeeds for subscription
@@ -495,8 +505,9 @@ describe("updateSubscriptionFromEvent - adapter errors", () => {
     adapter.findOne.mockRejectedValueOnce(new Error("DB user error"));
 
     const ctx = createMockContext({ adapter });
-    // Should not throw
-    await onSubscriptionTrialing(ctx, mockSubscriptionTrialingEvent, defaultOptions);
+    await expect(
+      onSubscriptionTrialing(ctx, mockSubscriptionTrialingEvent, defaultOptions),
+    ).rejects.toThrow("DB user error");
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining("Failed to mark user as hadTrial"),
     );

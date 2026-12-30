@@ -183,10 +183,8 @@ describe("cancellation lifecycle through verified webhooks", () => {
         "scheduled_cancel",
         options,
       );
-      expect(failed.json).toHaveBeenCalledWith(
-        { error: "Failed to process webhook" },
-        { status: 500 },
-      );
+      expect(failed.setStatus).toHaveBeenCalledWith(500);
+      expect(failed.json).toHaveBeenCalledWith({ error: "Failed to process webhook" });
 
       await deliver(store, `subscription.${terminalStatus}`, "canceled");
       const retried = await deliver(
@@ -269,10 +267,8 @@ describe("cancellation lifecycle through verified webhooks", () => {
       "scheduled_cancel",
       options,
     );
-    expect(failed.json).toHaveBeenCalledWith(
-      { error: "Failed to process webhook" },
-      { status: 500 },
-    );
+    expect(failed.setStatus).toHaveBeenCalledWith(500);
+    expect(failed.json).toHaveBeenCalledWith({ error: "Failed to process webhook" });
     expect(onSubscriptionScheduledCancel).not.toHaveBeenCalled();
     const retried = await deliver(
       store,
@@ -409,10 +405,8 @@ describe("cancellation lifecycle through verified webhooks", () => {
         .mockResolvedValue(undefined);
       const options = { ...defaultOptions, [callbackName]: callback };
       const failed = await deliver(store, eventType, status, options);
-      expect(failed.json).toHaveBeenCalledWith(
-        { error: "Failed to process webhook" },
-        { status: 500 },
-      );
+      expect(failed.setStatus).toHaveBeenCalledWith(500);
+      expect(failed.json).toHaveBeenCalledWith({ error: "Failed to process webhook" });
       const retried = await deliver(store, eventType, status, options);
       expect(retried.json).toHaveBeenCalledWith({ message: "Webhook received" });
       expect(callback).toHaveBeenCalledTimes(2);

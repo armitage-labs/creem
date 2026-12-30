@@ -175,6 +175,7 @@ export const createWebhookEndpoint = (options) => {
 // hooks.ts - Database operations only
 // Each handler updates the local subscription/user records.
 // Does NOT call user callbacks — that happens in webhook.ts.
+// Rethrows database errors, so that webhook.ts answers 500 and CREEM retries.
 export async function onSubscriptionActive(ctx, event, options) {
   // Update database
 }

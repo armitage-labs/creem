@@ -310,9 +310,12 @@ export function createMockContext(overrides?: {
     (request as any).text = vi.fn().mockResolvedValue(text);
   }
 
-  const jsonFn = vi.fn().mockImplementation((data: any, opts?: any) => {
-    return { data, status: opts?.status ?? 200 };
+  // Like Better Auth's endpoint context, `json` ignores a status and only `setStatus` sets one.
+  let status = 200;
+  const setStatusFn = vi.fn().mockImplementation((next: number) => {
+    status = next;
   });
+  const jsonFn = vi.fn().mockImplementation((data: any) => ({ data, status }));
 
   const ctx = {
     body: overrides?.body ?? {},
@@ -321,8 +324,10 @@ export function createMockContext(overrides?: {
       adapter,
     },
     json: jsonFn,
+    setStatus: setStatusFn,
   } as unknown as GenericEndpointContext & {
     json: ReturnType<typeof vi.fn>;
+    setStatus: ReturnType<typeof vi.fn>;
     context: { adapter: ReturnType<typeof createMockAdapter> };
   };
 

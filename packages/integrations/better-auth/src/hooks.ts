@@ -16,6 +16,9 @@ import type {
 } from "@creem_io/webhook-types";
 import type { CreemOptions, SubscriptionRecord } from "./types.js";
 
+// These handlers log and rethrow database errors, so that the webhook endpoint can answer 500 and
+// CREEM delivers the event again.
+
 /**
  * Handle checkout.completed event
  * - Updates user with creemCustomerId (for first-time checkout)
@@ -57,7 +60,9 @@ export async function onCheckoutCompleted(
       `[creem] checkout.completed: customerId=${customerId}, referenceId=${referenceId}, hasSubscription=${!!checkout.subscription}`,
     );
 
-    // Update user with creemCustomerId (if user exists)
+    // Update user with creemCustomerId (if user exists). A failure is rethrown at the end, so that
+    // it does not prevent storing the subscription.
+    let userUpdateError: unknown;
     try {
       const user = await ctx.context.adapter.findOne<{
         id: string;
@@ -80,6 +85,7 @@ export async function onCheckoutCompleted(
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       logger.error(`[creem] Failed to update user with creemCustomerId: ${message}`);
+      userUpdateError = error;
     }
 
     // Handle subscription if this is a recurring product
@@ -105,18 +111,20 @@ export async function onCheckoutCompleted(
             : undefined,
         };
 
-        // Try to find existing subscription by creemSubscriptionId or referenceId + productId
+        // Try to find existing subscription by creemSubscriptionId
         const existingSubscription = await ctx.context.adapter.findOne<SubscriptionRecord>({
           model: "creem_subscription",
           where: [{ field: "creemSubscriptionId", value: subscriptionData.id }],
         });
 
         if (existingSubscription) {
-          // Update existing subscription
+          // The row was written by an earlier delivery of this event or by a subscription event.
+          // Its status, period and product are at least as recent as this snapshot, so a late
+          // retry must not reset them.
           await ctx.context.adapter.update({
             model: "creem_subscription",
             where: [{ field: "id", value: existingSubscription.id }],
-            update: subscriptionUpdate,
+            update: { referenceId, creemCustomerId: customerId, creemOrderId: orderId },
           });
           logger.info(`[creem] Updated subscription ${existingSubscription.id} from checkout`);
         } else {
@@ -129,9 +137,12 @@ export async function onCheckoutCompleted(
         }
       }
     }
+
+    if (userUpdateError) throw userUpdateError;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error(`[creem] Webhook failed (checkout.completed): ${message}`);
+    throw error;
   }
 }
 
@@ -144,7 +155,7 @@ export async function onSubscriptionActive(
   event: NormalizedSubscriptionActiveEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, "active", options);
+  return updateSubscriptionFromEvent(ctx, event.object, "active", options);
 }
 
 /**
@@ -157,10 +168,12 @@ export async function onSubscriptionTrialing(
   event: NormalizedSubscriptionTrialingEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, "trialing", options);
-
-  // Mark user as having used a trial (for trial abuse prevention)
-  await markUserAsHadTrial(ctx, event.object, options);
+  try {
+    return await updateSubscriptionFromEvent(ctx, event.object, "trialing", options);
+  } finally {
+    // Mark user as having used a trial (for trial abuse prevention)
+    await markUserAsHadTrial(ctx, event.object, options);
+  }
 }
 
 /**
@@ -219,6 +232,7 @@ async function markUserAsHadTrial(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error(`[creem] Failed to mark user as hadTrial: ${message}`);
+    throw error;
   }
 }
 
@@ -254,7 +268,7 @@ export async function onSubscriptionPaid(
   event: NormalizedSubscriptionPaidEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, event.object.status, options);
+  return updateSubscriptionFromEvent(ctx, event.object, event.object.status, options);
 }
 
 /**
@@ -318,7 +332,8 @@ export async function onSubscriptionPaused(
 }
 
 /**
- * Helper function to update subscription from Creem webhook event
+ * Helper function to update subscription from Creem webhook event.
+ * Returns `false` when the event is out of date and must not change the stored subscription.
  */
 async function updateSubscriptionFromEvent(
   ctx: GenericEndpointContext,
@@ -387,6 +402,16 @@ async function updateSubscriptionFromEvent(
       return false;
     }
 
+    // `canceled` is final for a subscription. A late retry of an older event must not reopen it.
+    if (
+      subscription.status === "canceled" &&
+      status !== "canceled" &&
+      subscription.creemSubscriptionId === subscriptionData.id
+    ) {
+      logger.info(`[creem] Ignoring ${status} for canceled subscription ${subscription.id}`);
+      return false;
+    }
+
     // Prepare update data
     const updateData: Partial<SubscriptionRecord> = {
       productId,
@@ -438,7 +463,6 @@ async function updateSubscriptionFromEvent(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error(`[creem] Webhook failed (subscription update): ${message}`);
-    // Retry failed scheduled-state writes, including subscription.update, before callbacks run.
-    if (status === "scheduled_cancel") throw error;
+    throw error;
   }
 }

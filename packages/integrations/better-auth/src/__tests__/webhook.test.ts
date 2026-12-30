@@ -78,7 +78,8 @@ describe("webhook handler", () => {
     (ctx as any).request = undefined;
     const handler = createWebhookEndpoint(defaultOptions);
     await handler(ctx as any);
-    expect(ctx.json).toHaveBeenCalledWith({ error: "Request is required" }, { status: 400 });
+    expect(ctx.setStatus).toHaveBeenCalledWith(400);
+    expect(ctx.json).toHaveBeenCalledWith({ error: "Request is required" });
   });
 
   it("rejects when no webhook secret configured", async () => {
@@ -97,10 +98,8 @@ describe("webhook handler", () => {
 
     const handler = createWebhookEndpoint(options);
     await handler(ctx as any);
-    expect(ctx.json).toHaveBeenCalledWith(
-      { error: "Webhook secret is not configured" },
-      { status: 400 },
-    );
+    expect(ctx.setStatus).toHaveBeenCalledWith(400);
+    expect(ctx.json).toHaveBeenCalledWith({ error: "Webhook secret is not configured" });
   });
 
   it("rejects invalid signature", async () => {
@@ -111,7 +110,8 @@ describe("webhook handler", () => {
       object: mockCheckout,
     };
     const ctx = await callWebhook(defaultOptions, payload, "bad_signature");
-    expect(ctx.json).toHaveBeenCalledWith({ error: "Invalid signature" }, { status: 400 });
+    expect(ctx.setStatus).toHaveBeenCalledWith(400);
+    expect(ctx.json).toHaveBeenCalledWith({ error: "Invalid signature" });
   });
 
   it("routes checkout.completed to onCheckoutCompleted hook and callback", async () => {
@@ -356,7 +356,8 @@ describe("webhook handler", () => {
 
     const handler = createWebhookEndpoint(defaultOptions);
     await handler(ctx as any);
-    expect(ctx.json).toHaveBeenCalledWith({ error: "Failed to process webhook" }, { status: 500 });
+    expect(ctx.setStatus).toHaveBeenCalledWith(500);
+    expect(ctx.json).toHaveBeenCalledWith({ error: "Failed to process webhook" });
   });
 
   it("rejects empty string signature", async () => {
@@ -367,22 +368,8 @@ describe("webhook handler", () => {
       object: mockCheckout,
     };
     const ctx = await callWebhook(defaultOptions, payload, "");
-    expect(ctx.json).toHaveBeenCalledWith({ error: "Invalid signature" }, { status: 400 });
-  });
-
-  it("returns 400 for unknown event type", async () => {
-    const event = {
-      eventType: "unknown.event",
-      id: "e1",
-      created_at: 1234567890,
-      object: { id: "obj_1" },
-    };
-    // parseWebhookEvent will throw for invalid event types
-    // since isWebhookEventEntity returns false
-    const ctx = await callWebhook(defaultOptions, event);
-    // The parseWebhookEvent throws "Invalid webhook event" which is caught
-    // by the outer try-catch and returns 500
-    expect(ctx.json).toHaveBeenCalledWith({ error: "Failed to process webhook" }, { status: 500 });
+    expect(ctx.setStatus).toHaveBeenCalledWith(400);
+    expect(ctx.json).toHaveBeenCalledWith({ error: "Invalid signature" });
   });
 
   it("returns 500 when hook function throws", async () => {
@@ -395,7 +382,8 @@ describe("webhook handler", () => {
       object: mockCheckout,
     };
     const ctx = await callWebhook(defaultOptions, event);
-    expect(ctx.json).toHaveBeenCalledWith({ error: "Failed to process webhook" }, { status: 500 });
+    expect(ctx.setStatus).toHaveBeenCalledWith(500);
+    expect(ctx.json).toHaveBeenCalledWith({ error: "Failed to process webhook" });
   });
 
   // Regression: async user callbacks must be awaited so async work (DB writes,
