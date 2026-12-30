@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@creem_io/better-auth':
-        specifier: ^1.1.4
-        version: 1.1.4(better-auth@1.6.26(next@16.3.0(@types/node@26.1.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(zod@4.4.3)
+        specifier: ^3.0.4
+        version: 3.0.4(better-auth@1.6.26(next@16.3.0(@types/node@26.1.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(zod@4.4.3)
       '@neondatabase/serverless':
         specifier: ^1.1.0
         version: 1.1.0
@@ -18,8 +18,8 @@ importers:
         specifier: ^1.6.26
         version: 1.6.26(next@16.3.0(@types/node@26.1.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       creem:
-        specifier: ^1.14.0
-        version: 1.14.0
+        specifier: ^2.7.0
+        version: 2.7.0
       next:
         specifier: ^16.3.0
         version: 16.3.0(@types/node@26.1.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -149,14 +149,14 @@ packages:
   '@better-fetch/fetch@1.3.1':
     resolution: {integrity: sha512-ABkD1WhyfPZprKRQI3bhATjeiFuNWC9PXhfGWqL+sg/gKrM977oFrYkdb4msM3hgUGonr7KlOsOFT5TU2rht9g==}
 
-  '@creem_io/better-auth@1.1.4':
-    resolution: {integrity: sha512-sGp2SJ28LI+0yr9EyFd7hPVCczdSx6K2yTBmkB4MdNzmEsPumBqEfn/MX7HNazVTQ3xEVyyDAicnz4XKrTOX3g==}
+  '@creem_io/better-auth@3.0.4':
+    resolution: {integrity: sha512-PbJd5Ab6wf3+/r3mik0i966aLwfayzBjEWrq8ih7CXGZMqIyLQ2Jilz3xuzT5yuaRSGNdZGnRPbeLwY51oeofA==}
     peerDependencies:
-      better-auth: ^1.3.34
+      better-auth: ^1.5.6
       zod: ^3.23.8 || ^4
 
-  '@creem_io/webhook-types@1.0.0':
-    resolution: {integrity: sha512-LZUgFG+UNb+SkVAz/TngdGDgwfE1mxzX1tlcRmwfA94h/SH5nv0Qtg25GO+JTXyMsMAu5pD596HpezAo3WtJcQ==}
+  '@creem_io/webhook-types@2.1.0':
+    resolution: {integrity: sha512-M8++n8PtTUE6XdUu4+MlhrDLFWUXZHJVsuZ/28GB3bRzitYiDnKp8WXahnw/5vOAQOBglXDSs5yQJ7s79aZAFw==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -827,12 +827,8 @@ packages:
     resolution: {integrity: sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw==}
     engines: {node: '>= 0.10'}
 
-  creem@1.13.0:
-    resolution: {integrity: sha512-sme5XEtOoh/7iTIezhNL8ZHFiFwk8WPI2d68OEu4Y6xHpzcyNEpc4FN9mIF8jVT2+vEyMWi/fDlQyhach4AgPg==}
-    hasBin: true
-
-  creem@1.14.0:
-    resolution: {integrity: sha512-0RIZcCXE040j4usbWHfHWDmpmRE68tq3Oxxfap3j9uZWWH4ux0EGopP0OJIWo6zDU9ZeOvKahfatcgqTzRRQ+Q==}
+  creem@2.7.0:
+    resolution: {integrity: sha512-ZWOr2rYoEd97yVUP4snn+k0ij4IusPVYdFvx7KKSAcJNnfzj1kaNmkMaFXLGSkiUIbD1d3CdQgT7SwjIMRihhA==}
     hasBin: true
 
   cross-spawn@7.0.6:
@@ -1488,17 +1484,17 @@ snapshots:
 
   '@better-fetch/fetch@1.3.1': {}
 
-  '@creem_io/better-auth@1.1.4(better-auth@1.6.26(next@16.3.0(@types/node@26.1.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(zod@4.4.3)':
+  '@creem_io/better-auth@3.0.4(better-auth@1.6.26(next@16.3.0(@types/node@26.1.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(zod@4.4.3)':
     dependencies:
-      '@creem_io/webhook-types': 1.0.0
+      '@creem_io/webhook-types': 2.1.0
       better-auth: 1.6.26(next@16.3.0(@types/node@26.1.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      creem: 1.13.0
+      creem: 2.7.0
       zod: 4.4.3
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@creem_io/webhook-types@1.0.0': {}
+  '@creem_io/webhook-types@2.1.0': {}
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -1955,16 +1951,7 @@ snapshots:
       object-assign: 4.1.1
       vary: 1.1.2
 
-  creem@1.13.0:
-    dependencies:
-      '@modelcontextprotocol/sdk': 1.30.0(zod@4.4.3)
-      jsonpath-rfc9535: 1.1.0
-      zod: 4.4.3
-    transitivePeerDependencies:
-      - '@cfworker/json-schema'
-      - supports-color
-
-  creem@1.14.0:
+  creem@2.7.0:
     dependencies:
       '@modelcontextprotocol/sdk': 1.30.0(zod@4.4.3)
       jsonpath-rfc9535: 1.1.0

@@ -1,6 +1,8 @@
 /** Shared types for the Customer Credits + Moderation integrations. */
 
-export type AccountStatus = 'active' | 'frozen' | 'closed'
+/** Creem may add values later: the SDK passes ones it doesn't know through as plain strings. */
+export type AccountStatus = 'active' | 'frozen' | 'closed' | (string & {})
+export type LedgerSide = 'credit' | 'debit' | (string & {})
 
 export interface CreditAccount {
   id: string
@@ -16,7 +18,7 @@ export interface LedgerEntry {
   id: string
   transaction_id: string
   account_id: string
-  side: 'credit' | 'debit'
+  side: LedgerSide
   amount: string
   reference?: string | null
   created_at: string

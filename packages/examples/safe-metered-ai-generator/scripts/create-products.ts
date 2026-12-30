@@ -35,8 +35,8 @@ async function main() {
 
   const lines: string[] = []
   for (const pack of PACKS) {
-    const product = await creem.products.create(
-      {
+    const { result: product } = await creem.products.create({
+      createProductRequestEntity: {
         name: pack.name,
         description: `${pack.credits.toLocaleString()} generation credits.`,
         price: pack.priceUsd * 100, // Creem expects the amount in cents.
@@ -52,8 +52,8 @@ async function main() {
       },
       // Scope the idempotency key to the mode so a re-run in the same mode
       // returns the existing product instead of creating a duplicate.
-      `${pack.envVar}:credits:${isTestMode ? 'test' : 'prod'}`,
-    )
+      idempotencyKey: `${pack.envVar}:credits:${isTestMode ? 'test' : 'prod'}`,
+    })
     console.log(`✓ ${pack.name} → ${product.id}`)
     lines.push(`${pack.envVar}="${product.id}"`)
   }

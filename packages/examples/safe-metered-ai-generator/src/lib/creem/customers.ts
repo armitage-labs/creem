@@ -29,7 +29,7 @@ export function customerOwnership(found: Pick<CustomerEntity, 'externalId'>, use
  * one (it bought through a checkout link, say) is claimed for this user.
  */
 export async function findOrCreateCustomer(user: { id: string; email: string; name: string }): Promise<CustomerEntity> {
-  const found = await creemClient.customers.retrieve(undefined, user.email).catch((err: unknown) => {
+  const found = await creemClient.customers.retrieve({ email: user.email }).catch((err: unknown) => {
     if (err instanceof CreemError && err.statusCode === 404) return null
     throw err
   })
