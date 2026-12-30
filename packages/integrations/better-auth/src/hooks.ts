@@ -14,6 +14,7 @@ import type {
   NormalizedSubscriptionEntity,
   SubscriptionStatus,
 } from "@creem_io/webhook-types";
+import { isPaidUp } from "./late-events.js";
 import type { CreemOptions, SubscriptionRecord } from "./types.js";
 
 // These handlers log and rethrow database errors, so that the webhook endpoint can answer 500 and
@@ -432,19 +433,13 @@ async function updateSubscriptionFromEvent(
       return false;
     }
 
-    // CREEM reports an unpaid period as `expired` without changing the subscription's own status.
-    // For a late event, that status therefore only reopens the stored subscription with a newer period.
-    const newPeriodEnd = subscriptionData.current_period_end_date
-      ? new Date(subscriptionData.current_period_end_date)
-      : undefined;
+    // CREEM reports an unpaid period as `expired` without changing the subscription's own status, so
+    // for a late event that status does not reopen the stored subscription. A paid period does.
     if (
       isLate &&
       subscription.status === "expired" &&
-      status !== "expired" &&
       status !== "canceled" &&
-      subscription.periodEnd &&
-      newPeriodEnd &&
-      newPeriodEnd <= new Date(subscription.periodEnd)
+      !isPaidUp(subscriptionData)
     ) {
       logger.info(`[creem] Ignoring ${status} for expired subscription ${subscription.id}`);
       return false;
@@ -460,7 +455,9 @@ async function updateSubscriptionFromEvent(
       periodStart: subscriptionData.current_period_start_date
         ? new Date(subscriptionData.current_period_start_date)
         : subscription.periodStart,
-      periodEnd: newPeriodEnd ?? subscription.periodEnd,
+      periodEnd: subscriptionData.current_period_end_date
+        ? new Date(subscriptionData.current_period_end_date)
+        : subscription.periodEnd,
     };
 
     const readCurrent = () =>
@@ -493,8 +490,11 @@ async function updateSubscriptionFromEvent(
         throw error;
       });
 
-    if (!updated && status === "scheduled_cancel") return false;
-    if (isTerminated(updated ?? (await readCurrent()))) return false;
+    // An adapter can return nothing although it stored the row: Drizzle with MySQL reads it back
+    // with the conditions of the update. So look at the row itself.
+    const stored = updated ?? (await readCurrent());
+    if (isTerminated(stored)) return false;
+    if (status === "scheduled_cancel" && stored?.status !== status) return false;
 
     logger.info(`[creem] Updated subscription ${subscription.id} to status: ${status}`);
   } catch (error) {

@@ -7,6 +7,7 @@ Webhooks that fail are now retried. The webhook route answered HTTP 200 even whe
 **Before you upgrade:**
 
 - Make sure your callbacks are idempotent. CREEM delivers a failed event up to five times, and callbacks can run each time, also when only the plugin's database write failed.
+- Check how `onGrantAccess` and `onRevokeAccess` store access. Earlier versions of the docs used one entry per user and product. If a customer cancels and buys the same product again, a retried cancellation can then remove the access of the new subscription. Store access per subscription (`id`) instead, and let a user in while any of their subscriptions is enabled.
 - Make sure the plugin's schema is applied: the `creem_subscription` table and the `creemCustomerId` and `hadTrial` columns of the user table. Without it, checkouts (one-time purchases too) and subscription events now fail and are repeated. If you do not need it, set `persistSubscriptions: false`.
 - If your API key has restricted scopes, add `subscriptions:read`. It lets the plugin recognize outdated events.
 

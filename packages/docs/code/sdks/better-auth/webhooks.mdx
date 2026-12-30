@@ -132,7 +132,8 @@ A retry can arrive hours later, after the subscription has changed again. For an
 
 This lookup needs an `apiKey` with the `subscriptions:read` scope. Without it, late events are
 processed as they were sent, and the plugin logs an error. If CREEM cannot be reached, the route
-answers `500` and the event is delivered again.
+answers `500`: event-specific callbacks run, and access and the stored subscription are updated when
+the event is delivered again.
 
 ## Event-specific callbacks
 

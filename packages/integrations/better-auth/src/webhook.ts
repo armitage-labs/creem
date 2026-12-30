@@ -1,6 +1,6 @@
 import { createAuthEndpoint } from "better-auth/api";
 import { type GenericEndpointContext, logger } from "better-auth";
-import type { NormalizedWebhookEvent } from "@creem_io/webhook-types";
+import type { NormalizedSubscriptionEntity, NormalizedWebhookEvent } from "@creem_io/webhook-types";
 import type { Creem } from "creem";
 import type { CreemOptions } from "./types.js";
 import {
@@ -87,27 +87,43 @@ const createWebhookHandler = (creem: Creem, options: CreemOptions) => {
 
       logger.debug(`[creem] Webhook event received: ${event.eventType} (id: ${event.id})`);
 
-      // Only set for late events. The stored state and the access callbacks follow the current
-      // subscription. The event-specific callbacks always report the event as it was sent.
-      const current = await getCurrentSubscription(creem, options, event);
-
       // A failed database write must not hold back the application's own callbacks. Remember it, and
       // answer 500 once they ran so that CREEM delivers the event again. Scheduled cancellations
       // are the exception: their callbacks wait until the status is stored.
       let persistenceFailed = false;
+
+      // Only set for late events. The stored state and the access callbacks follow the current
+      // subscription. The event-specific callbacks always report the event as it was sent. Without
+      // an answer from CREEM, only those run, and the rest waits for the next delivery.
+      let current: NormalizedSubscriptionEntity | undefined;
+      let isStateUnknown = false;
+      try {
+        current = await getCurrentSubscription(creem, options, event);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error(`[creem] Could not reach CREEM to check a late webhook: ${message}`);
+        isStateUnknown = true;
+        persistenceFailed = true;
+      }
+
       const persist = async <T>(write: Promise<T>): Promise<T | undefined> => {
         try {
           return await write;
         } catch (error) {
           // Already logged where it failed.
-          if ("status" in event.object && event.object.status === "scheduled_cancel") throw error;
+          if (
+            event.eventType === "subscription.scheduled_cancel" ||
+            ("status" in event.object && event.object.status === "scheduled_cancel")
+          ) {
+            throw error;
+          }
           persistenceFailed = true;
           return undefined;
         }
       };
 
       // Returns whether the stored subscription accepted the event, which it does not when the event
-      // is out of date.
+      // is out of date or its state is unknown.
       const persistSubscription = async <E extends SubscriptionWebhookEvent>(
         subscriptionEvent: E,
         write: (
@@ -116,6 +132,8 @@ const createWebhookHandler = (creem: Creem, options: CreemOptions) => {
           options: CreemOptions,
         ) => Promise<false | void>,
       ): Promise<boolean> => {
+        if (isStateUnknown) return false;
+
         const object = current ?? subscriptionEvent.object;
         // The handlers store the status their event stands for. For a late event, the subscription's
         // own status is the right one, unless the event reports an end that still holds.
@@ -147,7 +165,7 @@ const createWebhookHandler = (creem: Creem, options: CreemOptions) => {
       // the pending Promise.
       switch (event.eventType) {
         case "checkout.completed":
-          await persist(onCheckoutCompleted(ctx, event, options, current));
+          if (!isStateUnknown) await persist(onCheckoutCompleted(ctx, event, options, current));
           await options.onCheckoutCompleted?.(
             {
               webhookEventType: event.eventType,
@@ -275,7 +293,7 @@ const createWebhookHandler = (creem: Creem, options: CreemOptions) => {
 
         case "subscription.expired":
           await persistSubscription(event, onSubscriptionExpired);
-          if (mayRevokeAccess(event, current)) {
+          if (!isStateUnknown && mayRevokeAccess(event, current)) {
             await options.onRevokeAccess?.(
               { ...(current ?? event.object), reason: "subscription_expired" },
               ctx,
@@ -333,7 +351,7 @@ const createWebhookHandler = (creem: Creem, options: CreemOptions) => {
 
         case "subscription.paused":
           await persistSubscription(event, onSubscriptionPaused);
-          if (mayRevokeAccess(event, current)) {
+          if (!isStateUnknown && mayRevokeAccess(event, current)) {
             await options.onRevokeAccess?.(
               { ...(current ?? event.object), reason: "subscription_paused" },
               ctx,

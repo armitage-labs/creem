@@ -53,17 +53,26 @@ function setup(status: string) {
   });
 
   const onGrantAccess = vi.fn();
+  const onSubscriptionScheduledCancel = vi.fn();
   const auth = betterAuth({
     baseURL: "https://example.com",
     secret: "a-test-secret-that-is-long-enough-for-better-auth",
     database: drizzleAdapter(db, { provider: "mysql", schema: { creem_subscription } }),
     logger: { disabled: true },
     telemetry: { enabled: false },
-    plugins: [creem({ apiKey: "creem_test_key", webhookSecret: secret, onGrantAccess })],
+    plugins: [
+      creem({
+        apiKey: "creem_test_key",
+        webhookSecret: secret,
+        onGrantAccess,
+        onSubscriptionScheduledCancel,
+      }),
+    ],
   });
 
   return {
     onGrantAccess,
+    onSubscriptionScheduledCancel,
     storedStatus: () => sqlite.prepare("select status from creem_subscription").pluck().get(),
     deliver: async (eventType: string, newStatus: string) => {
       const body = JSON.stringify({
@@ -97,4 +106,12 @@ it("does not reopen a canceled subscription on Drizzle with MySQL", async () => 
   expect((await deliver("subscription.active", "active")).status).toBe(200);
   expect(storedStatus()).toBe("canceled");
   expect(onGrantAccess).not.toHaveBeenCalled();
+});
+
+it("runs the callbacks of a scheduled cancellation on Drizzle with MySQL", async () => {
+  const { deliver, onGrantAccess, onSubscriptionScheduledCancel } = setup("active");
+  await deliver("subscription.scheduled_cancel", "scheduled_cancel");
+  expect(onSubscriptionScheduledCancel).toHaveBeenCalledTimes(1);
+  await deliver("subscription.paid", "scheduled_cancel");
+  expect(onGrantAccess).toHaveBeenCalledTimes(1);
 });

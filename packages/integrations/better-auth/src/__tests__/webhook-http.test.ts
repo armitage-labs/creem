@@ -407,7 +407,8 @@ describe("late webhook retries", () => {
     "answers 500 and changes nothing when the lookup fails temporarily: %s",
     async (failure) => {
       const onRevokeAccess = vi.fn();
-      const { db, deliver } = setup({ onRevokeAccess });
+      const onSubscriptionPaused = vi.fn();
+      const { db, deliver } = setup({ onRevokeAccess, onSubscriptionPaused });
       await deliver("checkout.completed", mockCheckout);
       if (typeof failure === "number") {
         creemApi.mockImplementation(async () => Response.json({}, { status: failure }));
@@ -417,8 +418,73 @@ describe("late webhook retries", () => {
       expect(creemApi).toHaveBeenCalledTimes(1);
       expect(db.creem_subscription[0].status).toBe("active");
       expect(onRevokeAccess).not.toHaveBeenCalled();
+      expect(onSubscriptionPaused).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("fulfills a late checkout while CREEM cannot be reached, and stores it on the retry", async () => {
+    const onCheckoutCompleted = vi.fn();
+    const { db, deliver } = setup({ onCheckoutCompleted });
+    expect((await deliver("checkout.completed", mockCheckout, hoursAgo(1))).status).toBe(500);
+    expect(onCheckoutCompleted).toHaveBeenCalledTimes(1);
+    expect(db.creem_subscription).toHaveLength(0);
+
+    currentSubscriptionIs("active");
+    expect((await deliver("checkout.completed", mockCheckout, hoursAgo(1))).status).toBe(200);
+    expect(db.creem_subscription).toHaveLength(1);
+  });
+
+  it("does not ask CREEM when the answer would not be used", async () => {
+    const onCheckoutCompleted = vi.fn();
+    const onSubscriptionPaid = vi.fn();
+    const callbacks = { onCheckoutCompleted, onSubscriptionPaid };
+    const { deliver } = setup({ persistSubscriptions: false, ...callbacks });
+    const paid = subscription("active");
+    expect((await deliver("checkout.completed", mockCheckout, hoursAgo(1))).status).toBe(200);
+    expect((await deliver("subscription.paid", paid, hoursAgo(1))).status).toBe(200);
+    expect(onCheckoutCompleted).toHaveBeenCalledTimes(1);
+    expect(onSubscriptionPaid).toHaveBeenCalledTimes(1);
+    expect(creemApi).not.toHaveBeenCalled();
+  });
+
+  it("revokes access for a late cancellation without asking CREEM", async () => {
+    const onRevokeAccess = vi.fn();
+    const { db, deliver } = setup({ onRevokeAccess });
+    await deliver("checkout.completed", mockCheckout);
+    await deliver("subscription.canceled", subscription("canceled"), hoursAgo(1));
+    expect(db.creem_subscription[0].status).toBe("canceled");
+    expect(onRevokeAccess).toHaveBeenCalledTimes(1);
+    expect(creemApi).not.toHaveBeenCalled();
+  });
+
+  it("expires a subscription whose renewal was declined, until the payment succeeds", async () => {
+    const onRevokeAccess = vi.fn();
+    const onGrantAccess = vi.fn();
+    const { db, deliver } = setup({ onRevokeAccess, onGrantAccess });
+    await deliver("checkout.completed", mockCheckout);
+    // A declined renewal also moves the period on.
+    currentSubscriptionIs("past_due");
+    await deliver("subscription.expired", mockSubscription, hoursAgo(1));
+    expect(db.creem_subscription[0].status).toBe("expired");
+    expect(onRevokeAccess).toHaveBeenCalledTimes(1);
+    await deliver("subscription.past_due", subscription("past_due"), hoursAgo(1));
+    expect(db.creem_subscription[0].status).toBe("expired");
+
+    currentSubscriptionIs("active");
+    await deliver("subscription.paid", subscription("active"), hoursAgo(1));
+    expect(db.creem_subscription[0].status).toBe("active");
+    expect(onGrantAccess).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds the scheduled-cancel callback back when the write fails, whatever the payload's status", async () => {
+    const onSubscriptionScheduledCancel = vi.fn();
+    const { auth, deliver } = setup({ onSubscriptionScheduledCancel });
+    await deliver("checkout.completed", mockCheckout);
+    await failNextWrite(auth, "update", "creem_subscription");
+    const reverted = subscription("active");
+    expect((await deliver("subscription.scheduled_cancel", reverted)).status).toBe(500);
+    expect(onSubscriptionScheduledCancel).not.toHaveBeenCalled();
+  });
 
   it.each([
     ["the key may not read subscriptions", () => Response.json({}, { status: 403 })],
