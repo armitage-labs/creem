@@ -23,7 +23,7 @@ export type WebhookPendingEventEntity = {
    */
   object: string;
   /**
-   * The event type carried in the delivery.
+   * Event types delivered to this endpoint. An empty list means every event type.
    */
   eventType: WebhookEventType;
   /**

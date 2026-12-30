@@ -1,6 +1,6 @@
 # UsagePriceTrialUsageMode
 
-Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts. Defaults to `free`.
+Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts.
 
 ## Example Usage
 

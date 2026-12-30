@@ -7,14 +7,14 @@ import * as openEnums from "../../types/enums.js";
 import { OpenEnum } from "../../types/enums.js";
 
 /**
- * Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts. Defaults to `free`.
+ * Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts.
  */
 export const UsagePriceTrialUsageMode = {
   Free: "free",
   Accrue: "accrue",
 } as const;
 /**
- * Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts. Defaults to `free`.
+ * Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts.
  */
 export type UsagePriceTrialUsageMode = OpenEnum<
   typeof UsagePriceTrialUsageMode

@@ -44,7 +44,7 @@ Material AI assistance: <!-- None, or describe the substantial assistance. -->
 
 <!--
   The following applies to third-party contributors.
-  Armitage Labs employees and contractors can delete or ignore it.
+  CREEM employees and contractors can delete or ignore it.
 -->
 
 ---

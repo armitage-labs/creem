@@ -1,6 +1,6 @@
 # CouponDurationType
 
-The duration type. Fixed once the discount has been redeemed.
+The duration type for the discount. Required when creating a discount.
 
 ## Example Usage
 

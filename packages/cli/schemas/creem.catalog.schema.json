@@ -91,8 +91,8 @@
     },
     "CouponDurationType": {
       "type": "string",
-      "description": "The duration type. Fixed once the discount has been redeemed.",
-      "enum": ["forever", "once", "repeating"]
+      "enum": ["forever", "once", "repeating"],
+      "description": "The duration type for the discount. Required when creating a discount."
     },
     "CreateDiscountRequestEntity": {
       "type": "object",
@@ -470,8 +470,8 @@
     },
     "CustomFieldRequestType": {
       "type": "string",
-      "description": "The type of the field.",
-      "enum": ["text", "checkbox"]
+      "enum": ["text", "checkbox"],
+      "description": "The type of the field."
     },
     "CustomerCreditsFeatureEntity": {
       "type": "object",
@@ -507,8 +507,8 @@
     },
     "DiscountType": {
       "type": "string",
-      "description": "The type of the discount. Fixed once the discount has been redeemed, or while a checkout confirmed with it in the last 7 days holds it (`409` `discount_redeemed`); the same applies to `amount`, `percentage`, `currency`, `duration` and `duration_in_months`. Changing it needs the new `amount` or `percentage`.",
-      "enum": ["percentage", "fixed"]
+      "enum": ["percentage", "fixed"],
+      "description": "The type of the discount, either \"percentage\" or \"fixed\". Required when creating a discount."
     },
     "FilterClauseApiRequestDto": {
       "type": "object",
@@ -563,8 +563,8 @@
     },
     "LicenseKeyExpiryInterval": {
       "type": "string",
-      "description": "The unit of the license key validity period.",
-      "enum": ["day", "month", "year"]
+      "enum": ["day", "month", "year"],
+      "description": "The unit of the license key validity period."
     },
     "LicenseKeyFeatureEntity": {
       "type": "object",
@@ -613,8 +613,8 @@
     },
     "ProductCurrency": {
       "type": "string",
-      "description": "Three-letter uppercase ISO 4217 currency code. Must be one of Creem's supported currencies.",
-      "enum": ["EUR", "USD"]
+      "enum": ["EUR", "USD"],
+      "description": "Three-letter uppercase ISO 4217 currency code. Must be one of Creem's supported currencies."
     },
     "ProductFeatureFileRequestEntity": {
       "type": "object",
@@ -684,8 +684,8 @@
     },
     "ProductFeatureRequestType": {
       "type": "string",
-      "description": "The feature type of a credit grant entry. `licenseKey`, `custom` and `file` entries have their own variants; `githubRepository` features are managed in the dashboard, and an entry of that type answers `400` with code `feature_type_not_writable`.",
-      "enum": ["customerCredits"]
+      "enum": ["customerCredits"],
+      "description": "The feature type of a credit grant entry. `licenseKey`, `custom` and `file` entries have their own variants; `githubRepository` features are managed in the dashboard, and an entry of that type answers `400` with code `feature_type_not_writable`."
     },
     "ProductFileFeatureFilesRequestEntity": {
       "type": "object",
@@ -737,8 +737,8 @@
     },
     "ProductFileFeatureRequestType": {
       "type": "string",
-      "description": "The feature type of a file entry.",
-      "enum": ["file"]
+      "enum": ["file"],
+      "description": "The feature type of a file entry."
     },
     "ProductGroupProductExternalIdReferenceEntity": {
       "type": "object",
@@ -800,8 +800,8 @@
     },
     "ProductLicenseKeyFeatureRequestType": {
       "type": "string",
-      "description": "The feature type of a license-key entry.",
-      "enum": ["licenseKey"]
+      "enum": ["licenseKey"],
+      "description": "The feature type of a license-key entry."
     },
     "ProductPrivateNoteFeatureRequestEntity": {
       "type": "object",
@@ -836,12 +836,11 @@
     },
     "ProductPrivateNoteFeatureRequestType": {
       "type": "string",
-      "description": "The feature type of a private-note entry.",
-      "enum": ["custom"]
+      "enum": ["custom"],
+      "description": "The feature type of a private-note entry."
     },
     "ProductRequestBillingPeriod": {
       "type": "string",
-      "description": "Billing interval. Required when `billing_type` is `recurring`. Use a preset for the common cadences, or `custom` together with `recurring_interval` + `recurring_interval_count` for anything else (e.g. weekly).",
       "enum": [
         "once",
         "every-day",
@@ -850,32 +849,33 @@
         "every-six-months",
         "every-year",
         "custom"
-      ]
+      ],
+      "description": "Billing interval. Required when `billing_type` is `recurring`. Use a preset for the common cadences, or `custom` together with `recurring_interval` + `recurring_interval_count` for anything else (e.g. weekly)."
     },
     "ProductRequestBillingType": {
       "type": "string",
-      "description": "Billing method for the product: `recurring` subscription or `onetime` payment.",
-      "enum": ["recurring", "onetime"]
+      "enum": ["recurring", "onetime"],
+      "description": "Billing method for the product: `recurring` subscription or `onetime` payment."
     },
     "ProductRequestRecurringInterval": {
       "type": "string",
-      "description": "Unit of a custom billing period. Required when `billing_period` is `custom`; must be omitted for preset billing periods.",
-      "enum": ["day", "week", "month", "year"]
+      "enum": ["day", "week", "month", "year"],
+      "description": "Unit of a custom billing period. Required when `billing_period` is `custom`; must be omitted for preset billing periods."
     },
     "ProductStatus": {
       "type": "string",
-      "description": "Lifecycle status of the product: `active` or `archived`.",
-      "enum": ["active", "archived"]
+      "enum": ["active", "archived"],
+      "description": "Lifecycle status of the product: `active` or `archived`."
     },
     "TaxCategory": {
       "type": "string",
-      "description": "Categorizes the type of product or service for tax purposes. This helps determine the applicable tax rules based on the nature of the item or service.",
-      "enum": ["saas", "digital-goods-service", "ebooks"]
+      "enum": ["saas", "digital-goods-service", "ebooks"],
+      "description": "Categorizes the type of product or service for tax purposes. This helps determine the applicable tax rules based on the nature of the item or service."
     },
     "TaxMode": {
       "type": "string",
-      "description": "Specifies the tax calculation mode for the transaction. If set to \"inclusive,\" the tax is included in the price. If set to \"exclusive,\" the tax is added on top of the price.",
-      "enum": ["inclusive", "exclusive"]
+      "enum": ["inclusive", "exclusive"],
+      "description": "Specifies the tax calculation mode for the transaction. If set to \"inclusive,\" the tax is included in the price. If set to \"exclusive,\" the tax is added on top of the price."
     },
     "TextFieldConfig": {
       "type": "object",
@@ -949,18 +949,18 @@
     },
     "UsagePriceSettlementMode": {
       "type": "string",
-      "description": "How the charge settles: `prepaid` debits the customer credit account as usage aggregates; `postpaid` bills at renewal where the store supports it.",
-      "enum": ["prepaid", "postpaid"]
+      "enum": ["prepaid", "postpaid"],
+      "description": "How the charge settles: `prepaid` debits the customer credit account as usage aggregates; `postpaid` bills at renewal where the store supports it."
     },
     "UsagePriceTargetAccount": {
       "type": "string",
-      "description": "Credit bucket a prepaid charge debits: `shared` (the customer default wallet) or `per_unit` (a bucket named after the meter unit label, or `target_account_name`). Defaults to `shared`.",
-      "enum": ["shared", "per_unit"]
+      "enum": ["shared", "per_unit"],
+      "description": "Credit bucket a prepaid charge debits: `shared` (the customer default wallet) or `per_unit` (a bucket named after the meter unit label, or `target_account_name`)."
     },
     "UsagePriceTrialUsageMode": {
       "type": "string",
-      "description": "Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts. Defaults to `free`.",
-      "enum": ["free", "accrue"]
+      "enum": ["free", "accrue"],
+      "description": "Usage metered during a free trial: `free` is not charged, `accrue` is charged when the trial converts."
     }
   }
 }

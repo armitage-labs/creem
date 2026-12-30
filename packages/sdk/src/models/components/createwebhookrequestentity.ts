@@ -31,6 +31,9 @@ export type CreateWebhookRequestEntity = {
    * A human-readable label for the endpoint.
    */
   name?: string | undefined;
+  /**
+   * Event types to deliver to this endpoint. Omit or send an empty list to subscribe to every event type.
+   */
   events?: Array<WebhookEventType> | undefined;
 };
 

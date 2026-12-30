@@ -1,6 +1,6 @@
 # WebhookEventType
 
-The event type carried in the delivery.
+Event types delivered to this endpoint. An empty list means every event type.
 
 ## Example Usage
 
