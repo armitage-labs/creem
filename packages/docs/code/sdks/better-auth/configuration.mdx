@@ -94,7 +94,8 @@ The plugin extends the Better Auth `user` model with:
 | `hadTrial`        | boolean, optional | Defaults to `false`; set after the user enters a trial |
 
 Only the plugin's webhook handler writes these fields. Users cannot set them through sign-up or
-`updateUser`.
+`updateUser`. `creemCustomerId` is set from the user's first completed checkout whose customer email
+matches the user's email.
 
 <Warning>
   Up to version 3.0.0, users could set both fields themselves. After upgrading, compare each user's

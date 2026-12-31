@@ -16,9 +16,13 @@ import type {
 } from "@creem_io/webhook-types";
 import type { CreemOptions, SubscriptionRecord } from "./types.js";
 
+function sameEmail(a?: string | null, b?: string | null): boolean {
+  return !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 /**
  * Handle checkout.completed event
- * - Updates user with creemCustomerId (for first-time checkout)
+ * - Updates user with creemCustomerId (first checkout, when the checkout email matches the user's)
  * - Creates or updates subscription record
  */
 export async function onCheckoutCompleted(
@@ -61,6 +65,7 @@ export async function onCheckoutCompleted(
     try {
       const user = await ctx.context.adapter.findOne<{
         id: string;
+        email?: string;
         creemCustomerId?: string;
       }>({
         model: "user",
@@ -68,14 +73,20 @@ export async function onCheckoutCompleted(
       });
 
       if (user && !user.creemCustomerId) {
-        await ctx.context.adapter.update({
-          model: "user",
-          where: [{ field: "id", value: referenceId }],
-          update: {
-            creemCustomerId: customerId,
-          },
-        });
-        logger.info(`[creem] Updated user ${referenceId} with creemCustomerId: ${customerId}`);
+        if (sameEmail(user.email, checkout.customer?.email)) {
+          await ctx.context.adapter.update({
+            model: "user",
+            where: [{ field: "id", value: referenceId }],
+            update: {
+              creemCustomerId: customerId,
+            },
+          });
+          logger.info(`[creem] Updated user ${referenceId} with creemCustomerId: ${customerId}`);
+        } else {
+          logger.warn(
+            `[creem] Not linking customer ${customerId} to user ${referenceId}: checkout email differs from the user's email`,
+          );
+        }
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

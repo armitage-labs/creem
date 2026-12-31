@@ -77,7 +77,7 @@ describe("Checkout endpoint", () => {
     );
   });
 
-  it("uses custom email when provided", async () => {
+  it("uses the session email over a provided email when signed in", async () => {
     const creem = createMockCreem() as any;
     const handler = createCheckoutEndpoint(creem, defaultOptions);
     const ctx = createMockContext({
@@ -90,9 +90,57 @@ describe("Checkout endpoint", () => {
     await handler(ctx);
     expect(creem.checkouts.create).toHaveBeenCalledWith(
       expect.objectContaining({
+        customer: { email: "x@y.com" },
+      }),
+    );
+  });
+
+  it("uses the provided email without a session", async () => {
+    const creem = createMockCreem() as any;
+    const handler = createCheckoutEndpoint(creem, defaultOptions);
+    const ctx = createMockContext({
+      body: {
+        productId: "prod_1",
+        customer: { email: "custom@example.com" },
+      },
+    });
+    mockGetSession.mockResolvedValue(null);
+    await handler(ctx);
+    expect(creem.checkouts.create).toHaveBeenCalledWith(
+      expect.objectContaining({
         customer: { email: "custom@example.com" },
       }),
     );
+  });
+
+  it("drops referenceId and skipTrial from request metadata without a session", async () => {
+    const creem = createMockCreem() as any;
+    const handler = createCheckoutEndpoint(creem, defaultOptions);
+    const ctx = createMockContext({
+      body: {
+        productId: "prod_1",
+        metadata: { referenceId: "user_other", skipTrial: false, plan: "pro" },
+      },
+    });
+    mockGetSession.mockResolvedValue(null);
+    await handler(ctx);
+    const { metadata } = creem.checkouts.create.mock.calls[0][0];
+    expect(metadata).toEqual({ plan: "pro" });
+  });
+
+  it("sets referenceId from the session over request metadata", async () => {
+    const creem = createMockCreem() as any;
+    const handler = createCheckoutEndpoint(creem, defaultOptions);
+    const ctx = createMockContext({
+      body: {
+        productId: "prod_1",
+        metadata: { referenceId: "user_other", skipTrial: false },
+      },
+    });
+    mockGetSession.mockResolvedValue({ user: { id: "user_1", email: "t@e.com" } });
+    await handler(ctx);
+    const { metadata } = creem.checkouts.create.mock.calls[0][0];
+    expect(metadata).toEqual({ referenceId: "user_1" });
   });
 
   it("includes referenceId in metadata from session", async () => {

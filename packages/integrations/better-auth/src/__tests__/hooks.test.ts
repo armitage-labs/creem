@@ -108,7 +108,11 @@ describe("onCheckoutCompleted", () => {
 
   it("updates user with creemCustomerId when user exists", async () => {
     const adapter = createMockAdapter();
-    adapter.findOne.mockResolvedValueOnce({ id: "user_123", creemCustomerId: null });
+    adapter.findOne.mockResolvedValueOnce({
+      id: "user_123",
+      email: "test@example.com",
+      creemCustomerId: null,
+    });
     adapter.findOne.mockResolvedValueOnce(null); // No existing subscription
 
     const ctx = createMockContext({ adapter });
@@ -118,6 +122,42 @@ describe("onCheckoutCompleted", () => {
         model: "user",
         update: expect.objectContaining({ creemCustomerId: "cust_test_123" }),
       }),
+    );
+  });
+
+  it("matches the user's email case-insensitively", async () => {
+    const adapter = createMockAdapter();
+    adapter.findOne.mockResolvedValueOnce({
+      id: "user_123",
+      email: "Test@Example.com",
+      creemCustomerId: null,
+    });
+    adapter.findOne.mockResolvedValueOnce(null);
+
+    const ctx = createMockContext({ adapter });
+    await onCheckoutCompleted(ctx, mockCheckoutCompletedEvent, defaultOptions);
+    expect(adapter.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: "user",
+        update: expect.objectContaining({ creemCustomerId: "cust_test_123" }),
+      }),
+    );
+  });
+
+  it.each([
+    ["a different email", "other@example.com"],
+    ["no email", undefined],
+  ])("does not link the customer to a user with %s", async (_label, email) => {
+    const adapter = createMockAdapter();
+    adapter.findOne.mockResolvedValueOnce({ id: "user_123", email, creemCustomerId: null });
+    adapter.findOne.mockResolvedValueOnce(null);
+
+    const ctx = createMockContext({ adapter });
+    await onCheckoutCompleted(ctx, mockCheckoutCompletedEvent, defaultOptions);
+    const userUpdateCalls = adapter.update.mock.calls.filter((c: any) => c[0].model === "user");
+    expect(userUpdateCalls).toHaveLength(0);
+    expect(adapter.create).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "creem_subscription" }),
     );
   });
 
@@ -573,7 +613,7 @@ describe("onCheckoutCompleted - one-time product", () => {
 
   it("skips subscription creation for one-time product (no subscription in checkout)", async () => {
     const adapter = createMockAdapter();
-    adapter.findOne.mockResolvedValueOnce({ id: "user_123" }); // User lookup
+    adapter.findOne.mockResolvedValueOnce({ id: "user_123", email: "test@example.com" }); // User lookup
 
     const ctx = createMockContext({ adapter });
     const event = {
