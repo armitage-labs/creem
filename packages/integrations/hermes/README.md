@@ -34,7 +34,7 @@ In the Hermes app:
 
 Hermes can show **Connected** before you've signed in. If **Tool permissions** says **Review all 0**, sign-in isn't finished yet.
 
-Or use the terminal:
+If **Authenticate** opens a blank page, use the terminal instead, on the computer that runs Hermes:
 
 ```bash
 hermes mcp login creem
