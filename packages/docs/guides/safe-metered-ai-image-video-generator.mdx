@@ -77,7 +77,7 @@ pnpm install
 
 It installs the following important dependencies:
 
-- `creem` is the official SDK (version 1.14.0 or later) through which the Customer Credits and Moderation are managed.
+- `creem` is the official SDK (version 2.7.0 or later) through which the Customer Credits and Moderation are managed.
 - `@creem_io/better-auth` is the Better Auth plugin of CREEM.
 - `better-auth` handles email and password sign-in.
 - `@neondatabase/serverless` to query Postgres in serverless functions over HTTP requests.
@@ -211,11 +211,12 @@ export async function screenPrompt(prompt: string, externalId?: string): Promise
     const decision = data.decision;
 
     if (decision === "allow") {
+      // An allow without an id cannot pay for a debit. Fail closed.
+      if (!data.id) return blocked("error", data);
       return { decision: "allow", allowed: true, id: data.id, raw: data };
     }
-    if (decision === "deny" || decision === "flag") {
-      return blocked(decision, data);
-    }
+    if (decision === "deny") return blocked("deny", data);
+    if (decision === "flag") return blocked("flag", data);
     // Unknown or absent decision. Do not assume safe. Fail closed.
     return blocked("error", data);
   } catch {
@@ -225,7 +226,7 @@ export async function screenPrompt(prompt: string, externalId?: string): Promise
 }
 ```
 
-`allowed` is `true` only on an explicit `allow`. Every other branch, including the empty `catch`, returns `false`. So the request is blocked on any error, timeout, or an unknown response code. This ensures that generations are always moderated. On `allow`, the result also carries the moderation `id`, which the route passes to the debit.
+`allowed` is `true` only on an explicit `allow` with an `id`. Every other branch, including the empty `catch`, returns `false`. So the request is blocked on any error, timeout, or an unknown response code. This ensures that generations are always moderated. On `allow`, the result also carries the moderation `id`, which the route passes to the debit.
 
 ## Implement the wallet layer
 
@@ -332,7 +333,10 @@ The adapter turns CREEM's error codes into typed errors for the route:
 ```ts
 async debit(accountId, input) {
   try {
-    const txn = await creemClient.customerCredits.debitAccount(accountId, input)
+    const txn = await creemClient.customerCredits.debitAccount({
+      id: accountId,
+      debitRequestDto: input,
+    })
     return toTransaction(txn)
   } catch (err) {
     const code = errorCode(err) // Creem's error code, read from the error body
@@ -351,7 +355,7 @@ The balance read passes an optional `at` timestamp to CREEM:
 
 ```ts
 async getBalance(accountId: string, at?: string): Promise<Balance> {
-  const balance = await creemClient.customerCredits.getAccountBalance(accountId, at)
+  const balance = await creemClient.customerCredits.getAccountBalance({ id: accountId, at })
   return toBalance(balance)
 }
 ```

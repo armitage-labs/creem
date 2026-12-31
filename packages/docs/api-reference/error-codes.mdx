@@ -129,6 +129,7 @@ Returned when trying to create a resource that already exists.
 
 ```typescript
 import { Creem } from 'creem';
+import { CreemError } from 'creem/models/errors';
 
 const creem = new Creem({ apiKey: process.env.CREEM_API_KEY! });
 
@@ -138,11 +139,11 @@ try {
     successUrl: 'https://example.com/success',
   });
 } catch (error) {
-  if (error.response) {
-    const { trace_id, status, message } = error.response.data;
-    console.error(`Error ${status}: ${message.join(', ')}`);
-    console.error(`Trace ID: ${trace_id}`);
-  }
+  // Not an API response, for example a network error
+  if (!(error instanceof CreemError)) throw error;
+
+  console.error(`Error ${error.statusCode}`);
+  console.error(error.body); // the JSON shown above, with `trace_id` and `message`
 }
 ```
 

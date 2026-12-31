@@ -25,21 +25,24 @@ export class CreemCreditsProvider implements CreditsProvider {
 
   /** The customer's wallet with this name, or null. Names are unique per customer. */
   async findAccount(customerId: string, name: string): Promise<CreditAccount | null> {
-    const page = await creemClient.customerCredits.listAccounts(100, customerId)
+    const page = await creemClient.customerCredits.listAccounts({ limit: 100, customerId })
     const match = (page.result.data ?? []).find((a) => a.name === name)
     return match ? toAccount(match) : null
   }
 
   async getBalance(accountId: string, at?: string): Promise<Balance> {
-    const balance = await creemClient.customerCredits.getAccountBalance(accountId, at)
+    const balance = await creemClient.customerCredits.getAccountBalance({ id: accountId, at })
     return toBalance(balance)
   }
 
   async credit(accountId: string, input: { amount: string; reference: string; idempotencyKey: string }): Promise<Transaction> {
-    const txn = await creemClient.customerCredits.creditAccount(accountId, {
-      amount: input.amount,
-      reference: input.reference,
-      idempotencyKey: input.idempotencyKey,
+    const txn = await creemClient.customerCredits.creditAccount({
+      id: accountId,
+      creditDebitRequestDto: {
+        amount: input.amount,
+        reference: input.reference,
+        idempotencyKey: input.idempotencyKey,
+      },
     })
     return toTransaction(txn)
   }
@@ -51,11 +54,14 @@ export class CreemCreditsProvider implements CreditsProvider {
    */
   async debit(accountId: string, input: { amount: string; reference: string; idempotencyKey: string; moderationId?: string }): Promise<Transaction> {
     try {
-      const txn = await creemClient.customerCredits.debitAccount(accountId, {
-        amount: input.amount,
-        reference: input.reference,
-        idempotencyKey: input.idempotencyKey,
-        ...(input.moderationId ? { moderationId: input.moderationId } : {}),
+      const txn = await creemClient.customerCredits.debitAccount({
+        id: accountId,
+        debitRequestDto: {
+          amount: input.amount,
+          reference: input.reference,
+          idempotencyKey: input.idempotencyKey,
+          ...(input.moderationId ? { moderationId: input.moderationId } : {}),
+        },
       })
       return toTransaction(txn)
     } catch (err) {
@@ -64,25 +70,25 @@ export class CreemCreditsProvider implements CreditsProvider {
   }
 
   async reverse(accountId: string, transactionId: string): Promise<Transaction> {
-    const txn = await creemClient.customerCredits.reverseTransaction(accountId, { transactionId })
+    const txn = await creemClient.customerCredits.reverseTransaction({ id: accountId, reverseTransactionRequestDto: { transactionId } })
     return toTransaction(txn)
   }
 
   async listEntries(accountId: string, limit = 50): Promise<LedgerEntry[]> {
-    const page = await creemClient.customerCredits.listEntries(accountId, limit)
+    const page = await creemClient.customerCredits.listEntries({ id: accountId, limit })
     return (page.result.data ?? []).map(toLedgerEntry)
   }
 
   async freeze(accountId: string): Promise<void> {
-    await creemClient.customerCredits.freezeAccount(accountId)
+    await creemClient.customerCredits.freezeAccount({ id: accountId })
   }
 
   async unfreeze(accountId: string): Promise<void> {
-    await creemClient.customerCredits.unfreezeAccount(accountId)
+    await creemClient.customerCredits.unfreezeAccount({ id: accountId })
   }
 
   async close(accountId: string): Promise<void> {
-    await creemClient.customerCredits.closeAccount(accountId)
+    await creemClient.customerCredits.closeAccount({ id: accountId })
   }
 }
 

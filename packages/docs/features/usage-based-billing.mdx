@@ -49,7 +49,7 @@ import { Creem } from "creem";
 
 const creem = new Creem({ apiKey: process.env.CREEM_API_KEY! });
 
-const meter = await creem.meters.createMeter({
+const { result: meter } = await creem.meters.createMeter({
   createMeterApiRequestDto: {
     name: "Tokens used",
     eventName: "tokens_used",

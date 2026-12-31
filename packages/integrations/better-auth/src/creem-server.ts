@@ -34,7 +34,7 @@ export interface CreemServerConfig {
  * });
  *
  * // Use directly in Server Actions or API routes
- * const subscription = await creem.subscriptions.get("sub_123");
+ * const subscription = await creem.subscriptions.get({ subscriptionId: "sub_123" });
  * ```
  */
 export function createCreemClient(config: CreemServerConfig): Creem {

@@ -69,9 +69,8 @@ export async function screenPrompt(prompt: string, externalId?: string): Promise
       if (!data.id) return blocked('error', data)
       return { decision: 'allow', allowed: true, id: data.id, raw: data }
     }
-    if (decision === 'deny' || decision === 'flag') {
-      return blocked(decision, data)
-    }
+    if (decision === 'deny') return blocked('deny', data)
+    if (decision === 'flag') return blocked('flag', data)
     // Unknown/absent decision - do not assume safe. Fail closed.
     return blocked('error', data)
   } catch {

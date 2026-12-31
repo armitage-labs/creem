@@ -69,7 +69,7 @@ const creem = new Creem({
 });
 
 // Retrieve a product
-const product = await creem.products.get({ id: "prod_7CIbZEZnRC5DWibmoOboOu" });
+const { result: product } = await creem.products.get({ id: "prod_7CIbZEZnRC5DWibmoOboOu" });
 console.log(product);
 
 // Create a checkout session
@@ -108,11 +108,11 @@ The SDK organizes all operations into logical resources:
 const productPage = await creem.products.search({ pageNumber: 1, pageSize: 10 });
 const products = productPage.result.items;
 
-// Get a product
-const product = await creem.products.get({ id: "prod_7CIbb..." });
+// Get a product. Single product and meter calls return `{ headers, result }`.
+const { result: product } = await creem.products.get({ id: "prod_7CIbb..." });
 
 // Create a product
-const createdProduct = await creem.products.create({
+const { result: createdProduct } = await creem.products.create({
   createProductRequestEntity: {
     name: "Test Product",
     description: "Test Product Description",
@@ -383,7 +383,7 @@ The SDK throws errors when API calls fail. Always wrap SDK calls in try-catch bl
 
 ```ts
 try {
-  const product = await creem.products.get({ id: "prod_xxxxx" });
+  const { result: product } = await creem.products.get({ id: "prod_xxxxx" });
 } catch (error) {
   console.error("Failed to retrieve product:", error);
   // Handle error appropriately

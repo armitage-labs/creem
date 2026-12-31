@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { CreemCreditsProvider } from './creem/credits-creem'
 import { findOrCreateCustomer } from './creem/customers'
-import { Balance, LedgerEntry, Transaction } from './creem/types'
+import { AccountStatus, Balance, LedgerEntry, Transaction } from './creem/types'
 import { pool, query, queryOne } from './db'
 import { WELCOME_CREDITS } from './packs'
 
@@ -24,7 +24,7 @@ export interface WalletAccount {
   creemCustomerId: string
   accountId: string
   unitLabel: string
-  status: 'active' | 'frozen' | 'closed'
+  status: AccountStatus
 }
 
 /** Thrown when a wallet is requested for a user whose email is not verified. */
@@ -41,7 +41,7 @@ export async function getAccountForUser(userId: string): Promise<WalletAccount |
     creem_customer_id: string
     account_id: string
     unit_label: string
-    status: 'active' | 'frozen' | 'closed'
+    status: AccountStatus
   }>(`SELECT * FROM credit_account WHERE user_id = $1`, [userId])
   if (!row) return null
   return {
