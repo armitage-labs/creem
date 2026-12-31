@@ -1,9 +1,9 @@
 ---
 title: Hosted MCP Server
-description: Connect Claude, Claude Code, ChatGPT, Codex, Cursor or any remote MCP client to your CREEM store at mcp.creem.io. Sign in with your CREEM account, no API key.
+description: Connect Claude, Claude Code, ChatGPT, Codex, Cursor, Hermes or any remote MCP client to your CREEM store at mcp.creem.io. Sign in with your CREEM account, no API key.
 ---
 
-CREEM runs an [MCP](https://modelcontextprotocol.io) server at `https://mcp.creem.io/mcp`. Add it to Claude, Claude Code, ChatGPT, Codex, Cursor or another MCP client, sign in with your CREEM account, and your agent can run most of your store: answer questions about sales and customers, set up products and checkout links, change subscriptions, refund payments and more. No store yet? It can [create one with you](#start-without-a-store). There is nothing to install and no API key to paste.
+CREEM runs an [MCP](https://modelcontextprotocol.io) server at `https://mcp.creem.io/mcp`. Add it to Claude, Claude Code, ChatGPT, Codex, Cursor, Hermes or another MCP client, sign in with your CREEM account, and your agent can run most of your store: answer questions about sales and customers, set up products and checkout links, change subscriptions, refund payments and more. No store yet? It can [create one with you](#start-without-a-store). There is nothing to install and no API key to paste.
 
 <Tip>
   Want step-by-step setup for Claude, ChatGPT, Claude Code, Codex or Cursor without the technical
@@ -13,7 +13,7 @@ CREEM runs an [MCP](https://modelcontextprotocol.io) server at `https://mcp.cree
 ## Requirements
 
 - A CREEM account ([sign up](https://creem.io/dashboard)). You don't need a store: your agent can [create your first one](#start-without-a-store)
-- An MCP client: [Claude](#claude), [Claude Code](#claude-code), [ChatGPT](#chatgpt), [Codex](#codex) 0.147 or newer, [Cursor](#cursor), or [another client](#other-clients) that supports remote MCP servers
+- An MCP client: [Claude](#claude), [Claude Code](#claude-code), [ChatGPT](#chatgpt), [Codex](#codex) 0.147 or newer, [Cursor](#cursor), [Hermes Agent](#hermes-agent) 1.0.0 or newer, or [another client](#other-clients) that supports remote MCP servers
 
 ## Quickstart
 
@@ -82,6 +82,40 @@ Add the following to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.js
 ```
 
 Open **Customize** in Cursor's sidebar, connect `creem` and sign in with your CREEM account. Cursor's cloud agents can't connect: sign-in only completes on your own machine.
+
+## Hermes Agent
+
+You need Hermes Agent 1.0.0 or newer.
+
+<Steps>
+  <Step title="Install and enable the plugin">
+    In the Hermes app, find CREEM in the plugin catalog, install it and enable it. Or use the
+    terminal:
+
+    ```bash
+    hermes plugins install creem --enable
+    ```
+
+  </Step>
+  <Step title="Sign in">
+    Open **Connections**, select CREEM, make sure **Available to this agent** is on, and click
+    **Authenticate**. If you don't see that button, open the **⋯** menu and choose **Reconnect**.
+
+    If **Authenticate** opens a blank page, use the terminal instead, on the computer that runs
+    Hermes:
+
+    ```bash
+    hermes mcp login creem
+    ```
+
+    Your browser opens the CREEM sign-in. **Live mode** is preselected: pick **Test mode** to try
+    things out first.
+
+  </Step>
+  <Step title="Ask">
+    Start a new Hermes chat and ask "List my CREEM products".
+  </Step>
+</Steps>
 
 ## Other clients
 
