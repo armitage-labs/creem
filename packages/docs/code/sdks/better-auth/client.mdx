@@ -62,11 +62,11 @@ if (!error && data?.url) {
 | `requestId`      | No       | Idempotency key for retrying checkout creation.                        |
 | `units`          | No       | Positive unit count; defaults to `1`.                                  |
 | `discountCode`   | No       | Active CREEM discount code.                                            |
-| `customer.email` | No       | Defaults to the signed-in user's email.                                |
+| `customer.email` | No       | Used only with no session. Signed-in users check out with their email. |
 | `customFields`   | No       | Up to three text or checkbox fields shown during checkout.             |
 | `successUrl`     | No       | Overrides `defaultSuccessUrl` for this checkout.                       |
 | `redirect`       | No       | Redirect automatically when `true`; defaults to `false`.               |
-| `metadata`       | No       | Application metadata. The signed-in user ID is added as `referenceId`. |
+| `metadata`       | No       | Application metadata. The plugin sets `referenceId` and `skipTrial`.   |
 
 <Note>
   `customField` is a deprecated alias for `customFields`. New code should use `customFields`.

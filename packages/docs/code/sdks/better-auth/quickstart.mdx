@@ -102,8 +102,8 @@ If client and server are separate applications, install `@creem_io/better-auth` 
 
 ## 5. Create a checkout
 
-The signed-in user's email is used when no customer is supplied. Their Better Auth user ID is added
-to checkout metadata as `referenceId`. Navigation is manual by default; pass `redirect: true`
+The checkout uses the signed-in user's email. Their Better Auth user ID is added to checkout
+metadata as `referenceId`. Navigation is manual by default; pass `redirect: true`
 to let Better Auth navigate automatically.
 
 ```tsx app/pricing/subscribe-button.tsx

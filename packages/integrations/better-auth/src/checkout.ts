@@ -72,6 +72,18 @@ async function checkUserHadTrial(
   }
 }
 
+/**
+ * Metadata keys only the plugin may set. `referenceId` links the checkout to a
+ * user and `skipTrial` reflects their trial history, so both come from the session.
+ */
+const RESERVED_METADATA_KEYS = new Set(["referenceId", "skipTrial"]);
+
+function withoutReservedMetadata(metadata?: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(metadata ?? {}).filter(([key]) => !RESERVED_METADATA_KEYS.has(key)),
+  );
+}
+
 const createCheckoutHandler = (creem: Creem, options: CreemOptions) => {
   return async (ctx: GenericEndpointContext) => {
     const body = ctx.body as CheckoutParams;
@@ -108,19 +120,15 @@ const createCheckoutHandler = (creem: Creem, options: CreemOptions) => {
         requestId: body.requestId,
         units: body.units,
         discountCode: body.discountCode,
-        customer: body.customer?.email
-          ? {
-              email: body.customer.email,
-            }
-          : session?.user?.email
-            ? {
-                email: session.user.email,
-              }
+        customer: session?.user?.email
+          ? { email: session.user.email }
+          : body.customer?.email
+            ? { email: body.customer.email }
             : undefined,
         customFields,
         successUrl: resolveSuccessUrl(body.successUrl || options.defaultSuccessUrl, ctx),
         metadata: {
-          ...(body.metadata || {}),
+          ...withoutReservedMetadata(body.metadata),
           ...(session?.user?.id && {
             referenceId: session.user.id,
           }),
