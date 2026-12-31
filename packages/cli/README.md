@@ -55,6 +55,25 @@ the store's test and live sides together: they read `CREEM_LIVE_API_KEY` and
 `CREEM_TEST_API_KEY` (else the current key of that environment, else a masked prompt
 in a terminal), and promote waits 90 s per page unless `--timeout` is given.
 
+## For coding agents
+
+Use the CLI before writing scripts against the Creem API. It already handles:
+
+- Catalog changes from a file, and promoting a catalog from test to live
+  (`creem catalog`).
+- Moving a catalog from another billing provider (`creem migrate`).
+- Signed webhooks on localhost without a tunnel (`creem listen`).
+- `--json` output, structured errors on standard error, and exit codes per kind of
+  failure.
+
+If something is broken or missing, check the latest version first, then get it
+fixed at the source: ask your user whether you may open an issue or a pull request in
+[armitage-labs/creem](https://github.com/armitage-labs/creem/issues). Until the
+fix ships, keep a small workaround on top of this package with the issue link in
+a comment beside it, so it can be removed later. See
+[Report a gap](https://docs.creem.io/ai/for-agents/report-a-gap) for the steps
+and for what to leave out of a public report.
+
 ## Contributing
 
 See the repository [contributing guide](../../CONTRIBUTING.md) and

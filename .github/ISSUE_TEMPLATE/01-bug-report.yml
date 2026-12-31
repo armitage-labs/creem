@@ -7,7 +7,8 @@ body:
       value: |
         Thank you for helping improve Creem.
 
-        - Request new capabilities and vote on existing ideas in [Featurebase](https://creem.featurebase.app/).
+        - Report something a package doesn't support yet with the [missing capability form](https://github.com/armitage-labs/creem/issues/new?template=03-missing-capability.yml).
+        - Request new product or API capabilities and vote on existing ideas in [Featurebase](https://creem.featurebase.app/).
         - Do not include secrets or security vulnerabilities here; use [private vulnerability reporting](https://github.com/armitage-labs/creem/security/advisories/new) instead.
   - type: dropdown
     id: package

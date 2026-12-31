@@ -481,22 +481,20 @@ export async function validateLicense() {
 
 ---
 
-## Skill vs SDK
+## Skill and SDKs
 
-The CREEM skill is designed for **direct API integration** and complements our SDKs:
+The skill first picks the package for your stack, then uses the REST API only where no package fits:
 
-| Use the Skill When              | Use an SDK When                           |
-| ------------------------------- | ----------------------------------------- |
-| Building custom integrations    | Using Next.js, TypeScript, or Better Auth |
-| Learning the API                | Want type-safety and abstractions         |
-| Working with any language       | Prefer pre-built components               |
-| Need full control over requests | Want faster development with helpers      |
+| Your project                             | What the skill uses                                |
+| ---------------------------------------- | -------------------------------------------------- |
+| Convex                                   | [`@creem_io/convex`](/code/sdks/convex/quickstart) |
+| Better Auth                              | [`@creem_io/better-auth`](/code/sdks/better-auth)  |
+| Next.js App Router                       | [`@creem_io/nextjs`](/code/sdks/nextjs)            |
+| Strapi 5                                 | [`@creem_io/strapi`](/integrations/strapi)         |
+| Another TypeScript or JavaScript backend | [`creem`](/code/sdks/typescript)                   |
+| Another language                         | [REST API](/api-reference/introduction)            |
 
-<Note>
-  The skill focuses on the REST API. For SDK-specific help, see our [TypeScript
-  SDK](/code/sdks/typescript), [Next.js SDK](/code/sdks/nextjs), or [Better
-  Auth](/code/sdks/better-auth) documentation.
-</Note>
+If a package has a bug or lacks a feature, your agent asks you before it [reports the gap](/ai/for-agents/report-a-gap) and keeps a small workaround until the fix ships.
 
 ---
 

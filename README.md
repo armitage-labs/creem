@@ -214,9 +214,10 @@ Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. By
 participating, you agree to the [Code of Conduct](./CODE_OF_CONDUCT.md).
 
 - [GitHub issue forms](https://github.com/armitage-labs/creem/issues/new/choose)
-  for reproducible package bugs and documentation problems
+  for reproducible package bugs, missing package capabilities, and documentation
+  problems
 - [Discord](https://discord.gg/q3GKZs92Av) for community discussion
-- [Featurebase](https://creem.featurebase.app) for product feature requests
+- [Featurebase](https://creem.featurebase.app) for product and API feature requests
 - [SECURITY.md](./SECURITY.md) for private vulnerability reporting
 
 ## License

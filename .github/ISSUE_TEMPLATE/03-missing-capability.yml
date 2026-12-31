@@ -1,0 +1,63 @@
+name: Missing capability in a package
+description: Report something a maintained package should support but doesn't
+title: "[Gap]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for SDK, CLI, integration, and UI packages. Request new CREEM product or API capabilities in [Featurebase](https://creem.featurebase.app/).
+
+        Coding agents: ask your user before submitting. [How to report a gap](https://docs.creem.io/ai/for-agents/report-a-gap)
+  - type: dropdown
+    id: package
+    attributes:
+      label: Affected package
+      options:
+        - creem SDK
+        - "@creem_io/cli"
+        - "@creem_io/better-auth"
+        - "@creem_io/convex"
+        - "@creem_io/nextjs"
+        - "@creem_io/strapi"
+        - "@creem_io/webhook-types"
+        - "@creem_io/embed"
+        - "@creem_io/react"
+        - "@creem_io/svelte"
+        - "@creem_io/vue"
+        - Other maintained package
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      description: Use the exact installed version when possible.
+      placeholder: 1.2.3
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What are you trying to do?
+      description: Describe the use case and where the package stops short.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Current workaround
+      description: Show the smallest code that bridges the gap today, if there is any.
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behavior
+      description: Describe what you would expect the package to offer.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Submission checks
+      options:
+        - label: I searched existing issues for this capability.
+          required: true
+        - label: This report contains no secrets, private code, or customer data.
+          required: true

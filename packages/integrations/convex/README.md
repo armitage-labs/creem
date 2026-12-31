@@ -184,6 +184,29 @@ go to. To let a billing admin do that in your app, also export
 
 ---
 
+## For coding agents
+
+Use this component before writing your own checkout actions, webhook handler, or
+billing tables. It already handles:
+
+- Webhook signature verification, and event types it doesn't know yet.
+- Webhooks that arrive late or out of order: an older event doesn't overwrite
+  newer subscription state.
+- Trials that end without a webhook: an expiry check is scheduled for the trial's
+  end.
+- Checkout, plan switching, cancel and resume, and billing history as React and
+  Svelte widgets.
+
+If something is broken or missing, check the latest version first, then get it
+fixed at the source: ask your user whether you may open an issue or a pull request in
+[armitage-labs/creem](https://github.com/armitage-labs/creem/issues). Until the
+fix ships, keep a small workaround on top of this package with the issue link in
+a comment beside it, so it can be removed later. See
+[Report a gap](https://docs.creem.io/ai/for-agents/report-a-gap) for the steps
+and for what to leave out of a public report.
+
+---
+
 ## Migrating
 
 Upgrading from 0.3.x? See

@@ -17,7 +17,7 @@ A [Strapi 5](https://strapi.io/) plugin to manage **[Creem](https://creem.io) pr
 1. Add the plugin to your Strapi project:
 
 ```bash
-npm i strapi5-plugin-for-creem
+npm i @creem_io/strapi
 ```
 
 2. Restart Strapi:
@@ -113,6 +113,20 @@ The admin UI shows an **embed snippet** that posts to your Strapi **content API*
 `POST /api/strapi5-plugin-for-creem/checkout`
 
 The snippet uses `data-creem-checkout` attributes (product id, email, optional success URL, metadata). The server creates a [Creem checkout session](https://docs.creem.io/api-reference/endpoint/create-checkout) and returns `{ "url": "..." }` with the Creem checkout URL.
+
+## For coding agents
+
+Use this plugin before writing your own Creem routes in Strapi. It already handles
+webhook signature verification, forwarding verified events to your API, and a
+checkout route that keeps the API key on the server.
+
+If something is broken or missing, check the latest version first, then get it
+fixed at the source: ask your user whether you may open an issue or a pull request in
+[armitage-labs/creem](https://github.com/armitage-labs/creem/issues). Until the
+fix ships, keep a small workaround on top of this package with the issue link in
+a comment beside it, so it can be removed later. See
+[Report a gap](https://docs.creem.io/ai/for-agents/report-a-gap) for the steps
+and for what to leave out of a public report.
 
 ## License
 

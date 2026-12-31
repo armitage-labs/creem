@@ -160,14 +160,15 @@ skills/
 
 ## What This Skill Does NOT Cover
 
-This skill focuses on the CREEM REST API. It does not cover:
+The skill picks the CREEM package for the project's stack, and its reference files describe the REST API and webhooks. The full guides for each package live in the docs:
 
+- **Convex component** (`@creem_io/convex`) - See [Convex docs](https://docs.creem.io/code/sdks/convex/integration)
 - **TypeScript SDK** (`creem`) - See [TypeScript SDK docs](https://docs.creem.io/code/sdks/typescript)
 - **Migration from `creem_io`** - See [migration guide](https://docs.creem.io/code/sdks/migrate-from-creem-io)
 - **Next.js SDK** (`@creem_io/nextjs`) - See [Next.js SDK docs](https://docs.creem.io/code/sdks/nextjs)
 - **Better Auth Plugin** (`@creem_io/better-auth`) - See [Better Auth docs](https://docs.creem.io/code/sdks/better-auth)
 
-For SDK-specific help, refer to the SDK documentation.
+If a package has a bug or lacks a feature, see [Report a gap](https://docs.creem.io/ai/for-agents/report-a-gap).
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 ---
 name: creem-api
-description: Integrate CREEM payment infrastructure for checkouts, subscriptions, free products, licenses, and webhooks. Supports one-time payments, recurring billing, free products, and MoR compliance. Use when the user mentions CREEM, or asks to add payments, billing, subscriptions, checkout, license keys, or a customer portal to their app.
+description: Integrate CREEM payment infrastructure for checkouts, subscriptions, free products, licenses, and webhooks, with the right SDK or integration for the project's stack. Supports one-time payments, recurring billing, free products, and MoR compliance. Use when the user mentions CREEM, or asks to add payments, billing, subscriptions, checkout, license keys, or a customer portal to their app.
 noindex: true
 ---
 
@@ -8,6 +8,40 @@ noindex: true
 
 CREEM is a Merchant of Record (MoR) payment platform. CREEM is the legal seller,
 so it owns tax compliance, payment processing, chargebacks, and refunds.
+
+## Choose the package first
+
+Use the CREEM package for the project's stack. Call the REST API directly only when
+none of the packages fits. The first matching row wins.
+
+| Project                                                     | Use                                                                         | What it already handles                                                                                                                        |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Has a `convex/` directory                                   | [`@creem_io/convex`](https://docs.creem.io/code/sdks/convex/integration.md) | Verified webhooks synced into the Convex database, late and out-of-order events, trial expiry, React and Svelte billing widgets                |
+| Uses Better Auth                                            | [`@creem_io/better-auth`](https://docs.creem.io/code/sdks/better-auth.md)   | Verified webhooks, subscription state in the auth database, one trial per user, cancellation limited to the user's own subscriptions           |
+| Next.js App Router                                          | [`@creem_io/nextjs`](https://docs.creem.io/code/sdks/nextjs.md)             | Checkout and portal routes, verified webhooks with typed callbacks, `onGrantAccess` and `onRevokeAccess`                                       |
+| Strapi 5                                                    | [`@creem_io/strapi`](https://docs.creem.io/integrations/strapi.md)          | Product admin, checkout route, verified webhooks forwarded to your API                                                                         |
+| Any other TypeScript or JavaScript backend                  | [`creem`](https://docs.creem.io/code/sdks/typescript.md)                    | Typed requests and responses, pagination, configurable retries, `constructWebhookEventEntity` from `creem/webhooks` for verified, typed events |
+| Another language, or license checks in a desktop or CLI app | REST API, with the reference files below                                    | Nothing: signature verification, retries, and event ordering are yours to write                                                                |
+
+Add these next to the package above when the task needs them:
+
+- **Checkout inside the page** (overlay or inline): `@creem_io/react`,
+  `@creem_io/vue`, `@creem_io/svelte`, or `@creem_io/embed` for plain JavaScript.
+- **Catalog as a file, moving from another billing provider, webhooks on
+  localhost**: the [CLI](https://docs.creem.io/code/cli.md), `@creem_io/cli`.
+
+`creem_io` is deprecated. Use `creem`, and
+[migrate](https://docs.creem.io/code/sdks/migrate-from-creem-io.md) a project that
+still has it.
+
+## When a package has a gap
+
+Keep the package and get the gap fixed at the source. Check the latest version,
+then ask the user whether you may open an issue or pull request in
+[armitage-labs/creem](https://github.com/armitage-labs/creem/issues). Until the fix
+ships, keep a small workaround on top of the package with the issue link in a
+comment beside it. The steps, and what to leave out of a public report:
+https://docs.creem.io/ai/for-agents/report-a-gap.md
 
 ## Non-obvious rules
 
@@ -40,7 +74,8 @@ seat-based team billing, freemium upgrade flows, and affiliate tracking.
 ## Webhook signature verification
 
 **Every webhook handler must verify the signature before trusting the payload.**
-An unverified handler lets anyone grant themselves paid access.
+An unverified handler lets anyone grant themselves paid access. The packages above
+do this for you. Without one, port this to the project's language:
 
 ```typescript
 import crypto from "crypto";
