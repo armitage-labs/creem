@@ -14,17 +14,56 @@ import type {
   NormalizedSubscriptionEntity,
   SubscriptionStatus,
 } from "@creem_io/webhook-types";
+import { isPaidUp } from "./late-events.js";
 import type { CreemOptions, SubscriptionRecord } from "./types.js";
+
+// These handlers log and rethrow database errors, so that the webhook endpoint can answer 500 and
+// CREEM delivers the event again.
+
+/**
+ * Finds the user a `referenceId` points to. It can also be another application reference, such as a
+ * workspace ID. Databases with UUID or numeric user IDs reject such a lookup instead of finding
+ * nothing, which must not fail the webhook.
+ */
+async function findReferencedUser<T extends { id: string }>(
+  ctx: GenericEndpointContext,
+  referenceId: string,
+): Promise<T | null> {
+  const lookup = () =>
+    ctx.context.adapter.findOne<T>({
+      model: "user",
+      where: [{ field: "id", value: referenceId }],
+    });
+  try {
+    return await lookup();
+  } catch (error) {
+    // Rethrow if the table cannot be read, and try again in case the failure was temporary.
+    try {
+      await ctx.context.adapter.findMany({ model: "user", limit: 1 });
+    } catch {
+      throw error;
+    }
+    try {
+      return await lookup();
+    } catch {
+      logger.warn(`[creem] referenceId ${referenceId} is not a user ID`);
+      return null;
+    }
+  }
+}
 
 /**
  * Handle checkout.completed event
  * - Updates user with creemCustomerId (for first-time checkout)
  * - Creates or updates subscription record
+ *
+ * `getCurrent` returns the subscription's state from CREEM when the event is late.
  */
 export async function onCheckoutCompleted(
   ctx: GenericEndpointContext,
   event: NormalizedCheckoutCompletedEvent,
   options: CreemOptions,
+  getCurrent?: () => Promise<NormalizedSubscriptionEntity | undefined>,
 ) {
   // Skip database operations if persistSubscriptions is disabled
   const shouldPersist = options.persistSubscriptions !== false;
@@ -57,15 +96,14 @@ export async function onCheckoutCompleted(
       `[creem] checkout.completed: customerId=${customerId}, referenceId=${referenceId}, hasSubscription=${!!checkout.subscription}`,
     );
 
-    // Update user with creemCustomerId (if user exists)
+    // Update user with creemCustomerId (if user exists). A failure is rethrown at the end, so that
+    // it does not prevent storing the subscription.
+    const userUpdateErrors: unknown[] = [];
     try {
-      const user = await ctx.context.adapter.findOne<{
-        id: string;
-        creemCustomerId?: string;
-      }>({
-        model: "user",
-        where: [{ field: "id", value: referenceId }],
-      });
+      const user = await findReferencedUser<{ id: string; creemCustomerId?: string }>(
+        ctx,
+        referenceId,
+      );
 
       if (user && !user.creemCustomerId) {
         await ctx.context.adapter.update({
@@ -80,58 +118,72 @@ export async function onCheckoutCompleted(
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       logger.error(`[creem] Failed to update user with creemCustomerId: ${message}`);
+      userUpdateErrors.push(error);
     }
 
     // Handle subscription if this is a recurring product
     if (checkout.subscription && checkout.order) {
-      const subscriptionData = checkout.subscription;
+      const subscriptionId = checkout.subscription.id;
       const orderId = typeof checkout.order === "object" ? checkout.order.id : checkout.order;
-      const productId = checkout.product.id;
 
-      if (subscriptionData.id) {
-        const subscriptionUpdate = {
-          productId: productId || "",
-          referenceId,
-          creemCustomerId: customerId,
-          creemSubscriptionId: subscriptionData.id,
-          creemOrderId: orderId,
-          status: subscriptionData.status,
-          cancelAtPeriodEnd: subscriptionData.status === "scheduled_cancel",
-          periodStart: subscriptionData.current_period_start_date
-            ? new Date(subscriptionData.current_period_start_date)
-            : undefined,
-          periodEnd: subscriptionData.current_period_end_date
-            ? new Date(subscriptionData.current_period_end_date)
-            : undefined,
-        };
+      if (subscriptionId) {
+        // Try to find existing subscription by creemSubscriptionId
+        const findExisting = () =>
+          ctx.context.adapter.findOne<SubscriptionRecord>({
+            model: "creem_subscription",
+            where: [{ field: "creemSubscriptionId", value: subscriptionId }],
+          });
+        let existingSubscription = await findExisting();
 
-        // Try to find existing subscription by creemSubscriptionId or referenceId + productId
-        const existingSubscription = await ctx.context.adapter.findOne<SubscriptionRecord>({
-          model: "creem_subscription",
-          where: [{ field: "creemSubscriptionId", value: subscriptionData.id }],
-        });
+        let current: NormalizedSubscriptionEntity | undefined;
+        if (!existingSubscription) {
+          current = await getCurrent?.();
+          // The lookup takes a moment, in which another delivery can have created the row.
+          existingSubscription = await findExisting();
+        }
 
         if (existingSubscription) {
-          // Update existing subscription
+          // The row was written by an earlier delivery of this event or by a subscription event.
+          // Its status, period and product are at least as recent as this snapshot, so a late
+          // retry must not reset them.
           await ctx.context.adapter.update({
             model: "creem_subscription",
             where: [{ field: "id", value: existingSubscription.id }],
-            update: subscriptionUpdate,
+            update: { referenceId, creemCustomerId: customerId, creemOrderId: orderId },
           });
           logger.info(`[creem] Updated subscription ${existingSubscription.id} from checkout`);
         } else {
           // Create new subscription
+          const subscriptionData = current ?? checkout.subscription;
+          const productId = current?.product.id ?? checkout.product.id;
           const newSubscription = await ctx.context.adapter.create<SubscriptionRecord>({
             model: "creem_subscription",
-            data: subscriptionUpdate,
+            data: {
+              productId: productId || "",
+              referenceId,
+              creemCustomerId: customerId,
+              creemSubscriptionId: subscriptionId,
+              creemOrderId: orderId,
+              status: subscriptionData.status,
+              cancelAtPeriodEnd: subscriptionData.status === "scheduled_cancel",
+              periodStart: subscriptionData.current_period_start_date
+                ? new Date(subscriptionData.current_period_start_date)
+                : undefined,
+              periodEnd: subscriptionData.current_period_end_date
+                ? new Date(subscriptionData.current_period_end_date)
+                : undefined,
+            },
           });
           logger.info(`[creem] Created subscription ${newSubscription.id} from checkout`);
         }
       }
     }
+
+    if (userUpdateErrors.length > 0) throw userUpdateErrors[0];
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error(`[creem] Webhook failed (checkout.completed): ${message}`);
+    throw error;
   }
 }
 
@@ -144,23 +196,19 @@ export async function onSubscriptionActive(
   event: NormalizedSubscriptionActiveEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, "active", options);
+  return updateSubscriptionFromEvent(ctx, event.object, "active", options);
 }
 
 /**
  * Handle subscription.trialing event
- * Updates subscription status to trialing and marks user as having used a trial
- * for trial abuse prevention.
+ * Updates subscription status to trialing
  */
 export async function onSubscriptionTrialing(
   ctx: GenericEndpointContext,
   event: NormalizedSubscriptionTrialingEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, "trialing", options);
-
-  // Mark user as having used a trial (for trial abuse prevention)
-  await markUserAsHadTrial(ctx, event.object, options);
+  return updateSubscriptionFromEvent(ctx, event.object, "trialing", options);
 }
 
 /**
@@ -171,7 +219,7 @@ export async function onSubscriptionTrialing(
  * This function is idempotent - calling it multiple times for the same user
  * will not cause issues.
  */
-async function markUserAsHadTrial(
+export async function markUserAsHadTrial(
   ctx: GenericEndpointContext,
   subscriptionData: NormalizedSubscriptionEntity,
   options: CreemOptions,
@@ -190,13 +238,7 @@ async function markUserAsHadTrial(
 
   try {
     // Find the user
-    const user = await ctx.context.adapter.findOne<{
-      id: string;
-      hadTrial?: boolean;
-    }>({
-      model: "user",
-      where: [{ field: "id", value: referenceId }],
-    });
+    const user = await findReferencedUser<{ id: string; hadTrial?: boolean }>(ctx, referenceId);
 
     if (!user) {
       logger.warn(
@@ -219,6 +261,7 @@ async function markUserAsHadTrial(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error(`[creem] Failed to mark user as hadTrial: ${message}`);
+    throw error;
   }
 }
 
@@ -231,7 +274,7 @@ export async function onSubscriptionCanceled(
   event: NormalizedSubscriptionCanceledEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, "canceled", options);
+  return updateSubscriptionFromEvent(ctx, event.object, "canceled", options);
 }
 
 /**
@@ -254,7 +297,9 @@ export async function onSubscriptionPaid(
   event: NormalizedSubscriptionPaidEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, event.object.status, options);
+  return updateSubscriptionFromEvent(ctx, event.object, event.object.status, options, {
+    isPayment: true,
+  });
 }
 
 /**
@@ -266,7 +311,7 @@ export async function onSubscriptionExpired(
   event: NormalizedSubscriptionExpiredEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, "expired", options);
+  return updateSubscriptionFromEvent(ctx, event.object, "expired", options);
 }
 
 /**
@@ -278,7 +323,7 @@ export async function onSubscriptionUnpaid(
   event: NormalizedSubscriptionUnpaidEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, "unpaid", options);
+  return updateSubscriptionFromEvent(ctx, event.object, "unpaid", options);
 }
 
 /**
@@ -289,8 +334,9 @@ export async function onSubscriptionUpdate(
   ctx: GenericEndpointContext,
   event: NormalizedSubscriptionUpdateEvent,
   options: CreemOptions,
+  { isLate = false } = {},
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, event.object.status, options);
+  return updateSubscriptionFromEvent(ctx, event.object, event.object.status, options, { isLate });
 }
 
 /**
@@ -302,7 +348,7 @@ export async function onSubscriptionPastDue(
   event: NormalizedSubscriptionPastDueEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, "past_due", options);
+  return updateSubscriptionFromEvent(ctx, event.object, "past_due", options);
 }
 
 /**
@@ -314,18 +360,20 @@ export async function onSubscriptionPaused(
   event: NormalizedSubscriptionPausedEvent,
   options: CreemOptions,
 ) {
-  await updateSubscriptionFromEvent(ctx, event.object, "paused", options);
+  return updateSubscriptionFromEvent(ctx, event.object, "paused", options);
 }
 
 /**
- * Helper function to update subscription from Creem webhook event
+ * Helper function to update subscription from Creem webhook event.
+ * Returns `false` when the event is out of date and must not change the stored subscription.
  */
 async function updateSubscriptionFromEvent(
   ctx: GenericEndpointContext,
   subscriptionData: NormalizedSubscriptionEntity,
   status: SubscriptionStatus,
   options: CreemOptions,
-) {
+  { isLate = false, isPayment = false } = {},
+): Promise<false | void> {
   // Skip database operations if persistSubscriptions is disabled
   const shouldPersist = options.persistSubscriptions !== false;
 
@@ -376,14 +424,36 @@ async function updateSubscriptionFromEvent(
       return;
     }
 
-    // A delayed scheduled-cancellation event must not reopen a terminated subscription.
+    // A delayed event must not reopen a terminated subscription. `canceled` is final and also stays
+    // when CREEM reports the end of the last period as `expired`. An expired subscription can be
+    // followed by a payment, but not by a scheduled cancellation. The status `scheduled_cancel`
+    // alone does not tell the two apart: the customer can cancel right after the payment.
+    const isNewPaidPeriod = (isLate || isPayment) && isPaidUp(subscriptionData);
+    const terminalStatuses: string[] =
+      status === "scheduled_cancel"
+        ? isNewPaidPeriod
+          ? ["canceled"]
+          : ["canceled", "expired"]
+        : status !== "canceled" && subscription.creemSubscriptionId === subscriptionData.id
+          ? ["canceled"]
+          : [];
+    const isTerminated = (record: SubscriptionRecord | null | undefined) =>
+      !!record && terminalStatuses.includes(record.status);
+
+    if (isTerminated(subscription)) {
+      logger.info(`[creem] Ignoring ${status} for terminated subscription ${subscription.id}`);
+      return false;
+    }
+
+    // CREEM reports an unpaid period as `expired` without changing the subscription's own status, so
+    // for a late event that status does not reopen the stored subscription. A paid period does.
     if (
-      status === "scheduled_cancel" &&
-      (subscription.status === "canceled" || subscription.status === "expired")
+      isLate &&
+      subscription.status === "expired" &&
+      status !== "canceled" &&
+      !isPaidUp(subscriptionData)
     ) {
-      logger.info(
-        `[creem] Ignoring scheduled cancellation for terminated subscription ${subscription.id}`,
-      );
+      logger.info(`[creem] Ignoring ${status} for expired subscription ${subscription.id}`);
       return false;
     }
 
@@ -402,43 +472,46 @@ async function updateSubscriptionFromEvent(
         : subscription.periodEnd,
     };
 
+    const readCurrent = () =>
+      ctx.context.adapter.findOne<SubscriptionRecord>({
+        model: "creem_subscription",
+        where: [{ field: "id", value: subscription.id }],
+      });
+
     // Update subscription
     const updated = await ctx.context.adapter
-      .update({
+      .update<SubscriptionRecord>({
         model: "creem_subscription",
         where: [
           { field: "id", value: subscription.id },
           // Also protect against a terminal event arriving between the lookup and this write.
-          ...(status === "scheduled_cancel"
-            ? [{ field: "status", operator: "not_in" as const, value: ["canceled", "expired"] }]
-            : []),
+          // Not one `not_in` condition: Better Auth's Drizzle adapter breaks on it with MySQL.
+          ...terminalStatuses.map((value) => ({
+            field: "status",
+            operator: "ne" as const,
+            value,
+          })),
         ],
         update: updateData,
       })
       .catch(async (error: unknown) => {
         // Prisma throws when the guarded write matches no row; other adapters return null.
-        if (status === "scheduled_cancel") {
-          const current = await ctx.context.adapter
-            .findOne<SubscriptionRecord>({
-              model: "creem_subscription",
-              where: [{ field: "id", value: subscription.id }],
-            })
-            // Preserve the original write error if the diagnostic read also fails.
-            .catch(() => null);
-          if (current?.status === "canceled" || current?.status === "expired") return null;
-        }
+        // Preserve the original write error if the diagnostic read also fails.
+        const current = await readCurrent().catch(() => null);
+        if (isTerminated(current)) return current;
         throw error;
       });
 
-    if (status === "scheduled_cancel" && !updated) {
-      return false;
-    }
+    // An adapter can return nothing although it stored the row: Drizzle with MySQL reads it back
+    // with the conditions of the update. So look at the row itself.
+    const stored = updated ?? (await readCurrent());
+    if (isTerminated(stored)) return false;
+    if (status === "scheduled_cancel" && stored?.status !== status) return false;
 
     logger.info(`[creem] Updated subscription ${subscription.id} to status: ${status}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error(`[creem] Webhook failed (subscription update): ${message}`);
-    // Retry failed scheduled-state writes, including subscription.update, before callbacks run.
-    if (status === "scheduled_cancel") throw error;
+    throw error;
   }
 }

@@ -175,6 +175,7 @@ export const createWebhookEndpoint = (options) => {
 // hooks.ts - Database operations only
 // Each handler updates the local subscription/user records.
 // Does NOT call user callbacks — that happens in webhook.ts.
+// Rethrows database errors, so that webhook.ts answers 500 and CREEM retries.
 export async function onSubscriptionActive(ctx, event, options) {
   // Update database
 }
@@ -370,7 +371,9 @@ object unions and parse date values before using date methods.
 ```typescript
 const signature = req.headers.get("creem-signature");
 if (generateSignature(payload, secret) !== signature) {
-  return ctx.json({ error: "Invalid signature" }, { status: 401 });
+  // Better Auth ignores a status passed to ctx.json().
+  ctx.setStatus(400);
+  return ctx.json({ error: "Invalid signature" });
 }
 ```
 
