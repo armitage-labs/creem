@@ -1,5 +1,14 @@
 # [1.1.0](https://github.com/armitage-labs/creem-betterauth/compare/v1.0.2...v1.1.0) (2026-03-10)
 
+## 3.0.5
+
+### Patch Changes
+
+- 027b916: Store the new product when a subscription changes plan. Subscription webhooks now update `productId` on the `creem_subscription` record, so `hasAccessGranted` and `getActiveSubscriptions` no longer return the previous plan's product.
+- Updated dependencies [4a58a8c]
+- Updated dependencies [0d9c0aa]
+  - creem@2.8.0
+
 ## 3.0.4
 
 ### Patch Changes

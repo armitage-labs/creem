@@ -1,5 +1,14 @@
 # @creem_io/cli
 
+## 0.18.1
+
+### Patch Changes
+
+- c883725: Truncate and pad the interactive TUI bottom bar by terminal display width in command, search, and confirm modes so wide characters, emoji, and long inputs do not overflow the terminal width.
+- Updated dependencies [4a58a8c]
+- Updated dependencies [0d9c0aa]
+  - creem@2.8.0
+
 ## 0.18.0
 
 ### Minor Changes

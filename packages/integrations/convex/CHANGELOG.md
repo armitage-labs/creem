@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.2
+
+### Patch Changes
+
+- 1a98dfe: Apply `discountCode` when creating a checkout.
+  `creem.checkouts.create` and the generated `checkouts.create` accepted the
+  code but never sent it to Creem, so customers reached the checkout without the
+  discount.
+- a22ff35: A full refund of a one-time order now marks the stored order
+  `refunded`, so its product no longer counts as owned and can be bought again.
+  Partial refunds leave the order as it is.
+- Updated dependencies [4a58a8c]
+- Updated dependencies [0d9c0aa]
+  - creem@2.8.0
+
 ## 0.8.1
 
 ### Patch Changes
