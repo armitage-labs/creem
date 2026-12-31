@@ -16,22 +16,22 @@
   }
 }
 
-@utility radius-s {
+@utility creem-radius-s {
   border-radius: var(--et-radius-s);
 }
 
-@utility radius-m {
+@utility creem-radius-m {
   border-radius: var(--et-radius-m);
 }
 
-@utility radius-l {
+@utility creem-radius-l {
   border-radius: var(--et-radius-l);
 }
 
-@utility radius-xl {
+@utility creem-radius-xl {
   border-radius: var(--et-radius-xl);
 }
 
-@utility radius-full {
+@utility creem-radius-full {
   border-radius: var(--et-radius-full);
 }

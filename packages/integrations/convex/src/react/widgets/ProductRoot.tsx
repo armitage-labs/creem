@@ -343,7 +343,7 @@ const ProductRootContent = ({
               return (
                 <article
                   key={item.productId}
-                  className={`w-full ${layout === "single" ? "max-w-[680px]" : "max-w-none"} rounded-2xl bg-surface-base ${isIncluded ? "opacity-60" : ""}`}
+                  className={`w-full ${layout === "single" ? "max-w-[680px]" : "max-w-none"} rounded-2xl creem-bg-surface-base ${isIncluded ? "opacity-60" : ""}`}
                 >
                   {showImages && resolvedImageUrl && (
                     <div className="p-1">
@@ -358,15 +358,15 @@ const ProductRootContent = ({
 
                   <div className="px-6 pb-6 pt-6">
                     <div className="mb-3 flex min-h-6 items-center justify-between gap-2">
-                      <h3 className="title-s text-foreground-default">
+                      <h3 className="creem-title-s creem-text-foreground-default">
                         {resolvedTitle}
                       </h3>
                       {isOwned ? (
-                        <span className="badge-faded-sm">
+                        <span className="creem-badge-faded-sm">
                           {i18n.labels.product.owned}
                         </span>
                       ) : isIncluded ? (
-                        <span className="badge-faded-sm">
+                        <span className="creem-badge-faded-sm">
                           {i18n.labels.product.included}
                         </span>
                       ) : null}
@@ -374,16 +374,16 @@ const ProductRootContent = ({
 
                     {splitPrice && (
                       <div className="flex items-baseline gap-1">
-                        <span className="heading-s text-foreground-default">
+                        <span className="creem-heading-s creem-text-foreground-default">
                           {splitPrice.main}
                         </span>
                         {splitPrice.suffix && (
-                          <span className="title-s text-foreground-placeholder">
+                          <span className="creem-title-s creem-text-foreground-placeholder">
                             {splitPrice.suffix}
                           </span>
                         )}
                         {splitPrice.tail && (
-                          <span className="title-s text-foreground-placeholder">
+                          <span className="creem-title-s creem-text-foreground-placeholder">
                             {splitPrice.tail}
                           </span>
                         )}
@@ -397,7 +397,7 @@ const ProductRootContent = ({
                           disabled={isLoading || !canCheckout}
                           onCheckout={() => startCheckout(checkoutProductId)}
                           labels={i18n.labels}
-                          className={`${pricingCtaVariant === "filled" ? "button-filled" : "button-faded"} w-full`}
+                          className={`${pricingCtaVariant === "filled" ? "creem-button-filled" : "creem-button-faded"} w-full`}
                         >
                           {item.type === "one-time" && activeOwnedProductId
                             ? i18n.labels.product.upgrade
@@ -409,7 +409,7 @@ const ProductRootContent = ({
                           disabled={isLoading || !canCheckout}
                           onCheckout={() => startCheckout(item.productId)}
                           labels={i18n.labels}
-                          className={`${pricingCtaVariant === "filled" ? "button-filled" : "button-faded"} w-full`}
+                          className={`${pricingCtaVariant === "filled" ? "creem-button-filled" : "creem-button-faded"} w-full`}
                         >
                           {i18n.labels.product.buyNow}
                         </CheckoutButton>
@@ -418,7 +418,7 @@ const ProductRootContent = ({
 
                     {descriptionHtml && (
                       <div
-                        className="creem-prose w-full pt-4 body-m text-foreground-default"
+                        className="creem-prose w-full pt-4 creem-body-m creem-text-foreground-default"
                         dangerouslySetInnerHTML={{ __html: descriptionHtml }}
                       />
                     )}

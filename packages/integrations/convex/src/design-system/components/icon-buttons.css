@@ -1,6 +1,6 @@
 /* Components: Icon Buttons */
 
-@utility icon-button-base {
+@utility creem-icon-button-base {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -87,12 +87,12 @@
   }
 }
 
-@utility icon-button-size-sm {
+@utility creem-icon-button-size-sm {
   inline-size: 1.5rem;
   block-size: 1.5rem;
 }
 
-@utility icon-button-variant-tonal {
+@utility creem-icon-button-variant-tonal {
   color: var(--et-color-foreground-on-tonal);
   background-color: var(--et-color-surface-tonal);
 
@@ -102,7 +102,7 @@
   }
 }
 
-@utility icon-button-variant-ghost {
+@utility creem-icon-button-variant-ghost {
   color: var(--et-color-foreground-muted);
   background-color: transparent;
 
@@ -112,10 +112,10 @@
 }
 
 /* Precomposed classes for direct markup usage. */
-@utility icon-button-sm {
-  @apply icon-button-base icon-button-size-sm icon-button-variant-tonal;
+@utility creem-icon-button-sm {
+  @apply creem-icon-button-base creem-icon-button-size-sm creem-icon-button-variant-tonal;
 }
 
-@utility icon-button-ghost-sm {
-  @apply icon-button-base icon-button-size-sm icon-button-variant-ghost;
+@utility creem-icon-button-ghost-sm {
+  @apply creem-icon-button-base creem-icon-button-size-sm creem-icon-button-variant-ghost;
 }

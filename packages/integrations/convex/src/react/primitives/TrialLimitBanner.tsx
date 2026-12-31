@@ -71,7 +71,7 @@ export const TrialLimitBanner = ({
   return (
     <div
       role="status"
-      className={`body-m radius-m border border-border-subtle bg-surface-subtle px-4 py-3 text-foreground-default ${className}`}
+      className={`creem-body-m creem-radius-m border creem-border-border-subtle creem-bg-surface-subtle px-4 py-3 creem-text-foreground-default ${className}`}
     >
       {formattedTrialEnd
         ? labels.trialBanner.activeUntil(formattedTrialEnd)

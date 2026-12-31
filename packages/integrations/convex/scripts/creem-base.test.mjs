@@ -139,7 +139,7 @@ describe("creem-base.css", () => {
   // that sets --et-focus-ring-width changes them all.
   it("draws every focus ring at the width token", () => {
     // The generated sheet, and every component stylesheet, including the
-    // utilities the widgets don't render today (such as `link-inline`).
+    // utilities the widgets don't render today (such as `creem-link-inline`).
     const components = join(srcDir, "design-system/components");
     const sources = [
       readFileSync(creemBaseCssPath, "utf8"),
@@ -204,5 +204,37 @@ describe("creem-base.css", () => {
     expect(css.indexOf(".app-base")).toBeGreaterThan(
       css.indexOf(".creem-base\\:p-6"),
     );
+  });
+
+  // An app's own classes can have the generic names the package's utilities
+  // had, such as a design system's `dialog-content` or `button-filled`. The
+  // stylesheet's utilities carry the `creem-` prefix, so those classes get no
+  // rule from the package.
+  it("leaves an app's classes of generic names alone", async () => {
+    const designSystem = join(srcDir, "design-system");
+    const utilities = readdirSync(designSystem, { recursive: true })
+      .filter((file) => file.endsWith(".css"))
+      .flatMap((file) => [
+        ...readFileSync(join(designSystem, file), "utf8").matchAll(
+          /^@utility ([\w-]+)/gm,
+        ),
+      ])
+      .map((match) => match[1]);
+    expect(utilities.length).toBeGreaterThan(0);
+    for (const name of utilities) expect(name).toMatch(/^creem-/);
+
+    const generic = utilities.map((name) => name.replace(/^creem-/, ""));
+    const input = [
+      '@import "tailwindcss";',
+      '@import "./library.css";',
+      `@source inline(${JSON.stringify(generic.join(" "))});`,
+    ].join("\n");
+    const { css } = await postcss([tailwindcss({ base: srcDir })]).process(
+      input,
+      { from: join(srcDir, "app.css") },
+    );
+    for (const name of generic) {
+      expect(css, name).not.toMatch(new RegExp(`^\\s*\\.${name} \\{`, "m"));
+    }
   });
 });

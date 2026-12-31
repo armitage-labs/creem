@@ -1,6 +1,6 @@
 /* Components: Segment Group */
 
-@utility segment-group {
+@utility creem-segment-group {
   position: relative;
   display: inline-flex;
   align-items: stretch;
@@ -13,7 +13,7 @@
   }
 }
 
-@utility segment-group-indicator {
+@utility creem-segment-group-indicator {
   position: absolute;
   top: var(--top);
   left: var(--left);
@@ -37,7 +37,7 @@
   }
 }
 
-@utility segment-group-item {
+@utility creem-segment-group-item {
   position: relative;
   z-index: 1;
   display: inline-flex;
@@ -142,14 +142,14 @@
   }
 }
 
-@utility segment-group-item-text {
+@utility creem-segment-group-item-text {
   color: var(--et-color-foreground-default);
   @variant dark {
     color: var(--et-color-foreground-default-dark);
   }
 }
 
-@utility segment-group-item-control {
+@utility creem-segment-group-item-control {
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -157,7 +157,7 @@
 }
 
 /* Backward-compatible utility aliases */
-@utility segment-control {
+@utility creem-segment-control {
   position: relative;
   display: inline-flex;
   align-items: stretch;
@@ -170,7 +170,7 @@
   }
 }
 
-@utility segment-control-indicator {
+@utility creem-segment-control-indicator {
   position: absolute;
   top: var(--top);
   left: var(--left);
@@ -194,7 +194,7 @@
   }
 }
 
-@utility segment-control-item {
+@utility creem-segment-control-item {
   position: relative;
   z-index: 1;
   display: inline-flex;
@@ -298,14 +298,14 @@
   }
 }
 
-@utility segment-control-item-text {
+@utility creem-segment-control-item-text {
   color: var(--et-color-foreground-default);
   @variant dark {
     color: var(--et-color-foreground-default-dark);
   }
 }
 
-@utility segment-control-item-control {
+@utility creem-segment-control-item-control {
   position: absolute;
   inset: 0;
   opacity: 0;

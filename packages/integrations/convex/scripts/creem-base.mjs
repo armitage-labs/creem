@@ -60,6 +60,48 @@ export const collectCreemBaseClasses = (srcDir) =>
     ),
   ].sort();
 
+/**
+ * The package's own utilities. Their names start with `creem-`, so an app
+ * class of a generic name, such as `dialog-content` or `button-filled`, never
+ * picks one of them up.
+ */
+export const packageUtilities = (srcDir) => {
+  const dir = join(srcDir, "design-system");
+  return new Set(
+    readdirSync(dir, { recursive: true })
+      .filter((file) => file.endsWith(".css"))
+      .flatMap((file) => [
+        ...readFileSync(join(dir, file), "utf8").matchAll(
+          /^@utility (creem-[\w-]+)/gm,
+        ),
+      ])
+      .map((match) => match[1]),
+  );
+};
+
+/**
+ * The utility whose rule a `creem-base:` class takes. The class names a
+ * package utility without its `creem-` prefix, as it did before the prefix:
+ * `creem-base:dialog-content` takes `creem-dialog-content`'s rule. Any other
+ * utility is Tailwind's own, such as `creem-base:p-6` or
+ * `sm:creem-base:grid-cols-2`.
+ */
+export const utilityOf = (name, own) => {
+  const utility = name.replace(MARKER, "");
+  // The utility follows the last variant's colon outside brackets.
+  let depth = 0;
+  let start = 0;
+  for (let at = 0; at < utility.length; at += 1) {
+    if (utility[at] === "[") depth += 1;
+    else if (utility[at] === "]") depth -= 1;
+    else if (utility[at] === ":" && depth === 0) start = at + 1;
+  }
+  const base = utility.slice(start);
+  return own.has(`creem-${base}`)
+    ? `${utility.slice(0, start)}creem-${base}`
+    : utility;
+};
+
 const BREAKPOINTS = ["sm", "md", "lg", "xl", "2xl"];
 const BREAKPOINT_VARIANTS = BREAKPOINTS.flatMap((name) => [
   name,
@@ -176,7 +218,8 @@ const classRule = (name, utilityRule, defaults, breakpoints) => {
 
 export const generateCreemBaseCss = async (srcDir) => {
   const classes = collectCreemBaseClasses(srcDir);
-  const utilities = classes.map((name) => name.replace("creem-base:", ""));
+  const own = packageUtilities(srcDir);
+  const utilities = classes.map((name) => utilityOf(name, own));
   const root = await compileUtilities(srcDir, utilities);
   const defaults = variableDefaults(root);
   const breakpoints = await breakpointVariants(srcDir);

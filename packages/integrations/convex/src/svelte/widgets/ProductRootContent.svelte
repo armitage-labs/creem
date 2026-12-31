@@ -337,7 +337,7 @@
       {@const descriptionHtml = renderMarkdown(resolvedDescription)}
       <article
         class={styleVariant === "pricing"
-          ? `w-full ${layout === "single" ? "max-w-[680px]" : "max-w-none"} rounded-2xl bg-surface-base ${isIncluded ? "opacity-60" : ""}`
+          ? `w-full ${layout === "single" ? "max-w-[680px]" : "max-w-none"} rounded-2xl creem-bg-surface-base ${isIncluded ? "opacity-60" : ""}`
           : `max-w-sm rounded-xl border p-4 shadow-sm ${isIncluded ? "border-zinc-100 bg-zinc-50 opacity-60 dark:border-zinc-800 dark:bg-zinc-900" : "border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950"}`}
       >
         {#if styleVariant === "pricing"}
@@ -354,26 +354,26 @@
 
           <div class="px-6 pb-6 pt-6">
             <div class="mb-3 flex min-h-6 items-center justify-between gap-2">
-              <h3 class="title-s text-foreground-default">{resolvedTitle}</h3>
+              <h3 class="creem-title-s creem-text-foreground-default">{resolvedTitle}</h3>
               {#if isOwned}
-                <span class="badge-faded-sm">{i18n.labels.product.owned}</span>
+                <span class="creem-badge-faded-sm">{i18n.labels.product.owned}</span>
               {:else if isIncluded}
-                <span class="badge-faded-sm">{i18n.labels.product.included}</span>
+                <span class="creem-badge-faded-sm">{i18n.labels.product.included}</span>
               {/if}
             </div>
 
             {#if splitPrice}
               <div class="flex items-baseline gap-1">
-                <span class="heading-s text-foreground-default"
+                <span class="creem-heading-s creem-text-foreground-default"
                   >{splitPrice.main}</span
                 >
                 {#if splitPrice.suffix}
-                  <span class="title-s text-foreground-placeholder"
+                  <span class="creem-title-s creem-text-foreground-placeholder"
                     >{splitPrice.suffix}</span
                   >
                 {/if}
                 {#if splitPrice.tail}
-                  <span class="title-s text-foreground-placeholder"
+                  <span class="creem-title-s creem-text-foreground-placeholder"
                     >{splitPrice.tail}</span
                   >
                 {/if}
@@ -385,7 +385,7 @@
                 <button
                   type="button"
                   disabled={isLoading || !canCheckout}
-                  class={`${pricingCtaVariant === "filled" ? "button-filled" : "button-faded"} w-full disabled:cursor-not-allowed disabled:opacity-60`}
+                  class={`${pricingCtaVariant === "filled" ? "creem-button-filled" : "creem-button-faded"} w-full disabled:cursor-not-allowed disabled:opacity-60`}
                   onclick={(event) =>
                     handleCheckoutClick(event, checkoutProductId)}
                 >
@@ -395,7 +395,7 @@
                 <button
                   type="button"
                   disabled={isLoading || !canCheckout}
-                  class={`${pricingCtaVariant === "filled" ? "button-filled" : "button-faded"} w-full disabled:cursor-not-allowed disabled:opacity-60`}
+                  class={`${pricingCtaVariant === "filled" ? "creem-button-filled" : "creem-button-faded"} w-full disabled:cursor-not-allowed disabled:opacity-60`}
                   onclick={(event) =>
                     handleCheckoutClick(event, item.productId)}
                 >
@@ -405,7 +405,7 @@
             </div>
 
             {#if descriptionHtml}
-              <div class="creem-prose w-full pt-4 body-m text-foreground-default">
+              <div class="creem-prose w-full pt-4 creem-body-m creem-text-foreground-default">
                 <!-- eslint-disable-next-line svelte/no-at-html-tags — merchant-authored markdown from Creem -->
                 {@html descriptionHtml}
               </div>
@@ -441,7 +441,7 @@
               <button
                 type="button"
                 disabled={isLoading || !canCheckout}
-                class="button-filled disabled:cursor-not-allowed disabled:opacity-60"
+                class="creem-button-filled disabled:cursor-not-allowed disabled:opacity-60"
                 onclick={(event) =>
                   handleCheckoutClick(event, checkoutProductId)}
               >
@@ -451,7 +451,7 @@
               <button
                 type="button"
                 disabled={isLoading || !canCheckout}
-                class="button-filled disabled:cursor-not-allowed disabled:opacity-60"
+                class="creem-button-filled disabled:cursor-not-allowed disabled:opacity-60"
                 onclick={(event) =>
                   handleCheckoutClick(event, item.productId)}
               >

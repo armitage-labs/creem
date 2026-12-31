@@ -9,7 +9,7 @@
     label?: string;
   }
 
-  let { class: className = "icon-button-ghost-sm", label = undefined }:
+  let { class: className = "creem-icon-button-ghost-sm", label = undefined }:
     Props = $props();
 
   const credits = getCreditsContext();

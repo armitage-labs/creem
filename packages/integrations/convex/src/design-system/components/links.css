@@ -1,6 +1,6 @@
 /* Components: Links */
 
-@utility link-inline {
+@utility creem-link-inline {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -52,7 +52,7 @@
   }
 }
 
-@utility link-inline-icon {
+@utility creem-link-inline-icon {
   inline-size: 1rem;
   block-size: 1rem;
   flex: 0 0 auto;

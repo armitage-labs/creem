@@ -84,16 +84,21 @@ const TocGroups = () => (
   <>
     {TOC.map((group) => (
       <div key={group.title} className="space-y-4">
-        <p className={`label-m text-foreground-placeholder ${TOC_TITLE}`}>
+        <p
+          className={`creem-label-m creem-text-foreground-placeholder ${TOC_TITLE}`}
+        >
           {group.title}
         </p>
         <div className="space-y-1">
           {group.items.map((item) => (
             <div key={item.href} className="flex items-center gap-3">
-              <span className="label-m text-foreground-placeholder inline-block w-6 shrink-0">
+              <span className="creem-label-m creem-text-foreground-placeholder inline-block w-6 shrink-0">
                 {item.n}
               </span>
-              <a href={item.href} className="link-inline whitespace-nowrap">
+              <a
+                href={item.href}
+                className="creem-link-inline whitespace-nowrap"
+              >
                 {item.label}
               </a>
             </div>
@@ -108,7 +113,7 @@ function FloatingToc() {
   return (
     <nav
       aria-label="Examples"
-      className="group fixed right-2 top-1/2 z-40 hidden w-12 max-h-[80vh] -translate-y-1/2 space-y-8 overflow-x-hidden overflow-y-auto radius-m border border-border-subtle bg-surface-elevated p-3 shadow-md hover:w-auto focus-within:w-auto xl:block [@media(min-width:1820px)]:right-4 [@media(min-width:1820px)]:w-auto [@media(min-width:1820px)]:p-4"
+      className="group fixed right-2 top-1/2 z-40 hidden w-12 max-h-[80vh] -translate-y-1/2 space-y-8 overflow-x-hidden overflow-y-auto creem-radius-m border creem-border-border-subtle creem-bg-surface-elevated p-3 shadow-md hover:w-auto focus-within:w-auto xl:block [@media(min-width:1820px)]:right-4 [@media(min-width:1820px)]:w-auto [@media(min-width:1820px)]:p-4"
     >
       <TocGroups />
     </nav>
@@ -139,20 +144,20 @@ function TestCardChip({
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1500);
       }}
-      className="group flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-surface-base px-3 py-2.5 text-left transition-colors hover:border-primary-border-default"
+      className="group flex items-center justify-between gap-4 rounded-lg border creem-border-border-subtle creem-bg-surface-base px-3 py-2.5 text-left transition-colors hover:creem-border-primary-border-default"
     >
       <span className="min-w-0">
-        <span className="block font-mono text-sm text-foreground-default tabular-nums">
+        <span className="block font-mono text-sm creem-text-foreground-default tabular-nums">
           {number}
         </span>
-        <span className="block body-s text-foreground-placeholder">
+        <span className="block creem-body-s creem-text-foreground-placeholder">
           {behavior}
         </span>
       </span>
       {copied ? (
         <CheckIcon className="size-4 shrink-0 text-emerald-600" />
       ) : (
-        <CopyIcon className="size-4 shrink-0 text-foreground-placeholder opacity-0 transition-opacity group-hover:opacity-100" />
+        <CopyIcon className="size-4 shrink-0 creem-text-foreground-placeholder opacity-0 transition-opacity group-hover:opacity-100" />
       )}
     </button>
   );
@@ -247,18 +252,18 @@ export default function App() {
   return (
     <CreemConvexProvider api={connectedApi} catalog={billingCatalog}>
       <main className="w-full py-8 lg:pt-12">
-        <header className="border-b border-border-subtle pb-12 lg:pb-20">
+        <header className="border-b creem-border-border-subtle pb-12 lg:pb-20">
           <div className="mx-auto w-full max-w-7xl px-6 lg:px-16 grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-2">
             <div className="lg:col-span-7 space-y-6">
-              <h1 className="display-m max-w-180 text-foreground-default">
+              <h1 className="creem-display-m max-w-180 creem-text-foreground-default">
                 Drop-in Billing for Convex Apps
               </h1>
-              <p className="subtitle-m max-w-180 text-foreground-default">
+              <p className="creem-subtitle-m max-w-180 creem-text-foreground-default">
                 Subscriptions, one-time purchases, unit-based pricing, and a
                 customer portal — all powered by Creem and wired to your Convex
                 backend. Available for React and Svelte.
               </p>
-              <div className="pt-8 text-foreground-placeholder">
+              <div className="pt-8 creem-text-foreground-placeholder">
                 <div className="flex items-center gap-4">
                   <span className="inline-flex h-8 items-center justify-center opacity-70">
                     <img
@@ -279,7 +284,7 @@ export default function App() {
                 href="https://github.com/armitage-labs/creem/tree/main/packages/integrations/convex"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="button-outline inline-flex items-center justify-center gap-2"
+                className="creem-button-outline inline-flex items-center justify-center gap-2"
               >
                 <GithubIcon className="size-4" />
                 <span>Github</span>
@@ -294,10 +299,12 @@ export default function App() {
           <CheckoutSuccessSummary className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900" />
 
           {/* Test card info */}
-          <div className="radius-m border border-border-subtle bg-surface-subtle p-5">
+          <div className="creem-radius-m border creem-border-border-subtle creem-bg-surface-subtle p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="label-m text-foreground-default">Test cards</p>
-              <p className="body-s text-foreground-placeholder">
+              <p className="creem-label-m creem-text-foreground-default">
+                Test cards
+              </p>
+              <p className="creem-body-s creem-text-foreground-placeholder">
                 Any future expiry, any CVC, any cardholder name.
               </p>
             </div>
@@ -316,18 +323,18 @@ export default function App() {
           {/* ─── 02: Minimal One Plan ─── */}
           <section
             id="sub-one-plan"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     01 — Subscription
                   </span>
                   <br />
                   Minimal One Plan
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   The smallest catalog-driven subscription widget: one root, one
                   plan slug, default UI. Product IDs stay in the catalog so this
                   markup is stable across test and production.
@@ -342,18 +349,18 @@ export default function App() {
           {/* ─── 03: Minimal Two Plans ─── */}
           <section
             id="sub-two-plans"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     02 — Subscription
                   </span>
                   <br />
                   Minimal Two Plans
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   A compact default pricing section with two paid plan slugs
                   from the catalog.
                 </p>
@@ -369,18 +376,18 @@ export default function App() {
           {/* ─── Section 1: App-owned no-card trial ─── */}
           <section
             id="subscription-app-trial"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     03 — Subscription
                   </span>
                   <br />
                   App Trial + Free + Paid
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   A no-card trial is an app-owned plan. The widget activates it
                   via your Convex mutation, records once-per-entity history in
                   the component, and hides it after it has already been used.
@@ -402,18 +409,18 @@ export default function App() {
           {/* ─── Section 2: Subscriptions with trial (all 4 billing cycles) ─── */}
           <section
             id="subscription-with-trial"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     04 — Subscription
                   </span>
                   <br />
                   Creem Trial + 4 Cycles
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   These Creem products carry a trial, so checkout starts one.
                   Creem has no product API for trial length, so the card reads
                   it from <code>trialDays</code> in the catalog. Monthly,
@@ -441,7 +448,7 @@ export default function App() {
               </div>
 
               <div className="flex justify-center pt-16">
-                <BillingPortal className="button-faded" />
+                <BillingPortal className="creem-button-faded" />
               </div>
             </div>
           </section>
@@ -449,18 +456,18 @@ export default function App() {
           {/* ─── Section 4: Unit-based subscriptions ─── */}
           <section
             id="subscription-unit-selectable"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     05 — Subscription
                   </span>
                   <br />
                   Individual vs Teams
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   Grouped pricing for personal and team plans. Individual plans
                   are flat subscriptions; team plans use unit-based pricing
                   where the unit can represent a member, domain, or any other
@@ -493,7 +500,7 @@ export default function App() {
               </div>
 
               <div className="flex justify-center pt-16">
-                <BillingPortal className="button-faded" />
+                <BillingPortal className="creem-button-faded" />
               </div>
             </div>
           </section>
@@ -501,18 +508,18 @@ export default function App() {
           {/* ─── Section 5: Unit-based with auto-derived units ─── */}
           <section
             id="subscription-unit-auto"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     06 — Subscription
                   </span>
                   <br />
                   Unit-Based (Auto-Derived)
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   Unit-based pricing with a fixed quantity derived from your app
                   data. No picker is shown — the unit count is set
                   programmatically. Hardcoded to 5 in this demo.
@@ -535,18 +542,18 @@ export default function App() {
           {/* ─── 07: Grouped Multi-Cycle ─── */}
           <section
             id="sub-grouped-cycles"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     07 — Subscription
                   </span>
                   <br />
                   Grouped Multi-Cycle
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   Audience groups where each group carries its own billing
                   cycles. The active group decides which intervals the toggle
                   offers.
@@ -581,18 +588,18 @@ export default function App() {
           {/* ─── 08: Consent Gates ─── */}
           <section
             id="sub-consent-gates"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     08 — Subscription
                   </span>
                   <br />
                   Consent Gates
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   Demonstrates onBeforeCheckout, onBeforePlanChange, and
                   onBeforePlanActivation with an app-owned policy checkbox.
                   Checkout and plan changes continue only after consent is
@@ -600,7 +607,7 @@ export default function App() {
                 </p>
               </div>
               <div className="mt-12 flex flex-col items-center gap-2">
-                <label className="body-m flex items-center gap-3 text-foreground-default">
+                <label className="creem-body-m flex items-center gap-3 creem-text-foreground-default">
                   <input
                     type="checkbox"
                     className="h-4 w-4"
@@ -613,7 +620,7 @@ export default function App() {
                   <span>I accept the billing policy for this demo.</span>
                 </label>
                 {consentError && (
-                  <p className="body-s text-red-500">{consentError}</p>
+                  <p className="creem-body-s text-red-500">{consentError}</p>
                 )}
               </div>
 
@@ -631,18 +638,18 @@ export default function App() {
           {/* ─── Section 6: Custom subscription composition ─── */}
           <section
             id="subscription-custom-composition"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     09 — Subscription
                   </span>
                   <br />
                   Custom Composition
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   React can use the same compound widget shape: the app owns
                   markup and copy while Creem state, prices, checkout, and plan
                   switching come from the billing widget context.
@@ -680,7 +687,7 @@ export default function App() {
                     <Subscription.Grid className="lg:grid-cols-2">
                       <Subscription.Item
                         planId="basic-individual"
-                        className="relative flex min-h-[320px] flex-col justify-between rounded-lg border border-border-subtle bg-surface-base p-6"
+                        className="relative flex min-h-[320px] flex-col justify-between rounded-lg border creem-border-border-subtle creem-bg-surface-base p-6"
                       >
                         <div className="space-y-5">
                           <Subscription.ItemBadge
@@ -688,11 +695,11 @@ export default function App() {
                             className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
                           />
                           <div className="space-y-2">
-                            <Subscription.ItemTitle className="heading-s text-foreground-default" />
-                            <Subscription.ItemDescription className="body-m text-foreground-muted" />
+                            <Subscription.ItemTitle className="creem-heading-s creem-text-foreground-default" />
+                            <Subscription.ItemDescription className="creem-body-m creem-text-foreground-muted" />
                           </div>
-                          <Subscription.ItemPrice mainClassName="display-s text-foreground-default" />
-                          <ul className="body-m space-y-2 text-foreground-default">
+                          <Subscription.ItemPrice mainClassName="creem-display-s creem-text-foreground-default" />
+                          <ul className="creem-body-m space-y-2 creem-text-foreground-default">
                             <li>Personal workspace</li>
                             <li>Basic automations</li>
                             <li>Community support</li>
@@ -708,16 +715,16 @@ export default function App() {
 
                       <Subscription.Item
                         planId="premium-individual"
-                        className="relative flex min-h-[320px] flex-col justify-between rounded-lg border-2 border-primary-border-default bg-surface-base p-6"
+                        className="relative flex min-h-[320px] flex-col justify-between rounded-lg border-2 creem-border-primary-border-default creem-bg-surface-base p-6"
                       >
                         <div className="space-y-5">
                           <Subscription.ItemBadge label="Popular" />
                           <div className="space-y-2">
-                            <Subscription.ItemTitle className="heading-s text-foreground-default" />
-                            <Subscription.ItemDescription className="body-m text-foreground-muted" />
+                            <Subscription.ItemTitle className="creem-heading-s creem-text-foreground-default" />
+                            <Subscription.ItemDescription className="creem-body-m creem-text-foreground-muted" />
                           </div>
-                          <Subscription.ItemPrice mainClassName="display-s text-foreground-default" />
-                          <ul className="body-m space-y-2 text-foreground-default">
+                          <Subscription.ItemPrice mainClassName="creem-display-s creem-text-foreground-default" />
+                          <ul className="creem-body-m space-y-2 creem-text-foreground-default">
                             <li>Unlimited personal projects</li>
                             <li>Priority support</li>
                             <li>Advanced usage limits</li>
@@ -737,7 +744,7 @@ export default function App() {
                     <Subscription.Grid className="lg:grid-cols-2">
                       <Subscription.Item
                         planId="basic-team"
-                        className="relative flex min-h-[320px] flex-col justify-between rounded-lg border border-border-subtle bg-surface-base p-6"
+                        className="relative flex min-h-[320px] flex-col justify-between rounded-lg border creem-border-border-subtle creem-bg-surface-base p-6"
                       >
                         <div className="space-y-5">
                           <Subscription.ItemBadge
@@ -745,13 +752,13 @@ export default function App() {
                             className="bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300"
                           />
                           <div className="space-y-2">
-                            <Subscription.ItemTitle className="heading-s text-foreground-default" />
-                            <Subscription.ItemDescription className="body-m text-foreground-muted" />
+                            <Subscription.ItemTitle className="creem-heading-s creem-text-foreground-default" />
+                            <Subscription.ItemDescription className="creem-body-m creem-text-foreground-muted" />
                           </div>
-                          <Subscription.ItemPrice mainClassName="display-s text-foreground-default" />
-                          <Subscription.ItemPriceCaption className="body-m text-foreground-muted" />
+                          <Subscription.ItemPrice mainClassName="creem-display-s creem-text-foreground-default" />
+                          <Subscription.ItemPriceCaption className="creem-body-m creem-text-foreground-muted" />
                           <Subscription.ItemUnitPicker detailed />
-                          <ul className="body-m space-y-2 text-foreground-default">
+                          <ul className="creem-body-m space-y-2 creem-text-foreground-default">
                             <li>Shared billing for every unit</li>
                             <li>Team workspace</li>
                             <li>Role-based access</li>
@@ -767,18 +774,18 @@ export default function App() {
 
                       <Subscription.Item
                         planId="premium-team"
-                        className="relative flex min-h-[320px] flex-col justify-between rounded-lg border-2 border-primary-border-default bg-surface-base p-6"
+                        className="relative flex min-h-[320px] flex-col justify-between rounded-lg border-2 creem-border-primary-border-default creem-bg-surface-base p-6"
                       >
                         <div className="space-y-5">
                           <Subscription.ItemBadge label="Best for teams" />
                           <div className="space-y-2">
-                            <Subscription.ItemTitle className="heading-s text-foreground-default" />
-                            <Subscription.ItemDescription className="body-m text-foreground-muted" />
+                            <Subscription.ItemTitle className="creem-heading-s creem-text-foreground-default" />
+                            <Subscription.ItemDescription className="creem-body-m creem-text-foreground-muted" />
                           </div>
-                          <Subscription.ItemPrice mainClassName="display-s text-foreground-default" />
-                          <Subscription.ItemPriceCaption className="body-m text-foreground-muted" />
+                          <Subscription.ItemPrice mainClassName="creem-display-s creem-text-foreground-default" />
+                          <Subscription.ItemPriceCaption className="creem-body-m creem-text-foreground-muted" />
                           <Subscription.ItemUnitPicker detailed />
-                          <ul className="body-m space-y-2 text-foreground-default">
+                          <ul className="creem-body-m space-y-2 creem-text-foreground-default">
                             <li>Advanced team controls</li>
                             <li>Higher usage limits</li>
                             <li>Priority team support</li>
@@ -801,18 +808,18 @@ export default function App() {
           {/* ─── 10: Typed Binding API ─── */}
           <section
             id="sub-typed-binding"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     10 — Subscription
                   </span>
                   <br />
                   Typed Binding API
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   Uses createCreemReact to bind catalog and API refs into a
                   single typed object. The binding spreads onto
                   CreemConvexProvider, and the widget receives typed plan IDs
@@ -825,7 +832,7 @@ export default function App() {
                 </div>
 
                 <div className="flex justify-center pt-16">
-                  <BillingPortal className="button-faded" />
+                  <BillingPortal className="creem-button-faded" />
                 </div>
               </CreemConvexProvider>
             </div>
@@ -834,18 +841,18 @@ export default function App() {
           {/* ─── Section 7: Period-end scheduled subscription update ─── */}
           <section
             id="subscription-period-end"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     11 — Subscription
                   </span>
                   <br />
                   Period-End Plan Change
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   Uses dedicated products and an <code>updateBehavior</code>{" "}
                   resolver. Paid downgrades stay active until period end,
                   app-plan switches use the dedicated cancellation behavior, and
@@ -875,7 +882,7 @@ export default function App() {
               </div>
 
               <div className="flex justify-center pt-16">
-                <BillingPortal className="button-faded" />
+                <BillingPortal className="creem-button-faded" />
               </div>
             </div>
           </section>
@@ -883,18 +890,18 @@ export default function App() {
           {/* ─── Section 8: Standalone one-time product ─── */}
           <section
             id="onetime-single"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     12 — One Time Purchase
                   </span>
                   <br />
                   Single One-Time Product
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   A single product that can be purchased once. After purchase,
                   the card displays an &ldquo;Owned&rdquo; badge instead of a
                   buy button.
@@ -916,24 +923,24 @@ export default function App() {
           {/* ─── Section 9: Mutually exclusive product group with upgrade ─── */}
           <section
             id="onetime-group"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     13 — One Time Purchase
                   </span>
                   <br />
                   Mutually Exclusive Product Group
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   A group of products where owning one affects available actions
                   on others. Upgrade paths are defined via a transition graph —
                   upgrading from Basic to Premium uses a dedicated delta
                   product. Product images are synced from Creem.
                 </p>
-                <p className="body-l col-span-12 mt-2 text-center font-medium text-foreground-default lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-2 text-center font-medium creem-text-foreground-default lg:col-start-4 lg:col-span-6">
                   Try it: Buy the Basic product first, then upgrade to Premium.
                 </p>
               </div>
@@ -962,18 +969,18 @@ export default function App() {
           {/* ─── Section 10: Repeating (consumable) product ─── */}
           <section
             id="onetime-repeat"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     14 — One Time Purchase
                   </span>
                   <br />
                   Repeating Product (Consumable)
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   A consumable product that can be purchased repeatedly (e.g.
                   credits, tokens). The buy button stays active after every
                   purchase — no &ldquo;Owned&rdquo; badge is shown. Product
@@ -1008,18 +1015,18 @@ export default function App() {
                       <Credits.Error />
 
                       {demoImageMessage && (
-                        <div className="label-s text-success-foreground-default">
+                        <div className="creem-label-s creem-text-success-foreground-default">
                           {demoImageMessage}
                         </div>
                       )}
                       {demoImageError && (
-                        <div className="body-m radius-m border border-error-border-subtle bg-error-surface-subtle px-3 py-2 text-error-foreground-default">
+                        <div className="creem-body-m creem-radius-m border creem-border-error-border-subtle creem-bg-error-surface-subtle px-3 py-2 creem-text-error-foreground-default">
                           {demoImageError}
                         </div>
                       )}
 
                       <button
-                        className="button-filled h-10 w-full disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
+                        className="creem-button-filled h-10 w-full disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
                         onClick={() => void generateDemoImage(credits.refresh)}
                         disabled={demoImageLoading}
                       >
@@ -1037,18 +1044,18 @@ export default function App() {
           {/* ─── 15: Payment Recovery ─── */}
           <section
             id="payment-recovery"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     15 — Account
                   </span>
                   <br />
                   Payment Recovery
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   <code>PaymentRecoveryBanner</code> auto-detects payment issues
                   from subscription state. <code>PaymentRecoveryButton</code>{" "}
                   opens the customer portal for payment method updates. Shown
@@ -1067,18 +1074,18 @@ export default function App() {
           {/* ─── Section 11: Billing history ─── */}
           <section
             id="billing-history"
-            className="relative left-1/2 -translate-x-1/2 w-screen border-b border-border-subtle pb-20"
+            className="relative left-1/2 -translate-x-1/2 w-screen border-b creem-border-border-subtle pb-20"
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     16 — Account
                   </span>
                   <br />
                   Billing History
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   A paginated transaction history sourced from Creem
                   transactions. Invoice and receipt documents are not included
                   in this transaction view. The form below changes the address
@@ -1095,13 +1102,13 @@ export default function App() {
                 <BillingEmail />
 
                 {/* Composed layout: same state, your markup */}
-                <BillingEmail.Root className="radius-xl border border-border-subtle bg-surface-base p-6">
+                <BillingEmail.Root className="creem-radius-xl border creem-border-border-subtle creem-bg-surface-base p-6">
                   <BillingEmail.Label />
                   <div className="flex gap-2">
                     <BillingEmail.Input className="flex-1" />
                     <BillingEmail.Save>Update</BillingEmail.Save>
                   </div>
-                  <BillingEmail.Description className="body-s" />
+                  <BillingEmail.Description className="creem-body-s" />
                   <BillingEmail.Status />
                   <BillingEmail.Error />
                   <BillingEmail.Retry />
@@ -1117,14 +1124,14 @@ export default function App() {
           >
             <div className="mx-auto w-full max-w-7xl px-4 lg:px-16 pt-20">
               <div className="mx-auto grid grid-cols-12">
-                <h2 className="heading-l col-span-12 text-center text-foreground-default lg:col-start-4 lg:col-span-6">
-                  <span className="text-foreground-placeholder">
+                <h2 className="creem-heading-l col-span-12 text-center creem-text-foreground-default lg:col-start-4 lg:col-span-6">
+                  <span className="creem-text-foreground-placeholder">
                     17 — Account
                   </span>
                   <br />
                   Feature / Usage Gate
                 </h2>
-                <p className="body-l col-span-12 mt-6 text-center text-foreground-muted lg:col-start-4 lg:col-span-6">
+                <p className="creem-body-l col-span-12 mt-6 text-center creem-text-foreground-muted lg:col-start-4 lg:col-span-6">
                   App-owned usage counters are evaluated against catalog limits.
                   Billing state gates feature access, while the app stays
                   responsible for measuring actual usage.
@@ -1132,25 +1139,25 @@ export default function App() {
               </div>
 
               <div className="mx-auto mt-12 grid max-w-3xl gap-4 md:grid-cols-2">
-                <div className="rounded-lg border border-border-subtle bg-surface-base p-5">
-                  <p className="label-m text-foreground-placeholder">
+                <div className="rounded-lg border creem-border-border-subtle creem-bg-surface-base p-5">
+                  <p className="creem-label-m creem-text-foreground-placeholder">
                     Current usage
                   </p>
                   <div className="mt-4 space-y-3">
                     <div>
-                      <div className="flex items-center justify-between body-m text-foreground-default">
+                      <div className="flex items-center justify-between creem-body-m creem-text-foreground-default">
                         <span>AI messages</span>
                         <span>
                           {usageLimits.aiMessages.used} /{" "}
                           {usageLimits.aiMessages.limit}
                         </span>
                       </div>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-subtle">
+                      <div className="mt-2 h-2 overflow-hidden rounded-full creem-bg-surface-subtle">
                         <div
                           className={`h-full rounded-full ${
                             usageLimits.aiMessages.exceeded
                               ? "bg-red-500"
-                              : "bg-primary-border-default"
+                              : "creem-bg-primary-border-default"
                           }`}
                           style={{
                             width: `${Math.min(
@@ -1164,19 +1171,19 @@ export default function App() {
                       </div>
                     </div>
                     <div>
-                      <div className="flex items-center justify-between body-m text-foreground-default">
+                      <div className="flex items-center justify-between creem-body-m creem-text-foreground-default">
                         <span>Projects</span>
                         <span>
                           {usageLimits.projects.used} /{" "}
                           {usageLimits.projects.limit}
                         </span>
                       </div>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-subtle">
+                      <div className="mt-2 h-2 overflow-hidden rounded-full creem-bg-surface-subtle">
                         <div
                           className={`h-full rounded-full ${
                             usageLimits.projects.exceeded
                               ? "bg-red-500"
-                              : "bg-primary-border-default"
+                              : "creem-bg-primary-border-default"
                           }`}
                           style={{
                             width: `${Math.min(
@@ -1192,8 +1199,8 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-border-subtle bg-surface-base p-5">
-                  <p className="label-m text-foreground-placeholder">
+                <div className="rounded-lg border creem-border-border-subtle creem-bg-surface-base p-5">
+                  <p className="creem-label-m creem-text-foreground-placeholder">
                     Feature gate
                   </p>
                   <div className="mt-4">
@@ -1201,13 +1208,13 @@ export default function App() {
                       snapshot={snapshot}
                       requiredActions="portal"
                       fallback={
-                        <div className="rounded-lg bg-surface-subtle p-4 body-m text-foreground-muted">
+                        <div className="rounded-lg creem-bg-surface-subtle p-4 creem-body-m creem-text-foreground-muted">
                           Billing management is hidden until this account has
                           portal access.
                         </div>
                       }
                     >
-                      <div className="rounded-lg bg-emerald-50 p-4 body-m text-emerald-900">
+                      <div className="rounded-lg bg-emerald-50 p-4 creem-body-m text-emerald-900">
                         Billing management is available for this account.
                       </div>
                     </BillingGate>

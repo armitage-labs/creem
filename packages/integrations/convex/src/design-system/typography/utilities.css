@@ -297,7 +297,7 @@
   }
 }
 
-@utility display-l {
+@utility creem-display-l {
   color: var(--et-type-display-l-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-display-l-font-weight);
@@ -326,7 +326,7 @@
   }
 }
 
-@utility display-m {
+@utility creem-display-m {
   color: var(--et-type-display-m-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-display-m-font-weight);
@@ -355,7 +355,7 @@
   }
 }
 
-@utility display-s {
+@utility creem-display-s {
   color: var(--et-type-display-s-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-display-s-font-weight);
@@ -384,7 +384,7 @@
   }
 }
 
-@utility heading-l {
+@utility creem-heading-l {
   color: var(--et-type-heading-l-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-heading-l-font-weight);
@@ -413,7 +413,7 @@
   }
 }
 
-@utility heading-m {
+@utility creem-heading-m {
   color: var(--et-type-heading-m-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-heading-m-font-weight);
@@ -442,7 +442,7 @@
   }
 }
 
-@utility heading-s {
+@utility creem-heading-s {
   color: var(--et-type-heading-s-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-heading-s-font-weight);
@@ -471,7 +471,7 @@
   }
 }
 
-@utility heading-xs {
+@utility creem-heading-xs {
   color: var(--et-type-heading-xs-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-heading-xs-font-weight);
@@ -500,7 +500,7 @@
   }
 }
 
-@utility title-l {
+@utility creem-title-l {
   color: var(--et-type-title-l-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-title-l-font-weight);
@@ -513,7 +513,7 @@
   }
 }
 
-@utility title-m {
+@utility creem-title-m {
   color: var(--et-type-title-m-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-title-m-font-weight);
@@ -526,7 +526,7 @@
   }
 }
 
-@utility title-s {
+@utility creem-title-s {
   color: var(--et-type-title-s-color);
   font-family: var(--et-typeface-brand);
   font-weight: var(--et-type-title-s-font-weight);
@@ -539,7 +539,7 @@
   }
 }
 
-@utility subtitle-l {
+@utility creem-subtitle-l {
   color: var(--et-type-subtitle-l-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-subtitle-l-font-weight);
@@ -552,7 +552,7 @@
   }
 }
 
-@utility subtitle-m {
+@utility creem-subtitle-m {
   color: var(--et-type-subtitle-m-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-subtitle-m-font-weight);
@@ -565,7 +565,7 @@
   }
 }
 
-@utility body-l {
+@utility creem-body-l {
   color: var(--et-type-body-l-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-body-l-font-weight);
@@ -578,7 +578,7 @@
   }
 }
 
-@utility body-m {
+@utility creem-body-m {
   color: var(--et-type-body-m-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-body-m-font-weight);
@@ -591,7 +591,7 @@
   }
 }
 
-@utility body-s {
+@utility creem-body-s {
   color: var(--et-type-body-s-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-body-s-font-weight);
@@ -604,7 +604,7 @@
   }
 }
 
-@utility label-l {
+@utility creem-label-l {
   color: var(--et-type-label-l-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-label-l-font-weight);
@@ -617,7 +617,7 @@
   }
 }
 
-@utility label-m {
+@utility creem-label-m {
   color: var(--et-type-label-m-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-label-m-font-weight);
@@ -630,7 +630,7 @@
   }
 }
 
-@utility label-s {
+@utility creem-label-s {
   color: var(--et-type-label-s-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-label-s-font-weight);
@@ -643,7 +643,7 @@
   }
 }
 
-@utility button-l {
+@utility creem-button-l {
   color: var(--et-type-button-l-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-button-l-font-weight);
@@ -657,7 +657,7 @@
   }
 }
 
-@utility button-m {
+@utility creem-button-m {
   color: var(--et-type-button-m-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-button-m-font-weight);
@@ -671,7 +671,7 @@
   }
 }
 
-@utility button-s {
+@utility creem-button-s {
   color: var(--et-type-button-s-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-button-s-font-weight);
@@ -685,7 +685,7 @@
   }
 }
 
-@utility link-l {
+@utility creem-link-l {
   color: var(--et-type-link-l-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-link-l-font-weight);
@@ -699,7 +699,7 @@
   }
 }
 
-@utility link-m {
+@utility creem-link-m {
   color: var(--et-type-link-m-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-link-m-font-weight);
@@ -713,7 +713,7 @@
   }
 }
 
-@utility link-s {
+@utility creem-link-s {
   color: var(--et-type-link-s-color);
   font-family: var(--et-typeface-plain);
   font-weight: var(--et-type-link-s-font-weight);

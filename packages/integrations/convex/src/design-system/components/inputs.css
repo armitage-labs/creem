@@ -1,6 +1,6 @@
 /* Components: Inputs */
 
-@utility input-base {
+@utility creem-input-base {
   display: inline-flex;
   align-items: center;
   block-size: 2rem;
@@ -44,7 +44,7 @@
   }
 }
 
-@utility input-variant-default {
+@utility creem-input-variant-default {
   border: 1px solid var(--et-color-border-default);
 
   @variant dark {
@@ -52,39 +52,39 @@
   }
 }
 
-@utility input-variant-ghost {
+@utility creem-input-variant-ghost {
   border: none;
 }
 
-/* Precomposed classes for direct markup usage, e.g. <input class="input-default" /> */
-@utility input-default {
-  @apply input-base input-variant-default;
+/* Precomposed classes for direct markup usage, e.g. <input class="creem-input-default" /> */
+@utility creem-input-default {
+  @apply creem-input-base creem-input-variant-default;
 }
 
-@utility input-ghost {
-  @apply input-base input-variant-ghost;
+@utility creem-input-ghost {
+  @apply creem-input-base creem-input-variant-ghost;
 }
 
-@utility number-input {
+@utility creem-number-input {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   padding-inline: 0.25rem;
 }
 
-@utility number-input-value {
+@utility creem-number-input-value {
   inline-size: 11.0625rem;
   text-align: center;
 }
 
-@utility number-input-value-compact {
+@utility creem-number-input-value-compact {
   inline-size: auto;
   min-inline-size: 1ch;
   padding-inline: 0;
   text-align: center;
 }
 
-@utility input-no-spinner {
+@utility creem-input-no-spinner {
   -moz-appearance: textfield;
   appearance: textfield;
 

@@ -76,7 +76,7 @@
   -->
   <button
     type="button"
-    class={`button-filled disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+    class={`creem-button-filled disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
     disabled={disabled || isLoading}
     aria-busy={isLoading}
     onclick={handleClick}
@@ -90,7 +90,7 @@
 {:else if href}
   <a
     href={href}
-    class={`button-filled ${className}`}
+    class={`creem-button-filled ${className}`}
   >
     {#if children}
       {@render children()}
