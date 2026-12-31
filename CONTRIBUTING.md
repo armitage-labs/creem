@@ -142,3 +142,26 @@ Submit feature requests and vote on existing ideas in
 [Featurebase](https://creem.featurebase.app/).
 For product support and usage questions, use the support routes in the
 [Creem documentation](https://docs.creem.io).
+
+### Draft, ready, and `Don't merge`
+
+A pull request is in one of three states:
+
+| State                 | Content     | Review | Merge                                        |
+| --------------------- | ----------- | ------ | -------------------------------------------- |
+| Draft                 | In progress | No     | No                                           |
+| Ready + `Don't merge` | Finished    | Yes    | Once it is approved and the condition is met |
+| Ready                 | Finished    | Yes    | Once it is approved                          |
+
+Use the `Don't merge` label when the merge waits for something outside the pull
+request, such as a backend deploy, a feature going live, or a manual step:
+
+1. Add the label. If you can't add labels, ask for the label in the description
+   and a maintainer adds it.
+2. Under a `## Before merge` heading in the description, name the condition, how
+   to check it, who confirms it, and the ticket if there is one.
+3. Whoever confirms the condition removes the label. The pull request can then
+   merge without another review, unless its content changed.
+
+The required `conventional_pr_title` check fails while the label is on, so
+GitHub blocks the merge.

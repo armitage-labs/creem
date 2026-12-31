@@ -6,6 +6,8 @@ on:
       - edited
       - reopened
       - synchronize
+      - labeled
+      - unlabeled
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,3 +22,18 @@ jobs:
       - uses: amannn/action-semantic-pull-request@v6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # A step of this job, not a job of its own: `conventional_pr_title` is the
+      # check that branch protection requires, so a failure here blocks the merge.
+      # The labels are read live, because a rerun gets the labels of the old event.
+      - name: Block the merge while the "Don't merge" label is on
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --paginate --jq '.[].name')
+          if grep -Fxq "Don't merge" <<< "$labels"; then
+            echo "::error title=Don't merge label::This pull request waits for the condition in its description. Remove the label once the condition is met."
+            exit 1
+          fi

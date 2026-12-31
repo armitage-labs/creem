@@ -1,6 +1,10 @@
 <!--
   Keep this description concise and specific enough for a reviewer to act on.
   Link the relevant issue with "Fixes #123" when applicable.
+
+  Does the merge have to wait for something else, such as a backend deploy?
+  Add the "Don't merge" label and a "## Before merge" section with the condition
+  and who confirms it. See CONTRIBUTING.md.
 -->
 
 ## Why

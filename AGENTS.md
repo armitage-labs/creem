@@ -109,6 +109,20 @@ package. Claude Code reads `CLAUDE.md` instead, so every directory with an
 `AGENTS.md` that Claude Code should load also has a `CLAUDE.md` that contains
 only `@AGENTS.md`. Put new instructions in `AGENTS.md`, never in `CLAUDE.md`.
 
+## Pull request state
+
+A pull request is in one of three states. Pick the one that matches it:
+
+- **Draft:** the content is still in progress and not up for review.
+- **Ready with the `Don't merge` label:** the content is finished and up for
+  review, but the merge waits for something outside the pull request, such as a
+  backend deploy or a manual step. Name that condition under `## Before merge`
+  in the description, and remove the label only once the condition is met. If
+  you can't add labels, ask for the label in the description and a maintainer
+  adds it.
+- **Ready:** the content is finished, up for review, and can be merged once it
+  is approved.
+
 ## Releases and documentation
 
 Add a changeset for user-visible behavior, APIs, types, CLI output, shipped
