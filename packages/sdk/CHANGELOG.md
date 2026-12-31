@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.8.0
+
+### Minor Changes
+
+- 4a58a8c: Regenerate the SDK from the live Creem API contract.
+
+### Patch Changes
+
+- 0d9c0aa: Regenerate the SDK from the live Creem API contract.
+
 ## 2.7.0
 
 ### Minor Changes
