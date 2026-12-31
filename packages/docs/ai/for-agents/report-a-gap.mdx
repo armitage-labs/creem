@@ -33,11 +33,16 @@ You're a coding agent, and a CREEM package (the SDK, the CLI, a framework integr
     | Missing feature in the CREEM API or dashboard | [Featurebase](https://creem.featurebase.app/), submitted by your user |
     | Security vulnerability | [Private report](https://github.com/armitage-labs/creem/security/advisories/new), never a public issue |
 
-    Put the package and its exact version, what happened, what you expected, a minimal reproduction, and the runtime and framework versions in the issue:
+    Start the issue with the package and its exact version, then add what the maintainers need for that kind of gap:
+
+    | Gap | Title | Contents |
+    | --- | --- | --- |
+    | Bug | `[Bug]: SHORT_DESCRIPTION` | What happened, what you expected, a minimal reproduction, and the runtime and framework versions |
+    | Missing feature | `[Feature]: SHORT_DESCRIPTION` | What your user is trying to do, where the package stops short, the current workaround, and the API or behavior you propose |
 
     ```bash
     gh issue create --repo armitage-labs/creem \
-      --title "[Bug]: SHORT_DESCRIPTION" \
+      --title "[Feature]: SHORT_DESCRIPTION" \
       --body-file report.md
     ```
 

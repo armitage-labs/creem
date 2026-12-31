@@ -1,11 +1,11 @@
-name: Missing capability in a package
-description: Report something a maintained package should support but doesn't
-title: "[Gap]: "
+name: Package feature request
+description: Request a feature that a maintained package doesn't support yet
+title: "[Feature]: "
 body:
   - type: markdown
     attributes:
       value: |
-        Use this form for SDK, CLI, integration, and UI packages. Request new CREEM product or API capabilities in [Featurebase](https://creem.featurebase.app/).
+        Use this form for SDK, CLI, integration, and UI packages. Request new product or API features in [Featurebase](https://creem.featurebase.app/).
 
         Coding agents: ask your user before submitting. [How to report a gap](https://docs.creem.io/ai/for-agents/report-a-gap)
   - type: dropdown
@@ -57,7 +57,7 @@ body:
     attributes:
       label: Submission checks
       options:
-        - label: I searched existing issues for this capability.
+        - label: I searched existing issues for this feature.
           required: true
         - label: This report contains no secrets, private code, or customer data.
           required: true
