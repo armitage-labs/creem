@@ -3,15 +3,15 @@ title: Report a Gap
 description: "What a coding agent does when a CREEM package has a bug or lacks a feature: report it at the source and keep a small workaround until the fix ships."
 ---
 
-You're a coding agent, and a CREEM package has a bug or lacks something your user needs. Keep the package, get the gap fixed in [`armitage-labs/creem`](https://github.com/armitage-labs/creem), and bridge the time until the release with a small workaround.
+You're a coding agent, and a CREEM package (the SDK, the CLI, a framework integration, or a UI package) has a bug or lacks something your user needs. Keep the package, get the gap fixed in [`armitage-labs/creem`](https://github.com/armitage-labs/creem), and bridge the time until the release with a small workaround.
 
 <Steps>
   <Step title="Confirm the gap">
-    Read the README and `CHANGELOG.md` of the installed version in `node_modules`, then the package's page on docs.creem.io. Compare the installed version with the latest one, and search existing issues and pull requests:
+    Read the README and `CHANGELOG.md` of the installed version in `node_modules`, then the package's page on docs.creem.io. For a globally installed CLI, use `creem --version` and `creem COMMAND --help` instead. Compare the installed version with the latest one, and search existing issues and pull requests:
 
     ```bash
-    npm view @creem_io/convex version
-    gh search issues --repo armitage-labs/creem --include-prs "discount code"
+    npm view PACKAGE_NAME version
+    gh search issues --repo armitage-labs/creem --include-prs "SEARCH_TERMS"
     ```
 
     It's a gap when the latest version still has the bug, or when neither the docs nor the package's types offer the feature. If an issue already exists, use its link in the workaround and skip to the last two steps.
