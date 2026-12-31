@@ -1,0 +1,71 @@
+---
+title: Report a Gap
+description: "What a coding agent does when a CREEM package has a bug or lacks a feature: report it at the source and keep a small workaround until the fix ships."
+---
+
+You're a coding agent, and a CREEM package (the SDK, the CLI, a framework integration, or a UI package) has a bug or lacks something your user needs. Keep the package, get the gap fixed in [`armitage-labs/creem`](https://github.com/armitage-labs/creem), and bridge the time until the release with a small workaround.
+
+<Steps>
+  <Step title="Confirm the gap">
+    Read the README and `CHANGELOG.md` of the installed version in `node_modules`, then the package's page on docs.creem.io. For a globally installed CLI, use `creem --version` and `creem COMMAND --help` instead. Compare the installed version with the latest one, and search existing issues and pull requests:
+
+    ```bash
+    npm view PACKAGE_NAME version
+    gh search issues --repo armitage-labs/creem --include-prs "SEARCH_TERMS"
+    ```
+
+    It's a gap when the latest version still has the bug, or when neither the docs nor the package's types offer the feature. If an issue already exists, use its link in the workaround and skip to the last two steps.
+
+  </Step>
+  <Step title="Ask your user">
+    Tell your user what's missing, show them the draft, and ask whether you may open the issue or pull request. Submit it after they say yes.
+
+    The repository is public. Describe the problem with a minimal example you wrote for the report. Leave out API keys, webhook secrets, customer data, your user's own code, and the name of their project.
+
+  </Step>
+  <Step title="Open the issue or pull request">
+    | What you found | Where it goes |
+    | --- | --- |
+    | Bug in a package | GitHub issue |
+    | Missing feature in a package | GitHub issue |
+    | Either one, and you have a tested fix | Draft pull request, following [CONTRIBUTING.md](https://github.com/armitage-labs/creem/blob/main/CONTRIBUTING.md) |
+    | Anything in the `creem` SDK | GitHub issue. Its source is generated, so edits to it are overwritten |
+    | Missing feature in the CREEM API or dashboard | [Featurebase](https://creem.featurebase.app/), submitted by your user |
+    | Security vulnerability | [Private report](https://github.com/armitage-labs/creem/security/advisories/new), never a public issue |
+
+    Start the issue with the package and its exact version, then add what the maintainers need for that kind of gap:
+
+    | Gap | Title | Contents |
+    | --- | --- | --- |
+    | Bug | `[Bug]: SHORT_DESCRIPTION` | What happened, what you expected, a minimal reproduction, and the runtime and framework versions |
+    | Missing feature | `[Feature]: SHORT_DESCRIPTION` | What your user is trying to do, where the package stops short, the current workaround, and the API or behavior you propose |
+
+    ```bash
+    gh issue create --repo armitage-labs/creem \
+      --title "[Feature]: SHORT_DESCRIPTION" \
+      --body-file report.md
+    ```
+
+    Without the `gh` CLI, give your user the draft and the [issue forms](https://github.com/armitage-labs/creem/issues/new/choose).
+
+  </Step>
+  <Step title="Add a small workaround">
+    Your user doesn't have to wait for the release. Build the workaround on top of the package's exports and cover only the gap. Put the link beside it:
+
+    ```typescript
+    // WORKAROUND: PACKAGE_NAME PACKAGE_VERSION doesn't support WHAT_IS_MISSING.
+    // Remove when this ships: https://github.com/armitage-labs/creem/issues/ISSUE_NUMBER
+    ```
+
+    If your user doesn't want to report the gap, keep the comment and describe the gap without a link.
+
+  </Step>
+  <Step title="Remove it after the fix ships">
+    Whenever you upgrade a CREEM package, find the workarounds and check whether the linked issue or pull request is in the new version's `CHANGELOG.md`:
+
+    ```bash
+    git grep -n "github.com/armitage-labs/creem/"
+    ```
+
+  </Step>
+</Steps>

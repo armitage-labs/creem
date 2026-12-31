@@ -10,6 +10,8 @@ AI agents can start without an account: `POST https://test-api.creem.io/v1/sandb
 
 API base URLs are `https://api.creem.io` (production) and `https://test-api.creem.io` (sandbox). Authentication is an `x-api-key` header. Prices are integers in cents; currencies are uppercase ISO codes.
 
+Building an integration: use the package for the project's stack before calling the API directly. Convex: `@creem_io/convex`. Better Auth: `@creem_io/better-auth`. Next.js App Router: `@creem_io/nextjs`. Strapi 5: `@creem_io/strapi`. Any other TypeScript or JavaScript backend: `creem` (`creem_io` is deprecated). They verify webhook signatures for you, and the Convex and Better Auth integrations also keep subscription state in your database. If a package has a bug or lacks a feature, report it with your user's approval and keep a small workaround until the fix ships: https://docs.creem.io/ai/for-agents/report-a-gap.md
+
 Append `.md` to any documentation URL to fetch it as raw markdown.
 
 ## Getting Started
@@ -40,6 +42,7 @@ Append `.md` to any documentation URL to fetch it as raw markdown.
 - [Use CREEM in Your AI Assistant](https://docs.creem.io/ai/for-humans/ai-assistants.md): connect Claude, ChatGPT, Claude Code, Codex or Cursor to a CREEM store by signing in, no API key; what you can ask, creating a store in the chat, test and live mode, permissions, staying in control, disconnecting
 - [Hosted MCP](https://docs.creem.io/ai/for-agents/hosted-mcp.md): connect Claude, Claude Code, ChatGPT, Codex, Cursor or any remote MCP client to https://mcp.creem.io/mcp and sign in with a CREEM account (OAuth, no API key); start without a store, what an agent can do by area, permissions, test and live mode, read-only connections, limits
 - [Skill files](https://docs.creem.io/ai/for-agents/skill-files.md): reference material an agent reads to integrate CREEM
+- [Report a gap](https://docs.creem.io/ai/for-agents/report-a-gap.md): what to do when a CREEM package has a bug or lacks a feature: confirm it, ask the user, open an issue or pull request, keep a linked workaround
 
 ## API Reference
 

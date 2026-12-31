@@ -137,8 +137,8 @@ they do not republish npm. Test the updater with
 - Complete the pull request template, including testing and AI-assistance notes.
 - Do not include secrets, credentials, production data, or vulnerability details.
 
-Use the repository issue forms for confirmed bugs and documentation problems.
-Submit feature requests and vote on existing ideas in
-[Featurebase](https://creem.featurebase.app/).
+Use the repository issue forms for confirmed bugs, package feature requests, and
+documentation problems. Submit product and API feature requests and vote on
+existing ideas in [Featurebase](https://creem.featurebase.app/).
 For product support and usage questions, use the support routes in the
 [Creem documentation](https://docs.creem.io).

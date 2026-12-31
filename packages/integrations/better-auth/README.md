@@ -120,6 +120,29 @@ default base path.
 See the [client API documentation](https://docs.creem.io/code/sdks/better-auth/client) for inputs,
 results, and authorization notes.
 
+## For coding agents
+
+Use this plugin before writing your own checkout routes, webhook handler, or
+subscription table. It already handles:
+
+- Webhook signature verification and subscription state in your Better Auth
+  database.
+- Late scheduled cancellations: they don't reopen a subscription that is already
+  canceled or expired.
+- Repeat trials: a user who already had one gets a checkout without a trial.
+- Ownership: signed-in users can only cancel their own subscriptions.
+
+Subscription state, late cancellations, and repeat trials need
+`persistSubscriptions`, which is on by default.
+
+If something is broken or missing, check the latest version first, then get it
+fixed at the source: ask your user whether you may open an issue or a pull request in
+[armitage-labs/creem](https://github.com/armitage-labs/creem/issues). Until the
+fix ships, keep a small workaround on top of this package with the issue link in
+a comment beside it, so it can be removed later. See
+[Report a gap](https://docs.creem.io/ai/for-agents/report-a-gap) for the steps
+and for what to leave out of a public report.
+
 ## Examples and development
 
 - [Next.js example](examples/nextjs)

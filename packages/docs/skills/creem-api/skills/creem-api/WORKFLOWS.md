@@ -7,6 +7,10 @@ noindex: true
 
 Step-by-step guides for common integration patterns.
 
+The examples call the REST API directly to show every request. In a project that a
+package covers (see "Choose the package first" in `SKILL.md`), follow the same steps
+and replace the `fetch` calls and the webhook handler with the package.
+
 ## Table of Contents
 
 1. [Basic SaaS Subscription](#1-basic-saas-subscription)

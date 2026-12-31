@@ -168,6 +168,7 @@
                   "ai/for-agents/sandbox",
                   "ai/for-agents/hosted-mcp",
                   "ai/for-agents/skill-files",
+                  "ai/for-agents/report-a-gap",
                   "ai/for-agents/cli",
                   "ai/for-agents/store-monitoring"
                 ]

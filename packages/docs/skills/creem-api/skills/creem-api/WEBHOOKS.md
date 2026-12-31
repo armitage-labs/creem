@@ -51,6 +51,11 @@ use Super Bot Fight Mode or Bot Management with a skip rule.
 
 ## Signature Verification
 
+In TypeScript or JavaScript, use a package that verifies the signature for you:
+`@creem_io/convex`, `@creem_io/better-auth`, `@creem_io/nextjs`, or
+`constructWebhookEventEntity` from `creem/webhooks`. The code below is for projects
+none of them covers.
+
 **CRITICAL**: Always verify signatures to prevent fraud.
 
 The signature is sent in the `creem-signature` header as a HMAC-SHA256 hex digest.

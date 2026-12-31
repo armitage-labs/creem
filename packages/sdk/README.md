@@ -34,6 +34,7 @@ For more information about the API: [Creem Documentation](https://docs.creem.io)
   * [Server Selection](#server-selection)
   * [Custom HTTP Client](#custom-http-client)
   * [Debugging](#debugging)
+* [For coding agents](#for-coding-agents)
 * [Development](#development)
   * [Maturity](#maturity)
   * [Contributions](#contributions)
@@ -824,6 +825,27 @@ You can also enable a default debug logger by setting an environment variable `C
 <!-- End Debugging [debug] -->
 
 <!-- Placeholder for Future Speakeasy SDK Sections -->
+
+# For coding agents
+
+Use this SDK before writing your own API client or webhook verification. It already
+handles:
+
+- Typed requests and responses, pagination, and configurable retries.
+- Webhooks: `constructWebhookEventEntity` from `creem/webhooks` verifies the
+  signature against the raw body and returns a typed event.
+
+For Convex, Better Auth, or the Next.js App Router, use `@creem_io/convex`,
+`@creem_io/better-auth`, or `@creem_io/nextjs` instead. They're built on Creem's
+API and cover the framework wiring too.
+
+If something is broken or missing, check the latest version first, then get it
+fixed at the source: ask your user whether you may open an issue in
+[armitage-labs/creem](https://github.com/armitage-labs/creem/issues). Until the
+fix ships, keep a small workaround on top of this package with the issue link in
+a comment beside it, so it can be removed later. See
+[Report a gap](https://docs.creem.io/ai/for-agents/report-a-gap) for the steps
+and for what to leave out of a public report.
 
 # Development
 

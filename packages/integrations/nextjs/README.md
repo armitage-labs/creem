@@ -71,6 +71,24 @@ access callbacks, and security guidance.
 See [Common gotchas](https://docs.creem.io/code/sdks/nextjs#common-gotchas) for webhook field names,
 timestamps, checkout amounts, and metadata.
 
+## For coding agents
+
+Use these helpers before writing your own checkout, portal, or webhook routes. They
+already handle:
+
+- Webhook signature verification against the raw request body.
+- A typed callback for each supported event.
+- The mapping from subscription events to access: `onGrantAccess` and
+  `onRevokeAccess` run for the events that should change it.
+
+If something is broken or missing, check the latest version first, then get it
+fixed at the source: ask your user whether you may open an issue or a pull request in
+[armitage-labs/creem](https://github.com/armitage-labs/creem/issues). Until the
+fix ships, keep a small workaround on top of this package with the issue link in
+a comment beside it, so it can be removed later. See
+[Report a gap](https://docs.creem.io/ai/for-agents/report-a-gap) for the steps
+and for what to leave out of a public report.
+
 ## Example and development
 
 - [Runnable example](example)
