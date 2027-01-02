@@ -208,6 +208,48 @@ describe("a file against the schema", () => {
     expect(parseCatalogFile(text).products).toHaveLength(1);
   });
 
+  it("accepts init output for a product with custom_fields", () => {
+    const { file } = catalogFileFrom({
+      meters: [],
+      products: [
+        components.ProductEntity$inboundSchema.parse(
+          productJson("prod_1", {
+            external_id: "custom-fields",
+            custom_fields: [
+              {
+                type: "text",
+                key: "company",
+                label: "Company",
+                optional: false,
+                text: { minimum_length: 2, max_length: 100, value: "Acme" },
+                checkbox: null,
+              },
+              {
+                type: "text",
+                key: "notes",
+                label: "Notes",
+                text: { minimum_length: 0, max_length: null, value: null },
+              },
+              {
+                type: "checkbox",
+                key: "terms",
+                label: "Terms",
+                optional: true,
+                text: null,
+                checkbox: { label: "I agree", value: true },
+              },
+            ],
+          }),
+        ),
+      ],
+      productGroups: [],
+      discounts: [],
+    });
+    const text = serializeCatalogFile(file);
+    expect(schemaErrors(JSON.parse(text))).toEqual([]);
+    expect(cliProblems(JSON.parse(text))).toEqual([]);
+  });
+
   it("accepts a hand-written file, as the CLI does", () => {
     expect(schemaErrors(handWritten())).toEqual([]);
     expect(cliProblems(handWritten())).toEqual([]);

@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as components from "creem/models/components";
-import { catalogFileFrom } from "../src/lib/catalog/file";
+import { catalogFileFrom, serializeCatalogFile } from "../src/lib/catalog/file";
+import { parseCatalogFile } from "../src/lib/catalog/file-plan";
+import { readCatalogText } from "../src/lib/catalog/load";
 import type { CreemCatalog } from "../src/lib/migration/catalog";
 import { harness } from "./helpers";
 import { productJson } from "./migrate-fixtures";
@@ -174,6 +176,128 @@ describe("catalogFileFrom", () => {
     expect(features[1]).toMatchObject({ id: "feat_2" });
     expect(notes.find((n) => n.code === "feature_left_out")?.message).toContain("githubRepository");
   });
+
+  it("converts product custom_fields from response shape to request shape", () => {
+    const { file, notes } = catalogFileFrom({
+      meters: [],
+      products: [
+        product("prod_1", {
+          external_id: "with-custom-fields",
+          custom_fields: [
+            {
+              type: "text",
+              key: "company",
+              label: "Company",
+              optional: false,
+              text: { minimum_length: 2, max_length: 100, value: "Acme" },
+              checkbox: null,
+            },
+            {
+              type: "text",
+              key: "notes",
+              label: "Notes",
+              optional: null,
+              text: { minimum_length: 0, max_length: null, value: null },
+            },
+            {
+              type: "text",
+              key: "handle",
+              label: "Handle",
+              text: { minimum_length: null, max_length: null, value: "draft" },
+            },
+            {
+              type: "checkbox",
+              key: "terms",
+              label: "Terms",
+              optional: true,
+              text: null,
+              checkbox: { label: "I agree", value: true },
+            },
+            {
+              type: "checkbox",
+              key: "newsletter",
+              label: "Newsletter",
+              checkbox: { label: null, value: false },
+            },
+          ],
+        }),
+        product("prod_2", { external_id: "empty-custom-fields", custom_fields: [] }),
+        product("prod_3", { external_id: "null-custom-fields", custom_fields: null }),
+      ],
+      productGroups: [],
+      discounts: [],
+    });
+
+    expect(notes).toEqual([]);
+    expect(file.products[0].custom_fields).toEqual([
+      {
+        type: "text",
+        key: "company",
+        label: "Company",
+        optional: false,
+        text: { max_length: 100, min_length: 2 },
+      },
+      {
+        type: "text",
+        key: "notes",
+        label: "Notes",
+        text: { min_length: 0 },
+      },
+      {
+        type: "text",
+        key: "handle",
+        label: "Handle",
+      },
+      {
+        type: "checkbox",
+        key: "terms",
+        label: "Terms",
+        optional: true,
+        checkbox: { label: "I agree" },
+      },
+      {
+        type: "checkbox",
+        key: "newsletter",
+        label: "Newsletter",
+      },
+    ]);
+    expect(file.products[1]).not.toHaveProperty("custom_fields");
+    expect(file.products[2]).not.toHaveProperty("custom_fields");
+
+    const parsed = parseCatalogFile(serializeCatalogFile(file));
+    expect(parsed.products?.[0].customFields).toEqual([
+      {
+        type: "text",
+        key: "company",
+        label: "Company",
+        optional: false,
+        text: { maxLength: 100, minLength: 2 },
+      },
+      {
+        type: "text",
+        key: "notes",
+        label: "Notes",
+        text: { minLength: 0 },
+      },
+      {
+        type: "text",
+        key: "handle",
+        label: "Handle",
+      },
+      {
+        type: "checkbox",
+        key: "terms",
+        label: "Terms",
+        optional: true,
+        checkbox: { label: "I agree" },
+      },
+      {
+        type: "checkbox",
+        key: "newsletter",
+        label: "Newsletter",
+      },
+    ]);
+  });
 });
 
 describe("creem catalog init", () => {
@@ -183,9 +307,8 @@ describe("creem catalog init", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  function cli() {
+  function cli(catalog = store()) {
     const h = harness();
-    const catalog = store();
     const page = { nextPage: null, totalRecords: 0, totalPages: 1, currentPage: 1, prevPage: null };
     vi.spyOn(h.client.products, "search").mockResolvedValue({
       result: { items: catalog.products, pagination: page },
@@ -240,5 +363,63 @@ describe("creem catalog init", () => {
     const report = JSON.parse(result.stdout);
     expect(report.written).toEqual({ meters: 1, products: 1, product_groups: 1, discounts: 1 });
     expect(report.notes.length).toBeGreaterThan(0);
+  });
+
+  it("writes product custom_fields that parseCatalogFile accepts in JSON and YAML", async () => {
+    const catalog: CreemCatalog = {
+      meters: [],
+      products: [
+        product("prod_1", {
+          external_id: "pro-custom",
+          custom_fields: [
+            {
+              type: "text",
+              key: "company",
+              label: "Company",
+              optional: false,
+              text: { minimum_length: 2, max_length: 100, value: "Acme" },
+              checkbox: null,
+            },
+            {
+              type: "checkbox",
+              key: "terms",
+              label: "Terms",
+              optional: true,
+              text: null,
+              checkbox: { label: "I agree", value: true },
+            },
+          ],
+        }),
+      ],
+      productGroups: [],
+      discounts: [],
+    };
+    const { run } = cli(catalog);
+    const jsonPath = join(dir, "creem.catalog.json");
+    const jsonInit = await run(["catalog", "init", "--file", jsonPath]);
+    expect(jsonInit.code, jsonInit.stderr).toBe(0);
+    const parsedJson = parseCatalogFile(readFileSync(jsonPath, "utf8"));
+    expect(parsedJson.products?.[0].customFields).toEqual([
+      {
+        type: "text",
+        key: "company",
+        label: "Company",
+        optional: false,
+        text: { maxLength: 100, minLength: 2 },
+      },
+      {
+        type: "checkbox",
+        key: "terms",
+        label: "Terms",
+        optional: true,
+        checkbox: { label: "I agree" },
+      },
+    ]);
+
+    const yamlPath = join(dir, "creem.catalog.yaml");
+    const yamlInit = await run(["catalog", "init", "--file", yamlPath]);
+    expect(yamlInit.code, yamlInit.stderr).toBe(0);
+    const parsedYaml = parseCatalogFile(await readCatalogText(yamlPath));
+    expect(parsedYaml.products?.[0].customFields).toEqual(parsedJson.products?.[0].customFields);
   });
 });
