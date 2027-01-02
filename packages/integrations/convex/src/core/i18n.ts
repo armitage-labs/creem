@@ -511,6 +511,20 @@ export const mergeBillingLabels = (
   ) as unknown as BillingLabels;
 };
 
+const formatDefaultCurrency = ({
+  amount,
+  currency,
+  locale,
+}: BillingCurrencyFormatInput): string => {
+  const major = amount / 100;
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: Number.isInteger(major) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(major);
+};
+
 export const resolveBillingI18n = (i18n?: BillingI18n): ResolvedBillingI18n => {
   const locale = i18n?.locale;
   return {
@@ -519,12 +533,11 @@ export const resolveBillingI18n = (i18n?: BillingI18n): ResolvedBillingI18n => {
     formatCurrency:
       i18n?.formatCurrency ??
       (({ amount, currency, locale: inputLocale }) =>
-        new Intl.NumberFormat(inputLocale ?? locale, {
-          style: "currency",
+        formatDefaultCurrency({
+          amount,
           currency,
-          minimumFractionDigits: 0,
-          maximumFractionDigits: 2,
-        }).format(amount / 100)),
+          locale: inputLocale ?? locale,
+        })),
     formatDate:
       i18n?.formatDate ??
       (({ date, locale: inputLocale }) =>

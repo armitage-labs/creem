@@ -7,6 +7,7 @@ import type {
 } from "./types.js";
 import {
   defaultBillingLabels,
+  resolveBillingI18n,
   type BillingCurrencyFormatInput,
   type BillingLabels,
 } from "./i18n.js";
@@ -63,16 +64,7 @@ export const formatPrice = (
   currency: string,
   formatCurrency?: (input: BillingCurrencyFormatInput) => string,
 ): string =>
-  (
-    formatCurrency ??
-    ((input) =>
-      new Intl.NumberFormat(input.locale, {
-        style: "currency",
-        currency: input.currency,
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-      }).format(input.amount / 100))
-  )({ amount, currency });
+  (formatCurrency ?? resolveBillingI18n().formatCurrency)({ amount, currency });
 
 /** Resolve a product's formatted price and raw billing interval. */
 export const resolveProductPrice = (
