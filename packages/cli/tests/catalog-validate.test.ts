@@ -7,7 +7,7 @@ import { catalogFileFrom, serializeCatalogFile } from "../src/lib/catalog/file";
 import { CatalogFileError, parseCatalogFile, planCatalogFile } from "../src/lib/catalog/file-plan";
 import type { CreemCatalog } from "../src/lib/migration/catalog";
 import { harness } from "./helpers";
-import { productJson } from "./migrate-fixtures";
+import { fakeCreem, productJson } from "./migrate-fixtures";
 import { discountJson, meterJson, productGroupJson } from "./promote-fixtures";
 
 /**
@@ -189,6 +189,39 @@ describe("planCatalogFile", () => {
       error: { code: "reference_not_found", status: null },
     });
   });
+
+  it("leaves products omitted on a product group without products and keeps an explicit empty array", () => {
+    const parsed = parseCatalogFile(
+      file({
+        product_groups: [
+          { external_id: "plans", name: "All plans" },
+          { external_id: "cleared", name: "Cleared", products: [] },
+        ],
+      }),
+    );
+    const { plan } = planCatalogFile(parsed, store());
+    const omittedReq = plan.requests.find(
+      (r) => r.type === "upsert_product_group" && r.key === "plans",
+    );
+    const omittedBody =
+      omittedReq?.type === "upsert_product_group"
+        ? omittedReq.request.createProductGroupRequestEntity
+        : undefined;
+    expect(omittedBody).toBeDefined();
+    expect("products" in omittedBody!).toBe(false);
+    expect(omittedBody!.products).toBeUndefined();
+    expect(plan.report.items.find((i) => i.key === "plans")?.members).toBeUndefined();
+
+    const emptyReq = plan.requests.find(
+      (r) => r.type === "upsert_product_group" && r.key === "cleared",
+    );
+    const emptyBody =
+      emptyReq?.type === "upsert_product_group"
+        ? emptyReq.request.createProductGroupRequestEntity
+        : undefined;
+    expect(emptyBody?.products).toEqual([]);
+    expect(plan.report.items.find((i) => i.key === "cleared")?.members).toEqual([]);
+  });
 });
 
 describe("creem catalog validate", () => {
@@ -359,5 +392,47 @@ describe("creem catalog validate", () => {
     const { run, write, meters } = cli();
     await run(["catalog", "validate", "--file", write({ products: [pro] })]);
     expect(meters).not.toHaveBeenCalled();
+  });
+
+  it("does not report a products change when a product group omits products", async () => {
+    const creem = fakeCreem();
+    await creem.client.products.create({
+      createProductRequestEntity: parseCatalogFile(
+        file({ products: [{ ...pro, description: "Pro plan" }] }),
+      ).products![0],
+    });
+    await creem.client.productGroups.create({
+      createProductGroupRequestEntity: {
+        externalId: "plans",
+        name: "Plans",
+        products: [{ externalId: "pro" }],
+      },
+    });
+    const h = harness(creem.client);
+    const path = join(dir, "creem.catalog.json");
+
+    writeFileSync(path, file({ product_groups: [{ external_id: "plans", name: "Plans" }] }));
+    const unchanged = await h.run(["catalog", "validate", "--file", path, "--json"]);
+    expect(unchanged.code).toBe(0);
+    expect(JSON.parse(unchanged.stdout).items).toEqual([
+      expect.objectContaining({ key: "plans", action: "unchanged", changes: [] }),
+    ]);
+
+    writeFileSync(path, file({ product_groups: [{ external_id: "plans", name: "All plans" }] }));
+    const renamed = await h.run(["catalog", "validate", "--file", path, "--json"]);
+    expect(renamed.code).toBe(0);
+    expect(JSON.parse(renamed.stdout).items).toEqual([
+      expect.objectContaining({ key: "plans", action: "update", changes: ["name"] }),
+    ]);
+
+    writeFileSync(
+      path,
+      file({ product_groups: [{ external_id: "plans", name: "Plans", products: [] }] }),
+    );
+    const emptied = await h.run(["catalog", "validate", "--file", path, "--json"]);
+    expect(emptied.code).toBe(0);
+    expect(JSON.parse(emptied.stdout).items).toEqual([
+      expect.objectContaining({ key: "plans", action: "update", changes: ["products"] }),
+    ]);
   });
 });
