@@ -79,11 +79,13 @@ async function migrate(
     adoption?: Record<string, string>;
     includeArchived?: boolean;
     includeMembershipCodes?: boolean;
+    docs?: ReturnType<typeof gumroadDocs>;
   } = {},
 ) {
-  const { objects, gumroad } = await gumroadObjects(gumroadDocs(), options);
+  const { docs, ...rest } = options;
+  const { objects, gumroad } = await gumroadObjects(docs ?? gumroadDocs(), rest);
   const catalog = await readCreemCatalog(creem.client);
-  const planned = fromGumroad(objects, catalog, { now: NOW, ...options });
+  const planned = fromGumroad(objects, catalog, { now: NOW, ...rest });
   const checked = await checkMigration(creem.client, planned);
   const report = await executeMigration(creem.client, checked, {
     files: objects.fileDigests,
@@ -777,6 +779,36 @@ describe("fromGumroad against a Creem store", () => {
       expect(creem.writes()).toHaveLength(writes);
     },
   );
+
+  it("clamps a discount's max_redemptions to Creem's redeem_count when both stores exhaust the limit", async () => {
+    const creem = fakeCreem();
+    await migrate(creem);
+    const stored = creem.state.discounts.find((d) => d.external_id === offerKey(ID.codePercent))!;
+    expect(stored.max_redemptions).toBe(60);
+    stored.redeem_count = 40;
+    const docs = gumroadDocs();
+    for (const list of [docs.codes[ID.oneTime], docs.codes[ID.membership]]) {
+      const code = list.find((c) => c.id === ID.codePercent);
+      if (code) code.times_used = 70;
+    }
+
+    const second = await migrate(creem, { docs });
+    expect(item(second.checked, offerKey(ID.codePercent)).error).toBeNull();
+    expect(item({ report: second.report }, offerKey(ID.codePercent))).toMatchObject({
+      status: "done",
+    });
+    expect(item({ report: second.report }, offerKey(ID.codePercent)).warnings).toContainEqual({
+      code: "discount_redemptions_exhausted",
+      message:
+        "Gumroad and Creem together used the redemption limit, so the Creem limit becomes its 40 redemptions so far and the code can't be redeemed again.",
+    });
+    expect(stored.max_redemptions).toBe(40);
+
+    const writes = creem.writes().length;
+    const third = await migrate(creem, { docs });
+    expect(item(third.checked, offerKey(ID.codePercent)).action).toBe("unchanged");
+    expect(creem.writes()).toHaveLength(writes);
+  });
 });
 
 describe("fromGumroad when a stored product's billing period changes", () => {

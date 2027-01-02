@@ -280,7 +280,8 @@ export function discountCreate(
  * discount lacks (`missing`) are added by key. The set is sent whenever it
  * changes, or when a stored product's period changes in this run on a
  * repeating discount, which puts back the products the period guard took off
- * and the count fits. A limit or an end date the body drops is cleared.
+ * and the count fits. A limit or an end date the body drops is cleared; a
+ * limit below Creem's own redemptions is raised to them with a warning.
  */
 export function discountChanges(
   run: PlanRun,
@@ -288,6 +289,7 @@ export function discountChanges(
   existing: DiscountEntity,
   kept: string[],
   keyOfProductId: Map<string, string>,
+  warnings: MigrationIssue[],
 ): { update: DiscountUpdate; missing: string[] } {
   const stored = existing.appliesToProducts ?? [];
   const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
@@ -305,6 +307,17 @@ export function discountChanges(
   if (existing.maxRedemptions != null && body.maxRedemptions === undefined)
     update.maxRedemptions = null;
   if (existing.expiryDate && !body.expiryDate) update.expiryDate = null;
+  // Creem refuses a limit below its own redemptions (`max_redemptions_below_redeemed`).
+  const redeemed = existing.redeemCount ?? 0;
+  if (body.maxRedemptions !== undefined && redeemed > body.maxRedemptions) {
+    warnings.push(
+      issue(
+        "discount_redemptions_exhausted",
+        `${run.source} and ${run.creem} together used the redemption limit, so the ${run.creem} limit becomes its ${redeemed} redemptions so far and the code can't be redeemed again.`,
+      ),
+    );
+    update.maxRedemptions = redeemed;
+  }
   return { update, missing };
 }
 

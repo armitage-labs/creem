@@ -1048,7 +1048,7 @@ export function fromDodo(
       },
       item.warnings,
     );
-    const { update } = discountChanges(run, body, existing, kept, keyOfProductId);
+    const { update } = discountChanges(run, body, existing, kept, keyOfProductId, item.warnings);
     item.creem_id = existing.id;
     item.action = "update";
     item.status = "pending";

@@ -1180,7 +1180,14 @@ export function fromStripe(
         });
         item.warnings = [...item.warnings.filter((w) => w.code !== warning.code), warning];
       }
-      const { update, missing } = discountChanges(run, body, existing, kept, keyOfProductId);
+      const { update, missing } = discountChanges(
+        run,
+        body,
+        existing,
+        kept,
+        keyOfProductId,
+        item.warnings,
+      );
       const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
       const unlisted = [...storedKeys].filter(
         (k): k is string => k !== undefined && !wanted.includes(k),
@@ -1206,17 +1213,6 @@ export function fromStripe(
           : "",
       ].filter(Boolean);
       if (keptWhy.length) item.warnings.push(issue("discount_product_kept", keptWhy.join(" ")));
-      // Creem refuses a limit below its own redemptions (`max_redemptions_below_redeemed`).
-      const redeemed = existing.redeemCount ?? 0;
-      if (body.maxRedemptions !== undefined && redeemed > body.maxRedemptions) {
-        item.warnings.push(
-          issue(
-            "discount_redemptions_exhausted",
-            `Stripe and Creem together used the redemption limit, so the Creem limit becomes its ${redeemed} redemptions so far and the code can't be redeemed again.`,
-          ),
-        );
-        update.maxRedemptions = redeemed;
-      }
       // The products the count leaves out leave first, in a request of their own.
       // Products whose period changes leave every stored repeating discount
       // first too (`guardPeriodChanges`, in `finishPlan`); naming the set here
