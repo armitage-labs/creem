@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   formatIntervalSuffix,
+  formatPrice,
+  formatPriceWithInterval,
+  formatUnitPrice,
+  formatUnitPriceBreakdown,
   resolveProductIdForPlan,
+  resolveProductPrice,
   splitPriceLabel,
 } from "./display.js";
 import type { UIPlanEntry } from "./types.js";
@@ -25,6 +30,80 @@ describe("display helpers", () => {
     expect(formatIntervalSuffix("every-month")).toBe("/mo");
     expect(formatIntervalSuffix("monthly")).toBe("");
     expect(formatIntervalSuffix("annual")).toBe("");
+  });
+});
+
+describe("formatPrice", () => {
+  const expectedCurrency = (
+    amount: number,
+    currency: string,
+    fractionDigits: number,
+  ) =>
+    new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    }).format(amount / 100);
+
+  it("formats fractional amounts with two fraction digits and keeps whole amounts compact", () => {
+    expect(formatPrice(950, "USD")).toBe(expectedCurrency(950, "USD", 2));
+    expect(formatPrice(1990, "EUR")).toBe(expectedCurrency(1990, "EUR", 2));
+    expect(formatPrice(50, "USD")).toBe(expectedCurrency(50, "USD", 2));
+    expect(formatPrice(-950, "USD")).toBe(expectedCurrency(-950, "USD", 2));
+    expect(formatPrice(999, "USD")).toBe(expectedCurrency(999, "USD", 2));
+    expect(formatPrice(3000, "USD")).toBe(expectedCurrency(3000, "USD", 0));
+    expect(formatPrice(-3000, "USD")).toBe(expectedCurrency(-3000, "USD", 0));
+    expect(formatPrice(0, "USD")).toBe(expectedCurrency(0, "USD", 0));
+  });
+
+  it("delegates to a custom formatCurrency callback when provided", () => {
+    expect(
+      formatPrice(
+        950,
+        "USD",
+        ({ amount, currency }) => `${amount}:${currency}`,
+      ),
+    ).toBe("950:USD");
+  });
+
+  it("formats product intervals and unit breakdowns consistently", () => {
+    const products = [
+      {
+        id: "prod_tenth",
+        price: 950,
+        currency: "USD",
+        billingPeriod: "every-month",
+      },
+      {
+        id: "prod_free",
+        price: 0,
+        currency: "USD",
+      },
+    ];
+
+    expect(resolveProductPrice(undefined, [])).toBeNull();
+    expect(resolveProductPrice("prod_free", products)).toEqual({
+      formatted: expectedCurrency(0, "USD", 0),
+      interval: undefined,
+    });
+    expect(formatPriceWithInterval("prod_tenth", products)).toBe(
+      `${expectedCurrency(950, "USD", 2)}/mo`,
+    );
+    expect(formatUnitPrice("prod_tenth", products, 1)).toBe(
+      `${expectedCurrency(950, "USD", 2)}/mo`,
+    );
+    expect(formatUnitPrice("prod_tenth", products, 3)).toBe(
+      `${expectedCurrency(950, "USD", 2)}/mo × 3 units`,
+    );
+    expect(formatUnitPriceBreakdown("prod_tenth", products, 3)).toEqual({
+      total: `${expectedCurrency(2850, "USD", 2)}/mo`,
+      calculation: `${expectedCurrency(950, "USD", 2)}/mo × 3 units`,
+    });
+    expect(formatUnitPriceBreakdown("prod_tenth", products, 2)).toEqual({
+      total: `${expectedCurrency(1900, "USD", 0)}/mo`,
+      calculation: `${expectedCurrency(950, "USD", 2)}/mo × 2 units`,
+    });
   });
 });
 
