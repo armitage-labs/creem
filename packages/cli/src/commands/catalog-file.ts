@@ -17,6 +17,7 @@ import type { MigrationPlan } from "../lib/migration/plan";
 import {
   describeFailed,
   MIGRATION_EXIT_CODES,
+  summarize,
   type MigrationItem,
   type MigrationReport,
 } from "../lib/migration/report";
@@ -143,6 +144,7 @@ function refuseMissingReferences(plan: MigrationPlan): void {
       hint: "Add it to the file or correct the key, then run the command again.",
     };
   }
+  plan.report.summary = summarize(plan.report.items);
 }
 
 /** The report as lines for a terminal. */

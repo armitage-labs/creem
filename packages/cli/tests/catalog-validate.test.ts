@@ -319,21 +319,27 @@ describe("creem catalog validate", () => {
         ],
       },
     });
-    const result = await run([
-      "catalog",
-      "validate",
-      "--file",
-      write({ products: [pro] }),
-      "--json",
-    ]);
+    const path = write({ products: [pro] });
+    const result = await run(["catalog", "validate", "--file", path, "--json"]);
     expect(result.code).toBe(8);
-    expect(JSON.parse(result.stdout).items[0]).toMatchObject({
+    const report = JSON.parse(result.stdout);
+    expect(report.summary).toMatchObject({
+      create: 1,
+      update: 0,
+      unchanged: 0,
+      failed: 1,
+      warnings: 1,
+    });
+    expect(report.items[0]).toMatchObject({
       status: "failed",
       error: {
         code: "reference_not_found",
         message: expect.stringContaining("usage_prices[0].meter_external_id gone"),
       },
     });
+    const table = await run(["catalog", "validate", "--file", path]);
+    expect(table.code).toBe(8);
+    expect(table.stdout).toContain("Failed 1");
     expectNothingWritten();
   });
 
