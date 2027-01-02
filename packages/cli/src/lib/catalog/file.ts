@@ -68,6 +68,22 @@ function withoutNulls(value: unknown): unknown {
   return out;
 }
 
+/** Converts a stored `CustomField` into its `CustomFieldRequestEntity` body. */
+function customFieldRequest(field: Wire): Wire {
+  const out = pick(field, ["type", "key", "label", "optional"]);
+  if (isWire(field.text)) {
+    const text = pick(field.text, ["max_length"]);
+    if (field.text.minimum_length !== null && field.text.minimum_length !== undefined)
+      text.min_length = field.text.minimum_length;
+    if (Object.keys(text).length) out.text = text;
+  }
+  if (isWire(field.checkbox)) {
+    const checkbox = pick(field.checkbox, ["label"]);
+    if (Object.keys(checkbox).length) out.checkbox = checkbox;
+  }
+  return out;
+}
+
 const PRODUCT_FIELDS = [
   "external_id",
   "name",
@@ -243,7 +259,7 @@ export function catalogFileFrom(catalog: CreemCatalog): CatalogFileResult {
       delete entry.recurring_interval_count;
     }
     if (Array.isArray(wire.custom_fields) && wire.custom_fields.length)
-      entry.custom_fields = withoutNulls(wire.custom_fields);
+      entry.custom_fields = (wire.custom_fields as Wire[]).map(customFieldRequest);
 
     const usagePrices = Array.isArray(wire.usage_prices) ? (wire.usage_prices as Wire[]) : [];
     if (usagePrices.length)
