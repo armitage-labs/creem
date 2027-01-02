@@ -167,6 +167,44 @@ describe("creem catalog apply", () => {
     expect(getRevision).toHaveBeenCalledTimes(1);
   });
 
+  it("counts a missing-reference refusal in summary.failed and writes nothing", async () => {
+    const file = {
+      version: 1,
+      product_groups: [
+        {
+          external_id: "plans",
+          name: "Plans",
+          products: [{ external_id: "starter" }, { id: "prod_gone" }],
+        },
+      ],
+    };
+    const { creem, apply, getRevision } = await cli(file);
+    const json = await apply("--json", "--yes");
+    expect(json.code).toBe(MIGRATION_EXIT_CODES.validationFailed);
+    expect(creem.writes()).toEqual([]);
+    expect(getRevision).toHaveBeenCalledTimes(1);
+    const report = JSON.parse(json.stdout);
+    expect(report.summary).toMatchObject({
+      create: 1,
+      update: 0,
+      unchanged: 0,
+      failed: 1,
+      warnings: 1,
+    });
+    expect(report.items[0]).toMatchObject({
+      key: "plans",
+      status: "failed",
+      error: {
+        code: "reference_not_found",
+        message: expect.stringContaining("products prod_gone"),
+      },
+    });
+    const table = await apply("--yes");
+    expect(table.code).toBe(MIGRATION_EXIT_CODES.validationFailed);
+    expect(table.stdout).toContain("Failed 1");
+    expect(creem.writes()).toEqual([]);
+  });
+
   it("writes nothing when the catalog changed between the check and the first write", async () => {
     const { creem, apply, getRevision } = await cli();
     getRevision
