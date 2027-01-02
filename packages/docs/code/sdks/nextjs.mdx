@@ -196,6 +196,11 @@ export const POST = Webhook({
 `Webhook` reads the raw request body, verifies the `creem-signature` header, parses the event, and
 calls the matching handler. Keep every callback idempotent because delivery may be retried.
 
+Signed events whose type the adapter does not handle, such as `credits.*` or
+`marketplace.grant.requested` events, are acknowledged with `200` without calling any callback so
+CREEM does not retry them. The route answers `400` when the signature is invalid and `500` when the
+payload cannot be parsed or a callback throws.
+
 ### Access callbacks
 
 `onGrantAccess` runs for active, trialing, and paid subscription events. `onRevokeAccess` runs for
@@ -228,9 +233,10 @@ relevant customer, product, order, or subscription fields.
 ### Event names and access reasons
 
 The event is `subscription.canceled` (one L), and its callback is `onSubscriptionCanceled`.
-A misspelled event type sent to `Webhook` returns `400 Unknown event type`; a misspelled string
-comparison in your callback never matches. Access callback reasons use underscores, such as
-`subscription_expired`, rather than dotted event names like `subscription.expired`.
+A misspelled or unhandled event type sent to `Webhook` is acknowledged with `200` without calling
+any callback; a misspelled string comparison in your callback never matches. Access callback
+reasons use underscores, such as `subscription_expired`, rather than dotted event names like
+`subscription.expired`.
 
 `subscription.canceled` calls `onRevokeAccess` with reason `subscription_canceled`, then calls
 `onSubscriptionCanceled`. The adapter awaits each callback; if revocation throws, it returns

@@ -22,8 +22,7 @@ function subscriptionEvent(status: string, periodEnd = "2099-09-30T12:00:00.000Z
   };
 }
 
-function signedRequest(event: ReturnType<typeof subscriptionEvent>, secret = webhookSecret) {
-  const body = JSON.stringify(event);
+function signedRawRequest(body: string, secret = webhookSecret) {
   return new NextRequest("https://example.com/api/webhooks/creem", {
     method: "POST",
     body,
@@ -32,6 +31,10 @@ function signedRequest(event: ReturnType<typeof subscriptionEvent>, secret = web
       "creem-signature": createHmac("sha256", secret).update(body).digest("hex"),
     },
   });
+}
+
+function signedRequest(event: ReturnType<typeof subscriptionEvent>, secret = webhookSecret) {
+  return signedRawRequest(JSON.stringify(event), secret);
 }
 
 describe("Webhook access callbacks", () => {
@@ -163,5 +166,198 @@ describe("Webhook access callbacks", () => {
     expect(response.status).toBe(400);
     expect(onRevokeAccess).not.toHaveBeenCalled();
     expect(onSubscriptionCanceled).not.toHaveBeenCalled();
+  });
+});
+
+function createAllCallbacks() {
+  return {
+    onCheckoutCompleted: vi.fn(),
+    onRefundCreated: vi.fn(),
+    onDisputeCreated: vi.fn(),
+    onSubscriptionActive: vi.fn(),
+    onSubscriptionTrialing: vi.fn(),
+    onSubscriptionCanceled: vi.fn(),
+    onSubscriptionPaid: vi.fn(),
+    onSubscriptionExpired: vi.fn(),
+    onSubscriptionUnpaid: vi.fn(),
+    onSubscriptionUpdate: vi.fn(),
+    onSubscriptionPastDue: vi.fn(),
+    onSubscriptionPaused: vi.fn(),
+    onSubscriptionScheduledCancel: vi.fn(),
+    onGrantAccess: vi.fn(),
+    onRevokeAccess: vi.fn(),
+  };
+}
+
+describe("Webhook unhandled and malformed events", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["credits.granted", "customer_credits_grant"],
+    ["credits.consumed", "customer_credits_consumption"],
+    ["customer_credits.exhausted", "customer_credits_exhaustion"],
+    ["credits.auto_recharged", "customer_credits_auto_recharge"],
+    ["marketplace.grant.requested", undefined],
+  ])(
+    "acknowledges unhandled event %s (object kind: %s) with 200",
+    async (eventType, objectKind) => {
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const callbacks = createAllCallbacks();
+      const body = JSON.stringify({
+        id: "evt_unhandled_123",
+        eventType,
+        created_at: 1789430400123,
+        object: objectKind
+          ? {
+              id: "obj_123",
+              object: objectKind,
+              customer_id: "cust_123",
+            }
+          : {
+              storeId: "store_123",
+              grantId: "grant_123",
+              action: "provision",
+            },
+      });
+
+      const response = await Webhook({ webhookSecret, ...callbacks })(signedRawRequest(body));
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ message: "Webhook received" });
+      for (const callback of Object.values(callbacks)) {
+        expect(callback).not.toHaveBeenCalled();
+      }
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(logSpy).toHaveBeenCalledWith(
+        "Creem webhook: Ignoring unhandled event type:",
+        eventType,
+      );
+    },
+  );
+
+  it.each([
+    ["customer.updated", "customer"],
+    ["subscription.cancelled", "subscription"],
+  ])(
+    "acknowledges unhandled event %s with known entity kind %s with 200",
+    async (eventType, objectKind) => {
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const callbacks = createAllCallbacks();
+      const body = JSON.stringify({
+        id: "evt_unhandled_known_123",
+        eventType,
+        created_at: 1789430400123,
+        object: {
+          id: "obj_123",
+          object: objectKind,
+        },
+      });
+
+      const response = await Webhook({ webhookSecret, ...callbacks })(signedRawRequest(body));
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ message: "Webhook received" });
+      for (const callback of Object.values(callbacks)) {
+        expect(callback).not.toHaveBeenCalled();
+      }
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(logSpy).toHaveBeenCalledWith(
+        "Creem webhook: Ignoring unhandled event type:",
+        eventType,
+      );
+    },
+  );
+
+  it.each(["toString", "constructor", "__proto__"])(
+    "acknowledges prototype-named eventType %s with 200",
+    async (eventType) => {
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const callbacks = createAllCallbacks();
+      const body = JSON.stringify({
+        id: "evt_proto_123",
+        eventType,
+        created_at: 1789430400123,
+        object: {
+          id: "obj_123",
+          object: "customer",
+        },
+      });
+
+      const response = await Webhook({ webhookSecret, ...callbacks })(signedRawRequest(body));
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ message: "Webhook received" });
+      for (const callback of Object.values(callbacks)) {
+        expect(callback).not.toHaveBeenCalled();
+      }
+      expect(errorSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects an unhandled event type with an invalid signature with 400", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = createAllCallbacks();
+    const body = JSON.stringify({
+      id: "evt_credits_invalid_sig",
+      eventType: "credits.granted",
+      created_at: 1789430400123,
+      object: {
+        id: "cct_123",
+        object: "customer_credits_grant",
+      },
+    });
+
+    const response = await Webhook({ webhookSecret, ...callbacks })(
+      signedRawRequest(body, "incorrect_secret"),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "Invalid signature" });
+    for (const callback of Object.values(callbacks)) {
+      expect(callback).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([
+    ["invalid JSON", "not json"],
+    ["empty body", ""],
+    ["null JSON", "null"],
+    ["array JSON", "[]"],
+    ["missing eventType", "{}"],
+    ["null eventType", '{"eventType":null}'],
+    ["empty eventType", '{"eventType":""}'],
+    [
+      "empty eventType with known entity",
+      '{"id":"evt_1","created_at":1,"eventType":"","object":{"id":"cust_1","object":"customer"}}',
+    ],
+    ["malformed known event missing envelope fields", '{"eventType":"checkout.completed"}'],
+    [
+      "malformed known event with unknown object kind",
+      JSON.stringify({
+        id: "evt_bad_known",
+        created_at: 1789430400123,
+        eventType: "checkout.completed",
+        object: {
+          id: "obj_123",
+          object: "something_new",
+        },
+      }),
+    ],
+  ])("returns 500 for %s", async (_label, body) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = createAllCallbacks();
+
+    const response = await Webhook({ webhookSecret, ...callbacks })(signedRawRequest(body));
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: "Failed to process webhook" });
+    for (const callback of Object.values(callbacks)) {
+      expect(callback).not.toHaveBeenCalled();
+    }
   });
 });
