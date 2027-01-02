@@ -1919,3 +1919,244 @@ describe("ENG-2405 review: the discount's own update moves it off its held last 
     expect(keysOn(creem)).toEqual([A]);
   });
 });
+
+describe("Polar fixed discounts match product currency", () => {
+  const onlyCurrency = (docs: ReturnType<typeof polarDocs>, id: string, currency: string) => {
+    const product = polarProduct(docs, id);
+    const matching = product.prices.filter(
+      (p: { price_currency: string }) => p.price_currency.toLowerCase() === currency.toLowerCase(),
+    );
+    if (matching.length) product.prices = matching;
+    else
+      for (const price of product.prices)
+        (price as { price_currency: string }).price_currency = currency;
+  };
+  const planWith = async (
+    docs: ReturnType<typeof polarDocs>,
+    catalog = emptyCatalog,
+  ): Promise<MigrationPlan> => fromPolar((await polarObjects(docs)).objects, catalog, { now: NOW });
+  const discountBody = (p: MigrationPlan, key: string = ID.discountFixed) => {
+    const r = request(p, key, "upsert_discount");
+    return r?.type === "upsert_discount" ? r.request.createDiscountRequestEntity : undefined;
+  };
+
+  it("filters an unrestricted fixed discount to same-currency products while a percentage discount keeps all", async () => {
+    const docs = docsWith((d) => {
+      onlyCurrency(d, ID.productEur, "eur");
+    });
+    const p = await planWith(docs);
+    expect(productBody(p, ID.productEur)?.currency).toBe("EUR");
+
+    const fixed = discountBody(p, ID.discountFixed);
+    expect(fixed?.appliesToProductExternalIds).not.toContain(ID.productEur);
+    expect(fixed?.appliesToProductExternalIds).toContain(ID.productLicense);
+    expect(item(p, ID.discountFixed).warnings).toContainEqual({
+      code: "applies_to_migrated_products",
+      message: expect.stringContaining("14 migrated products"),
+    });
+    expect(item(p, ID.discountFixed).warnings).toContainEqual({
+      code: "discount_currency_mismatch",
+      message: expect.stringContaining(ID.productEur),
+    });
+
+    const pct = discountBody(p, ID.discountPercentage);
+    expect(pct?.appliesToProductExternalIds).toContain(ID.productEur);
+    expect(item(p, ID.discountPercentage).warnings).toContainEqual({
+      code: "applies_to_migrated_products",
+      message: expect.stringContaining("15 migrated products"),
+    });
+    expect(item(p, ID.discountPercentage).warnings.map((w) => w.code)).not.toContain(
+      "discount_currency_mismatch",
+    );
+
+    const creem = fakeCreem();
+    const first = await migrate(creem, { docs });
+    expect(first.report!.summary.failed).toBe(0);
+    const writes = creem.writes().length;
+    const second = await migrate(creem, { docs });
+    expect(item(second.checked, ID.discountFixed).action).toBe("unchanged");
+    expect(creem.writes()).toHaveLength(writes);
+  });
+
+  it("skips a fixed discount with no warnings when every migrated product is in another currency", async () => {
+    const unrestricted = docsWith((d) => {
+      d.discounts.items.find((x) => x.id === ID.discountFixed)!.currency = "eur";
+    });
+    const p1 = await planWith(unrestricted);
+    expect(request(p1, ID.discountFixed, "upsert_discount")).toBeUndefined();
+    expect(item(p1, ID.discountFixed)).toMatchObject({
+      action: "skip",
+      reason: {
+        code: "discount_currency_mismatch",
+        message: expect.stringContaining("EUR"),
+      },
+      warnings: [],
+    });
+    expect(item(p1, ID.discountFixed).reason?.message).toContain(ID.productLicense);
+
+    const restricted = docsWith((d) => {
+      onlyCurrency(d, ID.productEur, "eur");
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.products = [polarProduct(d, ID.productEur), polarProduct(d, ID.productPoundOnly)];
+    });
+    const p2 = await planWith(restricted);
+    expect(request(p2, ID.discountFixed, "upsert_discount")).toBeUndefined();
+    expect(item(p2, ID.discountFixed)).toMatchObject({
+      action: "skip",
+      reason: {
+        code: "discount_currency_mismatch",
+        message: expect.stringContaining(ID.productEur),
+      },
+      warnings: [],
+    });
+
+    const missingCurrency = docsWith((d) => {
+      delete d.discounts.items.find((x) => x.id === ID.discountFixed)!.currency;
+    });
+    const p3 = await planWith(missingCurrency);
+    expect(request(p3, ID.discountFixed, "upsert_discount")).toBeUndefined();
+    expect(item(p3, ID.discountFixed)).toMatchObject({
+      action: "skip",
+      reason: { code: "currency_unsupported" },
+      warnings: [],
+    });
+  });
+
+  it("filters fixed-discount currency before computing repeating billing cycles", async () => {
+    const docs = docsWith((d) => {
+      onlyCurrency(d, ID.productCredits, "eur");
+      onlyCurrency(d, ID.productPwywRecurring, "eur");
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.duration_in_months = 12;
+      fiveOff.products = [
+        polarProduct(d, ID.productYearly),
+        polarProduct(d, ID.productCredits),
+        polarProduct(d, ID.productPwywRecurring),
+      ];
+    });
+    const p = await planWith(docs);
+    expect(discountBody(p)).toMatchObject({
+      durationInMonths: 1,
+      appliesToProductExternalIds: [ID.productYearly],
+    });
+    const warnings = item(p, ID.discountFixed).warnings;
+    expect(warnings.map((w) => w.code)).toEqual(["discount_currency_mismatch"]);
+    expect(warnings[0].message).toContain(ID.productCredits);
+    expect(warnings[0].message).toContain(ID.productPwywRecurring);
+
+    const weeklyUsdAndMonthlyEur = docsWith((d) => {
+      billedEvery(d, ID.productCredits, "week");
+      onlyCurrency(d, ID.productPwywRecurring, "eur");
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.duration_in_months = 3;
+      fiveOff.products = [
+        polarProduct(d, ID.productCredits),
+        polarProduct(d, ID.productPwywRecurring),
+      ];
+    });
+    const pSkip = await planWith(weeklyUsdAndMonthlyEur);
+    expect(request(pSkip, ID.discountFixed, "upsert_discount")).toBeUndefined();
+    expect(item(pSkip, ID.discountFixed)).toMatchObject({
+      action: "skip",
+      reason: { code: "duration_unsupported" },
+      warnings: [],
+    });
+  });
+
+  it("keeps only same-currency prices of a legacy product on a fixed discount", async () => {
+    const eurLegacyPriceId = "00000000-0000-4000-8000-00000000c099";
+    const docs = docsWith((d) => {
+      const legacy = polarProduct(d, ID.productLegacy);
+      legacy.prices.push({
+        ...structuredClone(legacy.prices[1]),
+        id: eurLegacyPriceId,
+        price_currency: "eur",
+      });
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.duration = "once";
+      fiveOff.duration_in_months = null;
+      fiveOff.products = [legacy];
+    });
+    const p = await planWith(docs);
+    expect(discountBody(p)?.appliesToProductExternalIds).toEqual([
+      ID.priceLegacyYearly,
+      ID.priceLegacyMonthly,
+    ]);
+    expect(item(p, ID.discountFixed).warnings).toEqual([
+      {
+        code: "discount_currency_mismatch",
+        message: expect.stringContaining(eurLegacyPriceId),
+      },
+    ]);
+  });
+
+  it("omits stored other-currency products from the mismatch warning and falls back to offer currency when a product's meter failed", async () => {
+    const docsTwoEur = docsWith((d) => {
+      onlyCurrency(d, ID.productEur, "eur");
+      onlyCurrency(d, ID.productCredits, "eur");
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.duration = "once";
+      fiveOff.duration_in_months = null;
+      fiveOff.products = [
+        polarProduct(d, ID.productLicense),
+        polarProduct(d, ID.productEur),
+        polarProduct(d, ID.productCredits),
+      ];
+    });
+    const creemWithOneEur = fakeCreem({
+      products: [
+        productJson("prod_usd", { external_id: ID.productLicense, currency: "USD" }),
+        productJson("prod_eur1", { external_id: ID.productEur, currency: "EUR" }),
+      ],
+      discounts: [
+        {
+          id: "disc_fixed",
+          object: "discount",
+          mode: "test",
+          status: "active",
+          name: "$5 off",
+          code: "FIVEOFF",
+          type: "fixed",
+          amount: 500,
+          currency: "USD",
+          duration: "once",
+          applies_to_products: ["prod_usd", "prod_eur1"],
+          redeem_count: 0,
+          external_id: ID.discountFixed,
+        },
+      ],
+    });
+    const catalogOneEur = await readCreemCatalog(creemWithOneEur.client, { meters: true });
+    const pPartial = await planWith(docsTwoEur, catalogOneEur);
+    const mismatchPartial = item(pPartial, ID.discountFixed).warnings.find(
+      (w) => w.code === "discount_currency_mismatch",
+    );
+    expect(mismatchPartial).toBeDefined();
+    expect(mismatchPartial?.message).toContain(ID.productCredits);
+    expect(mismatchPartial?.message).not.toContain(ID.productEur);
+
+    const docsOnlyStoredEur = docsWith((d) => {
+      onlyCurrency(d, ID.productEur, "eur");
+      const fiveOff = d.discounts.items.find((x) => x.id === ID.discountFixed)!;
+      fiveOff.duration = "once";
+      fiveOff.duration_in_months = null;
+      fiveOff.products = [polarProduct(d, ID.productLicense), polarProduct(d, ID.productEur)];
+    });
+    const pNone = await planWith(docsOnlyStoredEur, catalogOneEur);
+    expect(item(pNone, ID.discountFixed).warnings.map((w) => w.code)).not.toContain(
+      "discount_currency_mismatch",
+    );
+
+    // A product whose stored meter failed isn't in `planned`, so currencyOf must fall back to offerOf.
+    const creemFailedMeter = fakeCreem();
+    await migrate(creemFailedMeter);
+    const docsChangedMeter = docsWith((d) => {
+      polarMeter(d, ID.meterApiCalls).filter.clauses[0].value = "api.request";
+    });
+    const { plan: pMeter } = await migrate(creemFailedMeter, { docs: docsChangedMeter });
+    expect(item(pMeter, ID.productUsage).status).toBe("failed");
+    expect(item(pMeter, ID.discountFixed).warnings.map((w) => w.code)).not.toContain(
+      "discount_currency_mismatch",
+    );
+  });
+});

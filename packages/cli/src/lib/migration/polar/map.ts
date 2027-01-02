@@ -328,6 +328,13 @@ function differences(p: ProductEntity, body: ProductBody): string[] {
 const DISCOUNT_CODE_MAX = 14;
 const DISCOUNT_NAME_MAX = 40;
 
+/** Why a fixed discount leaves out `keys`: they are in another currency. */
+const currencyWarning = (currency: string, keys: string[]) =>
+  issue(
+    "discount_currency_mismatch",
+    `The discount is in ${currency}, and Creem doesn't convert it, so it doesn't apply to the products in another currency: ${keys.join(", ")}.`,
+  );
+
 /**
  * The Creem discount for a Polar discount, or `undefined` with the skip reason
  * on the item. Polar counts a repeating discount in calendar months from the
@@ -338,10 +345,16 @@ function planDiscount(
   d: PolarDiscount,
   now: Date,
   keysOf: Map<string, string[]>,
+  currencyOf: (key: string) => string | undefined,
   periodOf: (key: string) => number | undefined,
   item: MigrationItem,
 ):
-  | { body: DiscountBody & { code: string }; narrowed: Set<string>; repeating?: Repeating }
+  | {
+      body: DiscountBody & { code: string };
+      narrowed: Set<string>;
+      repeating?: Repeating;
+      otherCurrency: string[];
+    }
   | undefined {
   const skip = (code: string, message: string) => {
     item.reason = issue(code, message);
@@ -368,24 +381,20 @@ function planDiscount(
   const remaining = d.max_redemptions == null ? undefined : d.max_redemptions - d.redemptions_count;
   if (remaining !== undefined && remaining <= 0)
     return skip("discount_used_up", `All ${d.max_redemptions} redemptions are used in Polar.`);
+  // Warnings of a discount that is written; a skipped one carries only its reason.
+  const notes: MigrationIssue[] = [];
   let applies = [...keysOf.values()].flat();
   if (d.products.length) {
     applies = d.products.flatMap((p) => keysOf.get(p.id) ?? []);
     const missing = d.products.filter((p) => !keysOf.has(p.id)).map((p) => p.id);
     if (missing.length && applies.length)
-      item.warnings.push(
+      notes.push(
         issue(
           "discount_products_partially_migrated",
           `The discount applies only to the migrated products; not migrated: ${missing.join(", ")}.`,
         ),
       );
-  } else if (applies.length)
-    item.warnings.push(
-      issue(
-        "applies_to_migrated_products",
-        `Polar applies the discount to every product, also to later ones; in Creem it applies to the ${applies.length} migrated products. Add new products to it in Creem.`,
-      ),
-    );
+  }
   if (!applies.length)
     return skip("discount_products_not_migrated", "None of the discount's products is migrated.");
   const body: DiscountBody & { code: string } = {
@@ -395,6 +404,7 @@ function planDiscount(
     type: d.type,
     duration: d.duration,
   };
+  let otherCurrency: string[] = [];
   if (d.type === "percentage") body.percentage = (d.basis_points ?? 0) / 100;
   else {
     const currency = (d.currency ?? "").toUpperCase();
@@ -404,7 +414,20 @@ function planDiscount(
         `The discount is in ${currency}; Creem's are in USD or EUR.`,
       );
     Object.assign(body, { amount: d.amount, currency });
+    // Creem converts no amounts, so a fixed discount stays on products in its own currency.
+    otherCurrency = applies.filter((k) => currencyOf(k) !== currency);
+    applies = applies.filter((k) => currencyOf(k) === currency);
+    const warning = currencyWarning(currency, otherCurrency);
+    if (!applies.length) return skip(warning.code, warning.message);
+    if (otherCurrency.length) notes.push(warning);
   }
+  if (!d.products.length)
+    notes.unshift(
+      issue(
+        "applies_to_migrated_products",
+        `Polar applies the discount to every product, also to later ones; in Creem it applies to the ${applies.length} migrated products. Add new products to it in Creem.`,
+      ),
+    );
   const narrowed = new Set<string>();
   let repeating: Repeating | undefined;
   if (d.duration === "repeating") {
@@ -419,8 +442,9 @@ function planDiscount(
     applies = counted.keep;
     for (const { key } of counted.dropped) narrowed.add(key);
     repeating = { months, cycles: counted.cycles, dropped: counted.dropped };
-    if (counted.dropped.length) item.warnings.push(narrowedWarning("Polar", repeating));
+    if (counted.dropped.length) notes.push(narrowedWarning("Polar", repeating));
   }
+  item.warnings.push(...notes);
   if (d.duration === "forever" && body.percentage === 100) {
     // Creem refuses a 100% discount forever and asks for its longest repeating one.
     body.duration = "repeating";
@@ -451,7 +475,7 @@ function planDiscount(
     );
   }
   body.appliesToProductExternalIds = applies;
-  return { body, narrowed, repeating };
+  return { body, narrowed, repeating, otherCurrency };
 }
 
 interface Offer {
@@ -860,6 +884,8 @@ export function fromPolar(
     }
   /** A migrated product's billing period in months: 0 for one-time, `undefined` if not whole months. */
   const offerOf = new Map(offers.map(({ offer }) => [offer.key, offer] as const));
+  const currencyOf = (key: string) =>
+    planned.get(key)?.currency ?? offerOf.get(key)?.price.price_currency.toUpperCase();
   const periodOf = (key: string) => {
     const offer = offerOf.get(key);
     return offer ? offerPeriod(offer) : undefined;
@@ -884,9 +910,16 @@ export function fromPolar(
     });
     discountItems.push(item);
     item.creem_id = discountsByKey.get(discount.id)?.id ?? null;
-    const mapped = planDiscount(discount, options.now ?? new Date(), keysOf, periodOf, item);
+    const mapped = planDiscount(
+      discount,
+      options.now ?? new Date(),
+      keysOf,
+      currencyOf,
+      periodOf,
+      item,
+    );
     if (!mapped) continue;
-    const { body } = mapped;
+    const { body, otherCurrency } = mapped;
     let { narrowed, repeating } = mapped;
     const found = adoption.resolve(
       "discount",
@@ -962,6 +995,18 @@ export function fromPolar(
       },
       item.warnings,
     );
+    const storedKeys = new Set(kept.map((id) => keyOfProductId.get(id)));
+    // A stored product in another currency that stays isn't one the discount leaves out.
+    if (otherCurrency.some((k) => storedKeys.has(k))) {
+      const left = otherCurrency.filter((k) => !storedKeys.has(k));
+      item.warnings = item.warnings.flatMap((w) =>
+        w.code !== "discount_currency_mismatch"
+          ? [w]
+          : left.length
+            ? [currencyWarning(body.currency!, left)]
+            : [],
+      );
+    }
     const { update, missing } = discountChanges(run, body, existing, kept, keyOfProductId);
     const dependsOn = repeating
       ? unsettled([...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing])])
