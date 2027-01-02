@@ -320,19 +320,22 @@ export function planCatalogFile(file: ParsedCatalogFile, catalog: CreemCatalog):
       const key = group.externalId as string;
       const unknown: string[] = [];
       const body = structuredClone(group);
-      body.products = (body.products ?? []).map((member) => {
-        if (!("externalId" in member) || fileProducts.has(member.externalId)) return member;
-        const product = storedProducts.get(member.externalId);
-        if (product) return { id: product.id };
-        unknown.push(member.externalId);
-        return member;
-      });
+      if (body.products) {
+        body.products = body.products.map((member) => {
+          if (!("externalId" in member) || fileProducts.has(member.externalId)) return member;
+          const product = storedProducts.get(member.externalId);
+          if (product) return { id: product.id };
+          unknown.push(member.externalId);
+          return member;
+        });
+      }
       const item = add("product_group", key, group.name ?? key, stored.get(key), {
         type: "upsert_product_group",
         key,
         request: { createProductGroupRequestEntity: body },
       });
-      item.members = (group.products ?? []).map((m) => ("externalId" in m ? m.externalId : m.id));
+      if (group.products)
+        item.members = group.products.map((m) => ("externalId" in m ? m.externalId : m.id));
       unknownProducts(item, unknown);
     }
     leftAlone(

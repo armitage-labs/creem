@@ -336,4 +336,182 @@ describe("creem catalog apply", () => {
     expect(creem.calls).toEqual([]);
     expect(getRevision).not.toHaveBeenCalled();
   });
+
+  it("creates a single-product group and reports unchanged on a second run", async () => {
+    const singleGroupFile: Json = {
+      version: 1,
+      products: [product("pro-monthly")],
+      product_groups: [
+        { external_id: "plans", name: "Plans", products: [{ external_id: "pro-monthly" }] },
+      ],
+    };
+    const { creem, apply } = await cli(singleGroupFile);
+    const result = await apply("--json", "--yes");
+    expect(result.code).toBe(MIGRATION_EXIT_CODES.ok);
+    const report = JSON.parse(result.stdout);
+    expect(report.summary).toMatchObject({ create: 2, update: 0, unchanged: 0, failed: 0 });
+    expect(creem.state.productGroups).toHaveLength(1);
+    expect(creem.state.productGroups[0].products).toEqual([
+      expect.objectContaining({ external_id: "pro-monthly" }),
+    ]);
+
+    creem.calls.length = 0;
+    const again = await apply("--yes");
+    expect(again.code).toBe(MIGRATION_EXIT_CODES.ok);
+    expect(creem.writes()).toEqual([]);
+    expect(again.stdout).toContain("nothing to write");
+  });
+
+  it("creates a single-product group referencing a stored product not listed in the file", async () => {
+    const { creem, apply } = await cli({
+      version: 1,
+      product_groups: [
+        { external_id: "solo", name: "Solo", products: [{ external_id: "starter" }] },
+      ],
+    });
+    const result = await apply("--json", "--yes");
+    expect(result.code).toBe(MIGRATION_EXIT_CODES.ok);
+    expect(creem.state.productGroups).toHaveLength(1);
+    expect(creem.state.productGroups[0].products).toEqual([
+      expect.objectContaining({ external_id: "starter" }),
+    ]);
+  });
+
+  it("updates a product group omitting products without clearing its existing members", async () => {
+    const { creem, apply } = await cli({
+      version: 1,
+      product_groups: [{ external_id: "plans", name: "All plans" }],
+    });
+    await creem.client.productGroups.create({
+      createProductGroupRequestEntity: {
+        externalId: "plans",
+        name: "Plans",
+        products: [{ externalId: "starter" }, { externalId: "pro" }],
+      },
+    });
+    creem.calls.length = 0;
+
+    const result = await apply("--json", "--yes");
+    expect(result.code).toBe(MIGRATION_EXIT_CODES.ok);
+    expect(creem.state.productGroups[0].name).toBe("All plans");
+    expect(creem.state.productGroups[0].products.map((p: Json) => p.external_id)).toEqual([
+      "starter",
+      "pro",
+    ]);
+    const write = creem.writes().find(isWriteOf("plans"));
+    expect(write).toBeDefined();
+    expect("products" in (write!.body ?? {})).toBe(false);
+  });
+
+  it("clears a product group when products is explicitly empty", async () => {
+    const { creem, apply } = await cli({
+      version: 1,
+      product_groups: [{ external_id: "plans", products: [] }],
+    });
+    await creem.client.productGroups.create({
+      createProductGroupRequestEntity: {
+        externalId: "plans",
+        name: "Plans",
+        products: [{ externalId: "starter" }, { externalId: "pro" }],
+      },
+    });
+    creem.calls.length = 0;
+
+    const result = await apply("--json", "--yes");
+    expect(result.code).toBe(MIGRATION_EXIT_CODES.ok);
+    expect(creem.state.productGroups[0].products).toEqual([]);
+    const write = creem.writes().find(isWriteOf("plans"));
+    expect(write?.body?.products).toEqual([]);
+  });
+
+  it("writes a 2-product group with 1 remaining product and warning when one product write fails", async () => {
+    const { creem, apply } = await cli({
+      version: 1,
+      products: [product("starter"), product("team")],
+      product_groups: [
+        {
+          external_id: "plans",
+          name: "Plans",
+          products: [{ external_id: "starter" }, { external_id: "team" }],
+        },
+      ],
+    });
+    creem.fail(isWriteOf("team"), 400, { code: "bad_request", message: "Not today." });
+
+    const result = await apply("--json", "--yes");
+    expect(result.code).toBe(MIGRATION_EXIT_CODES.itemsFailed);
+    const report = JSON.parse(result.stdout);
+    const groupItem = report.items.find((i: Json) => i.key === "plans");
+    expect(groupItem.status).toBe("done");
+    expect(groupItem.warnings).toEqual([
+      expect.objectContaining({
+        code: "product_not_written",
+        message: expect.stringContaining("team"),
+      }),
+    ]);
+    expect(creem.state.productGroups).toHaveLength(1);
+    expect(creem.state.productGroups[0].products.map((p: Json) => p.external_id)).toEqual([
+      "starter",
+    ]);
+  });
+
+  it("fails a product group with dependency_failed when all its products fail to write, without creating or clearing it", async () => {
+    // Creating a 1-product group whose product fails must not create an empty group.
+    const created = await cli({
+      version: 1,
+      products: [product("team")],
+      product_groups: [
+        { external_id: "plans", name: "Plans", products: [{ external_id: "team" }] },
+      ],
+    });
+    created.creem.fail(isWriteOf("team"), 400, { code: "bad_request", message: "Not today." });
+
+    const createResult = await created.apply("--json", "--yes");
+    expect(createResult.code).toBe(MIGRATION_EXIT_CODES.itemsFailed);
+    const createReport = JSON.parse(createResult.stdout);
+    expect(createReport.items.find((i: Json) => i.key === "plans")).toMatchObject({
+      status: "failed",
+      error: {
+        code: "dependency_failed",
+        message: expect.stringContaining("None of the group's products was written"),
+      },
+    });
+    expect(created.creem.state.productGroups).toEqual([]);
+    expect(created.creem.writes().some(isWriteOf("plans"))).toBe(false);
+
+    // Updating an existing group to a single product that fails must keep the stored members intact.
+    const updated = await cli({
+      version: 1,
+      products: [product("team")],
+      product_groups: [
+        { external_id: "plans", name: "Team only", products: [{ external_id: "team" }] },
+      ],
+    });
+    await updated.creem.client.productGroups.create({
+      createProductGroupRequestEntity: {
+        externalId: "plans",
+        name: "Plans",
+        products: [{ externalId: "starter" }, { externalId: "pro" }],
+      },
+    });
+    updated.creem.calls.length = 0;
+    updated.creem.fail(isWriteOf("team"), 400, { code: "bad_request", message: "Not today." });
+
+    const updateResult = await updated.apply("--json", "--yes");
+    expect(updateResult.code).toBe(MIGRATION_EXIT_CODES.itemsFailed);
+    const updateReport = JSON.parse(updateResult.stdout);
+    expect(updateReport.items.find((i: Json) => i.key === "plans")).toMatchObject({
+      status: "failed",
+      error: {
+        code: "dependency_failed",
+        message: expect.stringContaining("None of the group's products was written"),
+      },
+    });
+    expect(updated.creem.writes().some(isWriteOf("plans"))).toBe(false);
+    expect(updated.creem.state.productGroups[0].name).toBe("Plans");
+    expect(updated.creem.state.productGroups[0].products.map((p: Json) => p.external_id)).toEqual([
+      "starter",
+      "pro",
+    ]);
+  });
 });

@@ -1131,22 +1131,27 @@ export async function executeMigration(
         case "upsert_product_group":
         case "adopt_product_group": {
           const body = groupBodyOf(request);
+          if (!body.products) break;
           // A member by id is the merchant's own, kept as it is. Each product is
           // named once (the API refuses a repeat), whether by id or by key.
           const seen = new Set<string>();
-          const kept = (body.products ?? []).filter((p) => {
+          const kept = body.products.filter((p) => {
             const id = "externalId" in p ? productIds.get(p.externalId) : p.id;
             if (id === undefined || seen.has(id)) return false;
             seen.add(id);
             return true;
           });
-          const missing = (body.products ?? []).flatMap((p) =>
+          const missing = body.products.flatMap((p) =>
             "externalId" in p && !productIds.has(p.externalId) ? [p.externalId] : [],
           );
-          if (kept.length < 2) {
+          const minMembers = report.source.provider === "catalog_file" ? 1 : 2;
+          if (missing.length && kept.length < minMembers) {
             fail(item, {
               code: "dependency_failed",
-              message: `Fewer than two of the group's products were written (${missing.join(", ")} not), so the group was not written.`,
+              message:
+                minMembers === 1
+                  ? `None of the group's products was written (${missing.join(", ")} not), so the group was not written.`
+                  : `Fewer than two of the group's products were written (${missing.join(", ")} not), so the group was not written.`,
               status: null,
               hint: "Re-run the migration to retry.",
             });
