@@ -1,6 +1,25 @@
 import { type NextRequest, NextResponse } from "next/server";
+import type { NormalizedWebhookEvent } from "@creem_io/webhook-types";
 import type { WebhookOptions } from "../types";
 import { generateSignature, parseWebhookEvent } from "./utils";
+
+// Typed as a record so that a new event type in webhook-types fails the type check here.
+const handledEvents: Record<NormalizedWebhookEvent["eventType"], true> = {
+  "checkout.completed": true,
+  "refund.created": true,
+  "dispute.created": true,
+  "subscription.active": true,
+  "subscription.trialing": true,
+  "subscription.canceled": true,
+  "subscription.paid": true,
+  "subscription.expired": true,
+  "subscription.unpaid": true,
+  "subscription.update": true,
+  "subscription.past_due": true,
+  "subscription.paused": true,
+  "subscription.scheduled_cancel": true,
+};
+const handledEventTypes = new Set(Object.keys(handledEvents));
 
 /**
  * Creates a webhook handler for Creem webhooks
@@ -40,6 +59,23 @@ export const Webhook = (options: WebhookOptions) => {
       if (!signature || computedSignature !== signature) {
         console.error("Creem webhook: Invalid signature");
         return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+      }
+
+      // An endpoint without an event filter receives every CREEM event. Acknowledge the ones this
+      // adapter does not handle: an error status would trigger retries and report the endpoint as down.
+      const rawEvent: unknown = JSON.parse(body);
+      const eventType =
+        rawEvent !== null && typeof rawEvent === "object" && !Array.isArray(rawEvent)
+          ? (rawEvent as { eventType?: unknown }).eventType
+          : undefined;
+      if (typeof eventType === "string") {
+        if (eventType.length === 0) {
+          throw new Error("Invalid webhook event");
+        }
+        if (!handledEventTypes.has(eventType)) {
+          console.log("Creem webhook: Ignoring unhandled event type:", eventType);
+          return NextResponse.json({ message: "Webhook received" });
+        }
       }
 
       // Parse the webhook event
@@ -203,10 +239,6 @@ export const Webhook = (options: WebhookOptions) => {
             ...event.object,
           });
           break;
-
-        default:
-          console.error("Unknown event type", event);
-          return NextResponse.json({ error: "Unknown event type" }, { status: 400 });
       }
 
       return NextResponse.json({ message: "Webhook received" });
