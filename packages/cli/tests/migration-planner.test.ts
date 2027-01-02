@@ -30,7 +30,7 @@ import {
   type SourceFile,
 } from "../src/lib/migration/planner";
 import { issue } from "../src/lib/migration/plan";
-import { newItem, type MigrationItem } from "../src/lib/migration/report";
+import { newItem, type MigrationIssue, type MigrationItem } from "../src/lib/migration/report";
 
 /** A run of the "Test" source; `changed` are the keys whose period it has changed. */
 const run = (...changed: string[]) => {
@@ -284,6 +284,7 @@ describe("writes", () => {
       existing,
       [],
       new Map(),
+      [],
     );
     const adopted = item("d", "discount", { adopted_from: "c1" });
     expect(discountWrite("d", "c1", update, adopted, [])).toEqual({
@@ -313,6 +314,7 @@ describe("discount updates", () => {
       existing,
       ["p1", "p2"],
       keys,
+      [],
     );
     expect(missing).toEqual(["k3"]);
     expect(update).toEqual({
@@ -329,14 +331,14 @@ describe("discount updates", () => {
       appliesToProducts: ["p1", "p2"],
     });
     const body = { name: "N", appliesToProductExternalIds: ["k1"] };
-    expect(discountChanges(run(), body, existing, ["p1"], keys).update).toEqual({
+    expect(discountChanges(run(), body, existing, ["p1"], keys, []).update).toEqual({
       name: "N",
       appliesToProducts: ["p1"],
     });
-    expect(discountChanges(run(), body, existing, ["p1", "p2"], keys).update).toEqual({
+    expect(discountChanges(run(), body, existing, ["p1", "p2"], keys, []).update).toEqual({
       name: "N",
     });
-    expect(discountChanges(run("k2"), body, existing, ["p1", "p2"], keys).update).toEqual({
+    expect(discountChanges(run("k2"), body, existing, ["p1", "p2"], keys, []).update).toEqual({
       name: "N",
       appliesToProducts: ["p1", "p2"],
     });
@@ -348,11 +350,97 @@ describe("discount updates", () => {
       maxRedemptions: 5,
       expiryDate: new Date("2030-01-01"),
     });
-    expect(discountChanges(run(), { name: "N" }, existing, [], keys).update).toEqual({
+    expect(discountChanges(run(), { name: "N" }, existing, [], keys, []).update).toEqual({
       name: "N",
       maxRedemptions: null,
       expiryDate: null,
     });
+  });
+
+  it("clamps maxRedemptions to existing redeemCount and warns with the run's names", () => {
+    const existing = discount({ id: "c1", maxRedemptions: 10, redeemCount: 8 });
+    const body = { name: "N", maxRedemptions: 5 };
+    const warnings: MigrationIssue[] = [];
+    const { update } = discountChanges(run(), body, existing, [], keys, warnings);
+    expect(update.maxRedemptions).toBe(8);
+    expect(body.maxRedemptions).toBe(5);
+    expect(warnings).toEqual([
+      issue(
+        "discount_redemptions_exhausted",
+        "Test and Creem together used the redemption limit, so the Creem limit becomes its 8 redemptions so far and the code can't be redeemed again.",
+      ),
+    ]);
+
+    const dodoWarnings: MigrationIssue[] = [];
+    const dodo = discountChanges(
+      planRun("Dodo Payments", { creem: "CREEM" }),
+      { name: "N", maxRedemptions: 4 },
+      discount({ id: "c2", maxRedemptions: 10, redeemCount: 6 }),
+      [],
+      keys,
+      dodoWarnings,
+    );
+    expect(dodo.update.maxRedemptions).toBe(6);
+    expect(dodoWarnings).toEqual([
+      issue(
+        "discount_redemptions_exhausted",
+        "Dodo Payments and CREEM together used the redemption limit, so the CREEM limit becomes its 6 redemptions so far and the code can't be redeemed again.",
+      ),
+    ]);
+  });
+
+  it("leaves maxRedemptions alone when at or above redeemCount, and clears it when dropped", () => {
+    const eqWarnings: MigrationIssue[] = [];
+    expect(
+      discountChanges(
+        run(),
+        { name: "N", maxRedemptions: 8 },
+        discount({ id: "c1", maxRedemptions: 10, redeemCount: 8 }),
+        [],
+        keys,
+        eqWarnings,
+      ).update.maxRedemptions,
+    ).toBe(8);
+    expect(eqWarnings).toEqual([]);
+
+    const gtWarnings: MigrationIssue[] = [];
+    expect(
+      discountChanges(
+        run(),
+        { name: "N", maxRedemptions: 10 },
+        discount({ id: "c1", maxRedemptions: 10, redeemCount: 8 }),
+        [],
+        keys,
+        gtWarnings,
+      ).update.maxRedemptions,
+    ).toBe(10);
+    expect(gtWarnings).toEqual([]);
+
+    const clearWarnings: MigrationIssue[] = [];
+    expect(
+      discountChanges(
+        run(),
+        { name: "N" },
+        discount({ id: "c1", maxRedemptions: 10, redeemCount: 8 }),
+        [],
+        keys,
+        clearWarnings,
+      ).update.maxRedemptions,
+    ).toBeNull();
+    expect(clearWarnings).toEqual([]);
+
+    const defaultWarnings: MigrationIssue[] = [];
+    expect(
+      discountChanges(
+        run(),
+        { name: "N", maxRedemptions: 5 },
+        discount({ id: "c1", maxRedemptions: 10 }),
+        [],
+        keys,
+        defaultWarnings,
+      ).update.maxRedemptions,
+    ).toBe(5);
+    expect(defaultWarnings).toEqual([]);
   });
 
   it("detaches the products a discount no longer keeps, unless it keeps none", () => {

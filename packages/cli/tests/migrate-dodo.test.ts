@@ -600,6 +600,32 @@ describe("Dodo Payments migration against CREEM", () => {
     expect(creem.writes()).toHaveLength(writes);
     expect(second.dodo.slotPosts).toEqual([]);
   });
+
+  it("clamps a discount's max_redemptions to CREEM's redeem_count when both stores exhaust the limit", async () => {
+    const creem = fakeCreem();
+    await migrate(creem);
+    const stored = creem.state.discounts.find((d) => d.external_id === dodoKey("dsc_0NYlaunch"))!;
+    expect(stored.max_redemptions).toBe(90);
+    stored.redeem_count = 50;
+    const docs = docsWith((d) => {
+      d.discounts[0].times_used = 60;
+    });
+
+    const second = await migrate(creem, { docs });
+    expect(item(second.checked, "dsc_0NYlaunch").error).toBeNull();
+    expect(item({ report: second.report }, "dsc_0NYlaunch")).toMatchObject({ status: "done" });
+    expect(item({ report: second.report }, "dsc_0NYlaunch").warnings).toContainEqual({
+      code: "discount_redemptions_exhausted",
+      message:
+        "Dodo Payments and CREEM together used the redemption limit, so the CREEM limit becomes its 50 redemptions so far and the code can't be redeemed again.",
+    });
+    expect(stored.max_redemptions).toBe(50);
+
+    const writes = creem.writes().length;
+    const third = await migrate(creem, { docs });
+    expect(item(third.checked, "dsc_0NYlaunch").action).toBe("unchanged");
+    expect(creem.writes()).toHaveLength(writes);
+  });
 });
 
 describe("creem migrate dodo", () => {

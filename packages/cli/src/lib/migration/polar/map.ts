@@ -962,7 +962,14 @@ export function fromPolar(
       },
       item.warnings,
     );
-    const { update, missing } = discountChanges(run, body, existing, kept, keyOfProductId);
+    const { update, missing } = discountChanges(
+      run,
+      body,
+      existing,
+      kept,
+      keyOfProductId,
+      item.warnings,
+    );
     const dependsOn = repeating
       ? unsettled([...new Set([...kept.flatMap((id) => keyOfProductId.get(id) ?? []), ...missing])])
       : undefined;

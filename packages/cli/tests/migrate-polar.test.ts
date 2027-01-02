@@ -690,6 +690,32 @@ describe("Polar migration against Creem", () => {
     expect(item({ report: forced.report! }, ID.productUsage).status).toBe("failed");
     expect(item({ report: forced.report! }, ID.productLicense).status).toBe("done");
   });
+
+  it("clamps a discount's max_redemptions to Creem's redeem_count when both stores exhaust the limit", async () => {
+    const creem = fakeCreem();
+    await migrate(creem);
+    const stored = creem.state.discounts.find((d) => d.external_id === ID.discountFixed)!;
+    expect(stored.max_redemptions).toBe(100);
+    stored.redeem_count = 60;
+    const docs = polarDocs();
+    docs.discounts.items.find((d) => d.id === ID.discountFixed)!.redemptions_count = 55;
+
+    const second = await migrate(creem, { docs });
+    expect(item(second.checked, ID.discountFixed).error).toBeNull();
+    expect(second.report).toBeDefined();
+    expect(item({ report: second.report! }, ID.discountFixed)).toMatchObject({ status: "done" });
+    expect(item({ report: second.report! }, ID.discountFixed).warnings).toContainEqual({
+      code: "discount_redemptions_exhausted",
+      message:
+        "Polar and Creem together used the redemption limit, so the Creem limit becomes its 60 redemptions so far and the code can't be redeemed again.",
+    });
+    expect(stored.max_redemptions).toBe(60);
+
+    const writes = creem.writes().length;
+    const third = await migrate(creem, { docs });
+    expect(item(third.checked, ID.discountFixed).action).toBe("unchanged");
+    expect(creem.writes()).toHaveLength(writes);
+  });
 });
 
 describe("creem migrate polar", () => {

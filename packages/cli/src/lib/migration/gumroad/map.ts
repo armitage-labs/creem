@@ -1098,6 +1098,7 @@ export function fromGumroad(
       existing,
       existing.appliesToProducts ?? [],
       keyOfProductId,
+      item.warnings,
     );
     item.creem_id = existing.id;
     item.action = "update";
